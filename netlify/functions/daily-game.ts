@@ -133,6 +133,7 @@ router.get("/:clubType/:date", async ({ params }, res) => {
         date,
         puzzle: puzzleNumber(firstDate ?? date, date),
         works,
+        answerImageUrl: pool.imageUrl(answerId),
       }),
       PUZZLE_CACHE_CONTROL,
     ),
