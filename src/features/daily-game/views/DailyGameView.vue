@@ -30,7 +30,7 @@
     />
     <DailyGameBoard
       v-else-if="isDefined(data)"
-      :key="data.date"
+      :key="`${data.clubType}:${data.date}`"
       :puzzle="data"
       :daily-game="dailyGame"
       :today="today"
@@ -61,17 +61,21 @@ const { clubType, date = undefined } = defineProps<{
   date?: string;
 }>();
 
-const { dailyGame } = clubTypeConfig(clubType);
+const dailyGame = computed(() => clubTypeConfig(clubType).dailyGame);
 const router = useRouter();
 
 const { today } = useClock();
 
 usePageTitle(() => {
-  if (!isDefined(dailyGame)) return undefined;
-  return isDefined(date) ? pastPuzzleTitle(dailyGame, date) : gamePageHead(dailyGame).title;
+  const game = dailyGame.value;
+  if (!isDefined(game)) return undefined;
+  return isDefined(date) ? pastPuzzleTitle(game, date) : gamePageHead(game).title;
 });
 
-const { data, isLoading, isError, error } = useDailyGamePuzzle(clubType, () => date ?? today.value);
+const { data, isLoading, isError, error } = useDailyGamePuzzle(
+  () => clubType,
+  () => date ?? today.value,
+);
 
 // Today's puzzle is missing only while the catalog is too small to play; a
 // past one, when that day never had a puzzle.
