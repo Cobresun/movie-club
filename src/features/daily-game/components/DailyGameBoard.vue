@@ -288,15 +288,14 @@ import {
   useRecordDailyGameResult,
 } from "@/service/useDailyGame";
 
-const { puzzle, dailyGame, noun, today } = defineProps<{
+const { puzzle, dailyGame, today } = defineProps<{
   puzzle: DailyGamePuzzle;
   dailyGame: DailyGameConfig;
-  /** One work of the game's media ("movie"). */
-  noun: string;
   /** The player's own date, `YYYY-MM-DD`. */
   today: string;
 }>();
 
+const { noun } = dailyGame;
 const { data: history } = useDailyGameHistory(puzzle.clubType);
 const game = useDailyGame(puzzle, dailyGame.name, today, () => history.value?.finishes);
 const puzzleDate = formatPuzzleDate(puzzle.date);

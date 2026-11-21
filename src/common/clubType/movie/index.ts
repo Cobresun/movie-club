@@ -132,6 +132,7 @@ export const movieClubConfig: ClubTypeConfig = {
   makeSimilarity: makeMovieSimilarity,
   dailyGame: {
     name: "Reelated",
+    noun: "movie",
     path: "/reelated",
     headline: "The daily movie guessing game",
     description:
