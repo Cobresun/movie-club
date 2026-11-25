@@ -62,5 +62,7 @@ const selected = ref(0);
 const current = computed(() => games[selected.value] ?? games[0]);
 
 const samples = (game: DailyGameConfig) =>
-  game.preview.guesses.map((work) => rankGuess(work, game.preview.poolSize, false));
+  game.preview.guesses.map((work) =>
+    rankGuess(work, game.preview.poolSize, false, game.preview.answerYear),
+  );
 </script>

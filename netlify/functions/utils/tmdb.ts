@@ -104,10 +104,12 @@ export async function getTMDBTvMostRated(page: number): Promise<TMDBTvPageRespon
   return data;
 }
 
-/** Turns a TMDB `poster_path` into a w154 poster URL. */
-export async function getTMDBPosterUrlBuilder(): Promise<(posterPath: string) => string> {
+/** Turns a TMDB `poster_path` into a poster URL, w154 unless a smaller `size` will do. */
+export async function getTMDBPosterUrlBuilder(
+  size: "w92" | "w154" = "w154",
+): Promise<(posterPath: string) => string> {
   const configuration = await getTMDBConfig();
-  return (posterPath) => `${configuration.data.images.secure_base_url}w154${posterPath}`;
+  return (posterPath) => `${configuration.data.images.secure_base_url}${size}${posterPath}`;
 }
 
 export async function getDetailedMovie<T extends BaseMovie>(

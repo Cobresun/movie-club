@@ -16,6 +16,7 @@ const ANSWER_PAGES = 25;
 /** The catalog's shows whose details are cached. */
 async function loadShows(
   getSummaries: MediaProvider["getExternalDataSummary"],
+  thumbnail: (posterPath: string) => string,
 ): Promise<PoolWork<TvDataSummary>[]> {
   const works = await db
     .selectFrom("daily_game_catalog")
@@ -26,7 +27,14 @@ async function loadShows(
   return works.flatMap(({ external_id, title }) => {
     const data = details.get(external_id);
     return isDefined(data) && data.kind === "tv" && data.level === "show"
-      ? [{ id: external_id, title, data }]
+      ? [
+          {
+            id: external_id,
+            title,
+            imageUrl: hasValue(data.posterPath) ? thumbnail(data.posterPath) : undefined,
+            data,
+          },
+        ]
       : [];
   });
 }
@@ -46,7 +54,8 @@ export const makeTvDailyGame = (
   catalogPages: 100,
   catalogPage,
   loadPool: async () => {
-    const shows = await loadShows(getSummaries);
+    // The board shows posters a few dozen pixels wide.
+    const shows = await loadShows(getSummaries, await getTMDBPosterUrlBuilder("w92"));
     return {
       size: shows.length,
       rank: (answerId) => rankPool(answerId, shows, tvDailyGameRules),
