@@ -47,8 +47,9 @@ const giveUp = async (user: User) => {
 
 function statValue(label: string): string | undefined {
   return within(screen.getByRole("group", { name: label }))
-    .getByRole("definition")
-    .textContent?.trim();
+    .getAllByRole("definition")
+    .at(0)
+    ?.textContent.trim();
 }
 
 beforeEach(() => {
@@ -217,7 +218,7 @@ describe("DailyGameView", () => {
     expect(screen.getByRole("heading", { name: "You got it!" })).toBeInTheDocument();
     expect(screen.getByText("Solved in 1 guess.")).toBeInTheDocument();
     expect(statValue("Played")).toBe("1");
-    expect(statValue("Solved")).toBe("1");
+    expect(statValue("Solved")).toBe("100%");
     expect(statValue("Streak")).toBe("1");
     expect(screen.queryByRole("combobox", { name: "Guess a movie" })).not.toBeInTheDocument();
   });
@@ -338,7 +339,7 @@ describe("DailyGameView", () => {
 
     expect(screen.getByRole("heading", { name: "Better luck tomorrow" })).toBeInTheDocument();
     expect(screen.getByText("Heat")).toBeInTheDocument();
-    expect(statValue("Solved")).toBe("0");
+    expect(statValue("Solved")).toBe("0%");
   });
 
   it("keeps playing when the player backs out of giving up", async () => {
@@ -440,7 +441,7 @@ describe("DailyGameView", () => {
     await giveUp(user);
 
     expect(statValue("Streak")).toBe("0");
-    expect(statValue("Best")).toBe("2");
+    expect(within(screen.getByRole("group", { name: "Streak" })).getByText("Best 2")).toBeVisible();
   });
 
   it("averages the player's guesses over the puzzles they solved", async () => {
@@ -463,7 +464,7 @@ describe("DailyGameView", () => {
     await guess(user, "Heat");
 
     expect(screen.getByText("Solved in 2 guesses with 1 hint.")).toBeInTheDocument();
-    expect(statValue("Average")).toBe("1.5");
+    expect(statValue("Avg guesses")).toBe("1.5");
   });
 
   it("has no average for a player who hasn't solved one yet", async () => {
@@ -471,7 +472,7 @@ describe("DailyGameView", () => {
 
     await giveUp(user);
 
-    expect(statValue("Average")).toBe("—");
+    expect(statValue("Avg guesses")).toBe("—");
   });
 
   it("counts down to the next puzzle at the player's midnight", async () => {
@@ -595,7 +596,7 @@ describe("DailyGameView", () => {
       const yesterday = await renderGame("2026-10-21");
       await guess(yesterday.user, "Heat");
 
-      expect(statValue("Solved")).toBe("1");
+      expect(statValue("Solved")).toBe("100%");
       expect(statValue("Streak")).toBe("0");
       yesterday.unmount();
 
