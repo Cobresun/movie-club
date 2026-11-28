@@ -1,3 +1,5 @@
+import { isDefined } from "../../../lib/checks/checks.js";
+import { type DailyGameDayResults } from "../../../lib/types/dailyGame";
 import { type WorkType } from "../../../lib/types/generated/db";
 import { db } from "../utils/database";
 import { type CatalogCandidate } from "../utils/providers/types";
@@ -100,6 +102,25 @@ class DailyGameRepository {
       })
       .onConflict((oc) => oc.doNothing())
       .execute();
+  }
+
+  /** How everyone who finished the game of `type` for `date` got on. */
+  async getDayResults(type: WorkType, date: string): Promise<DailyGameDayResults> {
+    const row = await db
+      .selectFrom("daily_game_result")
+      .where("work_type", "=", type)
+      .where("puzzle_date", "=", asDay(date))
+      .select((eb) => [
+        eb.fn.countAll<string>().as("players"),
+        eb.fn.countAll<string>().filterWhere("solved", "=", true).as("solved"),
+        eb.fn.avg<string>("guesses").filterWhere("solved", "=", true).as("average_guesses"),
+      ])
+      .executeTakeFirstOrThrow();
+    return {
+      players: Number(row.players),
+      solved: Number(row.solved),
+      averageGuesses: isDefined(row.average_guesses) ? Number(row.average_guesses) : undefined,
+    };
   }
 
   /** Every day the game of `type` has an answer for, up to `through`, oldest first, as `YYYY-MM-DD`. */

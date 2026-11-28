@@ -86,24 +86,64 @@
           {{ guessSummary }}
         </p>
       </div>
-      <dl class="flex w-full justify-center gap-6 sm:gap-8">
-        <div
-          v-for="(stat, index) in stats"
-          :key="stat.label"
-          role="group"
-          :aria-label="stat.label"
-          class="flex flex-col-reverse"
+      <section
+        v-if="isDefined(everyone)"
+        aria-labelledby="daily-game-everyone"
+        class="bg-background/40 flex w-full flex-col items-center gap-3 rounded-lg p-4"
+      >
+        <h3
+          id="daily-game-everyone"
+          class="text-xs font-semibold tracking-wide text-white/60 uppercase"
         >
-          <dt class="text-xs tracking-wide text-white/60 uppercase">{{ stat.label }}</dt>
-          <dd
-            class="text-2xl font-bold"
-            :class="{ 'stat-pop': finishedNow }"
-            :style="{ '--i': index }"
+          How everyone did
+        </h3>
+        <dl class="flex justify-center gap-10">
+          <div
+            v-for="stat in everyone.stats"
+            :key="stat.label"
+            role="group"
+            :aria-label="stat.label"
+            class="flex flex-col items-center"
           >
-            {{ stat.value }}
-          </dd>
-        </div>
-      </dl>
+            <dt class="text-xs font-semibold tracking-wide text-white/60 uppercase">
+              {{ stat.label }}
+            </dt>
+            <dd class="text-3xl font-bold tabular-nums">{{ stat.value }}</dd>
+            <dd class="text-xs text-white/60">{{ stat.caption }}</dd>
+          </div>
+        </dl>
+        <p v-if="hasValue(everyone.verdict)" class="text-highlight text-sm font-semibold">
+          {{ everyone.verdict }}
+        </p>
+        <p class="text-sm text-white/70">{{ everyone.summary }}</p>
+      </section>
+      <section aria-labelledby="daily-game-your-stats" class="flex w-full flex-col gap-2">
+        <h3
+          id="daily-game-your-stats"
+          class="text-xs font-semibold tracking-wide text-white/60 uppercase"
+        >
+          Your stats
+        </h3>
+        <dl class="grid grid-cols-2 gap-2 sm:grid-cols-4">
+          <div
+            v-for="(stat, index) in stats"
+            :key="stat.label"
+            role="group"
+            :aria-label="stat.label"
+            class="bg-background/40 flex flex-col items-center gap-0.5 rounded-lg px-2 py-3"
+          >
+            <dt class="text-xs tracking-wide text-white/60 uppercase">{{ stat.label }}</dt>
+            <dd
+              class="text-2xl font-bold tabular-nums"
+              :class="{ 'stat-pop': finishedNow }"
+              :style="{ '--i': index }"
+            >
+              {{ stat.value }}
+            </dd>
+            <dd v-if="hasValue(stat.caption)" class="text-xs text-white/60">{{ stat.caption }}</dd>
+          </div>
+        </dl>
+      </section>
       <v-btn
         class="duration-slow! ease-spring! px-3 active:scale-92! active:duration-75!"
         :aria-label="shareLabel"
@@ -271,7 +311,7 @@ import { formatPuzzleDate, gameTag, sharedGameUrl } from "@/features/daily-game/
 import { playerId } from "@/features/daily-game/playerId";
 import { untilMidnight, useClock } from "@/features/daily-game/useClock";
 import { type RankedGuess, useDailyGame } from "@/features/daily-game/useDailyGame";
-import { useRecordDailyGameResult } from "@/service/useDailyGame";
+import { useDailyGameDayResults, useRecordDailyGameResult } from "@/service/useDailyGame";
 
 const { puzzle, dailyGame, noun, today } = defineProps<{
   puzzle: DailyGamePuzzle;
@@ -390,12 +430,72 @@ const countSummary = computed(() => {
   return game.hintCount.value === 0 ? guesses : `${guesses} · ${hintText.value}`;
 });
 
-const stats = computed(() => [
-  { label: "Played", value: game.stats.value.played },
-  { label: "Solved", value: game.stats.value.won },
-  { label: "Streak", value: game.stats.value.streak },
-  { label: "Best", value: game.stats.value.best },
-]);
+const decimal = new Intl.NumberFormat("en-US", { maximumFractionDigits: 1 });
+const percent = new Intl.NumberFormat("en-US", { style: "percent" });
+
+const stats = computed(() => {
+  const { played, won, streak, best, averageGuesses } = game.stats.value;
+  return [
+    { label: "Played", value: String(played), caption: "" },
+    {
+      label: "Solved",
+      value: percent.format(played === 0 ? 0 : won / played),
+      caption: `${won} of ${played}`,
+    },
+    { label: "Streak", value: String(streak), caption: `Best ${best}` },
+    {
+      label: "Avg guesses",
+      value: isDefined(averageGuesses) ? decimal.format(averageGuesses) : "—",
+      caption: "per solve",
+    },
+  ];
+});
+
+// Reopening a finished day, or finishing an old one, reads the day's results;
+// finishing today's fills them from recording this result instead.
+const { data: dayResults } = useDailyGameDayResults(
+  puzzle.clubType,
+  puzzle.date,
+  () => game.finished.value && (game.fromArchive || finishedOnArrival),
+);
+
+const guessesText = (count: number) => (count === 1 ? "guess" : "guesses");
+
+const verdict = (mine: number, average: number) => {
+  const gap = Math.abs(average - mine);
+  if (gap < 0.05) return "Right on the average.";
+  const amount = `${decimal.format(gap)} ${guessesText(gap)}`;
+  return mine < average ? `${amount} better than average!` : `${amount} over the average.`;
+};
+
+// Compared only with other players: a player's own result in the average
+// would otherwise be the whole of it on a quiet day.
+const everyone = computed(() => {
+  const results = dayResults.value;
+  if (!isDefined(results) || !isDefined(results.averageGuesses)) return undefined;
+  const counted = game.solved.value && !game.fromArchive ? 1 : 0;
+  if (results.solved - counted < 1) return undefined;
+  const average = results.averageGuesses;
+  const averageStat = {
+    label: "Average",
+    value: decimal.format(average),
+    caption: guessesText(average),
+  };
+  return {
+    stats: game.solved.value
+      ? [
+          {
+            label: "You",
+            value: String(game.guessCount.value),
+            caption: guessesText(game.guessCount.value),
+          },
+          averageStat,
+        ]
+      : [averageStat],
+    verdict: game.solved.value ? verdict(game.guessCount.value, average) : undefined,
+    summary: `${results.solved} of ${plural(results.players, "player", "players")} solved it${game.fromArchive ? " on the day" : ""}.`,
+  };
+});
 
 const streakLine = computed(
   () =>

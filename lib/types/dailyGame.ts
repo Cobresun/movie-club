@@ -50,3 +50,15 @@ export interface DailyGameArchive {
   clubType: ClubType;
   puzzles: DailyGameArchiveEntry[];
 }
+
+/**
+ * `GET /api/daily-game/:clubType/:date/results`, and the reply to recording a
+ * result: how everyone who finished a day's puzzle on its day got on.
+ */
+export interface DailyGameDayResults {
+  /** Players who finished it, solved or not. */
+  players: number;
+  solved: number;
+  /** Own guesses (hints not counted) per solve; absent while nobody has solved it. */
+  averageGuesses?: number;
+}

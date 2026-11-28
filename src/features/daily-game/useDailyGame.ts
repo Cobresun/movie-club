@@ -155,7 +155,13 @@ export function useDailyGame(puzzle: DailyGamePuzzle, name: string, today: strin
   const stats = computed(() => {
     const days = Object.values(stored.value.days);
     const played = days.filter((day) => day.solved || day.gaveUp).length;
-    const won = days.filter((day) => day.solved).length;
+    const solvedDays = days.filter((day) => day.solved);
+    const won = solvedDays.length;
+    // Counted the way the site-wide average is: own guesses per solve, hints left out.
+    const averageGuesses = hasElements(solvedDays)
+      ? solvedDays.reduce((total, day) => total + day.entries.filter((e) => !e.hint).length, 0) /
+        won
+      : undefined;
     // The streak runs back from the player's today, whichever day's puzzle is
     // open, and only through days solved on the day. Today's unfinished puzzle
     // doesn't break a streak that ran through yesterday.
@@ -176,7 +182,7 @@ export function useDailyGame(puzzle: DailyGamePuzzle, name: string, today: strin
     const best = Object.keys(stored.value.days)
       .filter((date) => solvedOnTheDay(date) && !solvedOnTheDay(nextDate(date)))
       .reduce((longest, date) => Math.max(longest, runEndingOn(date)), 0);
-    return { played, won, streak, best };
+    return { played, won, streak, best, averageGuesses };
   });
 
   const share = (url: string) =>

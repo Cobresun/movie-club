@@ -1,6 +1,7 @@
 import { http, HttpResponse } from "msw";
 
 import { type ClubPreview, type InviteTokenResponse, type Member } from "../../lib/types/club";
+import { type DailyGameDayResults } from "../../lib/types/dailyGame";
 import {
   type ClubListSummary,
   type DetailedReviewListItem,
@@ -32,7 +33,12 @@ export const handlers = [
     HttpResponse.json<AdminDashboard>(adminDashboardSchema.parse(adminMetrics)),
   ),
   http.get("/api/admin/metrics/history", () => HttpResponse.json<SnapshotHistoryPoint[]>([])),
-  http.post("/api/daily-game/:clubType/:date/result", () => new HttpResponse(null)),
+  http.post("/api/daily-game/:clubType/:date/result", () =>
+    HttpResponse.json<DailyGameDayResults>({ players: 1, solved: 0 }),
+  ),
+  http.get("/api/daily-game/:clubType/:date/results", () =>
+    HttpResponse.json<DailyGameDayResults>({ players: 0, solved: 0 }),
+  ),
   http.get("/api/member/clubs", () => HttpResponse.json<ClubPreview[]>([club])),
   http.get("/api/member/scores", () => HttpResponse.json<MemberScoredWork[]>([])),
   http.put("/api/member/name", () => new HttpResponse(null, { status: 200 })),

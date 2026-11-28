@@ -14,7 +14,11 @@ import {
   puzzleDateSchema,
   puzzleNumber,
 } from "../../lib/dailyGame.js";
-import { type DailyGameArchive, type DailyGamePuzzle } from "../../lib/types/dailyGame";
+import {
+  type DailyGameArchive,
+  type DailyGameDayResults,
+  type DailyGamePuzzle,
+} from "../../lib/types/dailyGame";
 import { ClubType } from "../../lib/types/generated/db.js";
 import DailyGameRepository from "./repositories/DailyGameRepository";
 import { addMissingWorks, answerFor, type CatalogError, MIN_POOL_SIZE } from "./utils/dailyGame";
@@ -56,6 +60,9 @@ async function loadPlayablePool(provider: MediaProvider, game: DailyGame): Promi
   errors.forEach((e) => console.log(`Starter catalog: ${e.externalId}: ${e.error}`));
   return game.loadPool();
 }
+
+/** Results grow all day; a player who just finished gets theirs from recording it. */
+const RESULTS_CACHE_CONTROL = "public, durable, s-maxage=60, stale-while-revalidate=60";
 
 const cdnCached = (response: HandlerResponse, cacheControl: string): HandlerResponse => ({
   ...response,
@@ -138,6 +145,22 @@ router.get("/:clubType/:date", async ({ params }, res) => {
   );
 });
 
+// Public, and only counts: who played is never sent.
+router.get("/:clubType/:date/results", async ({ params }, res) => {
+  const parsed = paramsSchema.safeParse(params);
+  if (!parsed.success) return res(badRequest("Expected a club type and a date like 2026-10-22"));
+  const { clubType, date } = parsed.data;
+
+  const provider = providerForClub(clubType);
+  if (!isDefined(provider.dailyGame)) return res(notFound("This club type has no daily game"));
+  if (!isDefined(await DailyGameRepository.getAnswer(provider.type, date))) {
+    return res(notFound("There is no puzzle for that day"));
+  }
+
+  const results = await DailyGameRepository.getDayResults(provider.type, date);
+  return res(cdnCached(ok<DailyGameDayResults>(results), RESULTS_CACHE_CONTROL));
+});
+
 // Public like the puzzle itself. Only the guesses are taken from the player:
 // whether they solved it is checked against the day's answer here, and a
 // signed-in player's account comes from their session, never the body.
@@ -165,7 +188,7 @@ router.post("/:clubType/:date/result", async ({ params, event }, res) => {
     guesses: guesses.size,
     hints: body.hints,
   });
-  return res(ok());
+  return res(ok<DailyGameDayResults>(await DailyGameRepository.getDayResults(provider.type, date)));
 });
 
 const handler: Handler = async (event: HandlerEvent, context: HandlerContext) =>

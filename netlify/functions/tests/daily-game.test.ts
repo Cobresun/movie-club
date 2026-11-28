@@ -4,13 +4,14 @@
  *
  * The pool is the catalog alone, so movies get there through the real
  * scheduled function; only TMDB is faked, with credits chosen so the ranking
- * has a known shape. Finished games are read back through the admin dashboard,
- * the only place they surface.
+ * has a known shape. Finished games are read back through the admin dashboard
+ * and the day's public results.
  */
 import { http, HttpResponse } from "msw";
 
 import {
   type DailyGameArchive,
+  type DailyGameDayResults,
   type DailyGamePuzzle,
   type DailyGameWork,
 } from "../../../lib/types/dailyGame";
@@ -507,6 +508,42 @@ describe("POST /api/daily-game/:clubType/:date/result", () => {
     expect(stats?.players.current).toBe(2);
     expect(stats?.games.current).toBe(2);
     expect(stats?.solves).toStrictEqual({ numerator: 1, denominator: 2 });
+  });
+
+  it("answers a result with how everyone has done on the day, which anyone can read", async () => {
+    await seedCatalog(12);
+    const puzzle = (await api.get<DailyGamePuzzle>(`/api/daily-game/movie/${today()}`)).body;
+    const answer = answerOf(puzzle.works);
+    const misses = puzzle.works.filter((movie) => movie.rank > 1).map((movie) => movie.id);
+
+    await record({ playerId: player(), guesses: [misses[0], answer?.id], hints: 0 });
+    await record({ playerId: player(), guesses: misses.slice(0, 3), hints: 0 });
+    const last = await record({
+      playerId: player(),
+      guesses: [...misses.slice(0, 3), answer?.id],
+      hints: 2,
+    });
+
+    const expected: DailyGameDayResults = { players: 3, solved: 2, averageGuesses: 3 };
+    expect(last.body).toStrictEqual(expected);
+    const read = await api.get<DailyGameDayResults>(`/api/daily-game/movie/${today()}/results`);
+    expect(read.statusCode).toBe(200);
+    expect(read.body).toStrictEqual(expected);
+  });
+
+  it("has no average before anyone has solved the day's puzzle", async () => {
+    await seedCatalog(12);
+    await api.get(`/api/daily-game/movie/${today()}`);
+
+    const res = await api.get<DailyGameDayResults>(`/api/daily-game/movie/${today()}/results`);
+
+    expect(res.body).toStrictEqual({ players: 0, solved: 0 });
+  });
+
+  it("has no results for a day without a puzzle", async () => {
+    const res = await api.get(`/api/daily-game/movie/2020-01-01/results`);
+
+    expect(res.statusCode).toBe(404);
   });
 
   it("refuses a result for a day no player could be on", async () => {

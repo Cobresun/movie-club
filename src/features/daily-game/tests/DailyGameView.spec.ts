@@ -3,7 +3,11 @@ import { delay, http, HttpResponse } from "msw";
 import { useRouter } from "vue-router";
 
 import DailyGameView from "../views/DailyGameView.vue";
-import { type DailyGameArchive, type DailyGamePuzzle } from "@/../lib/types/dailyGame";
+import {
+  type DailyGameArchive,
+  type DailyGameDayResults,
+  type DailyGamePuzzle,
+} from "@/../lib/types/dailyGame";
 import { ClubType } from "@/../lib/types/generated/db";
 import { dailyGamePuzzle } from "@/mocks/data/dailyGame";
 import { server } from "@/mocks/server";
@@ -47,8 +51,9 @@ const giveUp = async (user: User) => {
 
 function statValue(label: string): string | undefined {
   return within(screen.getByRole("group", { name: label }))
-    .getByRole("definition")
-    .textContent?.trim();
+    .getAllByRole("definition")
+    .at(0)
+    ?.textContent.trim();
 }
 
 beforeEach(() => {
@@ -217,9 +222,60 @@ describe("DailyGameView", () => {
     expect(screen.getByRole("heading", { name: "You got it!" })).toBeInTheDocument();
     expect(screen.getByText("Solved in 1 guess.")).toBeInTheDocument();
     expect(statValue("Played")).toBe("1");
-    expect(statValue("Solved")).toBe("1");
+    expect(statValue("Solved")).toBe("100%");
     expect(statValue("Streak")).toBe("1");
+    expect(statValue("Avg guesses")).toBe("1");
     expect(screen.queryByRole("combobox", { name: "Guess a movie" })).not.toBeInTheDocument();
+  });
+
+  it("compares a solve with how everyone else did today", async () => {
+    server.use(
+      http.post("/api/daily-game/movie/:date/result", () =>
+        HttpResponse.json<DailyGameDayResults>({ players: 4, solved: 3, averageGuesses: 3 }),
+      ),
+    );
+    const { user } = await renderGame();
+
+    await guess(user, "Jaws");
+    await guess(user, "Heat");
+
+    const everyone = await screen.findByRole("region", { name: "How everyone did" });
+    expect(statValue("You")).toBe("2");
+    expect(statValue("Average")).toBe("3");
+    expect(within(everyone).getByText("1 guess better than average!")).toBeVisible();
+    expect(within(everyone).getByText("3 of 4 players solved it.")).toBeVisible();
+  });
+
+  it("shows how everyone did when a finished puzzle is reopened", async () => {
+    const first = await renderGame();
+    await giveUp(first.user);
+    first.unmount();
+    server.use(
+      http.get("/api/daily-game/movie/:date/results", () =>
+        HttpResponse.json<DailyGameDayResults>({ players: 10, solved: 6, averageGuesses: 8.25 }),
+      ),
+    );
+
+    await renderGame();
+
+    const everyone = await screen.findByRole("region", { name: "How everyone did" });
+    expect(statValue("Average")).toBe("8.3");
+    expect(within(everyone).getByText("6 of 10 players solved it.")).toBeVisible();
+    expect(within(everyone).queryByRole("group", { name: "You" })).not.toBeInTheDocument();
+  });
+
+  it("makes no comparison when the player is the only one to have solved it", async () => {
+    server.use(
+      http.post("/api/daily-game/movie/:date/result", () =>
+        HttpResponse.json<DailyGameDayResults>({ players: 3, solved: 1, averageGuesses: 1 }),
+      ),
+    );
+    const { user } = await renderGame();
+
+    await guess(user, "Heat");
+
+    expect(await screen.findByText("Solved in 1 guess.")).toBeVisible();
+    expect(screen.queryByRole("region", { name: "How everyone did" })).not.toBeInTheDocument();
   });
 
   it("copies a spoiler-free result to share", async () => {
@@ -338,7 +394,7 @@ describe("DailyGameView", () => {
 
     expect(screen.getByRole("heading", { name: "Better luck tomorrow" })).toBeInTheDocument();
     expect(screen.getByText("Heat")).toBeInTheDocument();
-    expect(statValue("Solved")).toBe("0");
+    expect(statValue("Solved")).toBe("0%");
   });
 
   it("keeps playing when the player backs out of giving up", async () => {
@@ -440,7 +496,7 @@ describe("DailyGameView", () => {
     await giveUp(user);
 
     expect(statValue("Streak")).toBe("0");
-    expect(statValue("Best")).toBe("2");
+    expect(within(screen.getByRole("group", { name: "Streak" })).getByText("Best 2")).toBeVisible();
   });
 
   it("counts down to the next puzzle at the player's midnight", async () => {
@@ -564,7 +620,7 @@ describe("DailyGameView", () => {
       const yesterday = await renderGame("2026-10-21");
       await guess(yesterday.user, "Heat");
 
-      expect(statValue("Solved")).toBe("1");
+      expect(statValue("Solved")).toBe("100%");
       expect(statValue("Streak")).toBe("0");
       yesterday.unmount();
 
