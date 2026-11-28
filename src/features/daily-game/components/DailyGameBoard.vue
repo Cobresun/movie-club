@@ -86,7 +86,7 @@
           {{ guessSummary }}
         </p>
       </div>
-      <dl class="flex w-full justify-center gap-6 sm:gap-8">
+      <dl class="flex w-full flex-wrap justify-center gap-x-4 gap-y-3 sm:gap-x-8">
         <div
           v-for="(stat, index) in stats"
           :key="stat.label"
@@ -390,12 +390,19 @@ const countSummary = computed(() => {
   return game.hintCount.value === 0 ? guesses : `${guesses} · ${hintText.value}`;
 });
 
-const stats = computed(() => [
-  { label: "Played", value: game.stats.value.played },
-  { label: "Solved", value: game.stats.value.won },
-  { label: "Streak", value: game.stats.value.streak },
-  { label: "Best", value: game.stats.value.best },
-]);
+const decimal = new Intl.NumberFormat("en-US", { maximumFractionDigits: 1 });
+
+const stats = computed(() => {
+  const { played, won, streak, best, averageGuesses } = game.stats.value;
+  return [
+    { label: "Played", value: String(played) },
+    { label: "Solved", value: String(won) },
+    { label: "Streak", value: String(streak) },
+    { label: "Best", value: String(best) },
+    // A player who has only given up has no average yet.
+    { label: "Average", value: isDefined(averageGuesses) ? decimal.format(averageGuesses) : "—" },
+  ];
+});
 
 const streakLine = computed(
   () =>

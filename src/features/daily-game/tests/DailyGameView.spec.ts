@@ -443,6 +443,37 @@ describe("DailyGameView", () => {
     expect(statValue("Best")).toBe("2");
   });
 
+  it("averages the player's guesses over the puzzles they solved", async () => {
+    servePuzzles({ "2026-10-20": 5, "2026-10-21": 6, "2026-10-22": 7 });
+    vi.setSystemTime(new Date(2026, 9, 20, 12));
+    const gaveUp = await renderGame();
+    await guess(gaveUp.user, "Jaws");
+    await giveUp(gaveUp.user);
+    gaveUp.unmount();
+
+    vi.setSystemTime(new Date(2026, 9, 21, 12));
+    const solvedFirstTry = await renderGame();
+    await guess(solvedFirstTry.user, "Heat");
+    solvedFirstTry.unmount();
+
+    vi.setSystemTime(new Date(2026, 9, 22, 12));
+    const { user } = await renderGame();
+    await guess(user, "Alien");
+    await user.click(screen.getByRole("button", { name: "Hint" }));
+    await guess(user, "Heat");
+
+    expect(screen.getByText("Solved in 2 guesses with 1 hint.")).toBeInTheDocument();
+    expect(statValue("Average")).toBe("1.5");
+  });
+
+  it("has no average for a player who hasn't solved one yet", async () => {
+    const { user } = await renderGame();
+
+    await giveUp(user);
+
+    expect(statValue("Average")).toBe("—");
+  });
+
   it("counts down to the next puzzle at the player's midnight", async () => {
     const { user } = await renderGame();
 
