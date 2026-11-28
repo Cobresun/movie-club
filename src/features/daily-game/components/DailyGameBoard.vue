@@ -86,24 +86,33 @@
           {{ guessSummary }}
         </p>
       </div>
-      <dl class="flex w-full justify-center gap-6 sm:gap-8">
-        <div
-          v-for="(stat, index) in stats"
-          :key="stat.label"
-          role="group"
-          :aria-label="stat.label"
-          class="flex flex-col-reverse"
+      <section aria-labelledby="daily-game-your-stats" class="flex w-full flex-col gap-2">
+        <h3
+          id="daily-game-your-stats"
+          class="text-xs font-semibold tracking-wide text-white/60 uppercase"
         >
-          <dt class="text-xs tracking-wide text-white/60 uppercase">{{ stat.label }}</dt>
-          <dd
-            class="text-2xl font-bold"
-            :class="{ 'stat-pop': finishedNow }"
-            :style="{ '--i': index }"
+          Your stats
+        </h3>
+        <dl class="grid grid-cols-2 gap-2 sm:grid-cols-4">
+          <div
+            v-for="(stat, index) in stats"
+            :key="stat.label"
+            role="group"
+            :aria-label="stat.label"
+            class="bg-background/40 flex flex-col items-center gap-0.5 rounded-lg px-2 py-3"
           >
-            {{ stat.value }}
-          </dd>
-        </div>
-      </dl>
+            <dt class="text-xs tracking-wide text-white/60 uppercase">{{ stat.label }}</dt>
+            <dd
+              class="text-2xl font-bold tabular-nums"
+              :class="{ 'stat-pop': finishedNow }"
+              :style="{ '--i': index }"
+            >
+              {{ stat.value }}
+            </dd>
+            <dd v-if="hasValue(stat.caption)" class="text-xs text-white/60">{{ stat.caption }}</dd>
+          </div>
+        </dl>
+      </section>
       <v-btn
         class="duration-slow! ease-spring! px-3 active:scale-92! active:duration-75!"
         :aria-label="shareLabel"
@@ -390,12 +399,27 @@ const countSummary = computed(() => {
   return game.hintCount.value === 0 ? guesses : `${guesses} · ${hintText.value}`;
 });
 
-const stats = computed(() => [
-  { label: "Played", value: game.stats.value.played },
-  { label: "Solved", value: game.stats.value.won },
-  { label: "Streak", value: game.stats.value.streak },
-  { label: "Best", value: game.stats.value.best },
-]);
+const decimal = new Intl.NumberFormat("en-US", { maximumFractionDigits: 1 });
+const percent = new Intl.NumberFormat("en-US", { style: "percent" });
+
+const stats = computed(() => {
+  const { played, won, streak, best, averageGuesses } = game.stats.value;
+  return [
+    { label: "Played", value: String(played), caption: "" },
+    {
+      label: "Solved",
+      value: percent.format(played === 0 ? 0 : won / played),
+      caption: `${won} of ${played}`,
+    },
+    { label: "Streak", value: String(streak), caption: `Best ${best}` },
+    {
+      label: "Avg guesses",
+      // A player who has only given up has no average yet.
+      value: isDefined(averageGuesses) ? decimal.format(averageGuesses) : "—",
+      caption: "per solve",
+    },
+  ];
+});
 
 const streakLine = computed(
   () =>

@@ -47,8 +47,9 @@ const giveUp = async (user: User) => {
 
 function statValue(label: string): string | undefined {
   return within(screen.getByRole("group", { name: label }))
-    .getByRole("definition")
-    .textContent?.trim();
+    .getAllByRole("definition")
+    .at(0)
+    ?.textContent.trim();
 }
 
 beforeEach(() => {
@@ -217,7 +218,7 @@ describe("DailyGameView", () => {
     expect(screen.getByRole("heading", { name: "You got it!" })).toBeInTheDocument();
     expect(screen.getByText("Solved in 1 guess.")).toBeInTheDocument();
     expect(statValue("Played")).toBe("1");
-    expect(statValue("Solved")).toBe("1");
+    expect(statValue("Solved")).toBe("100%");
     expect(statValue("Streak")).toBe("1");
     expect(screen.queryByRole("combobox", { name: "Guess a movie" })).not.toBeInTheDocument();
   });
@@ -338,7 +339,7 @@ describe("DailyGameView", () => {
 
     expect(screen.getByRole("heading", { name: "Better luck tomorrow" })).toBeInTheDocument();
     expect(screen.getByText("Heat")).toBeInTheDocument();
-    expect(statValue("Solved")).toBe("0");
+    expect(statValue("Solved")).toBe("0%");
   });
 
   it("keeps playing when the player backs out of giving up", async () => {
@@ -440,7 +441,38 @@ describe("DailyGameView", () => {
     await giveUp(user);
 
     expect(statValue("Streak")).toBe("0");
-    expect(statValue("Best")).toBe("2");
+    expect(within(screen.getByRole("group", { name: "Streak" })).getByText("Best 2")).toBeVisible();
+  });
+
+  it("averages the player's guesses over the puzzles they solved", async () => {
+    servePuzzles({ "2026-10-20": 5, "2026-10-21": 6, "2026-10-22": 7 });
+    vi.setSystemTime(new Date(2026, 9, 20, 12));
+    const gaveUp = await renderGame();
+    await guess(gaveUp.user, "Jaws");
+    await giveUp(gaveUp.user);
+    gaveUp.unmount();
+
+    vi.setSystemTime(new Date(2026, 9, 21, 12));
+    const solvedFirstTry = await renderGame();
+    await guess(solvedFirstTry.user, "Heat");
+    solvedFirstTry.unmount();
+
+    vi.setSystemTime(new Date(2026, 9, 22, 12));
+    const { user } = await renderGame();
+    await guess(user, "Alien");
+    await user.click(screen.getByRole("button", { name: "Hint" }));
+    await guess(user, "Heat");
+
+    expect(screen.getByText("Solved in 2 guesses with 1 hint.")).toBeInTheDocument();
+    expect(statValue("Avg guesses")).toBe("1.5");
+  });
+
+  it("has no average for a player who hasn't solved one yet", async () => {
+    const { user } = await renderGame();
+
+    await giveUp(user);
+
+    expect(statValue("Avg guesses")).toBe("—");
   });
 
   it("counts down to the next puzzle at the player's midnight", async () => {
@@ -564,7 +596,7 @@ describe("DailyGameView", () => {
       const yesterday = await renderGame("2026-10-21");
       await guess(yesterday.user, "Heat");
 
-      expect(statValue("Solved")).toBe("1");
+      expect(statValue("Solved")).toBe("100%");
       expect(statValue("Streak")).toBe("0");
       yesterday.unmount();
 
