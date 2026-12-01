@@ -2,7 +2,11 @@ import { z } from "zod";
 
 import { type DetailedBookData } from "./book";
 import { type WorkListSystemType, WorkType } from "./generated/db";
-import { type DetailedMovieData, type MovieDataSummary } from "./movie";
+import {
+  type DetailedMovieData,
+  type MovieDataSummary,
+  type MovieDataWithCastNames,
+} from "./movie";
 import { type DetailedTvData, type TvDataSummary } from "./tv";
 
 /**
@@ -13,12 +17,17 @@ import { type DetailedTvData, type TvDataSummary } from "./tv";
 export type DetailedWorkData = DetailedMovieData | DetailedBookData | DetailedTvData;
 
 /**
- * The bulk-payload variant of {@link DetailedWorkData}: each member may omit
- * its heavyweight fields (currently just the movie cast list). List and
- * reviews endpoints return this; the per-work details endpoint returns the
- * full shape. Book metadata is small enough to double as its own summary.
+ * The bulk-payload variant of {@link DetailedWorkData}: a movie leaves out its
+ * cast and long-form text. List and reviews endpoints return this; the
+ * per-work details endpoint returns the full shape. Book metadata is small
+ * enough to double as its own summary. A movie gains its cast names in the
+ * client once the cast filter has loaded them.
  */
-export type WorkDataSummary = MovieDataSummary | DetailedBookData | TvDataSummary;
+export type WorkDataSummary =
+  | MovieDataSummary
+  | MovieDataWithCastNames
+  | DetailedBookData
+  | TvDataSummary;
 
 /** One entry in a club's list collection (`GET /api/club/:clubSlug/list`). */
 export interface ClubListSummary {
@@ -28,12 +37,10 @@ export interface ClubListSummary {
   itemCount: number;
 }
 
-export interface ReviewsListIdResponse {
-  id: string;
-}
-
 export interface NextWorkResponse {
   workId?: string;
+  /** The next work on the topmost user list it is on; absent when it is on none. */
+  work?: UserListItemWithSource;
 }
 
 export interface WorkListItem {
@@ -76,6 +83,13 @@ export type DetailedWorkListItem<T extends WorkDataSummary = WorkDataSummary> = 
 
 export type DetailedReviewListItem<T extends WorkDataSummary = WorkDataSummary> = ReviewListItem &
   ExternalWorkData<T>;
+
+/**
+ * Billed-order cast names for every work on the club's lists, keyed by external
+ * id (`GET /api/club/:clubSlug/list/cast-names`). Bulk list payloads leave cast
+ * names out, so the cast filter reads them from here.
+ */
+export type CastNamesByExternalId = Record<string, string[]>;
 
 /** An item from any of the club's user lists, tagged with the list it came from. */
 export interface UserListItemWithSource extends DetailedWorkListItem {
@@ -120,7 +134,7 @@ export interface DiscussionQuestionsResponse {
 }
 
 export const listInsertDtoSchema = z.object({
-  type: z.nativeEnum(WorkType),
+  type: z.enum(WorkType),
   title: z.string(),
   externalId: z.string().optional(),
   imageUrl: z.string().optional(),

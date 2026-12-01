@@ -9,8 +9,10 @@
  */
 import { http, HttpResponse } from "msw";
 
+import { type ClubPreview } from "../../../lib/types/club";
 import { ClubType, WorkType } from "../../../lib/types/generated/db";
 import {
+  type CastNamesByExternalId,
   type ClubListSummary,
   type DetailedReviewListItem,
   type DetailedWorkListItem,
@@ -60,30 +62,6 @@ describe("GET /api/club/:clubSlug/list", () => {
     const res = await listsOf(club.slug);
 
     expect(res.body.map((list) => list.id)).not.toContain(club.reviewsListId);
-  });
-});
-
-describe("GET /api/club/:clubSlug/list/reviews-id", () => {
-  it("returns the id of the reviews system list", async () => {
-    const alice = await signIn("alice");
-    const club = await createClub(alice);
-
-    const res = await api.get<{ id: string }>(`/api/club/${club.slug}/list/reviews-id`, {
-      as: alice,
-    });
-
-    expect(res.statusCode).toBe(200);
-    expect(res.body.id).toBe(club.reviewsListId);
-  });
-
-  it("returns 401 for a non-member", async () => {
-    const alice = await signIn("alice");
-    const bob = await signIn("bob");
-    const club = await createClub(alice, { members: [alice] });
-
-    const res = await api.get(`/api/club/${club.slug}/list/reviews-id`, { as: bob });
-
-    expect(res.statusCode).toBe(401);
   });
 });
 
@@ -188,10 +166,12 @@ describe("GET /api/club/:clubSlug/list/:listId", () => {
 
     expect(res.statusCode).toBe(200);
     expect(res.body.map((item) => item.title)).toStrictEqual(["Star Wars", "Untracked"]);
-    expect(res.body[0].externalData?.overview).toBe("Overview for movie 11");
-    // The bulk payload omits cast lists; only `castNames` rides along.
+    expect(res.body[0].externalData?.vote_average).toBe(7.5);
+    // The bulk payload leaves out what only a details drawer or the cast
+    // filter reads: the cast and the long-form text.
     expect(res.body[0].externalData).not.toHaveProperty("actors");
-    expect(res.body[0].externalData?.castNames).toStrictEqual(["Lead 11", "Support 11"]);
+    expect(res.body[0].externalData).not.toHaveProperty("castNames");
+    expect(res.body[0].externalData).not.toHaveProperty("overview");
     expect(res.body[1].externalData).toBeUndefined();
   });
 
@@ -237,6 +217,35 @@ describe("GET /api/club/:clubSlug/list/all-items", () => {
       ["On Watch List", "Watch List"],
       ["On Shortlist", "Shortlist"],
     ]);
+  });
+});
+
+describe("GET /api/club/:clubSlug/list/cast-names", () => {
+  it("returns the billed cast of every work on the club's lists, reviews included", async () => {
+    const alice = await signIn("alice");
+    const club = await createClub(alice);
+    await addWork(club, alice, { title: "Star Wars", externalId: "11" });
+    await addReviewedWork(club, alice, { title: "Forrest Gump", externalId: "13" });
+    await addWork(club, alice, { title: "Untracked", externalId: null });
+
+    const res = await api.get<CastNamesByExternalId>(`/api/club/${club.slug}/list/cast-names`);
+
+    expect(res.statusCode).toBe(200);
+    expect(res.body).toStrictEqual({
+      "11": ["Lead 11", "Support 11"],
+      "13": ["Lead 13", "Support 13"],
+    });
+  });
+
+  it("leaves out works on another club's lists", async () => {
+    const alice = await signIn("alice");
+    const club = await createClub(alice);
+    const other = await createClub(alice);
+    await addWork(other, alice, { title: "Star Wars", externalId: "11" });
+
+    const res = await api.get<CastNamesByExternalId>(`/api/club/${club.slug}/list/cast-names`);
+
+    expect(res.body).toStrictEqual({});
   });
 });
 
@@ -305,10 +314,8 @@ describe("DELETE /api/club/:clubSlug/list/:listId", () => {
 
     expect(res.statusCode).toBe(400);
     expect(res.body.error).toBe("Cannot delete a system list");
-    const reviews = await api.get<{ id: string }>(`/api/club/${club.slug}/list/reviews-id`, {
-      as: alice,
-    });
-    expect(reviews.body.id).toBe(club.reviewsListId);
+    const preview = await api.get<ClubPreview>(`/api/club/${club.slug}`);
+    expect(preview.body.reviewsListId).toBe(club.reviewsListId);
   });
 });
 
@@ -800,7 +807,7 @@ describe("GET /api/club/:clubSlug/list/reviews", () => {
     expect(res.body[0].scores[alice.userId].score).toBe(8);
     expect(res.body[0].scores[bob.userId].score).toBe(6);
     expect(res.body[0].scores.average.score).toBe(7);
-    expect(res.body[0].externalData?.overview).toBe("Overview for movie 13");
+    expect(res.body[0].externalData?.kind).toBe("movie");
   });
 
   it("credits each reviewed work to the member who added it", async () => {
@@ -842,7 +849,7 @@ describe("GET /api/club/:clubSlug/list/reviews", () => {
     await scoreWork(club, bob, work.id, 4);
 
     await leaveClub(club, bob);
-    await joinClub(club, bob);
+    await joinClub(club, bob, alice);
 
     const res = await api.get<DetailedReviewListItem[]>(`/api/club/${club.slug}/list/reviews`);
 

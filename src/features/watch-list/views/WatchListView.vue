@@ -1,8 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, shallowRef } from "vue";
 
-import { hasElements } from "../../../../lib/checks/checks";
-import { ClubType } from "../../../../lib/types/generated/db";
+import { hasElements, isDefined } from "../../../../lib/checks/checks";
 import { ClubListSummary, DetailedWorkListItem } from "../../../../lib/types/lists";
 import AddWorkModal from "../components/AddWorkModal.vue";
 import ListItems from "../components/ListItems.vue";
@@ -11,19 +10,17 @@ import WatchListSkeleton from "../components/WatchListSkeleton.vue";
 import { useCollapsedLists } from "../composables/useCollapsedLists";
 import SearchFilterBar from "@/common/components/SearchFilterBar.vue";
 import { useShare } from "@/common/composables/useShare";
-import { useClub, useClubSlug, useMembers } from "@/service/useClub";
-import { useAllUserListItems, useClubLists, useReviewsListId } from "@/service/useList";
+import { useClub, useClubSlug, useMembers, useReviewsListId } from "@/service/useClub";
+import { useAllUserListItems, useClubLists } from "@/service/useList";
 
 const clubSlug = useClubSlug();
 const { data: club } = useClub(clubSlug);
-const clubType = computed(() => club.value?.type ?? ClubType.MOVIE);
 const { data: lists, isLoading } = useClubLists(clubSlug);
-const { data: reviewsListIdData } = useReviewsListId(clubSlug);
+const reviewsListId = useReviewsListId(clubSlug);
 const { data: membersData } = useMembers(clubSlug);
 
 const userLists = computed<ClubListSummary[]>(() => lists.value ?? []);
 const members = computed(() => membersData.value ?? []);
-const reviewsListId = computed<string | null>(() => reviewsListIdData.value ?? null);
 
 const otherLists = (listId: string) =>
   userLists.value.filter((l) => l.id !== listId).map((l) => ({ id: l.id, title: l.title }));
@@ -74,13 +71,15 @@ const shareList = (listId: string) => {
 <template>
   <div class="p-2 text-center">
     <page-header :has-back="false" page-name="Lists" />
-    <WatchListSkeleton v-if="isLoading" />
+    <!-- The filters depend on the club's type, so wait for the club too. -->
+    <WatchListSkeleton v-if="isLoading || !isDefined(club)" />
     <template v-else-if="hasElements(userLists)">
       <search-filter-bar
         v-model:filtered-data="filteredItems"
         v-model:has-active-filters="hasActiveFilters"
         :data="searchData"
-        :club-type="clubType"
+        :club-slug="clubSlug"
+        :club-type="club.type"
         search-placeholder="Search watchlists"
         :exclude-filter-keys="excludedFilterKeys"
       >

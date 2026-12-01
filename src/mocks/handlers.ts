@@ -1,19 +1,14 @@
 import { http, HttpResponse } from "msw";
 
+import { type ClubPreview, type InviteTokenResponse, type Member } from "../../lib/types/club";
 import {
-  type ClubPreview,
-  type ClubSettings,
-  type InviteTokenResponse,
-  type Member,
-} from "../../lib/types/club";
-import {
+  type CastNamesByExternalId,
   type ClubListSummary,
   type DetailedReviewListItem,
   type DetailedWorkData,
   type DetailedWorkListItem,
   type MemberScoredWork,
   type ReviewScores,
-  type ReviewsListIdResponse,
   type UserListItemWithSource,
   type WorkCommentDto,
 } from "../../lib/types/lists";
@@ -22,8 +17,7 @@ import {
   adminDashboardSchema,
   type SnapshotHistoryPoint,
 } from "../../lib/types/metrics";
-import { type TMDBWatchProvidersResponse } from "../../lib/types/movie";
-import { type CastMember } from "../../lib/types/tmdb";
+import { type CastMember, type TMDBWatchProvidersResponse } from "../../lib/types/tmdb";
 import adminMetrics from "./data/adminMetrics.json";
 import club from "./data/club";
 import googleBooksSearch from "./data/googleBooksSearch.json";
@@ -49,15 +43,7 @@ export const handlers = [
   http.post("/api/club/:id/invite", () =>
     HttpResponse.json<InviteTokenResponse>({ token: "test-invite-token" }),
   ),
-  http.get("/api/club/:id/settings", () =>
-    HttpResponse.json<ClubSettings>({
-      features: { awards: false },
-    }),
-  ),
   http.get("/api/club/:id/nextWork", () => HttpResponse.json({})),
-  http.get("/api/club/:id/list/reviews-id", () =>
-    HttpResponse.json<ReviewsListIdResponse>({ id: "reviews" }),
-  ),
   http.get("/api/club/:id/reviews/:workId/comments", () => HttpResponse.json<WorkCommentDto[]>([])),
   http.get("/api/club/:id/list/reviews", () =>
     HttpResponse.json<DetailedReviewListItem[]>(reviews),
@@ -84,15 +70,16 @@ export const handlers = [
       })),
     ),
   ),
+  http.get("/api/club/:id/list/cast-names", () => HttpResponse.json<CastNamesByExternalId>({})),
   http.get("/api/club/:id/list/1", () => HttpResponse.json<DetailedWorkListItem[]>(watchlist)),
   http.get("/api/club/:id/work/:workId/details", () =>
     HttpResponse.json<DetailedWorkData | null>(null),
   ),
   http.get("/api/club/:id/reviews/cast", () => HttpResponse.json<Record<string, CastMember[]>>({})),
   http.get(`https://api.themoviedb.org/3/search/movie`, () => HttpResponse.json(TMDBSearch)),
-  http.get(`https://api.themoviedb.org/3/movie/:movieId/watch/providers`, ({ params }) =>
+  http.get(`https://api.themoviedb.org/3/:media/:id/watch/providers`, ({ params }) =>
     HttpResponse.json<TMDBWatchProvidersResponse>({
-      id: Number(params.movieId),
+      id: Number(params.id),
       results: {},
     }),
   ),

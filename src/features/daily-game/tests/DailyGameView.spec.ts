@@ -3,7 +3,7 @@ import { delay, http, HttpResponse } from "msw";
 import { useRouter } from "vue-router";
 
 import DailyGameView from "../views/DailyGameView.vue";
-import { type DailyGamePuzzle } from "@/../lib/types/dailyGame";
+import { type DailyGameArchive, type DailyGamePuzzle } from "@/../lib/types/dailyGame";
 import { ClubType } from "@/../lib/types/generated/db";
 import { dailyGamePuzzle } from "@/mocks/data/dailyGame";
 import { server } from "@/mocks/server";
@@ -40,20 +40,16 @@ const guessList = () => screen.getByRole("list", { name: "Guesses ranked by clos
 const row = (title: string) =>
   within(guessList()).getByRole("listitem", { name: new RegExp(`^${title} \\(`) });
 
-const chooseFromMenu = async (user: User, item: string) => {
-  await user.click(screen.getByRole("button", { name: "Hints & help" }));
-  await user.click(screen.getByRole("menuitem", { name: item }));
-};
-
 const giveUp = async (user: User) => {
-  await chooseFromMenu(user, "Give up");
+  await user.click(screen.getByRole("button", { name: "Give up" }));
   await user.click(screen.getByRole("button", { name: "Yes, reveal it" }));
 };
 
 function statValue(label: string): string | undefined {
   return within(screen.getByRole("group", { name: label }))
-    .getByRole("definition")
-    .textContent?.trim();
+    .getAllByRole("definition")
+    .at(0)
+    ?.textContent.trim();
 }
 
 beforeEach(() => {
@@ -126,6 +122,21 @@ describe("DailyGameView", () => {
     expect(within(latest()).queryByText("Closest yet")).not.toBeInTheDocument();
   });
 
+  it("shows what a guess shares with the answer and the genres the answer doesn't have", async () => {
+    const { user } = await renderGame();
+
+    await guess(user, "Collateral");
+
+    const clues = within(row("Collateral")).getByRole("list", {
+      name: "How Collateral compares with the answer",
+    });
+    expect(
+      within(clues)
+        .getAllByRole("listitem")
+        .map((clue) => clue.textContent.trim()),
+    ).toStrictEqual(["Same director: Michael Mann", "Crime", "Drama", "Not Thriller"]);
+  });
+
   it("only offers movies that match what was typed", async () => {
     const { user } = await renderGame();
 
@@ -195,7 +206,7 @@ describe("DailyGameView", () => {
     await guess(user, "Jaws");
     await guess(user, "Jaws");
 
-    expect(screen.getByRole("status")).toHaveTextContent("You already guessed Jaws — it's #11.");
+    expect(screen.getByRole("status")).toHaveTextContent("You already guessed Jaws — it's #13.");
     expect(screen.getByText("1 guess")).toBeInTheDocument();
   });
 
@@ -207,7 +218,7 @@ describe("DailyGameView", () => {
     expect(screen.getByRole("heading", { name: "You got it!" })).toBeInTheDocument();
     expect(screen.getByText("Solved in 1 guess.")).toBeInTheDocument();
     expect(statValue("Played")).toBe("1");
-    expect(statValue("Solved")).toBe("1");
+    expect(statValue("Solved")).toBe("100%");
     expect(statValue("Streak")).toBe("1");
     expect(screen.queryByRole("combobox", { name: "Guess a movie" })).not.toBeInTheDocument();
   });
@@ -220,8 +231,7 @@ describe("DailyGameView", () => {
     await user.click(screen.getByRole("button", { name: "Share result" }));
 
     const shared = await navigator.clipboard.readText();
-    expect(shared).toContain("Reelated #7: I got it in 2 guesses.");
-    expect(shared).toContain("🟩 1  🟨 0  🟥 1");
+    expect(shared).toContain("Reelated #7: I got it in 2 guesses.\n🟥🟩\n");
     expect(shared).not.toContain("Heat");
     expect(screen.getByRole("button", { name: "Result copied" })).toBeInTheDocument();
   });
@@ -274,25 +284,24 @@ describe("DailyGameView", () => {
   it("reveals a closer movie as a hint", async () => {
     const { user } = await renderGame();
 
-    await guess(user, "Alien");
-    await chooseFromMenu(user, "Hint");
+    await guess(user, "Toy Story");
+    await user.click(screen.getByRole("button", { name: "Hint" }));
 
     expect(within(row("The Godfather")).getByText("Hint")).toBeInTheDocument();
     expect(within(row("The Godfather")).getByText("#6")).toBeInTheDocument();
   });
 
-  it("offers a hint in place to a player who has guessed a while without one", async () => {
+  it("offers a hint to a player on a cold run", async () => {
     const { user } = await renderGame();
 
-    for (const title of ["Alien", "The Matrix", "Amélie", "Paddington 2"]) {
-      await guess(user, title);
-    }
+    await guess(user, "Alien");
+    await guess(user, "Toy Story");
     expect(screen.queryByRole("button", { name: "Get a hint" })).not.toBeInTheDocument();
 
-    await guess(user, "Toy Story");
+    await guess(user, "Jaws");
     await user.click(screen.getByRole("button", { name: "Get a hint" }));
 
-    expect(screen.getByText("5 guesses · 1 hint")).toBeInTheDocument();
+    expect(within(row("The Godfather")).getByText("Hint")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Get a hint" })).not.toBeInTheDocument();
   });
 
@@ -300,7 +309,7 @@ describe("DailyGameView", () => {
     const { user } = await renderGame();
 
     await guess(user, "Alien");
-    await chooseFromMenu(user, "Hint");
+    await user.click(screen.getByRole("button", { name: "Hint" }));
     expect(screen.getByText("1 guess · 1 hint")).toBeInTheDocument();
 
     await guess(user, "Heat");
@@ -308,14 +317,13 @@ describe("DailyGameView", () => {
 
     await user.click(screen.getByRole("button", { name: "Share result" }));
     const shared = await navigator.clipboard.readText();
-    expect(shared).toContain("Reelated #7: I got it in 2 guesses and 1 hint.");
-    expect(shared).toContain("🟩 1  🟨 0  🟥 1");
+    expect(shared).toContain("Reelated #7: I got it in 2 guesses and 1 hint.\n🟥💡🟩\n");
   });
 
   it("shares a give-up after only a hint without calling the hint a guess", async () => {
     const { user } = await renderGame();
 
-    await chooseFromMenu(user, "Hint");
+    await user.click(screen.getByRole("button", { name: "Hint" }));
     await giveUp(user);
     await user.click(screen.getByRole("button", { name: "Share result" }));
 
@@ -331,13 +339,13 @@ describe("DailyGameView", () => {
 
     expect(screen.getByRole("heading", { name: "Better luck tomorrow" })).toBeInTheDocument();
     expect(screen.getByText("Heat")).toBeInTheDocument();
-    expect(statValue("Solved")).toBe("0");
+    expect(statValue("Solved")).toBe("0%");
   });
 
   it("keeps playing when the player backs out of giving up", async () => {
     const { user } = await renderGame();
 
-    await chooseFromMenu(user, "Give up");
+    await user.click(screen.getByRole("button", { name: "Give up" }));
     await user.click(screen.getByRole("button", { name: "Cancel" }));
 
     expect(screen.queryByRole("heading", { name: "Better luck tomorrow" })).not.toBeInTheDocument();
@@ -348,15 +356,14 @@ describe("DailyGameView", () => {
     const { user } = await renderGame();
 
     await guess(user, "Collateral");
-    await user.click(screen.getByRole("button", { name: "Hints & help" }));
 
-    expect(screen.getByRole("menuitem", { name: "Hint" })).toHaveAttribute("aria-disabled", "true");
+    expect(screen.getByRole("button", { name: "Hint" })).toBeDisabled();
   });
 
-  it("explains the rules from the menu", async () => {
+  it("explains the rules", async () => {
     const { user } = await renderGame();
 
-    await chooseFromMenu(user, "How to play");
+    await user.click(screen.getByRole("button", { name: "How to play" }));
 
     expect(screen.getByRole("heading", { name: "How to play" })).toBeInTheDocument();
     expect(screen.getByText(/A hint reveals a movie halfway/)).toBeInTheDocument();
@@ -365,15 +372,14 @@ describe("DailyGameView", () => {
     expect(screen.queryByRole("heading", { name: "How to play" })).not.toBeInTheDocument();
   });
 
-  it("leaves only the rules in the menu once the game is over", async () => {
+  it("leaves only the rules once the game is over", async () => {
     const { user } = await renderGame();
 
     await guess(user, "Heat");
-    await user.click(screen.getByRole("button", { name: "Help" }));
 
-    expect(screen.getAllByRole("menuitem").map((item) => item.textContent?.trim())).toStrictEqual([
-      "How to play",
-    ]);
+    expect(screen.getByRole("button", { name: "How to play" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Hint" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Give up" })).not.toBeInTheDocument();
   });
 
   it("keeps the player's progress when they come back", async () => {
@@ -403,6 +409,112 @@ describe("DailyGameView", () => {
     expect(statValue("Streak")).toBe("2");
   });
 
+  it("reminds a player on a streak to keep it going until they finish", async () => {
+    servePuzzles({ "2026-10-21": 6, "2026-10-22": 7 });
+    vi.setSystemTime(new Date(2026, 9, 21, 12));
+    const yesterday = await renderGame();
+    await guess(yesterday.user, "Heat");
+    yesterday.unmount();
+
+    vi.setSystemTime(new Date(2026, 9, 22, 12));
+    const { user } = await renderGame();
+
+    expect(screen.getByText("1 day in a row. Solve today's to keep it going.")).toBeInTheDocument();
+
+    await guess(user, "Heat");
+
+    expect(screen.queryByText(/in a row/)).not.toBeInTheDocument();
+    expect(statValue("Streak")).toBe("2");
+  });
+
+  it("keeps the best streak after the streak breaks", async () => {
+    servePuzzles({ "2026-10-20": 5, "2026-10-21": 6, "2026-10-22": 7 });
+    for (const day of [20, 21]) {
+      vi.setSystemTime(new Date(2026, 9, day, 12));
+      const onTheDay = await renderGame();
+      await guess(onTheDay.user, "Heat");
+      onTheDay.unmount();
+    }
+
+    vi.setSystemTime(new Date(2026, 9, 22, 12));
+    const { user } = await renderGame();
+    await giveUp(user);
+
+    expect(statValue("Streak")).toBe("0");
+    expect(within(screen.getByRole("group", { name: "Streak" })).getByText("Best 2")).toBeVisible();
+  });
+
+  it("averages the player's guesses over the puzzles they solved", async () => {
+    servePuzzles({ "2026-10-20": 5, "2026-10-21": 6, "2026-10-22": 7 });
+    vi.setSystemTime(new Date(2026, 9, 20, 12));
+    const gaveUp = await renderGame();
+    await guess(gaveUp.user, "Jaws");
+    await giveUp(gaveUp.user);
+    gaveUp.unmount();
+
+    vi.setSystemTime(new Date(2026, 9, 21, 12));
+    const solvedFirstTry = await renderGame();
+    await guess(solvedFirstTry.user, "Heat");
+    solvedFirstTry.unmount();
+
+    vi.setSystemTime(new Date(2026, 9, 22, 12));
+    const { user } = await renderGame();
+    await guess(user, "Alien");
+    await user.click(screen.getByRole("button", { name: "Hint" }));
+    await guess(user, "Heat");
+
+    expect(screen.getByText("Solved in 2 guesses with 1 hint.")).toBeInTheDocument();
+    expect(statValue("Avg guesses")).toBe("1.5");
+  });
+
+  it("has no average for a player who hasn't solved one yet", async () => {
+    const { user } = await renderGame();
+
+    await giveUp(user);
+
+    expect(statValue("Avg guesses")).toBe("—");
+  });
+
+  it("counts down to the next puzzle at the player's midnight", async () => {
+    const { user } = await renderGame();
+
+    await guess(user, "Heat");
+
+    expect(screen.getByRole("timer")).toHaveTextContent("Next movie in 0:30:00");
+  });
+
+  it("turns over to the new puzzle when the page is left open past midnight", async () => {
+    servePuzzles({ "2026-10-22": 7, "2026-10-23": 8 });
+    vi.useFakeTimers({ toFake: ["Date", "setInterval", "clearInterval"] });
+    vi.setSystemTime(new Date(2026, 9, 22, 23, 59, 58));
+    const { user } = await renderGame();
+    await guess(user, "Heat");
+
+    vi.advanceTimersByTime(3000);
+
+    expect(
+      await screen.findByRole("heading", { level: 1, name: "Reelated #8" }),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "You got it!" })).not.toBeInTheDocument();
+  });
+
+  it("shares a streak that runs back past today", async () => {
+    servePuzzles({ "2026-10-21": 6, "2026-10-22": 7 });
+    vi.setSystemTime(new Date(2026, 9, 21, 12));
+    const yesterday = await renderGame();
+    await guess(yesterday.user, "Heat");
+    yesterday.unmount();
+
+    vi.setSystemTime(new Date(2026, 9, 22, 12));
+    const { user } = await renderGame();
+    await guess(user, "Heat");
+    await user.click(screen.getByRole("button", { name: "Share result" }));
+
+    expect(await navigator.clipboard.readText()).toContain(
+      "Reelated #7: I got it in 1 guess. 🔥 2\n",
+    );
+  });
+
   describe("from the archive", () => {
     it("opens a past day's puzzle under its own number and date", async () => {
       servePuzzles({ "2026-10-20": 5 });
@@ -416,6 +528,10 @@ describe("DailyGameView", () => {
       expect(screen.getByRole("link", { name: "Today's puzzle" })).toHaveAttribute(
         "href",
         "/reelated",
+      );
+      expect(screen.getByRole("link", { name: "Past puzzles" })).toHaveAttribute(
+        "href",
+        "/reelated/archive?day=2026-10-20",
       );
     });
 
@@ -460,7 +576,7 @@ describe("DailyGameView", () => {
 
       expect(screen.getByRole("heading", { name: "Better luck next time" })).toBeInTheDocument();
       expect(screen.getByText(/The movie was/)).toBeInTheDocument();
-      expect(screen.queryByText("A new movie arrives at midnight.")).not.toBeInTheDocument();
+      expect(screen.queryByRole("timer")).not.toBeInTheDocument();
     });
 
     it("shares a link back to that day's puzzle", async () => {
@@ -480,7 +596,7 @@ describe("DailyGameView", () => {
       const yesterday = await renderGame("2026-10-21");
       await guess(yesterday.user, "Heat");
 
-      expect(statValue("Solved")).toBe("1");
+      expect(statValue("Solved")).toBe("100%");
       expect(statValue("Streak")).toBe("0");
       yesterday.unmount();
 
@@ -503,6 +619,55 @@ describe("DailyGameView", () => {
       await guess(catchUp.user, "Heat");
 
       expect(statValue("Streak")).toBe("1");
+    });
+
+    describe("catching up", () => {
+      beforeEach(() => {
+        servePuzzles({ "2026-10-20": 5, "2026-10-21": 6, "2026-10-22": 7 });
+        // Listed up to tomorrow in UTC, newest first, as the server does.
+        server.use(
+          http.get("/api/daily-game/movie/archive", () =>
+            HttpResponse.json<DailyGameArchive>({
+              clubType: ClubType.MOVIE,
+              puzzles: [
+                { date: "2026-10-23", puzzle: 8 },
+                { date: "2026-10-22", puzzle: 7 },
+                { date: "2026-10-21", puzzle: 6 },
+                { date: "2026-10-20", puzzle: 5 },
+              ],
+            }),
+          ),
+        );
+      });
+
+      it("points a finisher to the newest past puzzle they haven't finished", async () => {
+        const yesterday = await renderGame("2026-10-21");
+        await guess(yesterday.user, "Heat");
+        yesterday.unmount();
+
+        const { user } = await renderGame();
+        await guess(user, "Heat");
+
+        expect(
+          await screen.findByRole("link", { name: "Catch up on #5 from October 20, 2026" }),
+        ).toHaveAttribute("href", "/reelated/2026-10-20");
+      });
+
+      it("offers a puzzle left half-played, past one given up on", async () => {
+        const started = await renderGame("2026-10-20");
+        await guess(started.user, "Jaws");
+        started.unmount();
+        const abandoned = await renderGame("2026-10-21");
+        await giveUp(abandoned.user);
+        abandoned.unmount();
+
+        const { user } = await renderGame();
+        await guess(user, "Heat");
+
+        expect(
+          await screen.findByRole("link", { name: "Catch up on #5 from October 20, 2026" }),
+        ).toBeInTheDocument();
+      });
     });
 
     it("sends the player back to the archive when that day had no puzzle", async () => {

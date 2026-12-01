@@ -5,18 +5,19 @@ import {
   useQuery,
   useQueryClient,
 } from "@tanstack/vue-query";
-import { computed, unref, type MaybeRef } from "vue";
+import { computed, type MaybeRef, type MaybeRefOrGetter, toValue, unref } from "vue";
 import { useToast } from "vue-toastification";
 
 import { hasValue, isDefined } from "../../lib/checks/checks.js";
+import { type ClubPreview } from "../../lib/types/club";
 import {
+  type CastNamesByExternalId,
   type ClubListSummary,
   type DetailedReviewListItem,
   type DetailedWorkData,
   type DetailedWorkListItem,
   type ListInsertDto,
   type NextWorkResponse,
-  type ReviewsListIdResponse,
   type SharedReviewResponse,
   type UserListItemWithSource,
 } from "../../lib/types/lists.js";
@@ -40,9 +41,12 @@ export const reviewsListKey = (clubSlug: string) => ["list", clubSlug, "reviews"
 export const workDetailsKey = (clubSlug: string, workId: string) =>
   ["workDetails", clubSlug, workId] as const;
 
-const reviewsListIdKey = (clubSlug: string) => ["reviewsListId", clubSlug] as const;
-
 const allUserListItemsKey = (clubSlug: string) => ["lists", clubSlug, "all-items"] as const;
+
+const nextWorkKey = (clubSlug: string) => ["nextWork", clubSlug] as const;
+
+// Its own prefix: list mutations that add or remove no work leave it alone.
+const castNamesKey = (clubSlug: string) => ["castNames", clubSlug] as const;
 
 /**
  * Puts a work at the top of the reviews page (newest first, as the server
@@ -79,14 +83,6 @@ export function useClubLists(clubSlug: string): UseQueryReturnType<ClubListSumma
   return useQuery({
     queryKey: clubListsKey(clubSlug),
     queryFn: async () => (await http.get<ClubListSummary[]>(`/api/club/${clubSlug}/list`)).data,
-  });
-}
-
-export function useReviewsListId(clubSlug: string): UseQueryReturnType<string, HttpError> {
-  return useQuery({
-    queryKey: reviewsListIdKey(clubSlug),
-    queryFn: async () =>
-      (await http.get<ReviewsListIdResponse>(`/api/club/${clubSlug}/list/reviews-id`)).data.id,
   });
 }
 
@@ -138,7 +134,11 @@ export function useRenameList(clubSlug: string) {
         (current) => current?.map((l) => (l.id === listId ? { ...l, title } : l)),
       );
     },
-    onSettled: () => queryClient.invalidateQueries({ queryKey: clubListsKey(clubSlug) }),
+    onSettled: () =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: clubListsKey(clubSlug) }),
+        queryClient.invalidateQueries({ queryKey: nextWorkKey(clubSlug) }),
+      ]),
   });
 }
 
@@ -167,7 +167,11 @@ export function useReorderClubLists(clubSlug: string) {
         queryClient.setQueryData(key, data);
       }
     },
-    onSettled: () => queryClient.invalidateQueries({ queryKey: clubListsKey(clubSlug) }),
+    onSettled: () =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: clubListsKey(clubSlug) }),
+        queryClient.invalidateQueries({ queryKey: nextWorkKey(clubSlug) }),
+      ]),
   });
 }
 
@@ -183,7 +187,12 @@ export function useDeleteList(clubSlug: string) {
       );
       queryClient.removeQueries({ queryKey: listKey(clubSlug, listId) });
     },
-    onSettled: () => queryClient.invalidateQueries({ queryKey: clubListsKey(clubSlug) }),
+    onSettled: () =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: clubListsKey(clubSlug) }),
+        queryClient.invalidateQueries({ queryKey: nextWorkKey(clubSlug) }),
+        queryClient.invalidateQueries({ queryKey: castNamesKey(clubSlug) }),
+      ]),
   });
 }
 
@@ -212,6 +221,24 @@ export function useAllUserListItems(
     queryKey: allUserListItemsKey(clubSlug),
     queryFn: async () =>
       (await http.get<UserListItemWithSource[]>(`/api/club/${clubSlug}/list/all-items`)).data,
+  });
+}
+
+/**
+ * Cast names for every work on the club's lists, keyed by external id. Bulk
+ * list payloads leave them out, so the cast filter searches this instead.
+ * `enabled` lets a club type whose payloads already carry the names skip it.
+ */
+export function useCastNames(
+  clubSlug: MaybeRefOrGetter<string>,
+  enabled: () => boolean,
+): UseQueryReturnType<CastNamesByExternalId, HttpError> {
+  return useQuery({
+    queryKey: computed(() => castNamesKey(toValue(clubSlug))),
+    queryFn: async () =>
+      (await http.get<CastNamesByExternalId>(`/api/club/${toValue(clubSlug)}/list/cast-names`))
+        .data,
+    enabled,
   });
 }
 
@@ -267,13 +294,15 @@ export function useQueueReview(clubSlug: string) {
         queryClient.cancelQueries({ queryKey: listKey(clubSlug, sourceListId) }),
         queryClient.cancelQueries({ queryKey: allUserListItemsKey(clubSlug) }),
       ]);
+      const nextWork = queryClient.getQueryData<NextWorkResponse>(nextWorkKey(clubSlug))?.work;
       const moving =
         queryClient
           .getQueryData<UserListItemWithSource[]>(allUserListItemsKey(clubSlug))
           ?.find((item) => item.id === workId) ??
         queryClient
           .getQueryData<DetailedWorkListItem[]>(listKey(clubSlug, sourceListId))
-          ?.find((item) => item.id === workId);
+          ?.find((item) => item.id === workId) ??
+        (nextWork?.id === workId ? nextWork : undefined);
       queryClient.setQueryData<DetailedWorkListItem[]>(listKey(clubSlug, sourceListId), (current) =>
         current?.filter((item) => item.id !== workId),
       );
@@ -297,6 +326,7 @@ export function useQueueReview(clubSlug: string) {
         queryClient.invalidateQueries({ queryKey: reviewsListKey(clubSlug) }),
         queryClient.invalidateQueries({ queryKey: clubListsKey(clubSlug) }),
         queryClient.invalidateQueries({ queryKey: allUserListItemsKey(clubSlug) }),
+        queryClient.invalidateQueries({ queryKey: nextWorkKey(clubSlug) }),
       ];
       if (hasValue(vars.sourceListId)) {
         invalidations.push(
@@ -326,7 +356,11 @@ export function useAddToReviewsList(clubSlug: string) {
     // The prompt that started this has closed by the time a failure comes back.
     onError: (_error, { insertDto }) =>
       toast.error(`Failed to add "${insertDto.title}". Please try again.`),
-    onSettled: () => queryClient.invalidateQueries({ queryKey: reviewsListKey(clubSlug) }),
+    onSettled: () =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: reviewsListKey(clubSlug) }),
+        queryClient.invalidateQueries({ queryKey: castNamesKey(clubSlug) }),
+      ]),
   });
 }
 
@@ -346,6 +380,7 @@ export function useDeleteReview(clubSlug: string) {
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: reviewsListKey(clubSlug) }),
         queryClient.invalidateQueries({ queryKey: memberScoresKey }),
+        queryClient.invalidateQueries({ queryKey: castNamesKey(clubSlug) }),
       ]);
     },
   });
@@ -395,6 +430,8 @@ export function useAddListItem(clubSlug: string, listId: string) {
         queryClient.invalidateQueries({ queryKey: listKey(clubSlug, listId) }),
         queryClient.invalidateQueries({ queryKey: clubListsKey(clubSlug) }),
         queryClient.invalidateQueries({ queryKey: recommendationsKey(clubSlug) }),
+        queryClient.invalidateQueries({ queryKey: nextWorkKey(clubSlug) }),
+        queryClient.invalidateQueries({ queryKey: castNamesKey(clubSlug) }),
       ]);
     },
   });
@@ -417,6 +454,8 @@ export function useDeleteListItem(clubSlug: string, listId: string) {
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: listKey(clubSlug, listId) }),
         queryClient.invalidateQueries({ queryKey: clubListsKey(clubSlug) }),
+        queryClient.invalidateQueries({ queryKey: nextWorkKey(clubSlug) }),
+        queryClient.invalidateQueries({ queryKey: castNamesKey(clubSlug) }),
       ]);
     },
   });
@@ -436,7 +475,11 @@ export function useUpdateAddedBy(clubSlug: string, listId: string) {
         currentList?.map((item) => (item.id === workId ? { ...item, addedBy: userId } : item)),
       );
     },
-    onSettled: () => queryClient.invalidateQueries({ queryKey: listKey(clubSlug, listId) }),
+    onSettled: () =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: listKey(clubSlug, listId) }),
+        queryClient.invalidateQueries({ queryKey: nextWorkKey(clubSlug) }),
+      ]),
   });
 }
 
@@ -505,7 +548,10 @@ export function useMoveListItem(clubSlug: string) {
           (current) => (current ? [...current, movingItem] : [movingItem]),
         );
         // The reviews page reads its own richer shape, not the list's.
-        if (queryClient.getQueryData<string>(reviewsListIdKey(clubSlug)) === destinationListId) {
+        if (
+          queryClient.getQueryData<ClubPreview>(["club", clubSlug])?.reviewsListId ===
+          destinationListId
+        ) {
           await addPendingReview(queryClient, clubSlug, {
             type: movingItem.type,
             title: movingItem.title,
@@ -529,6 +575,7 @@ export function useMoveListItem(clubSlug: string) {
         // reviewsListKey; invalidate it so moving an item into the reviews
         // system list makes the review appear there.
         queryClient.invalidateQueries({ queryKey: reviewsListKey(clubSlug) }),
+        queryClient.invalidateQueries({ queryKey: nextWorkKey(clubSlug) }),
       ]);
     },
   });
@@ -538,14 +585,22 @@ export function useMoveListItem(clubSlug: string) {
 // Misc
 // ---------------------------------------------------------------------------
 
-export function useNextWork(clubSlug: string) {
+function useNextWorkQuery<T>(clubSlug: string, select: (response: NextWorkResponse) => T) {
   return useQuery({
-    queryKey: ["nextWork", clubSlug],
-    queryFn: async () => {
-      const response = await http.get<NextWorkResponse>(`/api/club/${clubSlug}/nextWork`);
-      return response.data.workId ?? null;
-    },
+    queryKey: nextWorkKey(clubSlug),
+    queryFn: async () => (await http.get<NextWorkResponse>(`/api/club/${clubSlug}/nextWork`)).data,
+    select,
   });
+}
+
+/** The id of the work the club has pinned as next, wherever it is. */
+export function useNextWork(clubSlug: string) {
+  return useNextWorkQuery(clubSlug, (response) => response.workId ?? null);
+}
+
+/** The pinned work as it sits on the topmost user list it is on, if any. */
+export function useNextWorkItem(clubSlug: string) {
+  return useNextWorkQuery(clubSlug, (response) => response.work);
 }
 
 export function useSetNextWork(clubSlug: string) {
@@ -555,10 +610,13 @@ export function useSetNextWork(clubSlug: string) {
     mutationFn: (workId: string) => auth.request.put(`/api/club/${clubSlug}/nextWork`, { workId }),
     onMutate: async (workId) => {
       if (!workId) return;
-      await queryClient.cancelQueries({ queryKey: ["nextWork", clubSlug] });
-      queryClient.setQueryData<string>(["nextWork", clubSlug], () => workId);
+      await queryClient.cancelQueries({ queryKey: nextWorkKey(clubSlug) });
+      queryClient.setQueryData<NextWorkResponse>(nextWorkKey(clubSlug), (current) => ({
+        workId,
+        work: current?.work?.id === workId ? current.work : undefined,
+      }));
     },
-    onSettled: () => queryClient.invalidateQueries({ queryKey: ["nextWork", clubSlug] }),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: nextWorkKey(clubSlug) }),
   });
 }
 
@@ -568,10 +626,10 @@ export function useClearNextWork(clubSlug: string) {
   return useMutation({
     mutationFn: () => auth.request.delete(`/api/club/${clubSlug}/nextWork`),
     onMutate: async () => {
-      await queryClient.cancelQueries({ queryKey: ["nextWork", clubSlug] });
-      queryClient.setQueryData<string | null>(["nextWork", clubSlug], null);
+      await queryClient.cancelQueries({ queryKey: nextWorkKey(clubSlug) });
+      queryClient.setQueryData<NextWorkResponse>(nextWorkKey(clubSlug), {});
     },
-    onSettled: () => queryClient.invalidateQueries({ queryKey: ["nextWork", clubSlug] }),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: nextWorkKey(clubSlug) }),
   });
 }
 

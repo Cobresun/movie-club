@@ -10,62 +10,30 @@
           game.fromArchive ? `the mystery ${noun} from ${puzzleDate}` : `today's mystery ${noun}`
         }}. Every guess is ranked by how close it is — #1 is the answer.
       </p>
-      <Menu as="div" class="relative">
-        <MenuButton
+      <p
+        v-if="!game.fromArchive && !game.finished.value && game.stats.value.streak > 0"
+        class="text-highlight flex items-center gap-1.5 text-sm font-semibold"
+      >
+        <mdicon name="fire" :size="18" aria-hidden="true" />
+        {{ streakLine }}
+      </p>
+      <div class="flex flex-wrap justify-center gap-2">
+        <button
           class="bg-lowBackground duration-slow ease-spring flex min-h-[44px] items-center gap-2 rounded-full px-4 text-sm font-semibold ring-1 ring-white/[0.12] transition ring-inset hover:bg-white/10 active:scale-92 active:duration-75"
+          @click="showRules = true"
         >
-          <mdicon
-            :name="game.finished.value ? 'help-circle-outline' : 'lightbulb-on-outline'"
-            :size="20"
-            class="text-highlight"
-          />
-          {{ game.finished.value ? "Help" : "Hints & help" }}
-          <mdicon name="chevron-down" :size="18" class="text-white/70" />
-        </MenuButton>
-        <transition
-          enter-active-class="transition duration-fast ease-standard"
-          enter-from-class="-translate-y-1 scale-95 opacity-0"
-          leave-active-class="transition duration-fast ease-standard"
-          leave-to-class="-translate-y-1 scale-95 opacity-0"
+          <mdicon name="help-circle-outline" :size="20" class="text-highlight" />
+          How to play
+        </button>
+        <button
+          v-if="!game.finished.value"
+          class="bg-lowBackground duration-slow ease-spring flex min-h-[44px] items-center gap-2 rounded-full px-4 text-sm font-semibold ring-1 ring-white/[0.12] transition ring-inset hover:bg-white/10 active:scale-92 active:duration-75"
+          @click="confirmingGiveUp = true"
         >
-          <MenuItems
-            class="bg-lowBackground absolute top-full left-1/2 z-50 mt-1 min-w-[200px] origin-top -translate-x-1/2 overflow-hidden rounded-xl py-1.5 text-left shadow-lg"
-          >
-            <MenuItem v-slot="{ active }">
-              <button
-                class="flex w-full items-center gap-3 px-4 py-2.5"
-                :class="active ? 'bg-white/10' : ''"
-                @click="showRules = true"
-              >
-                <mdicon name="help-circle-outline" :size="20" />
-                How to play
-              </button>
-            </MenuItem>
-            <template v-if="!game.finished.value">
-              <MenuItem v-slot="{ active, disabled }" :disabled="!game.canHint.value">
-                <button
-                  class="flex w-full items-center gap-3 px-4 py-2.5"
-                  :class="[active ? 'bg-white/10' : '', disabled ? 'opacity-40' : '']"
-                  @click="takeHint"
-                >
-                  <mdicon name="lightbulb-on-outline" :size="20" />
-                  Hint
-                </button>
-              </MenuItem>
-              <MenuItem v-slot="{ active }">
-                <button
-                  class="flex w-full items-center gap-3 px-4 py-2.5"
-                  :class="active ? 'bg-white/10' : ''"
-                  @click="confirmingGiveUp = true"
-                >
-                  <mdicon name="flag-outline" :size="20" />
-                  Give up
-                </button>
-              </MenuItem>
-            </template>
-          </MenuItems>
-        </transition>
-      </Menu>
+          <mdicon name="flag-outline" :size="20" class="text-highlight" />
+          Give up
+        </button>
+      </div>
       <nav aria-label="Other puzzles" class="flex justify-center gap-4 text-sm">
         <router-link
           v-if="game.fromArchive"
@@ -76,7 +44,7 @@
           Today's puzzle
         </router-link>
         <router-link
-          :to="archivePath(dailyGame)"
+          :to="archivePath(dailyGame, game.fromArchive ? puzzle.date : undefined)"
           class="text-highlight inline-flex items-center gap-1 hover:underline"
         >
           <mdicon name="history" :size="18" />
@@ -88,41 +56,65 @@
     <section
       v-if="game.finished.value"
       aria-labelledby="daily-game-result"
-      class="from-secondary to-lowBackground relative flex flex-col items-center gap-3 rounded-xl bg-linear-to-br p-6 text-center shadow-lg"
+      class="from-secondary to-lowBackground relative flex flex-col items-center gap-4 rounded-xl bg-linear-to-br p-5 text-center shadow-lg sm:p-6"
       :class="{ 'result-pop': celebrating, 'animate-fade-up': finishedNow && !celebrating }"
     >
       <ConfettiBurst v-if="celebrating" />
-      <h2 id="daily-game-result" class="text-xl font-bold">
+      <h2 id="daily-game-result" class="text-lg font-semibold text-white/80">
         {{ game.solved.value ? "You got it!" : failedHeading }}
       </h2>
-      <p class="text-white/80">
-        {{ game.fromArchive ? "The" : "Today's" }} {{ noun }} was
-        <strong class="text-white">{{ game.answer?.title }}</strong
-        ><template v-if="isDefined(game.answer?.year)"> ({{ game.answer.year }})</template>.
-      </p>
-      <p v-if="game.solved.value" class="text-white/80">
-        {{ guessSummary }}
-      </p>
-      <dl class="mt-1 flex gap-8">
-        <div
-          v-for="(stat, index) in stats"
-          :key="stat.label"
-          role="group"
-          :aria-label="stat.label"
-          class="flex flex-col-reverse"
-        >
-          <dt class="text-xs tracking-wide text-white/60 uppercase">{{ stat.label }}</dt>
-          <dd
-            class="text-2xl font-bold"
-            :class="{ 'stat-pop': finishedNow }"
-            :style="{ '--i': index }"
+      <div
+        class="flex w-full flex-col items-center gap-1 rounded-lg px-4 py-5 ring-2"
+        :class="
+          game.solved.value
+            ? 'bg-green-600/25 ring-green-500/60'
+            : 'bg-background/60 ring-highlight/60'
+        "
+      >
+        <p class="flex flex-col items-center gap-1">
+          <span class="text-xs font-semibold tracking-wide text-white/60 uppercase"
+            >{{ game.fromArchive ? "The" : "Today's" }} {{ noun }} was</span
           >
-            {{ stat.value }}
-          </dd>
-        </div>
-      </dl>
+          <strong class="text-2xl leading-tight font-bold text-balance text-white sm:text-3xl">{{
+            game.answer?.title
+          }}</strong>
+          <span v-if="isDefined(game.answer?.year)" class="text-white/60">{{
+            game.answer.year
+          }}</span>
+        </p>
+        <p v-if="game.solved.value" class="mt-1 text-sm text-white/80">
+          {{ guessSummary }}
+        </p>
+      </div>
+      <section aria-labelledby="daily-game-your-stats" class="flex w-full flex-col gap-2">
+        <h3
+          id="daily-game-your-stats"
+          class="text-xs font-semibold tracking-wide text-white/60 uppercase"
+        >
+          Your stats
+        </h3>
+        <dl class="grid grid-cols-2 gap-2 sm:grid-cols-4">
+          <div
+            v-for="(stat, index) in stats"
+            :key="stat.label"
+            role="group"
+            :aria-label="stat.label"
+            class="bg-background/40 flex flex-col items-center gap-0.5 rounded-lg px-2 py-3"
+          >
+            <dt class="text-xs tracking-wide text-white/60 uppercase">{{ stat.label }}</dt>
+            <dd
+              class="text-2xl font-bold tabular-nums"
+              :class="{ 'stat-pop': finishedNow }"
+              :style="{ '--i': index }"
+            >
+              {{ stat.value }}
+            </dd>
+            <dd v-if="hasValue(stat.caption)" class="text-xs text-white/60">{{ stat.caption }}</dd>
+          </div>
+        </dl>
+      </section>
       <v-btn
-        class="duration-slow! ease-spring! mt-2 px-3 active:scale-92! active:duration-75!"
+        class="duration-slow! ease-spring! px-3 active:scale-92! active:duration-75!"
         :aria-label="shareLabel"
         @click="shareResult"
       >
@@ -135,28 +127,33 @@
         />
         {{ copied ? "Copied" : "Share result" }}
       </v-btn>
-      <p v-if="!game.fromArchive" class="text-sm text-white/60">
-        A new {{ noun }} arrives at midnight.
+      <CatchUpLink
+        :club-type="puzzle.clubType"
+        :daily-game="dailyGame"
+        :today="today"
+        :current="puzzle.date"
+      />
+      <p v-if="!game.fromArchive" role="timer" class="text-sm text-white/60">
+        Next {{ noun }} in
+        <span class="font-semibold text-white tabular-nums">{{ countdown }}</span>
       </p>
     </section>
 
     <template v-else>
-      <GuessInput ref="guessInput" :pool="game.pool" :noun="noun" @pick="onPick" />
+      <GuessInput ref="guessInput" :pool="game.pool" :noun="noun" @pick="onPick">
+        <button
+          class="bg-secondary duration-slow ease-spring ring-highlight/45 flex shrink-0 items-center gap-1.5 rounded-[10px] px-3.5 text-[15px] font-semibold ring-1 transition ring-inset enabled:hover:brightness-125 enabled:active:scale-92 enabled:active:duration-75 disabled:opacity-40"
+          :disabled="!game.canHint.value"
+          @click="takeHint"
+        >
+          <mdicon name="lightbulb-on-outline" :size="20" class="text-highlight" />
+          <!-- Poppins sits high in its line box; a pixel down centres it on the bulb. -->
+          <span class="translate-y-px">Hint</span>
+        </button>
+      </GuessInput>
       <p v-if="hasValue(notice)" role="status" class="text-highlight -mt-3 text-sm">
         {{ notice }}
       </p>
-      <div
-        v-if="offerHint"
-        class="bg-lowBackground animate-fade-up -mt-2 flex items-center gap-3 rounded-xl px-4 py-3 text-sm text-white/80"
-      >
-        <mdicon name="lightbulb-on-outline" :size="20" class="text-highlight shrink-0" />
-        <p class="grow">Stuck? A hint reveals a {{ noun }} halfway to the answer.</p>
-        <v-btn
-          class="duration-slow! ease-spring! shrink-0 px-2 text-sm active:scale-92! active:duration-75!"
-          @click="takeHint"
-          >Get a hint</v-btn
-        >
-      </div>
     </template>
 
     <section v-if="isDefined(spotlight)" aria-labelledby="daily-game-latest">
@@ -176,6 +173,19 @@
           :nudge="nudgeFor(spotlight.work.id)"
         />
       </ul>
+      <div
+        v-if="offerHint"
+        class="bg-lowBackground animate-fade-up mt-2 flex items-center gap-3 rounded-lg px-3 py-2 text-sm text-white/80"
+      >
+        <mdicon name="lightbulb-on-outline" :size="20" class="text-highlight shrink-0" />
+        <p class="grow">Three cold in a row.</p>
+        <button
+          class="text-highlight shrink-0 rounded px-1 font-semibold hover:underline"
+          @click="takeHint"
+        >
+          Get a hint
+        </button>
+      </div>
     </section>
 
     <section v-if="hasElements(game.guesses.value)" aria-labelledby="daily-game-guesses">
@@ -215,10 +225,7 @@
               Each guess gets a rank: #1 is the answer, #2 the next most similar {{ noun }}, and so
               on down to #{{ game.poolSize }}.
             </li>
-            <li>
-              {{ dailyGame.similarityRule }} The clues under each guess show what it has in common
-              with the answer.
-            </li>
+            <li>{{ dailyGame.similarityRule }} Nothing you can't see counts.</li>
             <li>
               Stuck? A hint reveals a {{ noun }} halfway between your best guess and the answer.
               Your progress is saved on this device, so you can come back to it.
@@ -256,7 +263,6 @@
 </template>
 
 <script setup lang="ts">
-import { Menu, MenuButton, MenuItem, MenuItems } from "@headlessui/vue";
 import { computed, ref, useTemplateRef, watch } from "vue";
 
 import { hasElements, hasValue, isDefined } from "@/../lib/checks/checks";
@@ -266,11 +272,13 @@ import DeleteConfirmationModal from "@/common/components/DeleteConfirmationModal
 import SharedPageCtaBanner from "@/common/components/SharedPageCtaBanner.vue";
 import { useShare } from "@/common/composables/useShare";
 import { archivePath, puzzlePath } from "@/features/daily-game/archive";
+import CatchUpLink from "@/features/daily-game/components/CatchUpLink.vue";
 import ConfettiBurst from "@/features/daily-game/components/ConfettiBurst.vue";
 import GuessInput from "@/features/daily-game/components/GuessInput.vue";
 import GuessRow from "@/features/daily-game/components/GuessRow.vue";
 import { formatPuzzleDate, gameTag, sharedGameUrl } from "@/features/daily-game/game";
 import { playerId } from "@/features/daily-game/playerId";
+import { untilMidnight, useClock } from "@/features/daily-game/useClock";
 import { type RankedGuess, useDailyGame } from "@/features/daily-game/useDailyGame";
 import { useRecordDailyGameResult } from "@/service/useDailyGame";
 
@@ -287,6 +295,8 @@ const game = useDailyGame(puzzle, dailyGame.name, today);
 const puzzleDate = formatPuzzleDate(puzzle.date);
 const failedHeading = game.fromArchive ? "Better luck next time" : "Better luck tomorrow";
 const { shareText } = useShare();
+const { now } = useClock();
+const countdown = computed(() => untilMidnight(now.value));
 
 const { mutate: recordResult } = useRecordDailyGameResult(puzzle.clubType, puzzle.date);
 
@@ -360,17 +370,18 @@ const listArrival = (guess: RankedGuess) => {
   return isDefined(spotlight.value) ? "quiet" : "featured";
 };
 
-// Players who never open the menu don't learn hints exist, so offer one in
-// place once they've made a few guesses without taking any.
-const HINT_OFFER_AFTER_GUESSES = 5;
+// The Hint button is always there, but a player on a cold run is the one
+// most likely to want it, so the spotlight offers it once they're stuck.
+const STUCK_AFTER_COLD_GUESSES = 3; // Matches "Three" in the offer.
 
-const offerHint = computed(
-  () =>
-    !game.finished.value &&
+const offerHint = computed(() => {
+  const recent = game.guesses.value.slice(-STUCK_AFTER_COLD_GUESSES);
+  return (
     game.canHint.value &&
-    game.hintCount.value === 0 &&
-    game.guessCount.value >= HINT_OFFER_AFTER_GUESSES,
-);
+    recent.length === STUCK_AFTER_COLD_GUESSES &&
+    recent.every((guess) => !guess.hint && guess.temperature === "cold")
+  );
+});
 
 const plural = (count: number, one: string, many: string) => `${count} ${count === 1 ? one : many}`;
 
@@ -388,11 +399,32 @@ const countSummary = computed(() => {
   return game.hintCount.value === 0 ? guesses : `${guesses} · ${hintText.value}`;
 });
 
-const stats = computed(() => [
-  { label: "Played", value: game.stats.value.played },
-  { label: "Solved", value: game.stats.value.won },
-  { label: "Streak", value: game.stats.value.streak },
-]);
+const decimal = new Intl.NumberFormat("en-US", { maximumFractionDigits: 1 });
+const percent = new Intl.NumberFormat("en-US", { style: "percent" });
+
+const stats = computed(() => {
+  const { played, won, streak, best, averageGuesses } = game.stats.value;
+  return [
+    { label: "Played", value: String(played), caption: "" },
+    {
+      label: "Solved",
+      value: percent.format(played === 0 ? 0 : won / played),
+      caption: `${won} of ${played}`,
+    },
+    { label: "Streak", value: String(streak), caption: `Best ${best}` },
+    {
+      label: "Avg guesses",
+      // A player who has only given up has no average yet.
+      value: isDefined(averageGuesses) ? decimal.format(averageGuesses) : "—",
+      caption: "per solve",
+    },
+  ];
+});
+
+const streakLine = computed(
+  () =>
+    `${plural(game.stats.value.streak, "day", "days")} in a row. Solve today's to keep it going.`,
+);
 
 const shareLabel = computed(() => (copied.value ? "Result copied" : "Share result"));
 
