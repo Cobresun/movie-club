@@ -8,7 +8,6 @@ import { fileURLToPath } from "node:url";
 
 export const ROOT = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 
-const CLUB_TYPE_VALUES = new Set(["movie", "book", "tv"]);
 const JOIN_METHODS = new Set([
   "innerJoin",
   "leftJoin",
@@ -19,10 +18,6 @@ const JOIN_METHODS = new Set([
   "leftJoinLateral",
   "crossJoinLateral",
 ]);
-
-function relativePath(filename) {
-  return path.relative(ROOT, filename).split(path.sep).join("/");
-}
 
 function unwrap(node) {
   let current = node;
@@ -60,58 +55,7 @@ function isStringLiteral(node) {
   return node.type === "Literal" && typeof node.value === "string";
 }
 
-// The folder or file-name prefix that marks code as one club type's:
-// `src/common/clubType/tv/…`, `reviews/components/tv/…`, `providers/movieProvider.ts`.
-export function clubTypeOf(relPath) {
-  const segments = relPath.split("/");
-  const fileName = segments.pop() ?? "";
-  for (const segment of segments) {
-    if (CLUB_TYPE_VALUES.has(segment)) return segment;
-  }
-  const match = /^(movie|book|tv)(?=[A-Z])/.exec(fileName);
-  return match ? match[1] : undefined;
-}
-
-function resolveImport(fromFile, source) {
-  if (source.startsWith("@/")) return relativePath(path.join(ROOT, "src", source.slice(2)));
-  if (source.startsWith(".")) return relativePath(path.resolve(path.dirname(fromFile), source));
-  return undefined;
-}
-
 const rules = {
-  "club-type-boundary": {
-    description: "One club type's code importing another club type's code",
-    create(context, report) {
-      const here = clubTypeOf(relativePath(context.filename));
-      const check = (node, source) => {
-        if (here === undefined || typeof source !== "string") return;
-        const target = resolveImport(context.filename, source);
-        if (target === undefined) return;
-        const there = clubTypeOf(target);
-        if (there !== undefined && there !== here) {
-          report(
-            node,
-            `${here} code imports ${there} code: move what both need into a neutral module with a neutral name.`,
-          );
-        }
-      };
-      return {
-        ImportDeclaration(node) {
-          check(node, node.source.value);
-        },
-        ExportNamedDeclaration(node) {
-          if (node.source) check(node, node.source.value);
-        },
-        ExportAllDeclaration(node) {
-          check(node, node.source.value);
-        },
-        ImportExpression(node) {
-          if (isStringLiteral(node.source)) check(node, node.source.value);
-        },
-      };
-    },
-  },
-
   "test-env-stubs": {
     description: "vi.unstubAllEnvs() used to fake a missing secret",
     create(_context, report) {

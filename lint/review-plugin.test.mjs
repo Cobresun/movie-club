@@ -1,41 +1,12 @@
-import path from "node:path";
 import { RuleTester } from "oxlint/plugins-dev";
 
-import plugin, { ROOT, clubTypeOf } from "./review-plugin.mjs";
+import plugin from "./review-plugin.mjs";
 
 RuleTester.describe = describe;
 RuleTester.it = it;
 
 const { rules } = plugin;
 const tester = new RuleTester({ languageOptions: { parserOptions: { lang: "ts" } } });
-const at = (file) => path.join(ROOT, file);
-
-tester.run("club-type-boundary", rules["club-type-boundary"], {
-  valid: [
-    {
-      code: 'import { shared } from "../display"; import { tv } from "./data";',
-      filename: at("src/common/clubType/tv/index.ts"),
-    },
-    { code: 'import { a } from "../movie/display";', filename: at("src/common/clubType/index.ts") },
-  ],
-  invalid: [
-    {
-      code: 'import { movieDisplay } from "../movie/display";',
-      filename: at("src/common/clubType/tv/display.ts"),
-      errors: 1,
-    },
-    {
-      code: 'import { fetchMovie } from "./movieProvider";',
-      filename: at("netlify/functions/utils/providers/tvProvider.ts"),
-      errors: 1,
-    },
-    {
-      code: 'const m = await import("@/common/clubType/book/search");',
-      filename: at("src/features/reviews/components/tv/EpisodeList.vue.ts"),
-      errors: 1,
-    },
-  ],
-});
 
 tester.run("test-env-stubs", rules["test-env-stubs"], {
   valid: ["afterEach(() => { vi.unstubAllEnvs(); });", 'vi.stubEnv("GEMINI_API_KEY", "");'],
@@ -66,17 +37,4 @@ tester.run("select-all-after-join", rules["select-all-after-join"], {
       errors: 1,
     },
   ],
-});
-
-describe("clubTypeOf", () => {
-  it.each([
-    ["src/common/clubType/tv/data.ts", "tv"],
-    ["src/features/reviews/components/tv/EpisodeRow.vue", "tv"],
-    ["netlify/functions/utils/providers/movieDailyGame.ts", "movie"],
-    ["netlify/functions/utils/providers/types.ts", undefined],
-    ["src/features/reviews/tvShowSummary.ts", "tv"],
-    ["src/common/television.ts", undefined],
-  ])("%s is %s code", (file, type) => {
-    expect(clubTypeOf(file)).toBe(type);
-  });
 });

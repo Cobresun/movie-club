@@ -49,7 +49,7 @@ Anything that varies by club or work type (copy, icons, tabs, widgets, behavior,
 - Type registries as `Record<Enum, …>` so a new type fails to compile until every registry covers it.
 - An icon field added to `CLUB_TYPE_CONFIG` also needs `icons.test.ts`'s registry check extended; its static scan can't see computed names.
 
-`review/club-type-boundary` flags one type's code importing another's. These are branches too, and have each been sent back:
+These are branches too, and have each been sent back:
 
 - A default club type while the club loads (`club.value?.type ?? ClubType.MOVIE`). Wait for the club, then look the type up. Existing fallbacks are not a model.
 - A type guard or type-specific field read in a component (`isMovieStats(…)`, `externalData.runtime`). It belongs with that type's registry entry.

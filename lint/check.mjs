@@ -1,6 +1,6 @@
-// The check `npm run lint` runs after oxlint: a lockfile changes only
-// alongside package.json (or, for deno.lock, the edge functions), compared
-// with the branch point on origin/main.
+// The check `npm run lint` runs after oxlint: package-lock.json changes only
+// alongside package.json, and deno.lock only alongside the edge functions,
+// compared with the branch point on origin/main.
 
 import { spawnSync } from "node:child_process";
 
@@ -27,14 +27,17 @@ function checkLockfiles(errors) {
   }
 
   const changed = new Set((git(["diff", "--name-only", base]) ?? "").split("\n").filter(Boolean));
-  const edgeFunctionsChanged = [...changed].some((file) =>
-    file.startsWith("netlify/edge-functions/"),
-  );
-  for (const lockfile of ["package-lock.json", "deno.lock"]) {
-    if (!changed.has(lockfile) || changed.has("package.json")) continue;
-    if (lockfile === "deno.lock" && edgeFunctionsChanged) continue;
+  const sources = {
+    "package-lock.json": { what: "package.json didn't", changed: changed.has("package.json") },
+    "deno.lock": {
+      what: "nothing under netlify/edge-functions/ did",
+      changed: [...changed].some((file) => file.startsWith("netlify/edge-functions/")),
+    },
+  };
+  for (const [lockfile, source] of Object.entries(sources)) {
+    if (!changed.has(lockfile) || source.changed) continue;
     errors.push(
-      `${lockfile} changed but package.json didn't: revert it with \`git checkout ${base.slice(0, 12)} -- ${lockfile}\`.`,
+      `${lockfile} changed but ${source.what}: revert it with \`git checkout ${base.slice(0, 12)} -- ${lockfile}\`.`,
     );
   }
 }

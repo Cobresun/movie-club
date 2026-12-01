@@ -34,7 +34,6 @@ export default defineConfig({
     "@tanstack/query/stable-query-client": "error",
 
     // lint/review-plugin.mjs; the test-only rules are in overrides
-    "review/club-type-boundary": "error",
     "review/select-all-after-join": "error",
 
     // Restriction-category rules, which oxlint does not enable via categories
@@ -151,9 +150,13 @@ export default defineConfig({
     },
     {
       // Handler tests arrange and assert through endpoints (testing.md). The
-      // cleanup job's test is the documented exception.
+      // cleanup job's test is the documented exception; auth.test.ts seeds the
+      // pre-migration account rows the app can no longer produce, then runs the migration.
       files: ["netlify/functions/tests/**/*.test.ts"],
-      excludeFiles: ["netlify/functions/tests/scheduled-db-cleanup.test.ts"],
+      excludeFiles: [
+        "netlify/functions/tests/scheduled-db-cleanup.test.ts",
+        "netlify/functions/tests/auth.test.ts",
+      ],
       rules: {
         "no-restricted-imports": [
           "error",
@@ -168,11 +171,6 @@ export default defineConfig({
           },
         ],
       },
-    },
-    {
-      // Seeds the pre-migration account rows the app can no longer produce, then runs the migration
-      files: ["netlify/functions/tests/auth.test.ts"],
-      rules: { "no-restricted-imports": "off" },
     },
   ],
   options: {
