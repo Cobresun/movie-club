@@ -19,8 +19,8 @@ paths:
 
 ## Types and checks
 
-- Presence checks use `lib/checks/checks.ts` (`isDefined`, `hasValue`, `hasElements`, `isString`, `isRecord`, `ensure`), not `!== undefined`, `!= null` or `.trim() !== ""`. Lint flags the hand-written form (`review/no-hand-written-presence-check`).
-- No `as`, `!`, `as never` or `@ts-expect-error`. Each hides a question the compiler was asking. Type-aware lint doesn't reach `.vue` script blocks, so `review/no-vue-cast` covers casts there. Narrow instead:
+- Presence checks use `lib/checks/checks.ts` (`isDefined`, `hasValue`, `hasElements`, `isString`, `isRecord`, `ensure`), not `!== undefined`, `!= null` or `.trim() !== ""`. Lint does not catch the hand-written form; review does.
+- No `as`, `!`, `as never` or `@ts-expect-error`. Each hides a question the compiler was asking. Narrow instead:
 
   | Instead of                         | Write                                                    |
   | ---------------------------------- | -------------------------------------------------------- |
@@ -49,7 +49,7 @@ Anything that varies by club or work type (copy, icons, tabs, widgets, behavior,
 - Type registries as `Record<Enum, …>` so a new type fails to compile until every registry covers it.
 - An icon field added to `CLUB_TYPE_CONFIG` also needs `icons.test.ts`'s registry check extended; its static scan can't see computed names.
 
-`review/no-club-type-branch` flags comparisons, `switch` cases and `??`/`||` defaults on a club or work type outside `src/common/clubType/` and the providers, and `review/club-type-boundary` flags one type's code importing another's. These are branches too, and have each been sent back:
+`review/club-type-boundary` flags one type's code importing another's. These are branches too, and have each been sent back:
 
 - A default club type while the club loads (`club.value?.type ?? ClubType.MOVIE`). Wait for the club, then look the type up. Existing fallbacks are not a model.
 - A type guard or type-specific field read in a component (`isMovieStats(…)`, `externalData.runtime`). It belongs with that type's registry entry.

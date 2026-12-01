@@ -17,10 +17,10 @@ Three Vitest projects, all run by `npm test`:
 ## What a test may assert on
 
 - **The result, never the request.** Don't capture an outgoing call and check its URL or body. Assert on what was returned or what is on screen. For an optimistic write that refetches, use a stateful fake (`commentsApi()`, `clubListsApi()` in `src/mocks/`).
-- **Query the way a user finds things**: `getByRole`, `getByLabelText`, `getByText`. Never `querySelector`, `container`, a class, `getByTitle` or `data-testid`. A modal or sheet is `getByRole("dialog", { name })`. Lint's `review/test-*` rules flag these, style assertions, clipboard spies, `defineComponent` harnesses and a mid-test `vi.unstubAllEnvs()` in spec files.
+- **Query the way a user finds things**: `getByRole`, `getByLabelText`, `getByText`. Never `querySelector`, a class, `getByTitle` or `data-testid`. A modal or sheet is `getByRole("dialog", { name })`.
 - **If an element can't be found without a selector, fix the component.** It has no role or accessible name, so a screen reader can't reach it either.
 - **Not styling.** No assertions on classes, colours or sizes.
-- **Read the clipboard, never spy on it**: `await navigator.clipboard.readText()`. `render()` installs a working clipboard, which also replaces any spy set up in `beforeEach`.
+- **Read the clipboard, never spy on it** (lint flags a spy): `await navigator.clipboard.readText()`. `render()` installs a working clipboard, which also replaces any spy set up in `beforeEach`.
 - **No casts** (`as never`, `as unknown as T`, `!`). Use the shared stub for a browser API, narrow a helper's parameter type so a plain object fits, keep fixtures as typed modules in `src/mocks/data/`, and delete a test for a state the types forbid.
 
 ## What is worth testing
@@ -46,7 +46,7 @@ Three Vitest projects, all run by `npm test`:
 - **Card images and downloads**: mock `modern-screenshot` the same way (`@/mocks/modernScreenshot`), then call `mockCanvas()` and `mockDownloads()` before saving. Assert on the toast.
 - **`GalleryView`**: render `ReviewView`, which supplies its filtered reviews and members, rather than a hand-picked list.
 - **Statistics**: fixtures are in `src/features/statistics/tests/fixtures.ts`. Trend and spread charts need six scored reviews, and `computeScoreTrend` reads `work.scores`, not `work.userScores`.
-- **Missing secret**: `vi.stubEnv(KEY, "")`, not `vi.unstubAllEnvs()`, which fails on Netlify where the real secret is injected.
+- **Missing secret**: `vi.stubEnv(KEY, "")`, not `vi.unstubAllEnvs()`, which fails on Netlify where the real secret is injected. Lint flags `vi.unstubAllEnvs()` outside `afterEach`.
 - **Timezone** is pinned to UTC; write date assertions against UTC.
 
 ## Integration tests (`netlify/functions/tests/`)

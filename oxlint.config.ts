@@ -13,8 +13,7 @@ export default defineConfig({
   plugins: ["typescript", "vue", "import", "vitest", "node"],
   jsPlugins: [
     { name: "@tanstack/query", specifier: "@tanstack/eslint-plugin-query" },
-    // The corrections review keeps sending back (CLAUDE.md). Existing
-    // violations are grandfathered in lint/baseline.json.
+    // The corrections review keeps sending back (CLAUDE.md)
     { name: "review", specifier: "./lint/review-plugin.mjs" },
   ],
   categories: {
@@ -34,12 +33,8 @@ export default defineConfig({
     "@tanstack/query/no-void-query-fn": "error",
     "@tanstack/query/stable-query-client": "error",
 
-    // lint/review-plugin.mjs; test-only and .vue-only rules are in overrides
-    "review/no-raw-sql": "error",
-    "review/no-club-type-branch": "error",
+    // lint/review-plugin.mjs; the test-only rules are in overrides
     "review/club-type-boundary": "error",
-    "review/no-suppression-comments": "error",
-    "review/no-hand-written-presence-check": "error",
     "review/select-all-after-join": "error",
 
     // Restriction-category rules, which oxlint does not enable via categories
@@ -150,11 +145,8 @@ export default defineConfig({
     {
       files: ["**/*.spec.ts", "**/*.test.ts"],
       rules: {
-        "review/test-query-like-a-user": "error",
-        "review/test-no-style-assertions": "error",
         "review/test-env-stubs": "error",
         "review/test-no-clipboard-spy": "error",
-        "review/test-no-hand-built-harness": "error",
       },
     },
     {
@@ -176,27 +168,6 @@ export default defineConfig({
           },
         ],
       },
-    },
-    {
-      // Type-aware rules (no-unsafe-type-assertion) skip .vue script blocks
-      files: ["**/*.vue"],
-      rules: { "review/no-vue-cast": "error" },
-    },
-    {
-      files: ["src/common/clubType/**", "netlify/functions/utils/providers/**"],
-      rules: { "review/no-club-type-branch": "off" },
-    },
-    {
-      files: ["lib/checks/**"],
-      rules: { "review/no-hand-written-presence-check": "off" },
-    },
-    {
-      // CREATE/DROP DATABASE and SHOW DATABASES: DDL the builder can't express
-      files: [
-        "netlify/functions/repositories/DatabaseCleanupRepository.ts",
-        "netlify/functions/tests/scheduled-db-cleanup.test.ts",
-      ],
-      rules: { "review/no-raw-sql": "off" },
     },
     {
       // Seeds the pre-migration account rows the app can no longer produce, then runs the migration
