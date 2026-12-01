@@ -13,13 +13,13 @@ export interface MovieGameData {
   collection?: { id: number; name: string };
 }
 
-// A shared director is the strongest link two movies can have, a TMDB
-// collection (a series of sequels and prequels) close behind, a shared star
-// half a director. Genres, language and decade are worth what their rarity says.
+// A shared TMDB collection (a series of sequels and prequels) is the strongest
+// link two movies can have, so a sequel outranks the director's other films; a
+// shared director comes next, a shared star half a director. Genres, language and decade are worth what their rarity says.
 // A genre the answer doesn't have shows as a miss, so a shared one always
 // shows, however common.
+const COLLECTION_POINTS = 12;
 const DIRECTOR_POINTS = 10;
-const COLLECTION_POINTS = 8;
 const STAR_POINTS = 5;
 const STUDIO_POINTS = 2;
 const GENRE_POINTS = { min: 1, max: 4, dropMajority: false };

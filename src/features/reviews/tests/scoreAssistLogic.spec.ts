@@ -490,6 +490,18 @@ describe("workSimilarity", () => {
     expect(otherSeries).toBe(0);
   });
 
+  it("ranks the next film in a series above another film by the same director", () => {
+    const starWars = { id: 10, name: "Star Wars Collection" };
+    const t = movieData({ directors: ["Abrams"], collection: starWars });
+    const sequel = workSimilarity(
+      WorkType.MOVIE,
+      t,
+      movieData({ directors: ["Johnson"], collection: starWars }),
+    );
+    const sameDirector = workSimilarity(WorkType.MOVIE, t, movieData({ directors: ["Abrams"] }));
+    expect(sequel).toBeGreaterThan(sameDirector);
+  });
+
   it("decays the era signal continuously with release-year distance", () => {
     const t = movieData({ releaseDate: "2000-01-01" });
     const sameYear = workSimilarity(WorkType.MOVIE, t, movieData({ releaseDate: "2000-06-01" }));

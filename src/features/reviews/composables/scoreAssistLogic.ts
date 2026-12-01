@@ -231,7 +231,7 @@ function eligiblePivots(session: ScoreAssistSession): ScoredCandidate[] {
 // marginally-more-similar edge candidate. Within that term, closeness to the
 // bracket's score midpoint dominates and rank centrality only breaks its ties -
 // preserving the original ordering when no metadata is available.
-const POSITION_WEIGHT = 0.3;
+const POSITION_WEIGHT = 0.2;
 const RANK_TIEBREAK_WEIGHT = 0.01;
 
 /**

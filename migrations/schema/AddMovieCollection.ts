@@ -1,7 +1,7 @@
 import axios from "axios";
 import { type Kysely, sql } from "kysely";
 
-import { isDefined } from "../../lib/checks/checks";
+import { hasValue, isDefined } from "../../lib/checks/checks";
 
 interface TMDBMovieCollectionResponse {
   belongs_to_collection: { id: number; name: string } | null;
@@ -47,6 +47,10 @@ async function up(db: Kysely<unknown>) {
     .where("collection_id", "is", null)
     .select("external_id")
     .execute();
+
+  if (movies.length > 0 && !hasValue(process.env.TMDB_API_KEY)) {
+    throw new Error("TMDB_API_KEY is not set; it is needed to backfill movie collections");
+  }
 
   console.log(`Backfilling collections for ${movies.length} movies`);
   let errors = 0;

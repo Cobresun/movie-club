@@ -211,4 +211,19 @@ describe("movie daily-game clues", () => {
     ]);
     expect(cluesOf(ranking, "Spaceballs")).toStrictEqual([]);
   });
+
+  it("ranks the next film in a series above another film by the same director", () => {
+    const starWars = { id: 10, name: "Star Wars Collection" };
+    const ranking = rank({
+      "The Force Awakens": film({ collection: starWars, directors: [director("J.J. Abrams")] }),
+      "Super 8": film({ directors: [director("J.J. Abrams")] }),
+      "The Last Jedi": film({ collection: starWars, directors: [director("Rian Johnson")] }),
+    });
+
+    expect(ranking.map((work) => work.title)).toStrictEqual([
+      "The Force Awakens",
+      "The Last Jedi",
+      "Super 8",
+    ]);
+  });
 });
