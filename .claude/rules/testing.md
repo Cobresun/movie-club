@@ -11,7 +11,7 @@ paths:
 Three Vitest projects, all run by `npm test`:
 
 - **client**: jsdom, `src/**`. Feature tests in `src/features/<feature>/tests/`, helpers in `src/tests/utils.ts`.
-- **server**: node, `lib/**` and `netlify/functions/utils/**`. Pure functions, no database.
+- **server**: node, `lib/**`, `netlify/functions/utils/**` and the lint rules' RuleTester specs in `lint/`. Pure functions, no database.
 - **integration**: node, `netlify/functions/tests/**`. Every handler against a real CockroachDB (needs Docker).
 
 ## What a test may assert on
@@ -20,7 +20,7 @@ Three Vitest projects, all run by `npm test`:
 - **Query the way a user finds things**: `getByRole`, `getByLabelText`, `getByText`. Never `querySelector`, a class, `getByTitle` or `data-testid`. A modal or sheet is `getByRole("dialog", { name })`.
 - **If an element can't be found without a selector, fix the component.** It has no role or accessible name, so a screen reader can't reach it either.
 - **Not styling.** No assertions on classes, colours or sizes.
-- **Read the clipboard, never spy on it**: `await navigator.clipboard.readText()`. `render()` installs a working clipboard, which also replaces any spy set up in `beforeEach`.
+- **Read the clipboard, never spy on it** (lint flags a spy): `await navigator.clipboard.readText()`. `render()` installs a working clipboard, which also replaces any spy set up in `beforeEach`.
 - **No casts** (`as never`, `as unknown as T`, `!`). Use the shared stub for a browser API, narrow a helper's parameter type so a plain object fits, keep fixtures as typed modules in `src/mocks/data/`, and delete a test for a state the types forbid.
 
 ## What is worth testing
@@ -46,14 +46,14 @@ Three Vitest projects, all run by `npm test`:
 - **Card images and downloads**: mock `modern-screenshot` the same way (`@/mocks/modernScreenshot`), then call `mockCanvas()` and `mockDownloads()` before saving. Assert on the toast.
 - **`GalleryView`**: render `ReviewView`, which supplies its filtered reviews and members, rather than a hand-picked list.
 - **Statistics**: fixtures are in `src/features/statistics/tests/fixtures.ts`. Trend and spread charts need six scored reviews, and `computeScoreTrend` reads `work.scores`, not `work.userScores`.
-- **Missing secret**: `vi.stubEnv(KEY, "")`, not `vi.unstubAllEnvs()`, which fails on Netlify where the real secret is injected.
+- **Missing secret**: `vi.stubEnv(KEY, "")`, not `vi.unstubAllEnvs()`, which fails on Netlify where the real secret is injected. Lint flags `vi.unstubAllEnvs()` outside `afterEach`.
 - **Timezone** is pinned to UTC; write date assertions against UTC.
 
 ## Integration tests (`netlify/functions/tests/`)
 
 Arrange and assert through the interfaces a client has. Routers, middleware, BetterAuth, repositories and the schema are real. Only TMDB, Google Books, Gemini, Resend and Cloudinary are faked, with MSW.
 
-- **No `vi.mock` of repositories, `utils/database`, `utils/auth` or `utils/session`, and no direct database reads or seeds.** `helpers/database.ts` exports only `resetDatabase()`.
+- **No `vi.mock` of repositories, `utils/database`, `utils/auth` or `utils/session`, and no direct database reads or seeds.** Lint rejects importing `utils/database`, a repository or `kysely` in a handler test. `helpers/database.ts` exports only `resetDatabase()`.
 - Use the helpers: `requester(handler)` (`helpers/http.ts`), `signIn("alice")` for a real session cookie (`helpers/auth.ts`), and the factories (`createClub`, `addWork`, `scoreWork`), which drive real endpoints.
 - **Assert a write by reading it back** through the endpoint a client would use.
 - **`failOnRequest(method, path)`** asserts "must not call out again" by making that request throw.
