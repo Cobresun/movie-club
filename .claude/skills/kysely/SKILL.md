@@ -300,7 +300,7 @@ update, a derived table is a `selectFrom` callback ending in `.as(...)`, and
 `20260721_AddActorPopularity.ts` for a typed bulk `CASE` update.
 
 Reach for raw `sql` only where the builder genuinely can't reach — e.g.
-`DROP INDEX ... CASCADE` — and keep it to that one
+`ALTER TYPE ... ADD VALUE`, `DROP INDEX ... CASCADE` — and keep it to that one
 statement rather than letting it swallow the surrounding data queries.
 
 ---
