@@ -89,6 +89,26 @@ describe("POST /api/member/avatar", () => {
     await expect(profileIn(club, alice)).resolves.toMatchObject({ image: REPLACEMENT_AVATAR_URL });
   });
 
+  it("stores a base64-encoded upload and shows it on the profile", async () => {
+    const alice = await signIn("alice");
+    const club = await createClub(alice);
+    const { boundary, body } = multipartAvatar();
+
+    const res = await api.send({
+      ...makeEvent({
+        path: "/api/member/avatar",
+        httpMethod: "POST",
+        body: Buffer.from(body).toString("base64"),
+        as: alice,
+        headers: { "Content-Type": `multipart/form-data; boundary=${boundary}` },
+      }),
+      isBase64Encoded: true,
+    });
+
+    expect(res.statusCode).toBe(200);
+    await expect(profileIn(club, alice)).resolves.toMatchObject({ image: AVATAR_URL });
+  });
+
   it("returns 400 when the request carries no file", async () => {
     const alice = await signIn("alice");
     const club = await createClub(alice);

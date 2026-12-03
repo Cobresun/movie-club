@@ -43,7 +43,6 @@
     "cloudinary": "^2.8.0",
     "idb-keyval": "^6.3.0",
     "kysely": "^0.29.2",
-    "lambda-multipart-parser": "^1.0.1",
     "mdi-vue": "^3.0.13",
     "modern-screenshot": "^4.7.0",
     "path-parser": "^6.1.0",
