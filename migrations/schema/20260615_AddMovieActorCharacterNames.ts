@@ -26,7 +26,7 @@ async function fetchCredits(externalId: string): Promise<TMDBCreditsResponse> {
   return response.data;
 }
 
-// Minimal shapes of the columns this migration touches, for db.withTables().
+// Minimal shapes of the columns this migration touches, for db.$extendTables().
 // The generated DB types can't be used here because they describe the
 // post-migration schema.
 type MigrationTables = {
