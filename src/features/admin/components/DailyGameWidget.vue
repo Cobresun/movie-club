@@ -22,6 +22,35 @@
       />
     </div>
 
+    <section :aria-labelledby="funnelHeadingId" class="mt-4">
+      <h3
+        :id="funnelHeadingId"
+        class="mb-2 text-xs font-medium tracking-wide text-slate-400 uppercase"
+      >
+        From player to club
+      </h3>
+      <div class="grid grid-cols-1 gap-3 sm:grid-cols-3">
+        <RateTile
+          label="Clicked start a club"
+          :percent="ratePercent(stats.funnel.clicked)"
+          :detail="`${rateFraction(stats.funnel.clicked)} signed-out players`"
+          hint="Followed the call to start a club after finishing"
+        />
+        <RateTile
+          label="Signed up"
+          :percent="ratePercent(stats.funnel.signedUp)"
+          :detail="`${rateFraction(stats.funnel.signedUp)} who clicked`"
+          :hint="shareSignupsHint"
+        />
+        <RateTile
+          label="Active in a club"
+          :percent="ratePercent(stats.funnel.activated)"
+          :detail="`${rateFraction(stats.funnel.activated)} new accounts`"
+          hint="Has added, scored or commented on anything since"
+        />
+      </div>
+    </section>
+
     <div v-if="stats.puzzles.length > 0" class="mt-4 max-h-96 overflow-y-auto">
       <table class="w-full text-left text-sm">
         <caption class="sr-only">
@@ -80,11 +109,11 @@
 </template>
 
 <script setup lang="ts">
-import { computed, reactive } from "vue";
+import { computed, reactive, useId } from "vue";
 
 import { isDefined } from "../../../../lib/checks/checks.js";
 import { DailyGameStats, MetricsRange } from "../../../../lib/types/metrics";
-import { formatCount, rateFraction, ratePercent } from "../formatMetrics";
+import { formatCount, pluralize, rateFraction, ratePercent } from "../formatMetrics";
 import { rangePrevious, rangeWithin } from "../ranges";
 import PulseTile from "./PulseTile.vue";
 import RateTile from "./RateTile.vue";
@@ -111,6 +140,12 @@ const dayLabel = (date: string) =>
     day: "numeric",
     timeZone: "UTC",
   });
+
+const shareSignupsHint = computed(
+  () => `Plus ${pluralize(props.stats.funnel.shareSignups, "signup")} from shared results`,
+);
+
+const funnelHeadingId = useId();
 
 const averageGuessesHint = computed(() =>
   isDefined(props.stats.averageGuesses)
