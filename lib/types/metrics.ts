@@ -282,11 +282,6 @@ export const dailyGamePuzzleStatsSchema = z.object({
 export type DailyGamePuzzleStats = z.infer<typeof dailyGamePuzzleStatsSchema>;
 
 /**
- * One daily game, counted from finished puzzles of the range's puzzle days.
- * Players need no account, so a "player" is their account when signed in and
- * their browser otherwise: a signed-out person on two devices counts twice.
- */
-/**
  * How signed-out players get from a finished puzzle to a club. The call to
  * start a club shows only to them, so they are its audience.
  */
@@ -302,6 +297,11 @@ export const dailyGameFunnelSchema = z.object({
 });
 export type DailyGameFunnel = z.infer<typeof dailyGameFunnelSchema>;
 
+/**
+ * One daily game, counted from finished puzzles of the range's puzzle days.
+ * Players need no account, so a "player" is their account when signed in and
+ * their browser otherwise: a signed-out person on two devices counts twice.
+ */
 export const dailyGameStatsSchema = z.object({
   workType: z.enum(WorkType),
   /** Distinct players who finished one of the range's puzzles. */

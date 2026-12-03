@@ -22,9 +22,9 @@
       />
     </div>
 
-    <section aria-labelledby="daily-game-funnel" class="mt-4">
+    <section :aria-labelledby="funnelHeadingId" class="mt-4">
       <h3
-        id="daily-game-funnel"
+        :id="funnelHeadingId"
         class="mb-2 text-xs font-medium tracking-wide text-slate-400 uppercase"
       >
         From player to club
@@ -109,11 +109,11 @@
 </template>
 
 <script setup lang="ts">
-import { computed, reactive } from "vue";
+import { computed, reactive, useId } from "vue";
 
 import { isDefined } from "../../../../lib/checks/checks.js";
 import { DailyGameStats, MetricsRange } from "../../../../lib/types/metrics";
-import { formatCount, rateFraction, ratePercent } from "../formatMetrics";
+import { formatCount, pluralize, rateFraction, ratePercent } from "../formatMetrics";
 import { rangePrevious, rangeWithin } from "../ranges";
 import PulseTile from "./PulseTile.vue";
 import RateTile from "./RateTile.vue";
@@ -141,10 +141,11 @@ const dayLabel = (date: string) =>
     timeZone: "UTC",
   });
 
-const shareSignupsHint = computed(() => {
-  const count = props.stats.funnel.shareSignups;
-  return `Plus ${formatCount(count)} ${count === 1 ? "signup" : "signups"} from shared results`;
-});
+const shareSignupsHint = computed(
+  () => `Plus ${pluralize(props.stats.funnel.shareSignups, "signup")} from shared results`,
+);
+
+const funnelHeadingId = useId();
 
 const averageGuessesHint = computed(() =>
   isDefined(props.stats.averageGuesses)
