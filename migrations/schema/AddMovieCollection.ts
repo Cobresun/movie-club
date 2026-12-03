@@ -1,5 +1,5 @@
 import axios from "axios";
-import { type Kysely, sql } from "kysely";
+import { type Kysely } from "kysely";
 
 import { hasValue, isDefined } from "../../lib/checks/checks";
 
@@ -34,12 +34,13 @@ async function fetchCollection(externalId: string) {
  * refetches those too.
  */
 async function up(db: Kysely<unknown>) {
-  // Kysely's addColumn can't express ADD COLUMN IF NOT EXISTS, which a rerun
-  // relies on (CockroachDB has no transactional DDL, so a mid-run failure
-  // leaves the columns behind). Keep these two steps as raw DDL; the data
-  // queries below run through a typed handle.
-  await sql`ALTER TABLE movie_details ADD COLUMN IF NOT EXISTS collection_id INT8`.execute(db);
-  await sql`ALTER TABLE movie_details ADD COLUMN IF NOT EXISTS collection_name STRING`.execute(db);
+  // IF NOT EXISTS keeps a rerun idempotent: CockroachDB has no transactional
+  // DDL, so a mid-run failure leaves the columns behind.
+  await db.schema
+    .alterTable("movie_details")
+    .addColumn("collection_id", "int8", (col) => col.ifNotExists())
+    .addColumn("collection_name", "text", (col) => col.ifNotExists())
+    .execute();
 
   const typedDb = db.$extendTables<MigrationTables>();
   const movies = await typedDb
