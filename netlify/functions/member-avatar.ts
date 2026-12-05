@@ -1,5 +1,4 @@
 import { type Handler, type HandlerContext, type HandlerEvent } from "@netlify/functions";
-import { parse } from "lambda-multipart-parser";
 
 import { isDefined } from "../../lib/checks/checks.js";
 import ImageRepository from "./repositories/ImageRepository";
@@ -10,16 +9,43 @@ import { loggedIn } from "./utils/session";
 
 const router = new Router("/api/member/avatar");
 
+async function extractUploadedFile(event: HandlerEvent): Promise<Buffer | undefined> {
+  if (!isDefined(event.body)) return undefined;
+
+  const contentType = Object.entries(event.headers).find(
+    ([key]) => key.toLowerCase() === "content-type",
+  )?.[1];
+  if (!isDefined(contentType)) return undefined;
+
+  const body = event.isBase64Encoded
+    ? new Uint8Array(Buffer.from(event.body, "base64"))
+    : event.body;
+
+  const request = new Request("http://localhost", {
+    method: "POST",
+    headers: { "content-type": contentType },
+    body,
+  });
+
+  const formData = await request.formData();
+  const files: File[] = [];
+  formData.forEach((value) => {
+    if (value instanceof File) files.push(value);
+  });
+
+  const [avatarFile] = files;
+  if (!isDefined(avatarFile)) return undefined;
+
+  return Buffer.from(await avatarFile.arrayBuffer());
+}
+
 router.post("/", loggedIn, async (req, res) => {
   try {
-    // Parse the multipart/form-data request
-    const parsed = await parse(req.event);
-    if (parsed.files.length === 0) return res(badRequest("No file uploaded"));
-
-    const [avatarFile] = parsed.files;
+    const avatarFile = await extractUploadedFile(req.event);
+    if (!isDefined(avatarFile)) return res(badRequest("No file uploaded"));
 
     const user = await UserRepository.getUserById(req.userId);
-    const { url, id } = await ImageRepository.upload(avatarFile.content);
+    const { url, id } = await ImageRepository.upload(avatarFile);
 
     // Delete old asset
     if (isDefined(user.image_id)) {
