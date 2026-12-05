@@ -1,7 +1,7 @@
 import * as path from "path";
 import { runnerImport, type Plugin } from "vite";
 
-import { isDefined } from "../lib/checks/checks.js";
+import { isDefined, isString } from "../lib/checks/checks.js";
 import type * as Seo from "../src/features/daily-game/seo";
 import { type PageHead } from "../src/features/daily-game/seo";
 
@@ -53,7 +53,8 @@ function pageHeadTags(page: PageHead, origin: string): string {
 /** `index.html` with `page`'s own title, description, canonical URL and link preview. */
 export function pageHtml(indexHtml: string, page: PageHead, origin: string): string {
   const withoutSiteHead = SITE_HEAD_TAGS.reduce((html, tag) => html.replace(tag, ""), indexHtml);
-  return withoutSiteHead.replace("</head>", `${pageHeadTags(page, origin)}  </head>`);
+  // A replacer function, so no `$` sequence in the page's text is read as a pattern.
+  return withoutSiteHead.replace("</head>", () => `${pageHeadTags(page, origin)}  </head>`);
 }
 
 /**
@@ -103,7 +104,7 @@ export function dailyGamePages({ origin }: { origin: string }): Plugin {
     enforce: "post",
     async generateBundle(_options, bundle) {
       const index = bundle["index.html"];
-      if (index?.type !== "asset" || typeof index.source !== "string") {
+      if (index?.type !== "asset" || !isString(index.source)) {
         this.error("daily-game-pages: the build emitted no index.html to copy");
       }
       const root = this.environment.config.root;

@@ -56,6 +56,16 @@ describe("dailyGamePageFiles", () => {
     expect(files["pages/guessit/archive.html"]).not.toContain("application/ld+json");
   });
 
+  it("keeps a page's text as written when it contains a replacement pattern", () => {
+    const html = dailyGamePageFiles(
+      INDEX_HTML,
+      [{ ...ARCHIVE, description: "Win $& keep $' and $$" }],
+      ORIGIN,
+    )["pages/guessit/archive.html"];
+
+    expect(html).toContain(`<meta name="description" content="Win $&amp; keep $' and $$" />`);
+  });
+
   it("serves each page at its own path", () => {
     expect(files._redirects).toBe(
       "/guessit /pages/guessit.html 200\n/guessit/archive /pages/guessit/archive.html 200\n",
