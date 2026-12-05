@@ -3,11 +3,6 @@
 // reader is an agent fixing its own diff. A rule lands here only together with
 // the fixes that leave the codebase free of its violations.
 
-import path from "node:path";
-import { fileURLToPath } from "node:url";
-
-export const ROOT = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
-
 const JOIN_METHODS = new Set([
   "innerJoin",
   "leftJoin",
