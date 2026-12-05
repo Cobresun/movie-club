@@ -13,7 +13,7 @@ import { z } from "zod";
  * current member's name; anything else is left untouched and logged.
  */
 
-// Minimal shapes of the tables this migration touches, for db.withTables().
+// Minimal shapes of the tables this migration touches, for db.$extendTables().
 // Int8 columns come back as strings from pg.
 type MigrationTables = {
   awards_temp: {
