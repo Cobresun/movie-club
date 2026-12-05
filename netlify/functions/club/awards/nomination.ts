@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { NOMINATIONS_PER_AWARD } from "../../../../lib/awards";
+import { NOMINATIONS_PER_AWARD, rebalanceSlate } from "../../../../lib/awards";
 import { hasValue } from "../../../../lib/checks/checks.js";
 import {
   type AwardsData,
@@ -35,13 +35,8 @@ function updateNominations(
   const changed = change(target);
   if ("rejected" in changed) return changed;
 
-  // A ballot ranks a category's whole slate. After voting is reopened, a ballot
-  // for a slate that has since gained or lost a nominee no longer fits it, so
-  // that category is voted on again from scratch.
-  const sameSlate =
-    changed.length === target.nominations.length &&
-    changed.every((n) => target.nominations.some((old) => old.movieId === n.movieId));
-  const nominations = sameSlate ? changed : changed.map((n) => ({ ...n, ranking: {} }));
+  // Ballots exist here only when the club reopened nominations from voting.
+  const nominations = rebalanceSlate(target.nominations, changed);
 
   return {
     ...data,

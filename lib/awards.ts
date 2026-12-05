@@ -83,6 +83,26 @@ export const PHASE_WORK: Partial<Record<AwardsStep, string>> = {
 };
 
 /**
+ * `after` as a category's slate once a nomination changes. A ballot ranks the
+ * category's whole slate, so when it gains or loses a nominee every ballot for
+ * it is cleared and the category is voted on again. Backing a movie that is
+ * already nominated keeps the slate, and the ballots with it.
+ */
+export function rebalanceSlate<T extends BaseAwardNomination>(
+  before: BaseAwardNomination[],
+  after: T[],
+): T[] {
+  const sameSlate =
+    after.length === before.length &&
+    after.every((n) => before.some((old) => old.movieId === n.movieId));
+  return sameSlate ? after : after.map((n) => ({ ...n, ranking: {} }));
+}
+
+/** Whether anyone has saved a ballot that ranks this category. */
+export const hasBallots = (award: Pick<BaseAward, "nominations">) =>
+  award.nominations.some((n) => Object.keys(n.ranking).length > 0);
+
+/**
  * Whether the club can step back out of `step` to the one before it. Every step
  * before the ceremony can be reopened without losing anyone's work. The
  * ceremony reveals the winners, so it can't.
@@ -102,7 +122,7 @@ export function stepChangeError(
 ): string | undefined {
   const previousStep: AwardsStep = data.step - 1;
   if (target === previousStep) {
-    return canStepBack(data.step) ? undefined : "The ceremony has started, so voting is closed";
+    return canStepBack(data.step) ? undefined : "The ceremony can't be undone";
   }
   const nextStep: AwardsStep = data.step + 1;
   if (target !== nextStep) {

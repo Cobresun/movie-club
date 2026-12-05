@@ -256,6 +256,27 @@ describe("YearView", () => {
     );
   });
 
+  it("warns that removing a category voted in before the club stepped back loses the votes", async () => {
+    withYear({
+      awards: [
+        { title: "Best Picture", nominations: [] },
+        {
+          title: "Best Score",
+          nominations: [awardNominee(1, { nominatedBy: ["2"], ranking: { "2": 1 } })],
+        },
+      ],
+    });
+
+    const { user } = render(YearView, { props });
+
+    await user.click(await screen.findByRole("button", { name: "Remove Best Score" }));
+    expect(
+      within(await screen.findByRole("dialog")).getByText(
+        /removes their nominations and votes too/,
+      ),
+    ).toBeInTheDocument();
+  });
+
   it("explains how awards work, open while the club picks categories", async () => {
     withYear({ awards: [{ title: "Best Picture", nominations: [] }] });
 
@@ -273,7 +294,6 @@ describe("YearView", () => {
       expect.stringContaining("Voting"),
       expect.stringContaining("Ceremony"),
     ]);
-    expect(screen.getByText(/Nothing is final until the ceremony/)).toBeVisible();
   });
 
   it("leaves the ceremony to finish itself when every category is revealed", async () => {

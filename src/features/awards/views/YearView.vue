@@ -30,7 +30,10 @@
         :year="year"
       />
       <PhaseControls
-        v-if="isDefined(AWARDS_PHASES[clubAward.step].next)"
+        v-if="
+          isDefined(AWARDS_PHASES[clubAward.step].next) ||
+          isDefined(AWARDS_PHASES[clubAward.step].previous)
+        "
         :club-award="clubAward"
         :club-slug="clubSlug"
         :year="year"

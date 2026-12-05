@@ -67,9 +67,11 @@ describe("stepChangeError", () => {
 
   it("never steps back out of the ceremony", () => {
     expect(stepChangeError(year(AwardsStep.Presentation), AwardsStep.Ratings, [])).toBe(
-      "The ceremony has started, so voting is closed",
+      "The ceremony can't be undone",
     );
-    expect(stepChangeError(year(AwardsStep.Completed), AwardsStep.Presentation, [])).toBeDefined();
+    expect(stepChangeError(year(AwardsStep.Completed), AwardsStep.Presentation, [])).toBe(
+      "The ceremony can't be undone",
+    );
   });
 
   it("refuses to jump back more than one step", () => {

@@ -83,7 +83,7 @@
     <DeleteConfirmationModal
       :show="isDefined(removing)"
       :title="`Remove ${removing?.title}?`"
-      message="Members have already nominated movies in this category. Removing it removes their nominations too."
+      :message="removalWarning"
       confirm-label="Remove"
       @cancel="removing = undefined"
       @confirm="confirmRemove"
@@ -97,6 +97,7 @@ import { VueDraggableNext } from "vue-draggable-next";
 import {
   AWARD_TITLE_MAX_LENGTH,
   awardTitleSchema,
+  hasBallots,
   isSameCategoryTitle,
 } from "../../../../lib/awards";
 import { hasElements, isDefined } from "../../../../lib/checks/checks.js";
@@ -127,8 +128,9 @@ const move = (from: number, to: number) => {
   categories.value = reordered;
 };
 
-// A category only has nominations when the club stepped back from nominating,
-// and removing it would quietly throw other members' picks away.
+// A category only has nominations (and, after stepping back from voting,
+// ballots) when the club stepped back, and removing it would quietly throw
+// other members' picks and votes away.
 const removing = ref<Award>();
 const removeCategory = (award: Award) => {
   if (hasElements(award.nominations)) {
@@ -137,6 +139,11 @@ const removeCategory = (award: Award) => {
     deleteCategory(award.title);
   }
 };
+const removalWarning = computed(() =>
+  isDefined(removing.value) && hasBallots(removing.value)
+    ? "Members have already nominated and voted in this category. Removing it removes their nominations and votes too."
+    : "Members have already nominated movies in this category. Removing it removes their nominations too.",
+);
 const confirmRemove = () => {
   if (isDefined(removing.value)) deleteCategory(removing.value.title);
   removing.value = undefined;

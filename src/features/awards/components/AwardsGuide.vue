@@ -14,11 +14,6 @@
         </span>
       </li>
     </ol>
-    <p class="mt-4 flex gap-2 text-sm text-gray-300">
-      <mdicon name="history" :size="18" class="shrink-0" aria-hidden="true" />
-      Nothing is final until the ceremony. If the club changes its mind, step back to fix the
-      categories or anyone's picks.
-    </p>
   </div>
 </template>
 <script setup lang="ts">
