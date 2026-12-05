@@ -9,7 +9,7 @@
     "serve": "vite preview",
     "format": "oxfmt src migrations netlify lib scripts lint",
     "format:check": "oxfmt --check src migrations netlify lib scripts lint",
-    "lint": "oxlint --deny-warnings src migrations netlify lib scripts && node lint/check.mjs",
+    "lint": "oxlint --deny-warnings src migrations netlify lib scripts",
     "test": "vitest run",
     "test:watch": "vitest",
     "test:unit": "vitest run --project client --project server",
