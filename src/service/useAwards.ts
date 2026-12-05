@@ -7,6 +7,7 @@ import {
 import { computed, type Ref } from "vue";
 import { useToast } from "vue-toastification";
 
+import { rebalanceSlate } from "../../lib/awards";
 import { hasValue, isDefined } from "../../lib/checks/checks.js";
 import { type AwardsStep, type ClubAwards } from "../../lib/types/awards";
 import { type DetailedReviewListItem, type WorkDataSummary } from "../../lib/types/lists";
@@ -252,30 +253,26 @@ export function useAddNomination(clubSlug: string, year: string) {
           ...currentClubAwards,
           awards: currentClubAwards.awards.map((award) => {
             if (award.title !== awardTitle) return award;
-            if (award.nominations.some((nomination) => nomination.movieId === movieId)) {
-              return {
-                ...award,
-                nominations: award.nominations.map((nomination) =>
+            const nominations = award.nominations.some(
+              (nomination) => nomination.movieId === movieId,
+            )
+              ? award.nominations.map((nomination) =>
                   nomination.movieId === movieId
                     ? { ...nomination, nominatedBy: [...nomination.nominatedBy, userId] }
                     : nomination,
-                ),
-              };
-            }
-            return {
-              ...award,
-              nominations: [
-                ...award.nominations,
-                {
-                  movieId,
-                  movieTitle: review.title,
-                  posterUrl: review.imageUrl ?? "",
-                  movieData: toDetailedMovieData(review.externalData),
-                  nominatedBy: [userId],
-                  ranking: {},
-                },
-              ],
-            };
+                )
+              : [
+                  ...award.nominations,
+                  {
+                    movieId,
+                    movieTitle: review.title,
+                    posterUrl: review.imageUrl ?? "",
+                    movieData: toDetailedMovieData(review.externalData),
+                    nominatedBy: [userId],
+                    ranking: {},
+                  },
+                ];
+            return { ...award, nominations: rebalanceSlate(award.nominations, nominations) };
           }),
         };
       });
@@ -307,21 +304,19 @@ export function useDeleteNomination(clubSlug: string, year: string) {
           ...currentAwards,
           awards: currentAwards.awards.map((award) => {
             if (award.title !== input.awardTitle) return award;
-            return {
-              ...award,
-              nominations: award.nominations
-                .map((nomination) =>
-                  nomination.movieId === input.movieId
-                    ? {
-                        ...nomination,
-                        nominatedBy: nomination.nominatedBy.filter(
-                          (nominator) => nominator !== user.value?.id,
-                        ),
-                      }
-                    : nomination,
-                )
-                .filter((nomination) => nomination.nominatedBy.length > 0),
-            };
+            const nominations = award.nominations
+              .map((nomination) =>
+                nomination.movieId === input.movieId
+                  ? {
+                      ...nomination,
+                      nominatedBy: nomination.nominatedBy.filter(
+                        (nominator) => nominator !== user.value?.id,
+                      ),
+                    }
+                  : nomination,
+              )
+              .filter((nomination) => nomination.nominatedBy.length > 0);
+            return { ...award, nominations: rebalanceSlate(award.nominations, nominations) };
           }),
         };
       });
