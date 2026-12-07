@@ -192,6 +192,12 @@ describe("ClubView", () => {
 
       expect(await screen.findByLabelText("Awards")).toBeInTheDocument();
     });
+
+    it("offers the experimental fun facts switch", async () => {
+      render(ClubView);
+
+      expect(await screen.findByLabelText("Fun facts & trivia")).toBeInTheDocument();
+    });
   });
 
   it("confirms before leaving the club", async () => {

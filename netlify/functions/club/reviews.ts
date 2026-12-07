@@ -3,6 +3,9 @@ import { z } from "zod";
 import { hasValue, isDefined } from "../../../lib/checks/checks.js";
 import {
   type DiscussionQuestionsResponse,
+  FUN_FACT_KINDS,
+  funFactSchema,
+  type FunFactsResponse,
   type ReviewScores,
   type SharedReviewResponse,
   type WorkCommentDto,
@@ -17,6 +20,7 @@ import SharedReviewService from "../services/SharedReviewService";
 import { generateJson } from "../utils/gemini";
 import { parseBody } from "../utils/parseBody";
 import { getProvider } from "../utils/providers";
+import { MAX_FUN_FACTS } from "../utils/providers/funFactsPrompt";
 import { requireParam } from "../utils/requireParam";
 import { badRequest, notFound, ok, unauthorized } from "../utils/responses";
 import { buildReviewScores } from "../utils/reviewScores";
@@ -237,6 +241,51 @@ router.post("/:workId/discussion-questions", secured, async ({ clubId, params },
     temperature: 0.9,
   });
   return res(ok<DiscussionQuestionsResponse>({ questions }));
+});
+
+const funFactsSchema = z.object({
+  facts: z.array(funFactSchema).max(MAX_FUN_FACTS),
+});
+
+router.post("/:workId/fun-facts", secured, async ({ clubId, params }, res) => {
+  const workId = requireParam(params, "workId", res);
+  if (isRouterResponse(workId)) return workId;
+
+  const work = await WorkRepository.getById(clubId, workId);
+  if (!work) {
+    return res(badRequest("Work not found"));
+  }
+
+  const prompt = await getProvider(work.type).getFunFactsPrompt({
+    title: work.title,
+    externalId: work.external_id,
+  });
+
+  const { facts } = await generateJson({
+    prompt,
+    schema: funFactsSchema,
+    responseSchema: {
+      type: "object",
+      properties: {
+        facts: {
+          type: "array",
+          items: {
+            type: "object",
+            properties: {
+              kind: { type: "string", enum: [...FUN_FACT_KINDS] },
+              text: { type: "string" },
+            },
+            required: ["kind", "text"],
+          },
+          maxItems: MAX_FUN_FACTS,
+        },
+      },
+      required: ["facts"],
+    },
+    // Lower than the questions': these are claims of fact, not open prompts.
+    temperature: 0.6,
+  });
+  return res(ok<FunFactsResponse>({ facts }));
 });
 
 // Lightweight per-work scores endpoint. Returns only the `scores` map (one entry

@@ -22,6 +22,7 @@ import {
 import { db } from "../database";
 import { getTMDBTvSeason, getTMDBTvShowData } from "../tmdb";
 import { upsertTvSeasonDetails, upsertTvShowDetails } from "../tvDetailsUpdater";
+import { funFactsPrompt } from "./funFactsPrompt";
 import { type MediaProvider, numOrUndefined, type RefreshResult } from "./types";
 
 /** TMDB's season 0 holds specials, which the show's season list leaves out. */
@@ -175,9 +176,9 @@ function isOlderThanRefetchWindow(updatedDate: Date): boolean {
 const TMDB_STILL_BASE = "https://image.tmdb.org/t/p/w300";
 
 /**
- * What a discussion prompt asks about: one episode, where the club is
- * watching in order and must not be spoiled, or the whole series once the club
- * has scored it as a whole.
+ * What a discussion or fun-facts prompt is about: one episode, where the club
+ * is watching in order and must not be spoiled, or the whole series once the
+ * club has scored it as a whole.
  */
 function promptSubject(summary: TvDataSummary | undefined, title: string) {
   if (isDefined(summary) && isDefined(summary.seasonNumber) && isDefined(summary.episodeNumber)) {
@@ -185,15 +186,19 @@ function promptSubject(summary: TvDataSummary | undefined, title: string) {
     return {
       label: `${summary.showTitle} ${code} "${summary.title}"`,
       unit: "episode",
-      scope:
+      discussionScope:
         "Prompts may draw on what the series has established so far, but must never reference anything that happens after this episode: the club is watching in order, and a prompt that spoils what comes later ruins the watch.",
+      factsScope:
+        "Facts may draw on what the series has established up to this episode, but must never reveal anything that happens after it, including in what the creators have said since: the club is watching in order, and a fact that spoils what comes later ruins the watch.",
     };
   }
   return {
     label: `"${summary?.title ?? title}"`,
     unit: "series",
-    scope:
+    discussionScope:
       "Prompts should take in the series as a whole — its arcs, how its characters change across seasons, the choices its writers made, and how it ends or where it has been heading.",
+    factsScope:
+      "Spoilers for the whole series are fine: the club has finished it. Facts may come from any season.",
   };
 }
 
@@ -479,26 +484,42 @@ class TvProvider implements MediaProvider {
   }
 
   async getDiscussionPrompt(work: { title: string; externalId: string | null }): Promise<string> {
-    const address = parseTvAddress(work.externalId);
-    const summary = isDefined(address)
-      ? asTvSummary(
-          (await this.getExternalDataSummary([formatTvAddress(address)])).get(
-            formatTvAddress(address),
-          ),
-        )
-      : undefined;
-    const { label, unit, scope } = promptSubject(summary, work.title);
+    const summary = await this.promptSummary(work.externalId);
+    const { label, unit, discussionScope } = promptSubject(summary, work.title);
     const premise = hasValue(summary?.overview) ? `\n\nWhat happens: ${summary.overview}` : "";
 
     return `Generate 3 to 5 discussion prompts for a TV club that just watched ${label}.${premise}
 
-Every prompt must be specific to THIS ${unit} — naming its actual characters, scenes, lines, or moments — never a generic question that could apply to any ${unit} of television. ${scope}
+Every prompt must be specific to THIS ${unit} — naming its actual characters, scenes, lines, or moments — never a generic question that could apply to any ${unit} of television. ${discussionScope}
 
 Order the prompts by depth: the first should be casual and easy to answer — a low-stakes entry point. Each subsequent prompt should be more thought-provoking than the last, with the final one being substantial.
 
 Whenever the ${unit} supports it, frame prompts as debates: questions with defensible answers on more than one side, designed to spark disagreement among friends rather than consensus. Keep each prompt succinct — one clear, concise question with no preamble.
 
 If you do not recognize this series or cannot confirm it is real, return 0 questions.`;
+  }
+
+  async getFunFactsPrompt(work: { title: string; externalId: string | null }): Promise<string> {
+    const summary = await this.promptSummary(work.externalId);
+    const { label, unit, factsScope } = promptSubject(summary, work.title);
+    return funFactsPrompt({
+      label,
+      unit,
+      club: "TV club",
+      finished: "watched",
+      spoilers: factsScope,
+      trivia: `how the ${unit} was made and received — its writing, directing, casting and guest stars, filming, callbacks and hidden details, ratings and awards.`,
+      revealed:
+        "what the showrunners, writers or cast have disclosed since about its story and characters — what a scene meant, a character's backstory, plans that changed, or an ambiguity they settled.",
+      premise: summary?.overview,
+    });
+  }
+
+  private async promptSummary(externalId: string | null): Promise<TvDataSummary | undefined> {
+    const address = parseTvAddress(externalId);
+    if (!isDefined(address)) return undefined;
+    const key = formatTvAddress(address);
+    return asTvSummary((await this.getExternalDataSummary([key])).get(key));
   }
 
   getSimilarWorks(): Promise<Map<string, SimilarWork[]>> {

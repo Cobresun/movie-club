@@ -2,8 +2,10 @@ import { screen, waitFor } from "@testing-library/vue";
 import { delay, http, HttpResponse } from "msw";
 import { z } from "zod";
 
+import { type ClubPreview, DEFAULT_CLUB_SETTINGS } from "../../../../lib/types/club";
 import { type DetailedReviewListItem } from "../../../../lib/types/lists";
 import ReviewView from "../views/ReviewView.vue";
+import club from "@/mocks/data/club";
 import reviews from "@/mocks/data/reviews";
 import { mockIntersectionObserver } from "@/mocks/IntersectionObserver";
 import { server } from "@/mocks/server";
@@ -357,5 +359,34 @@ describe("ReviewView", () => {
 
     await screen.findByRole("spinbutton", { name: "Score" });
     expect(screen.getByRole("button", { name: /Compare to decide/u })).toBeInTheDocument();
+  });
+
+  it("leaves fun facts out of a work's details until the club turns them on", async () => {
+    const { user } = render(ReviewView, { props: { clubSlug: "test-club" } });
+
+    await user.click(await screen.findByRole("button", { name: "12 Angry Men" }));
+
+    await expect(
+      screen.findByRole("button", { name: /Generate discussion questions/ }),
+    ).resolves.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Generate fun facts/ })).not.toBeInTheDocument();
+  });
+
+  it("offers fun facts in a work's details once the club turns them on", async () => {
+    server.use(
+      http.get("/api/club/:id", () =>
+        HttpResponse.json<ClubPreview>({
+          ...club,
+          settings: { features: { ...DEFAULT_CLUB_SETTINGS.features, funFacts: true } },
+        }),
+      ),
+    );
+    const { user } = render(ReviewView, { props: { clubSlug: "test-club" } });
+
+    await user.click(await screen.findByRole("button", { name: "12 Angry Men" }));
+
+    await expect(
+      screen.findByRole("button", { name: /Generate fun facts/ }),
+    ).resolves.toBeInTheDocument();
   });
 });

@@ -60,6 +60,7 @@ import { computed, ref } from "vue";
 import { useToast } from "vue-toastification";
 
 import { hasValue } from "../../../../lib/checks/checks.js";
+import { type ClubSettings } from "../../../../lib/types/club";
 import ClubEditableRow from "./ClubEditableRow.vue";
 import SectionHeader from "@/common/components/SectionHeader.vue";
 import { isHttpError } from "@/common/http";
@@ -72,13 +73,19 @@ import {
 
 const { clubSlug } = defineProps<{ clubSlug: string }>();
 
-type FeatureKey = "awards";
+type FeatureKey = keyof ClubSettings["features"];
 
 const FEATURES: readonly { key: FeatureKey; title: string; description: string }[] = [
   {
     key: "awards",
     title: "Awards",
     description: "Season awards, ballots and winners for this club.",
+  },
+  {
+    key: "funFacts",
+    title: "Fun facts & trivia",
+    description:
+      "AI-generated trivia and behind-the-scenes reveals about each reviewed title, alongside the discussion questions.",
   },
 ];
 

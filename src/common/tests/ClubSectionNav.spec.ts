@@ -2,7 +2,7 @@ import { screen } from "@testing-library/vue";
 import { http, HttpResponse } from "msw";
 
 import ClubSectionNav from "../components/ClubSectionNav.vue";
-import { type ClubPreview } from "@/../lib/types/club";
+import { type ClubPreview, DEFAULT_CLUB_SETTINGS } from "@/../lib/types/club";
 import { ClubType } from "@/../lib/types/generated/db";
 import club from "@/mocks/data/club";
 import { server } from "@/mocks/server";
@@ -11,7 +11,11 @@ import { render, setRouteMatched } from "@/tests/utils";
 const withClub = (type: ClubType, { awards }: { awards: boolean }) =>
   server.use(
     http.get("/api/club/:id", () =>
-      HttpResponse.json<ClubPreview>({ ...club, type, settings: { features: { awards } } }),
+      HttpResponse.json<ClubPreview>({
+        ...club,
+        type,
+        settings: { features: { ...DEFAULT_CLUB_SETTINGS.features, awards } },
+      }),
     ),
   );
 

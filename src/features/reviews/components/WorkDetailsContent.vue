@@ -215,6 +215,13 @@
       :media-noun="mediaNoun"
     />
 
+    <FunFacts
+      v-if="isListed && isFunFactsEnabled"
+      :club-slug="clubId"
+      :work-id="work.id"
+      :media-noun="mediaNoun"
+    />
+
     <!-- Delete is deliberately tucked at the end of the content: it's a rare,
          destructive action and doesn't warrant sticky-footer prominence. -->
     <button
@@ -304,6 +311,7 @@ import { useShareReview } from "../composables/useShareReview";
 import { computeReviewFact } from "../reviewFacts";
 import { ScoreEntry, isOthersScore, isScoreBlurred, workScoreEntries } from "../reviewScores";
 import DiscussionQuestions from "./DiscussionQuestions.vue";
+import FunFacts from "./FunFacts.vue";
 import ReviewFactCard from "./ReviewFactCard.vue";
 import ScoreEntryDock from "./ScoreEntryDock.vue";
 import ScoreEntryModal from "./ScoreEntryModal.vue";
@@ -332,7 +340,7 @@ import WorkDescription from "@/common/components/WorkDescription.vue";
 import WorkPosterHero from "@/common/components/WorkPosterHero.vue";
 import { dateInputValueToIso, parseIsoDate, toDateInputValue } from "@/common/dates";
 import { asBook, asMovie, formatDate, workPosterUrl } from "@/common/workDisplay";
-import { useClubSlug, useReviewsListId } from "@/service/useClub";
+import { useClub, useClubSlug, useReviewsListId } from "@/service/useClub";
 import {
   useReviewsList,
   useUpdateAddedDate,
@@ -376,6 +384,8 @@ const confirmDelete = () => {
 // Date editing state
 const clubId = useClubSlug();
 const reviewsListId = useReviewsListId(clubId);
+const { data: club } = useClub(clubId);
+const isFunFactsEnabled = computed(() => club.value?.settings.features.funFacts === true);
 const { mutate: updateAddedDate } = useUpdateAddedDate(clubId);
 const isEditingDate = ref(false);
 const editedDate = ref("");
