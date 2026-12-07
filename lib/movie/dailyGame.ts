@@ -6,6 +6,8 @@ import { releaseYear } from "./releaseYear.js";
 export interface MovieGameData {
   directors: readonly { name: string }[];
   majorCastNames: readonly string[];
+  /** Major cast whose role TMDB credits as "(uncredited)". */
+  uncreditedCastNames?: readonly string[];
   production_companies: readonly string[];
   genres: readonly string[];
   release_date?: string;
@@ -81,6 +83,26 @@ function groupedClue(
   return hasElements(names) ? [{ text: text(names), points: points(names.length) }] : [];
 }
 
+/** TMDB marks a cameo the film doesn't credit in the character: "Himself (uncredited)". */
+export const isUncreditedRole = (character: string | undefined) =>
+  isDefined(character) && /\(uncredited\)/i.test(character);
+
+const uncredited = (movie: MovieGameData, name: string) =>
+  movie.uncreditedCastNames?.includes(name) ?? false;
+
+/**
+ * A star the player can't find in the credits gets a note on where they go
+ * uncredited, so "Also stars" never reads as a mistake.
+ */
+function castName(guess: MovieGameData, answer: MovieGameData, name: string): string {
+  const inGuess = uncredited(guess, name);
+  const inAnswer = uncredited(answer, name);
+  if (inGuess && inAnswer) return `${name} (uncredited in both)`;
+  if (inGuess) return `${name} (uncredited)`;
+  if (inAnswer) return `${name} (uncredited in the answer)`;
+  return name;
+}
+
 const directorNames = (movie: MovieGameData) => movie.directors.map((d) => d.name);
 
 function collectionClue(guess: MovieGameData, answer: MovieGameData): ScoredClue[] {
@@ -115,7 +137,7 @@ export function makeMovieClues(pool: readonly MovieGameData[]) {
     ...groupedClue(
       shared(guess.majorCastNames, answer.majorCastNames),
       (count) => count * STAR_POINTS,
-      (names) => `Also stars ${names.join(", ")}`,
+      (names) => `Also stars ${names.map((name) => castName(guess, answer, name)).join(", ")}`,
     ),
     ...sharedClues(
       guess.production_companies,

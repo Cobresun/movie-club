@@ -1,6 +1,10 @@
 import { isDefined } from "../../../../lib/checks/checks.js";
 import { type PoolWork, rankPool } from "../../../../lib/dailyGame.js";
-import { type MovieGameData, movieDailyGameRules } from "../../../../lib/movie/dailyGame.js";
+import {
+  isUncreditedRole,
+  type MovieGameData,
+  movieDailyGameRules,
+} from "../../../../lib/movie/dailyGame.js";
 import { MAJOR_CAST_SIZE, STAR_POPULARITY } from "../../../../lib/movie/majorCast.js";
 import { WorkType } from "../../../../lib/types/generated/db";
 import { topWorkIds } from "../dailyGame";
@@ -59,7 +63,7 @@ async function loadMovies(): Promise<PoolWork<MovieGameData>[]> {
       .execute(),
     db
       .selectFrom("movie_actors")
-      .select(["external_id", "actor_name as tag"])
+      .select(["external_id", "actor_name as tag", "character_name"])
       .where("external_id", "in", catalogued())
       // cast_order (Int8) and popularity (Numeric) select as strings, so the
       // thresholds are bound as strings too.
@@ -86,6 +90,9 @@ async function loadMovies(): Promise<PoolWork<MovieGameData>[]> {
 
   const directorsById = tagsByMovie(directors);
   const castById = tagsByMovie(cast);
+  const uncreditedById = tagsByMovie(
+    cast.filter((actor) => isUncreditedRole(actor.character_name ?? undefined)),
+  );
   const companiesById = tagsByMovie(companies);
   const genresById = tagsByMovie(genres);
 
@@ -95,6 +102,7 @@ async function loadMovies(): Promise<PoolWork<MovieGameData>[]> {
     data: {
       directors: (directorsById.get(row.external_id) ?? []).map((name) => ({ name })),
       majorCastNames: castById.get(row.external_id) ?? [],
+      uncreditedCastNames: uncreditedById.get(row.external_id) ?? [],
       production_companies: companiesById.get(row.external_id) ?? [],
       genres: genresById.get(row.external_id) ?? [],
       release_date: row.release_date?.toISOString(),
