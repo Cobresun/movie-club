@@ -32,7 +32,7 @@ These account for most review comments. Each has come back after being written d
 5. **Leftovers.** Fields nothing reads, unreachable branches and stale comments from the PR's own first design; stray endpoints, lockfile churn, drive-by reformatting.
 6. **Hand-written checks and helpers** where `lib/checks/checks.ts` or an existing helper already does the job.
 
-Where a correction can be checked mechanically, `npm run lint` checks it: the `review/*` rules in `lint/review-plugin.mjs`, and `lint/check.mjs` for lockfile churn. There is no baseline: a new rule lands in the same PR as the fixes that bring the whole codebase under it.
+Where a correction can be checked mechanically, `npm run lint` checks it: the `review/*` rules in `lint/review-plugin.mjs`, and `lint/check.mjs` for lockfile churn, and `lint/migrations.mjs` for a branch missing `main`'s migrations. There is no baseline: a new rule lands in the same PR as the fixes that bring the whole codebase under it.
 
 ## Pull requests
 

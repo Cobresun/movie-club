@@ -2,7 +2,7 @@ import { CockroachDialect } from "@cubos/kysely-cockroach";
 import { execSync } from "child_process";
 import { readdirSync } from "fs";
 import { Kysely } from "kysely";
-import { Migrator, type MigrationProvider } from "kysely/migration";
+import { DEFAULT_MIGRATION_TABLE, Migrator, type MigrationProvider } from "kysely/migration";
 import path from "path";
 import { Pool } from "pg";
 import { fileURLToPath } from "url";
@@ -33,17 +33,28 @@ function migrationName(name: string, index: number): string {
   return index < LEGACY_MIGRATION_COUNT ? name : `m${String(index + 1).padStart(4, "0")}_${name}`;
 }
 
+const namedMigrations = Object.fromEntries(
+  orderedMigrations.map((migration, index) => [migrationName(migration.name, index), migration]),
+);
+
 const namedMigrationProvider: MigrationProvider = {
-  getMigrations: () =>
-    Promise.resolve(
-      Object.fromEntries(
-        orderedMigrations.map((migration, index) => [
-          migrationName(migration.name, index),
-          migration,
-        ]),
-      ),
-    ),
+  getMigrations: () => Promise.resolve(namedMigrations),
 };
+
+type MigrationLog = Record<typeof DEFAULT_MIGRATION_TABLE, { name: string }>;
+
+/**
+ * Migrations the database has run that this checkout doesn't have: the cause
+ * of Kysely's "corrupted migrations" error. Empty if the log can't be read.
+ */
+async function migrationsMissingHere(db: Kysely<MigrationLog>): Promise<string[]> {
+  try {
+    const executed = await db.selectFrom(DEFAULT_MIGRATION_TABLE).select("name").execute();
+    return executed.map(({ name }) => name).filter((name) => !Object.hasOwn(namedMigrations, name));
+  } catch {
+    return [];
+  }
+}
 
 /**
  * Lists migration files that exist locally but not on origin/main.
@@ -129,8 +140,8 @@ function assertSafeToMigrate() {
   process.exit(1);
 }
 
-async function withMigrator(run: (migrator: Migrator) => Promise<void>) {
-  const db = new Kysely<unknown>({
+async function withMigrator(run: (migrator: Migrator, db: Kysely<MigrationLog>) => Promise<void>) {
+  const db = new Kysely<MigrationLog>({
     dialect: new CockroachDialect({
       pool: new Pool({
         connectionString: process.env.DATABASE_URL,
@@ -143,11 +154,11 @@ async function withMigrator(run: (migrator: Migrator) => Promise<void>) {
     provider: namedMigrationProvider,
   });
 
-  await run(migrator);
+  await run(migrator, db);
   await db.destroy();
 }
 
-async function migrateToLatest(migrator: Migrator) {
+async function migrateToLatest(migrator: Migrator, db: Kysely<MigrationLog>) {
   const { error, results } = await migrator.migrateToLatest();
 
   results?.forEach((it) => {
@@ -159,6 +170,11 @@ async function migrateToLatest(migrator: Migrator) {
   });
 
   if (isDefined(error)) {
+    const missing = await migrationsMissingHere(db);
+    if (hasElements(missing)) {
+      console.error(`The database has run migrations this checkout lacks: ${missing.join(", ")}.`);
+      console.error("If they are on origin/main, merge origin/main into this branch.");
+    }
     console.error("failed to migrate");
     console.error(error);
     process.exit(1);
