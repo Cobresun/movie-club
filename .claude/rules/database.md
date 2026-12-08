@@ -50,6 +50,7 @@ Raw `sql` is unchecked against the schema and fails in production instead of at 
 - **Backfill only data production holds.** An unshipped feature has rows only in throwaway databases; change the schema and skip the backfill.
 - **Previews migrate forward from a fresh copy**, never up → down → up. `down()` rarely inverts `up()` exactly, so a reused preview drifts from production.
 - Shared `dev` migrates itself on each production deploy. Running `migrate:dev` against it is a fallback for when that hook failed.
+- **A branch missing a migration that is on `main` can't deploy a preview.** `dev` has already run it, and Kysely refuses a database that has run a migration the checkout lacks ("corrupted migrations"). CI's tests can't see this, since they migrate a fresh database from the PR merged with `main`; `npm run lint` flags it. Merge `main`.
 
 ## CockroachDB gotchas
 
