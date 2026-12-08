@@ -32,7 +32,7 @@
     "@cubos/kysely-cockroach": "^1.0.0",
     "@headlessui/vue": "^1.7.23",
     "@mdi/js": "^7.4.47",
-    "@netlify/functions": "^5.3.0",
+    "@netlify/functions": "^6.2.0",
     "@tanstack/query-async-storage-persister": "^4.44.0",
     "@tanstack/query-persist-client-core": "^4.44.0",
     "@tanstack/vue-query": "^4.44.0",
