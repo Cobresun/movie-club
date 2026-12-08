@@ -82,8 +82,18 @@ jobs:
         if: env.AGENT_CAN_RUN == 'true'
         env:
           VERDICT: ${{ steps.review.outputs.structured_output }}
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
         run: |
           if [ -z "$VERDICT" ]; then
+            # The action refuses to run a workflow that differs from main's
+            # copy. A PR that edits this file is code-owned under .github/,
+            # so a person reviews it instead.
+            if gh api "repos/$GITHUB_REPOSITORY/pulls/$PR/files?per_page=100" --paginate \
+              --jq '.[].filename' | grep -qx '.github/workflows/claude-code-review.yml'; then
+              echo "::notice::This PR changes the review workflow, so the agent cannot run on it. A code owner reviews it instead."
+              exit 0
+            fi
             echo "::error::The reviewer agent returned no verdict."
             exit 1
           fi
