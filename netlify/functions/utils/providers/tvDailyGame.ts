@@ -40,6 +40,7 @@ const catalogPage: DailyGame["catalogPage"] = async (page) =>
 export const makeTvDailyGame = (
   getSummaries: MediaProvider["getExternalDataSummary"],
 ): DailyGame => ({
+  tag: "reelated-tv",
   // 100 pages of 20: the ~2000 most-rated shows, deep enough that most series
   // a player thinks to guess are in the pool.
   catalogPages: 100,

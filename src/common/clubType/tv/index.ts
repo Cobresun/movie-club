@@ -149,6 +149,10 @@ export const tvClubConfig: ClubTypeConfig = {
     tagline: "One mystery show a day. Every guess tells you how related it is. No account needed.",
     similarityRule:
       "A guess ranks by its clues: a shared creator counts most, then shared stars from the main cast, then a shared network, genre, language or the decade it premiered in, the rarer the more. Between guesses that share as much, each genre the guess has that the answer doesn't counts against it. When two guesses still tie, the one that premiered nearer the answer ranks higher.",
+    clubPitch: {
+      heading: "Your friends have opinions about shows too",
+      body: "Reelated is made by Movie Club, where friends score the shows they watch together and see whose taste lines up. Start a club and invite them with one link.",
+    },
     preview: {
       poolSize: 2000,
       guesses: [
