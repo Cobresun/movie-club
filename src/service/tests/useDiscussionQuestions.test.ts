@@ -15,7 +15,7 @@ describe("useDiscussionQuestions", () => {
     const { result } = withSetup(() => useDiscussionQuestions("test-club", "work-1"));
 
     await vi.waitFor(() => {
-      expect(result.status.value).toBe("loading");
+      expect(result.status.value).toBe("pending");
       expect(result.fetchStatus.value).toBe("idle");
     });
   });

@@ -9,7 +9,7 @@
       @move-to-list="onMoveToList"
     />
     <WorkGridSkeleton
-      v-if="isLoading"
+      v-if="isListPending"
       class="my-4"
       :count="6"
       role="status"
@@ -161,7 +161,7 @@ const emit = defineEmits<{
 }>();
 
 const { listId } = toRefs(props);
-const { data: items, isLoading } = useList(props.clubSlug, listId);
+const { data: items, isPending: isListPending } = useList(props.clubSlug, listId);
 
 const canReview = computed(() => hasValue(props.reviewsListId));
 

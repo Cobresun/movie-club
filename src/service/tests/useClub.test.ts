@@ -87,7 +87,7 @@ describe("useClub", () => {
     });
 
     expect(result.data.value).toStrictEqual(preview);
-    expect(result.isLoading.value).toBe(false);
+    expect(result.isPending.value).toBe(false);
   });
 
   it("takes the server's copy once it arrives", async () => {

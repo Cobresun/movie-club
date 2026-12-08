@@ -15,7 +15,7 @@ import { useAllUserListItems, useClubLists } from "@/service/useList";
 
 const clubSlug = useClubSlug();
 const { data: club } = useClub(clubSlug);
-const { data: lists, isLoading } = useClubLists(clubSlug);
+const { data: lists, isPending } = useClubLists(clubSlug);
 const reviewsListId = useReviewsListId(clubSlug);
 const { data: membersData } = useMembers(clubSlug);
 
@@ -72,7 +72,7 @@ const shareList = (listId: string) => {
   <div class="p-2 text-center">
     <page-header :has-back="false" page-name="Lists" />
     <!-- The filters depend on the club's type, so wait for the club too. -->
-    <WatchListSkeleton v-if="isLoading || !isDefined(club)" />
+    <WatchListSkeleton v-if="isPending || !isDefined(club)" />
     <template v-else-if="hasElements(userLists)">
       <search-filter-bar
         v-model:filtered-data="filteredItems"

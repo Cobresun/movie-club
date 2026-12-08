@@ -23,7 +23,7 @@
         </nav>
       </header>
 
-      <div v-if="isLoading" class="flex justify-center py-16">
+      <div v-if="isPending" class="flex justify-center py-16">
         <loading-spinner />
       </div>
       <empty-state
@@ -131,7 +131,7 @@ const { today } = useClock();
 const highlighted = computed(() => selected ?? today.value);
 const progress = computed(() => dailyGameProgress(clubType));
 
-const { data, isLoading, isError } = useDailyGameArchive(() => clubType);
+const { data, isPending, isError } = useDailyGameArchive(() => clubType);
 
 // The server lists up to the furthest-ahead day anywhere; a day still to come
 // for this player is not theirs to play yet.

@@ -7,7 +7,7 @@
     />
 
     <div class="mx-auto max-w-6xl space-y-6 px-6 pt-6">
-      <WorkGridSkeleton v-if="isLoading" :count="8" role="status" aria-label="Loading list" />
+      <WorkGridSkeleton v-if="isPending" :count="8" role="status" aria-label="Loading list" />
       <div v-else-if="error" class="rounded-lg bg-red-900/50 p-4">
         <p class="text-center text-red-400">Failed to load list</p>
       </div>
@@ -71,7 +71,7 @@ const { data: club } = useClub(clubSlug);
 const { data: rawMembers } = useMembers(clubSlug);
 const members = computed(() => rawMembers.value ?? []);
 const { data: lists } = useClubLists(clubSlug);
-const { data: items, isLoading, error } = useList(clubSlug, listId);
+const { data: items, isPending, error } = useList(clubSlug, listId);
 const { data: nextWorkId } = useNextWork(clubSlug);
 
 const listTitle = computed(() => lists.value?.find((l) => l.id === listId)?.title ?? "List");

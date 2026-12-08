@@ -54,7 +54,7 @@ const vueQueryOptions: VueQueryPluginOptions = {
           fetchedMap.set(query.queryHash, (refetchTimes ?? 0) + 1);
           return true;
         },
-        cacheTime: 1000 * 60 * 60 * 24 * 7, // One week,
+        gcTime: 1000 * 60 * 60 * 24 * 7, // One week,
       },
     },
   },
