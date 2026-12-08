@@ -466,7 +466,7 @@ describe("DailyGameView", () => {
 
     expect(statValue("Played")).toBe("3");
     expect(statValue("Streak")).toBe("3");
-    expect(statValue("Best")).toBe("3");
+    expect(within(screen.getByRole("group", { name: "Streak" })).getByText("Best 3")).toBeVisible();
   });
 
   it("keeps the best streak after the streak breaks", async () => {
