@@ -1,4 +1,4 @@
-import { useQuery } from "@tanstack/vue-query";
+import { keepPreviousData, useQuery } from "@tanstack/vue-query";
 import { computed, type MaybeRef, unref } from "vue";
 
 import {
@@ -12,9 +12,9 @@ import { http } from "@/common/http";
  * The dashboard over a time frame the caller can change.
  *
  * The range is part of the key, so switching frames swaps to a separately
- * cached entry and flipping back is instant. `keepPreviousData` holds the old
- * frame on screen while a new one loads, rather than dropping the whole page
- * back to a spinner on every tap.
+ * cached entry and flipping back is instant. `placeholderData: keepPreviousData`
+ * holds the old frame on screen while a new one loads, rather than dropping the
+ * whole page back to a spinner on every tap.
  */
 export function useAdminMetrics(range: MaybeRef<MetricsRange>) {
   const selected = computed(() => unref(range));
@@ -27,7 +27,7 @@ export function useAdminMetrics(range: MaybeRef<MetricsRange>) {
           params: { range: selected.value },
         })
       ).data,
-    keepPreviousData: true,
+    placeholderData: keepPreviousData,
     // A 401 here means "you are not a site admin", which no amount of retrying
     // will fix — retries would just delay the unauthorized state by seconds.
     retry: false,
@@ -46,7 +46,7 @@ export function useAdminMetricsHistory(range: MaybeRef<MetricsRange>) {
           params: { range: selected.value },
         })
       ).data,
-    keepPreviousData: true,
+    placeholderData: keepPreviousData,
     retry: false,
   });
 }

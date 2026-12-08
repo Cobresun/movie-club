@@ -33,7 +33,7 @@ const clubId = useClubSlug();
 const { data: club } = useClub(clubId);
 const clubType = computed(() => club.value?.type ?? ClubType.MOVIE);
 
-const { data: listItems, isLoading: listsLoading } = useAllUserListItems(clubId);
+const { data: listItems, isPending: listsLoading } = useAllUserListItems(clubId);
 const reviewsListId = useReviewsListId(clubId);
 
 const combinedListSearchIndex = computed<WorkSearchResult[]>(

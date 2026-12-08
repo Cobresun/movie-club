@@ -120,7 +120,7 @@ const filteredDefaultList = computed(() => {
   return defaultList.filter((item) => item.title.toLowerCase().includes(lower));
 });
 
-const { data: searchData, isLoading: loadingSearch } = useMediaSearch(
+const { data: searchData, isPending: loadingSearch } = useMediaSearch(
   clubType,
   searchText,
   includeSearch,

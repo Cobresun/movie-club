@@ -16,7 +16,7 @@ describe("useWatchProviders", () => {
     const { result } = withSetup(() => useWatchProviders(ref<string | undefined>(undefined)));
 
     await vi.waitFor(() => {
-      expect(result.status.value).toBe("loading");
+      expect(result.status.value).toBe("pending");
       expect(result.fetchStatus.value).toBe("idle");
     });
   });
