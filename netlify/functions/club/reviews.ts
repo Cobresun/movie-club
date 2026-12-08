@@ -242,7 +242,6 @@ router.post("/:workId/discussion-questions", secured, async ({ clubId, params },
       },
       required: ["questions"],
     },
-    temperature: 0.9,
   });
   return res(ok<DiscussionQuestionsResponse>({ questions }));
 });
@@ -286,8 +285,6 @@ router.post("/:workId/fun-facts", secured, async ({ clubId, params }, res) => {
       },
       required: ["facts"],
     },
-    // Lower than the questions': these are claims of fact, not open prompts.
-    temperature: 0.6,
   });
   return res(ok<FunFactsResponse>({ facts }));
 });
