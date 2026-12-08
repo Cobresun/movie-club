@@ -74,6 +74,7 @@ export default defineConfig({
     "typescript/no-unnecessary-type-parameters": "off",
 
     // Core eslint rules turned off
+    "one-var": "off", // One declaration per statement is the codebase style
     "capitalized-comments": "off",
     curly: "off",
     "func-style": "off",
@@ -134,8 +135,17 @@ export default defineConfig({
     "vitest/no-conditional-in-test": "off", // no-conditional-expect covers the risky case
     "vitest/prefer-expect-resolves": "off",
     "vitest/require-mock-type-parameters": "off",
+    // Blank lines between test statements are left to the author;
+    // padding-around-test-blocks and padding-around-after-each-blocks stay on.
+    "vitest/padding-around-all": "off",
+    "vitest/padding-around-expect-groups": "off",
   },
   overrides: [
+    {
+      // `defineEmits<{ (e: "close"): void }>()` is Vue's documented emits syntax
+      files: ["**/*.vue"],
+      rules: { "typescript/prefer-function-type": "off" },
+    },
     {
       // `expect(store.fn).toHaveBeenCalled()` on mocks is not an unbound call
       files: ["**/*.spec.ts", "**/*.test.ts", "src/tests/**", "src/mocks/**"],

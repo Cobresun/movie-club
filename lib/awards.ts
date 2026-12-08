@@ -102,6 +102,10 @@ export function rebalanceSlate<T extends BaseAwardNomination>(
 export const hasBallots = (award: Pick<BaseAward, "nominations">) =>
   award.nominations.some((n) => Object.keys(n.ranking).length > 0);
 
+/** The step `offset` places from `step`, or `undefined` past either end. */
+export const stepFrom = (step: AwardsStep, offset: number) =>
+  z.enum(AwardsStep).safeParse(step + offset).data;
+
 /**
  * Whether the club can step back out of `step` to the one before it. Every step
  * before the ceremony can be reopened without losing anyone's work. The
@@ -120,12 +124,10 @@ export function stepChangeError(
   target: AwardsStep,
   memberIds: string[],
 ): string | undefined {
-  const previousStep: AwardsStep = data.step - 1;
-  if (target === previousStep) {
+  if (target === stepFrom(data.step, -1)) {
     return canStepBack(data.step) ? undefined : "The ceremony can't be undone";
   }
-  const nextStep: AwardsStep = data.step + 1;
-  if (target !== nextStep) {
+  if (target !== stepFrom(data.step, 1)) {
     return "Awards move one step at a time";
   }
   if (data.step === AwardsStep.CategorySelect && data.awards.length === 0) {
