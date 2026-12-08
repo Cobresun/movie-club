@@ -324,3 +324,23 @@ describe("Router — use() sub-routers", () => {
     expect(capturedTag).toBe("enriched");
   });
 });
+
+// ---------------------------------------------------------------------------
+// Router — routeTable()
+// ---------------------------------------------------------------------------
+
+describe("Router — routeTable()", () => {
+  it("lists its own routes and those of mounted routers once each", () => {
+    const parent = new Router("/api");
+    const child = new Router("/api");
+    parent.get("/items", (_req, res) => res({ statusCode: 200 }));
+    child.post("/join", (_req, res) => res({ statusCode: 200 }));
+    parent.use("/join", child);
+    parent.use("/joinInfo", child);
+
+    expect(parent.routeTable().map(({ method, path }) => `${method} ${path.path}`)).toStrictEqual([
+      "GET /api/items",
+      "POST /api/join",
+    ]);
+  });
+});

@@ -192,4 +192,4 @@ router.post("/:clubType/:date/cta-click", async ({ params, event }, res) => {
 const handler: Handler = async (event: HandlerEvent, context: HandlerContext) =>
   router.route({ event, context, params: {} });
 
-export { handler };
+export { handler, router };

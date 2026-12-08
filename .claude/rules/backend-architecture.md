@@ -18,6 +18,7 @@ A handler is middleware, a Zod body schema, a repository call and a helper from 
 
 ## Authorization
 
+- **Routes are default-deny.** `tests/authorization.test.ts` walks every router's `routeTable()` and requires each route to answer 401 to an anonymous caller, and each route under `:clubSlug` to answer 401 to a signed-in non-member. A route meant to be open goes in `tests/publicRoutes.ts` with its reason; that file is code-owned, so opening a route needs a human. A new function built on the router exports `router` next to `handler`.
 - **Check ownership on every mutation of a user-owned row** (comment edit, score delete) and return `unauthorized(…)`. `secured` proves club membership, not that the row is the caller's.
 - **Repository methods on club-scoped rows take `clubId` and filter on it.** Scope the query itself; don't resolve an id in one layer and trust the next to have checked.
 - **The acting user comes from the session** (`sessionUserId` in `utils/session.ts`, or `secured`), never from the body, including on endpoints anonymous callers can also use.
