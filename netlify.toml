@@ -14,6 +14,14 @@
   # CACHED_COMMIT_REF on a first build) are treated as "build" by Netlify.
   ignore = "git diff --quiet ${CACHED_COMMIT_REF} ${COMMIT_REF} -- . ':(exclude)*.md' ':(exclude).claude/'"
 
+[build.environment]
+  # Functions run on the build's Node major unless AWS_LAMBDA_JS_RUNTIME says
+  # otherwise, so this pins both. Node 22 releases from 22.20 on bundle
+  # OpenSSL 3.5, whose TLS offers hybrid post-quantum key exchange
+  # (X25519MLKEM768) to the database and APIs by default. Keep in step with
+  # node-version in .github/workflows/ci.yml.
+  NODE_VERSION = "22"
+
 [[plugins]]
   package = "./netlify/plugins/preview-database"
 
