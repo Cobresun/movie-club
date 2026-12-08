@@ -29,6 +29,7 @@ describe("ReviewView", () => {
   afterEach(() => {
     localStorage.clear();
   });
+
   it("should render searchbox", async () => {
     render(ReviewView, { props: { clubSlug: "1" } });
     await expect(screen.findByRole("textbox")).resolves.toBeInTheDocument();

@@ -1,3 +1,4 @@
+import { stepFrom } from "../../../../lib/awards";
 import { ensure } from "../../../../lib/checks/checks";
 import { type AwardsStep, type ClubAwards } from "../../../../lib/types/awards";
 import { type ClubPreview } from "../../../../lib/types/club";
@@ -294,8 +295,8 @@ export async function setAwardsStep(
   assertOk(`Reading ${year} awards for "${club.slug}"`, current);
 
   const direction = step > current.body.step ? 1 : -1;
-  for (let next: AwardsStep = current.body.step; next !== step;) {
-    next += direction;
+  for (let next = current.body.step; next !== step;) {
+    next = ensure(stepFrom(next, direction), `No awards step past ${next}`);
     const moved = await api.put(`/api/club/${club.slug}/awards/${year}/step`, {
       body: { step: next },
       as: session,
