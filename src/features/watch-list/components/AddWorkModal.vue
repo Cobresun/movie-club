@@ -32,7 +32,7 @@ const showingRecommendations = computed(
 
 const {
   data: recommendations,
-  isLoading: recommendationsLoading,
+  isPending: recommendationsLoading,
   isError: recommendationsFailed,
 } = useRecommendations(clubSlug, showingRecommendations);
 

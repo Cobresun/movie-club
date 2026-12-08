@@ -48,7 +48,7 @@ describe("useUserClubs", () => {
     const { result } = withSetup(() => useUserClubs());
 
     await vi.waitFor(() => {
-      expect(result.status.value).toBe("loading");
+      expect(result.status.value).toBe("pending");
       expect(result.fetchStatus.value).toBe("idle");
     });
   });

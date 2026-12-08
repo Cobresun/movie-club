@@ -47,10 +47,10 @@ const inviteToken = route.params.inviteToken as string;
 
 const isLoggedIn = computed(() => authStore.isLoggedIn);
 
-const { mutate: joinClub, isLoading: isJoining } = useJoinClub(inviteToken);
+const { mutate: joinClub, isPending: isJoining } = useJoinClub(inviteToken);
 const {
   data: clubDetails,
-  isLoading: isClubDetailsLoading,
+  isPending: isClubDetailsLoading,
   error: clubDetailsError,
 } = useClubDetails(inviteToken);
 const isLoading = computed(() => isClubDetailsLoading.value || isJoining.value);

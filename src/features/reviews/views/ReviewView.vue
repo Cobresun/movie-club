@@ -90,8 +90,8 @@ const { clubSlug } = defineProps<{ clubSlug: string }>();
 // Load club data for share functionality
 const { data: club } = useClub(clubSlug);
 
-const { isLoading: loadingReviews, data: reviews } = useReviewsList(clubSlug);
-const { isLoading: loadingMembers, data: membersResponse } = useMembers(clubSlug);
+const { isPending: loadingReviews, data: reviews } = useReviewsList(clubSlug);
+const { isPending: loadingMembers, data: membersResponse } = useMembers(clubSlug);
 
 // The layout depends on the club's type, so nothing renders until the club has
 // loaded rather than guessing one.

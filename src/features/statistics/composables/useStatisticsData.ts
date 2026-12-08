@@ -13,8 +13,8 @@ import { useReviewsList } from "@/service/useList";
 
 export function useStatisticsData() {
   const clubSlug = useClubSlug();
-  const { isLoading: loadingReviews, data: reviews } = useReviewsList(clubSlug);
-  const { isLoading: loadingMembers, data: rawMembers } = useMembers(clubSlug);
+  const { isPending: loadingReviews, data: reviews } = useReviewsList(clubSlug);
+  const { isPending: loadingMembers, data: rawMembers } = useMembers(clubSlug);
   const members = computed(() => rawMembers.value ?? []);
 
   const loading = computed(() => loadingReviews.value || loadingMembers.value);

@@ -125,7 +125,7 @@ export const useAuthStore = defineStore("auth", () => {
   // Fetch user's clubs
   const {
     data: userClubs,
-    isLoading: isLoadingUserClubs,
+    isPending: isLoadingUserClubs,
     isFetching: isFetchingUserClubs,
     refetch: refetchUserClubs,
   } = useQuery({
@@ -168,13 +168,14 @@ export const useAuthStore = defineStore("auth", () => {
   // asynchronously, so a guard that runs as the app boots would otherwise
   // ask the cache about membership before the cache has anything in it.
   const waitForCacheRestored = async () => {
-    if (queryClient.isRestoring.value) {
-      await watchUntil(queryClient.isRestoring, (restoring) => !restoring);
+    const { isRestoring } = queryClient;
+    if (isDefined(isRestoring) && isRestoring.value) {
+      await watchUntil(isRestoring, (restoring) => !restoring);
     }
   };
 
   // Resolve once the clubs query is neither loading its first page nor
-  // refetching. Waiting on isFetching (not just isLoading) means a refetch
+  // refetching. Waiting on isFetching (not just isPending) means a refetch
   // triggered by creating or joining a club is awaited here, so route guards
   // see the fresh membership list rather than a stale cache.
   const waitForClubsReady = async () => {

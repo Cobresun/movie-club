@@ -7,7 +7,7 @@
     </SectionHeader>
 
     <RowListSkeleton
-      v-if="isLoading"
+      v-if="isPending"
       role="status"
       aria-label="Loading members"
       avatar
@@ -101,7 +101,7 @@ const { clubSlug } = defineProps<{ clubSlug: string }>();
 const auth = useAuthStore();
 const toast = useToast();
 
-const { data: members, isLoading } = useMembers(clubSlug);
+const { data: members, isPending } = useMembers(clubSlug);
 const { mutate: removeMember } = useRemoveMember(clubSlug);
 const { inviteLinkInput, inviteLink, copyIcon, copyInviteLink } = useCopyInviteLink(clubSlug);
 

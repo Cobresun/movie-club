@@ -64,7 +64,7 @@
         </label>
       </fieldset>
 
-      <v-btn v-if="hasValue(yearText)" class="py-2" :disabled="isLoading">
+      <v-btn v-if="hasValue(yearText)" class="py-2" :disabled="isPending">
         Start {{ yearText }} awards
       </v-btn>
     </form>
@@ -87,7 +87,7 @@ const emit = defineEmits<{
   (e: "created", year: number): void;
 }>();
 
-const { data: availableYears, isLoading: availableLoading } = useAvailableAwardYears(clubSlug);
+const { data: availableYears, isPending: availableLoading } = useAvailableAwardYears(clubSlug);
 
 const chosenYear = ref<string>();
 const yearText = computed({
@@ -138,7 +138,7 @@ const categoriesFor = (choice: Start): string[] => {
   }
 };
 
-const { mutate, isLoading } = useCreateAwardsYear(clubSlug);
+const { mutate, isPending } = useCreateAwardsYear(clubSlug);
 
 const submit = () => {
   const year = Number(yearText.value);

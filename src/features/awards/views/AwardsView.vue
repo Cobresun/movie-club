@@ -3,7 +3,7 @@
     <div class="w-full max-w-4xl text-center">
       <page-header :has-back="false" page-name="Awards" />
       <div
-        v-if="isLoading"
+        v-if="isPending"
         class="flex flex-col items-center"
         role="status"
         aria-label="Loading awards"
@@ -54,7 +54,7 @@ import { useAwardYears } from "@/service/useAwards";
 import { useClubSlug } from "@/service/useClub";
 
 const clubId = useClubSlug();
-const { data: years, isLoading } = useAwardYears(clubId);
+const { data: years, isPending } = useAwardYears(clubId);
 
 const hasYears = computed(() => hasElements(years.value));
 const selectYears = computed(() => (years.value ? years.value.map((year) => year.toString()) : []));

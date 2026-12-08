@@ -1,13 +1,13 @@
 ---
 name: tanstack-query-vue
-description: TanStack Query (Vue Query) v4 patterns for data fetching, caching, mutations, and optimistic updates. Use for any work involving service composables, query keys, or server state management.
+description: TanStack Query (Vue Query) v5 patterns for data fetching, caching, mutations, and optimistic updates. Use for any work involving service composables, query keys, or server state management.
 ---
 
-# TanStack Query (Vue Query) v4 — Project Reference
+# TanStack Query (Vue Query) v5 — Project Reference
 
-**Version:** `@tanstack/vue-query` v4 (NOT v5 — API differs significantly).
+**Version:** `@tanstack/vue-query` v5. Every API takes a single options object; there are no positional `(queryKey, options)` overloads.
 
-**Always consult [tanstack.com/query/v4/docs](https://tanstack.com/query/v4/docs) for full API reference.**
+**Always consult [tanstack.com/query/v5/docs](https://tanstack.com/query/v5/docs/framework/vue/overview) for full API reference.**
 
 ---
 
@@ -16,7 +16,7 @@ description: TanStack Query (Vue Query) v4 patterns for data fetching, caching, 
 Configured in `src/main.ts`. Key defaults:
 
 - `refetchOnWindowFocus: false`
-- `cacheTime`: 1 week
+- `gcTime`: 1 week (v4 called it `cacheTime`). It must be at least the persister's `maxAge`, or restored queries are garbage-collected straight away
 - `refetchOnMount`: custom — always refetches an invalidated query, otherwise counts fetches per query hash in an in-memory map and stops refetching after the first couple of mounts
 - **Persistence:** IndexedDB (`idb-keyval` behind `createAsyncStoragePersister`), 1-week maxAge. Deliberately **not** localStorage: no ~5MB quota to silently blow past on a large club's cached lists, and no synchronous main-thread serialization
 - **User queries excluded from persistence:** `shouldDehydrateQuery` filters out `queryKey[0] === "user"`. The auth store instead starts `["user", "clubs"]` alongside the session check on a browser whose last session was signed in, so a cold load pays for one round trip rather than two back to back
@@ -38,7 +38,7 @@ Always use **string arrays** (not objects). Patterns:
 
 `src/service/useList.ts` exports key factories — `clubListsKey`, `listKey`, `reviewsListKey`, `workDetailsKey`. Call those instead of re-typing the array; a mutation that invalidates a hand-written key that has drifted fails silently.
 
-Prefix matching for invalidation: `invalidateQueries(["club"])` invalidates all queries starting with `"club"`.
+Prefix matching for invalidation: `invalidateQueries({ queryKey: ["club"] })` invalidates all queries starting with `"club"`.
 
 ---
 
@@ -54,6 +54,8 @@ export function useClub(clubSlug: string) {
   });
 }
 ```
+
+**Placeholder while a key changes** (`useAdminMetrics`): `placeholderData: keepPreviousData` keeps the last key's data on screen and sets `isPlaceholderData` until the new key resolves.
 
 **Conditional fetching with `enabled`:**
 
@@ -107,7 +109,7 @@ export function useCreateClub() {
   return useMutation({
     mutationFn: (...) => auth.request.post(`/api/club`, body),
     onSuccess: () => {
-      queryClient.invalidateQueries(["user", "clubs"]).catch(console.error);
+      queryClient.invalidateQueries({ queryKey: ["user", "clubs"] }).catch(console.error);
     },
   });
 }
@@ -137,7 +139,7 @@ return useMutation({
 return useMutation({
   mutationFn: (newSettings) => auth.request.post(...),
   onMutate: async (newSettings) => {
-    await queryClient.cancelQueries(["club", clubSlug], { exact: true });
+    await queryClient.cancelQueries({ queryKey: ["club", clubSlug], exact: true });
     const previous = queryClient.getQueryData<ClubPreview>(["club", clubSlug]);
     if (isDefined(previous)) {
       queryClient.setQueryData<ClubPreview>(["club", clubSlug], withUpdate(previous, newSettings));
@@ -149,7 +151,8 @@ return useMutation({
       queryClient.setQueryData(["club", clubSlug], context.previous);
     }
   },
-  onSettled: () => queryClient.invalidateQueries(["club", clubSlug], { exact: true }).catch(console.error),
+  onSettled: () =>
+    queryClient.invalidateQueries({ queryKey: ["club", clubSlug], exact: true }).catch(console.error),
 });
 ```
 
@@ -177,7 +180,15 @@ return useMutation({
 
 ## Common Gotchas
 
-1. **v4 vs v5 API:** This project uses v4. Key differences from v5: `cacheTime` (not `gcTime`), array-form `invalidateQueries(["key"])` (not always object-form), `isLoading` (not `isPending` for queries), `onSuccess`/`onError`/`onSettled` callbacks exist on useQuery (removed in v5)
+1. **v5, not v4:** most examples online are still v4. In this project:
+   - Filters are objects: `invalidateQueries({ queryKey })`, `cancelQueries({ queryKey, exact: true })`. The array form no longer type-checks.
+   - `gcTime`, not `cacheTime`.
+   - `isPending` (`status === "pending"`) means "no data yet". `isLoading` now means `isPending && isFetching`, so it stays `false` for a disabled query or while the persisted cache is restoring. Use `isPending` for skeletons. Mutations have `isPending`, not `isLoading`.
+   - `useQuery` has no `onSuccess`/`onError`/`onSettled`. React to data with a `computed` or `watch`. Mutations keep all three.
+   - `placeholderData: keepPreviousData` (imported from `@tanstack/vue-query`), read with `isPlaceholderData`. There is no `keepPreviousData: true` or `isPreviousData`.
+   - `useInfiniteQuery` needs `initialPageParam`; `pageParam` has no default and is typed from it.
+   - The default error type is `Error`.
+   - `queryClient.isRestoring` is typed optional. Narrow it with `isDefined` before reading it.
 2. **User queries never persisted:** `queryKey[0] === "user"` is excluded from dehydration, so auth-dependent data never survives a reload
 3. **Refetch suppression:** custom `refetchOnMount` counts fetches per query hash and goes quiet after the first couple of mounts, so a component that mounts repeatedly in one session will _not_ refetch. Invalidate explicitly after a mutation rather than expecting a remount to refresh anything
 4. **Reactive keys:** Pass `Ref` values directly in queryKey arrays — Vue Query unwraps them automatically
