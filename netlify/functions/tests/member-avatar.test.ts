@@ -13,8 +13,8 @@ import { type Member } from "../../../lib/types/club";
 import { handler as clubHandler } from "../club/index";
 import { handler } from "../member-avatar";
 import { signIn, type TestSession } from "./helpers/auth";
-import { createClub, type SeededClub, uploadAvatar } from "./helpers/factories";
-import { requester } from "./helpers/http";
+import { createClub, multipartAvatar, type SeededClub, uploadAvatar } from "./helpers/factories";
+import { makeEvent, requester } from "./helpers/http";
 import { CLOUDINARY_DESTROY, CLOUDINARY_UPLOAD, failOnRequest, server } from "./setup/externalApis";
 
 const api = requester(handler);

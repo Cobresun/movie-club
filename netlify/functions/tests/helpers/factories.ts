@@ -119,7 +119,7 @@ export async function leaveClub(club: { slug: string }, session: TestSession) {
 }
 
 /** A minimal multipart/form-data body carrying one file field, or a text field instead. */
-function multipartAvatar(fields: { file?: string; note?: string }) {
+export function multipartAvatar(fields: { file?: string; note?: string } = { file: "avatar.png" }) {
   const boundary = "----movieclubtestboundary";
   const parts = [`--${boundary}`];
   if (fields.file !== undefined) {
@@ -138,10 +138,7 @@ function multipartAvatar(fields: { file?: string; note?: string }) {
 }
 
 /** Upload an avatar as `session`. The response is returned unchecked. */
-export function uploadAvatar(
-  session: TestSession,
-  fields: Parameters<typeof multipartAvatar>[0] = { file: "avatar.png" },
-) {
+export function uploadAvatar(session: TestSession, fields?: Parameters<typeof multipartAvatar>[0]) {
   const { boundary, body } = multipartAvatar(fields);
   return avatarApi.send(
     makeEvent({
