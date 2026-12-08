@@ -61,7 +61,7 @@
     "@tailwindcss/vite": "^4.3.5",
     "@tanstack/eslint-plugin-query": "^5.108.6",
     "@testcontainers/cockroachdb": "^12.2.2",
-    "@testing-library/jest-dom": "^6.9.1",
+    "@testing-library/jest-dom": "^8.0.0",
     "@testing-library/user-event": "^14.6.14",
     "@testing-library/vue": "^8.1.0",
     "@types/bcrypt": "^6.0.0",
@@ -69,8 +69,8 @@
     "@types/pg": "^8.23.1",
     "@types/randomcolor": "^0.5.9",
     "@vitejs/plugin-vue": "^6.1.1",
-    "@vitest/coverage-istanbul": "^4.1.11",
-    "jsdom": "^27.0.1",
+    "@vitest/coverage-istanbul": "^5.1.2",
+    "jsdom": "^31.0.1",
     "kysely-codegen": "^0.20.0",
     "msw": "^2.15.0",
     "oxfmt": "^0.72.0",
@@ -81,7 +81,7 @@
     "tsx": "^4.23.15",
     "typescript": "^5.9.3",
     "vite": "^8.4.1",
-    "vitest": "^4.1.11",
+    "vitest": "^5.1.2",
     "vue-tsc": "^3.4.1"
   },
   "browserslist": [
