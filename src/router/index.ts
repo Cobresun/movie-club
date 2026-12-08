@@ -2,8 +2,8 @@ import {
   createRouter,
   createWebHistory,
   type RouteRecordRaw,
-  type NavigationGuardNext,
   type RouteLocationNormalized,
+  type RouteLocationRaw,
 } from "vue-router";
 
 import { hasElements, isDefined, isString } from "../../lib/checks/checks.js";
@@ -83,35 +83,28 @@ const dailyGameArchiveRoutes: RouteRecordRaw[] = dailyGameClubTypes().flatMap((c
   ];
 });
 
-const checkClubAccess = async (
-  to: RouteLocationNormalized,
-  from: RouteLocationNormalized,
-  next: NavigationGuardNext,
-) => {
+const checkClubAccess = async (to: RouteLocationNormalized): Promise<RouteLocationRaw | true> => {
   const auth = useAuthStore();
   // Membership is read from the cache below, which on a cold load is still
   // being read back from disk when this runs.
   await Promise.all([auth.waitForAuthReady(), auth.waitForCacheRestored()]);
   if (!auth.isLoggedIn) {
-    next({
+    return {
       name: "ClubNotFound",
       query: { redirect: to.fullPath },
-    });
-    return;
+    };
   }
 
   const clubSlug = to.params.clubSlug;
   if (!isString(clubSlug)) {
-    next({ name: "ClubNotFound" });
-    return;
+    return { name: "ClubNotFound" };
   }
 
   // Membership the cache already confirms lets the navigation through without
   // waiting on a background refetch of the clubs list. Only a club the cache
   // does not know about waits for the list to settle.
   if (auth.isClubMember(clubSlug)) {
-    next();
-    return;
+    return true;
   }
 
   // waitForClubsReady waits out any in-flight refetch (e.g. the one triggered
@@ -119,8 +112,7 @@ const checkClubAccess = async (
   // the fresh list rather than a stale cache.
   await auth.waitForClubsReady();
   if (auth.isClubMember(clubSlug)) {
-    next();
-    return;
+    return true;
   }
 
   // Safety net: if the create/join invalidation hadn't started its refetch when
@@ -128,23 +120,18 @@ const checkClubAccess = async (
   // and re-check before declaring the club inaccessible.
   await auth.refreshClubs();
   if (auth.isClubMember(clubSlug)) {
-    next();
-    return;
+    return true;
   }
 
   // User is genuinely not a member of this club
-  next({ name: "ClubNotFound" });
+  return { name: "ClubNotFound" };
 };
 
 /**
  * Combined guard that first redirects numeric IDs to slugs,
  * then checks club access
  */
-const clubGuard = async (
-  to: RouteLocationNormalized,
-  from: RouteLocationNormalized,
-  next: NavigationGuardNext,
-) => {
+const clubGuard = async (to: RouteLocationNormalized): Promise<RouteLocationRaw | true> => {
   const auth = useAuthStore();
   const { clubSlug } = to.params;
 
@@ -162,35 +149,29 @@ const clubGuard = async (
       const newPath = to.path.replace(`/club/${clubSlug}`, `/club/${club.slug}`);
 
       // Redirect to slug-based URL, replacing history entry
-      next({
+      return {
         path: newPath,
         query: to.query, // Preserve query params
         hash: to.hash, // Preserve hash
         replace: true, // Don't add to history
-      });
-      return;
+      };
     }
     // If club not found, continue to access check which will show ClubNotFound
   }
 
   // No redirect needed, proceed to access check
-  return checkClubAccess(to, from, next);
+  return checkClubAccess(to);
 };
 
 /**
  * Guard for movie-only features (Awards). Book clubs are redirected to their
  * club home, mirroring the nav which hides these entries for them.
  */
-const movieClubOnly = async (
-  to: RouteLocationNormalized,
-  from: RouteLocationNormalized,
-  next: NavigationGuardNext,
-) => {
+const movieClubOnly = async (to: RouteLocationNormalized): Promise<RouteLocationRaw | true> => {
   const auth = useAuthStore();
   const clubSlug = to.params.clubSlug;
   if (!isString(clubSlug)) {
-    next();
-    return;
+    return true;
   }
   const findClub = () => auth.userClubs?.find((c) => c.slug === clubSlug);
 
@@ -201,10 +182,9 @@ const movieClubOnly = async (
 
   const club = findClub();
   if (club && club.type !== ClubType.MOVIE) {
-    next({ name: DEFAULT_CLUB_SECTION, params: { clubSlug } });
-    return;
+    return { name: DEFAULT_CLUB_SECTION, params: { clubSlug } };
   }
-  next();
+  return true;
 };
 
 const routes: RouteRecordRaw[] = [
@@ -306,15 +286,11 @@ const routes: RouteRecordRaw[] = [
     path: "/profile",
     name: "Profile",
     component: () => import("../features/profile/views/ProfileView.vue"),
-    beforeEnter: async (to, from, next) => {
+    beforeEnter: async () => {
       const auth = useAuthStore();
 
       await auth.waitForAuthReady();
-      if (!auth.isLoggedIn) {
-        next({ name: "Clubs" });
-      } else {
-        next();
-      }
+      return auth.isLoggedIn ? true : { name: "Clubs" };
     },
     meta: {
       authRequired: true,
@@ -328,15 +304,11 @@ const routes: RouteRecordRaw[] = [
     // is decided by the API (the ADMIN_USER_EMAILS allowlist), and the view
     // renders an explanatory panel when it answers 401 — the client is never the
     // authority on this.
-    beforeEnter: async (to, from, next) => {
+    beforeEnter: async () => {
       const auth = useAuthStore();
 
       await auth.waitForAuthReady();
-      if (!auth.isLoggedIn) {
-        next({ name: "Clubs" });
-      } else {
-        next();
-      }
+      return auth.isLoggedIn ? true : { name: "Clubs" };
     },
     meta: {
       authRequired: true,
@@ -479,6 +451,7 @@ const routes: RouteRecordRaw[] = [
 const router = createRouter({
   routes,
   history: createWebHistory(),
+  // oxlint-disable-next-line typescript/no-deprecated -- its only replacement, ScrollRestoration, is in vue-router/experimental
   scrollBehavior(to, from) {
     // Overlays like the bottom sheet / details drawer push a synthetic history
     // entry (see useBackButtonClose) that keeps the same URL, then pop it on
