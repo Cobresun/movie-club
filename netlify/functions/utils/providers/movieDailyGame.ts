@@ -6,14 +6,12 @@ import { WorkType } from "../../../../lib/types/generated/db";
 import { topWorkIds } from "../dailyGame";
 import { db } from "../database";
 import { collectionFromRow } from "../movieDetailsUpdater";
-import { getTMDBMostRated } from "../tmdb";
+import { getTMDBMostRated, getTMDBPosterUrlBuilder } from "../tmdb";
 import { type DailyGame } from "./types";
 
 // 50 pages of 20: the 1000 most-rated. Any catalogued movie can be guessed,
 // but the answer should be one most players have seen.
 const ANSWER_PAGES = 50;
-
-const TMDB_POSTER_BASE = "https://image.tmdb.org/t/p/w342";
 
 const catalogued = () =>
   db.selectFrom("daily_game_catalog").select("external_id").where("work_type", "=", WorkType.MOVIE);
@@ -28,7 +26,7 @@ const tagsByMovie = (rows: readonly { external_id: string; tag: string }[]) => {
   return tags;
 };
 
-type PooledMovie = PoolWork<MovieGameData> & { posterUrl: string | undefined };
+type PooledMovie = PoolWork<MovieGameData> & { posterPath: string | null };
 
 /**
  * The catalog's movies with what the game compares them on. A movie without
@@ -97,7 +95,7 @@ async function loadMovies(): Promise<PooledMovie[]> {
   return details.map((row) => ({
     id: row.external_id,
     title: row.title,
-    posterUrl: hasValue(row.poster_path) ? `${TMDB_POSTER_BASE}${row.poster_path}` : undefined,
+    posterPath: row.poster_path,
     data: {
       directors: (directorsById.get(row.external_id) ?? []).map((name) => ({ name })),
       majorCastNames: castById.get(row.external_id) ?? [],
@@ -133,7 +131,12 @@ export const movieDailyGame: DailyGame = {
           .filter((movie) => top.has(movie.id) && movieDailyGameRules.canBeAnswer(movie.data))
           .map((movie) => movie.id);
       },
-      imageUrl: (answerId) => movies.find((movie) => movie.id === answerId)?.posterUrl,
+      imageUrl: async (answerId) => {
+        const posterPath = movies.find((movie) => movie.id === answerId)?.posterPath;
+        if (!hasValue(posterPath)) return undefined;
+        const posterUrl = await getTMDBPosterUrlBuilder();
+        return posterUrl(posterPath);
+      },
     };
   },
 };

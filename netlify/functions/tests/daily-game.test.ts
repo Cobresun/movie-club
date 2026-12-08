@@ -148,7 +148,7 @@ describe("GET /api/daily-game/:clubType/:date", () => {
     const puzzle = (await api.get<DailyGamePuzzle>(`/api/daily-game/movie/${TODAY}`)).body;
 
     expect(puzzle.answerImageUrl).toBe(
-      `https://image.tmdb.org/t/p/w342/poster-${answerOf(puzzle.works)?.id}.jpg`,
+      `https://image.tmdb.org/t/p/w154/poster-${answerOf(puzzle.works)?.id}.jpg`,
     );
   });
 

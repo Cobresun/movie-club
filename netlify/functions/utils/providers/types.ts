@@ -39,7 +39,7 @@ export interface DailyGamePool {
    */
   answerCandidates: () => Promise<string[]>;
   /** The poster or cover shown when `answerId` is revealed, if the pool has one for it. */
-  imageUrl: (answerId: string) => string | undefined;
+  imageUrl: (answerId: string) => Promise<string | undefined>;
 }
 
 /**

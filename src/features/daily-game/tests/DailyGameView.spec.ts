@@ -378,7 +378,7 @@ describe("DailyGameView", () => {
 
     expect(screen.getByRole("img", { name: "Heat" })).toHaveAttribute(
       "src",
-      "https://image.tmdb.org/t/p/w342/heat.jpg",
+      "https://image.tmdb.org/t/p/w154/heat.jpg",
     );
   });
 
