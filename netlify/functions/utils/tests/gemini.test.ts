@@ -38,6 +38,17 @@ const GEMINI_OVERLOADED = {
   },
 };
 
+const GEMINI_RATE_LIMITED = {
+  error: {
+    code: 429,
+    message: "Resource has been exhausted (e.g. check quota).",
+    status: "RESOURCE_EXHAUSTED",
+  },
+};
+
+const HYDROGEN_URL = /\/models\/gemini-4-hydrogen:generateContent$/u;
+const FLASH_LITE_URL = /\/models\/gemini-3\.5-flash-lite:generateContent$/u;
+
 /** The shape callers most commonly ask Gemini for: `{ questions: string[] }`. */
 const questionsSchema = z.object({ questions: z.array(z.string()) });
 
@@ -121,6 +132,30 @@ describe("generateJson", () => {
 
     await expect(callGenerateJson()).rejects.toThrow(
       `Gemini request failed with status 503: ${GEMINI_OVERLOADED.error.message}`,
+    );
+  });
+
+  it("falls back to Flash-Lite when Gemini 4 Hydrogen hits its rate limit", async () => {
+    const fallbackQuestions = ["Fallback question from Flash-Lite?"];
+    server.use(
+      http.post(HYDROGEN_URL, () => HttpResponse.json(GEMINI_RATE_LIMITED, { status: 429 })),
+      http.post(FLASH_LITE_URL, () =>
+        HttpResponse.json(geminiJsonResponse({ questions: fallbackQuestions })),
+      ),
+    );
+
+    const result = await callGenerateJson();
+
+    expect(result.questions).toStrictEqual(fallbackQuestions);
+  });
+
+  it("surfaces Google's reason when both models are rate-limited", async () => {
+    server.use(
+      http.post(GEMINI_URL, () => HttpResponse.json(GEMINI_RATE_LIMITED, { status: 429 })),
+    );
+
+    await expect(callGenerateJson()).rejects.toThrow(
+      `Gemini request failed with status 429: ${GEMINI_RATE_LIMITED.error.message}`,
     );
   });
 
