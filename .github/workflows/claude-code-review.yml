@@ -1,11 +1,12 @@
 name: Claude Code Review
 
-# Once per PR, not on every push: sessions answering review push several
-# times, and each push would start a full review. Re-run the job for another
-# pass.
+# An independent reviewer: a fresh session that did not write the PR reviews
+# its whole diff against CLAUDE.md and .claude/rules, comments on the lines,
+# and fails the job on any blocking finding. It runs on every push so its
+# verdict is always about the head commit; a newer push cancels the run before.
 on:
   pull_request:
-    types: [opened, ready_for_review, reopened]
+    types: [opened, synchronize, ready_for_review, reopened]
 
 concurrency:
   group: claude-review-${{ github.event.pull_request.number }}
@@ -13,34 +14,82 @@ concurrency:
 
 jobs:
   claude-review:
-    # Fork and Dependabot PRs get no repository secrets, so the action can't
-    # authenticate on them.
-    if: >-
-      !github.event.pull_request.draft &&
-      github.event.pull_request.head.repo.full_name == github.repository &&
-      github.event.pull_request.user.login != 'dependabot[bot]'
+    if: ${{ !github.event.pull_request.draft }}
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     permissions:
       contents: read
       pull-requests: read
       issues: read
       id-token: write
+    env:
+      # Fork and Dependabot PRs get no repository secrets, so the agent can't
+      # run on them.
+      AGENT_CAN_RUN: ${{ github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login != 'dependabot[bot]' }}
 
     steps:
+      # Without the agent, nothing but a code owner can stand in for it. Backend
+      # and shared code that CODEOWNERS leaves to this check is refused; a
+      # maintainer can push the branch here so the agent runs.
+      - name: Refuse unreviewable backend changes
+        if: env.AGENT_CAN_RUN != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          gated=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR/files?per_page=100" --paginate \
+            --jq '.[].filename' | grep -E '^(netlify/|lib/|src/common/|src/directives/)' || true)
+          if [ -n "$gated" ]; then
+            echo "::error::The reviewer agent cannot run on this PR, and it changes:"
+            echo "$gated"
+            exit 1
+          fi
+
       - name: Checkout repository
+        if: env.AGENT_CAN_RUN == 'true'
         uses: actions/checkout@v4
         with:
           fetch-depth: 1
 
-      - name: Run Claude Code Review
-        id: claude-review
+      - name: Review
+        id: review
+        if: env.AGENT_CAN_RUN == 'true'
         uses: anthropics/claude-code-action@v1
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
-          plugin_marketplaces: 'https://github.com/anthropics/claude-code.git'
-          plugins: 'code-review@claude-code-plugins'
-          prompt: '/code-review:code-review --comment ${{ github.repository }}/pull/${{ github.event.pull_request.number }}'
-          claude_args: '--allowedTools "mcp__github_inline_comment__create_inline_comment"'
-          # See https://github.com/anthropics/claude-code-action/blob/main/docs/usage.md
-          # or https://code.claude.com/docs/en/cli-reference for available options
+          prompt: |
+            You are reviewing pull request #${{ github.event.pull_request.number }} in ${{ github.repository }}. You did not write it. Review the whole diff, not only the latest push.
 
+            1. Read CLAUDE.md, then each file in .claude/rules/ whose `paths` front matter matches a changed file (a file without `paths` always applies).
+            2. Read the diff with `gh pr diff ${{ github.event.pull_request.number }}` and the changed files in full where the diff lacks context.
+            3. Read the existing review comments with `gh api --paginate repos/${{ github.repository }}/pulls/${{ github.event.pull_request.number }}/comments`. Don't repeat a finding already raised on the same code. A finding someone answered with a reason that holds is settled.
+            4. Look for:
+               - Bugs: wrong results, crashes, missing authorization or ownership checks, data loss, a migration that is not safe to run on production data.
+               - Each correction in CLAUDE.md's "What review sends back", and any rule in .claude/rules/ that the change breaks.
+            5. Check each finding against the code before you report it. Drop anything you cannot point to a line for.
+            6. Post each finding as an inline comment on its line with `confirmed: true`. Start a blocking finding's comment with "Blocking:".
+
+            A finding is blocking when it is a bug from step 4, or breaks a rule CLAUDE.md or .claude/rules states. Style preferences and suggestions are not blocking.
+
+            Return `blocking` as the number of unsettled blocking findings, counting ones raised on earlier runs that the head commit still has, and `summary` as a few lines of markdown naming each one.
+          claude_args: |
+            --model opus
+            --max-turns 60
+            --allowedTools "mcp__github_inline_comment__create_inline_comment,Bash(gh pr diff ${{ github.event.pull_request.number }}),Bash(gh api --paginate repos/${{ github.repository }}/pulls/${{ github.event.pull_request.number }}/comments)"
+            --json-schema '{"type":"object","properties":{"blocking":{"type":"integer","minimum":0},"summary":{"type":"string"}},"required":["blocking","summary"]}'
+
+      - name: Fail on blocking findings
+        if: env.AGENT_CAN_RUN == 'true'
+        env:
+          VERDICT: ${{ steps.review.outputs.structured_output }}
+        run: |
+          if [ -z "$VERDICT" ]; then
+            echo "::error::The reviewer agent returned no verdict."
+            exit 1
+          fi
+          jq -r '.summary' <<<"$VERDICT" >> "$GITHUB_STEP_SUMMARY"
+          blocking=$(jq -r '.blocking' <<<"$VERDICT")
+          if [ "$blocking" != "0" ]; then
+            echo "::error::The reviewer agent found $blocking blocking issue(s). See its inline comments."
+            exit 1
+          fi

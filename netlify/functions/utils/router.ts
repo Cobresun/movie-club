@@ -200,6 +200,12 @@ const HTTP_METHODS: ReadonlySet<string> = new Set([
   HTTPMethod.DELETE,
 ]);
 
+/** A method and path a router answers. */
+export interface RouteEntry {
+  method: HTTPMethod;
+  path: Path<StringRecord>;
+}
+
 function wrapRouterAsMiddleware<In extends Request>(
   router: Router<In>,
 ): MiddlewareCallback<In, RouterResponse> {
@@ -212,6 +218,7 @@ export class Router<T extends Request = Request> {
   private readonly subRoutes: Route[];
   private readonly routes: Record<HTTPMethod, Route[]>;
   private readonly baseUrl: string;
+  private readonly mounted: { routeTable: () => RouteEntry[] }[] = [];
 
   public get: ChainMethod<T>;
   public post: ChainMethod<T>;
@@ -238,9 +245,7 @@ export class Router<T extends Request = Request> {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any -- type checking is done on setting up chain
     // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the rest-param implementation cannot match the overloaded ChainMethod interface without a cast
     this.use = ((path: string, ...items: UseItem<any, unknown>[]) => {
-      const callbacks: MiddlewareCallback<unknown, unknown>[] = items.map((item) =>
-        item instanceof Router ? wrapRouterAsMiddleware(item) : item,
-      );
+      const callbacks = this.toCallbacks(items);
       this.subRoutes.push({
         path: this.getPath(path),
         callbacks,
@@ -252,14 +257,33 @@ export class Router<T extends Request = Request> {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any -- type checking is done on setting up chain
     // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the rest-param implementation cannot match the overloaded ChainMethod interface without a cast
     return ((path: string, ...items: UseItem<any, unknown>[]) => {
-      const callbacks: MiddlewareCallback<unknown, unknown>[] = items.map((item) =>
-        item instanceof Router ? wrapRouterAsMiddleware(item) : item,
-      );
+      const callbacks = this.toCallbacks(items);
       this.routes[method].push({
         path: this.getPath(path),
         callbacks,
       });
     }) as unknown as ChainMethod<T>;
+  }
+
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- type checking is done on setting up chain
+  private toCallbacks(items: UseItem<any, unknown>[]): MiddlewareCallback<unknown, unknown>[] {
+    return items.map((item) => {
+      if (!(item instanceof Router)) return item;
+      this.mounted.push(item);
+      return wrapRouterAsMiddleware(item);
+    });
+  }
+
+  /**
+   * Every method and path this router answers, including those of the routers
+   * mounted in it. A router mounted at two paths is listed once.
+   */
+  routeTable(): RouteEntry[] {
+    const own = Object.values(HTTPMethod).flatMap((method) =>
+      this.routes[method].map((route) => ({ method, path: route.path })),
+    );
+    const all = [...own, ...this.mounted.flatMap((router) => router.routeTable())];
+    return [...new Map(all.map((route) => [`${route.method} ${route.path.path}`, route])).values()];
   }
 
   private getPath(pathStr: string) {

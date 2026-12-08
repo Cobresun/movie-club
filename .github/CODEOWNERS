@@ -1,27 +1,60 @@
 # Paths listed here need a code owner's review before merging (enforced by the
 # "Require review from Code Owners" rule on main, which requires 0 approvals
-# otherwise). Anything not listed — mainly feature code in src/ — merges once
-# CI is green. Keep this list covering everything that isn't a trivial revert.
+# otherwise). Everything else merges once its required checks are green.
+#
+# Three tiers. The last matching line wins, so tier 3 comes last and keeps its
+# paths when tier 2 is removed.
+#
+#   1. Feature code (src/ outside the paths below): merges on green CI.
+#   2. Backend and shared code: to merge on green CI plus the reviewer agent
+#      (claude-code-review.yml) and the route authorization test
+#      (netlify/functions/tests/authorization.test.ts). Still human-reviewed
+#      until the owners agree to drop the tier 2 block.
+#   3. Human approval stays, whatever the checks say.
 
-# Database: migrations run against prod on the production deploy
-/migrations/                 @cole-adams @brian-norman
-/scripts/                    @cole-adams @brian-norman
-
-# Backend: Netlify functions, repositories, plugins, edge functions, and the
-# shared lib they import (including the generated DB types)
-/netlify/                    @cole-adams @brian-norman
+# Tier 2
+/netlify/functions/          @cole-adams @brian-norman
 /lib/                        @cole-adams @brian-norman
-
-# Shared frontend code that every feature builds on
 /src/common/                 @cole-adams @brian-norman
 /src/directives/             @cole-adams @brian-norman
 
-# Build and deploy config: the Netlify build command runs `npm run migrate`
+# Tier 3: migrations run against prod on the production deploy
+/migrations/                 @cole-adams @brian-norman
+/scripts/                    @cole-adams @brian-norman
+
+# Tier 3: build plugins hold database credentials; edge functions and scheduled
+# functions run outside the route authorization test
+/netlify/plugins/            @cole-adams @brian-norman
+/netlify/edge-functions/     @cole-adams @brian-norman
+/netlify/functions/scheduled-*.ts      @cole-adams @brian-norman
+
+# Tier 3: sessions, the database connection, email and the LLM
+/netlify/functions/auth.ts             @cole-adams @brian-norman
+/netlify/functions/utils/auth.ts       @cole-adams @brian-norman
+/netlify/functions/utils/authOptions.ts @cole-adams @brian-norman
+/netlify/functions/utils/session.ts    @cole-adams @brian-norman
+/netlify/functions/utils/database.ts   @cole-adams @brian-norman
+/netlify/functions/utils/email.ts      @cole-adams @brian-norman
+/netlify/functions/utils/gemini.ts     @cole-adams @brian-norman
+
+# Tier 3: what the gates themselves are made of. The router builds the route
+# table the authorization test walks; publicRoutes.ts is what it lets through.
+/netlify/functions/utils/router.ts     @cole-adams @brian-norman
+/netlify/functions/tests/publicRoutes.ts @cole-adams @brian-norman
+/netlify/functions/tests/authorization.test.ts @cole-adams @brian-norman
+/netlify/functions/tests/setup/        @cole-adams @brian-norman
+/netlify/functions/tests/helpers/      @cole-adams @brian-norman
+/lint/                       @cole-adams @brian-norman
+
+# Tier 3: build, deploy, dependency and tool config. The Netlify build command
+# runs `npm run migrate`.
 /netlify.toml                @cole-adams @brian-norman
 /package.json                @cole-adams @brian-norman
 /package-lock.json           @cole-adams @brian-norman
 /deno.lock                   @cole-adams @brian-norman
 /*.config.*                  @cole-adams @brian-norman
+/tsconfig*.json              @cole-adams @brian-norman
+/.oxfmtrc.json               @cole-adams @brian-norman
 
-# The gate itself: CODEOWNERS and CI workflows
+# Tier 3: CODEOWNERS and the CI workflows
 /.github/                    @cole-adams @brian-norman
