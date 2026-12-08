@@ -17,7 +17,7 @@ export interface MovieGameData {
 // link two movies can have, so a sequel outranks the director's other films; a
 // shared director comes next, a shared star half a director. Genres, language and decade are worth what their rarity says.
 // A genre the answer doesn't have shows as a miss, so a shared one always
-// shows, however common.
+// shows, however common. A decade other than the answer's shows as a miss too.
 const COLLECTION_POINTS = 12;
 const DIRECTOR_POINTS = 10;
 const STAR_POINTS = 5;
@@ -26,6 +26,7 @@ const GENRE_POINTS = { min: 1, max: 4, dropMajority: false };
 const LANGUAGE_POINTS = { min: 1, max: 4, dropMajority: true };
 const DECADE_POINTS = { min: 1, max: 3, dropMajority: true };
 const EXTRA_GENRE_POINTS = -1;
+const WRONG_DECADE_POINTS = -1;
 
 /**
  * A studio is a clue when it has a house style: enough films in the pool to
@@ -57,6 +58,15 @@ const decades = (movie: MovieGameData) => {
   const year = releaseYear(movie);
   return isDefined(year) ? [String(Math.floor(year / 10) * 10)] : [];
 };
+
+/** Only when both decades are known, so a missing release date never reads as a miss. */
+function wrongDecadeClue(guess: MovieGameData, answer: MovieGameData): ScoredClue[] {
+  const [guessDecade] = decades(guess);
+  const [answerDecade] = decades(answer);
+  return isDefined(guessDecade) && isDefined(answerDecade) && guessDecade !== answerDecade
+    ? [{ text: `Not ${guessDecade}s`, points: WRONG_DECADE_POINTS }]
+    : [];
+}
 
 const shared = (guess: readonly string[], answer: readonly string[]) =>
   [...new Set(guess)].filter((tag) => answer.includes(tag));
@@ -143,6 +153,7 @@ export function makeMovieClues(pool: readonly MovieGameData[]) {
       (count) => count * EXTRA_GENRE_POINTS,
       (genres) => `Not ${genres.join(", ")}`,
     ),
+    ...wrongDecadeClue(guess, answer),
   ];
 }
 

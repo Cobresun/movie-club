@@ -71,7 +71,31 @@ describe("movie daily-game clues", () => {
     });
 
     expect(ranking.map((work) => work.title)).toStrictEqual(["Answer", "Zulu", "Alpha", "Bravo"]);
-    expect(ranking.flatMap((work) => work.clues)).toStrictEqual([]);
+    expect(ranking.flatMap((work) => work.clues)).toStrictEqual([
+      { text: "Not 1980s", shared: false },
+      { text: "Not 1960s", shared: false },
+      { text: "Not 1960s", shared: false },
+    ]);
+  });
+
+  it("names a guess's decade when it isn't the answer's, and ranks it below one that isn't off", () => {
+    const ranking = rank({
+      Answer: film({ genres: ["Western"], release_date: "1995-01-01" }),
+      "Eighties Western": film({ genres: ["Western"], release_date: "1989-01-01" }),
+      "Undated Western": film({ genres: ["Western"] }),
+      ...filler(4, { genres: ["Horror"], release_date: "1995-01-01" }),
+    });
+
+    expect(ranking.map((work) => work.title).slice(0, 3)).toStrictEqual([
+      "Answer",
+      "Undated Western",
+      "Eighties Western",
+    ]);
+    expect(cluesOf(ranking, "Eighties Western")).toStrictEqual([
+      { text: "Western", shared: true },
+      { text: "Not 1980s", shared: false },
+    ]);
+    expect(cluesOf(ranking, "Undated Western")).toStrictEqual([{ text: "Western", shared: true }]);
   });
 
   it("ranks a guess with the answer's genres above one with the same genres and more", () => {
@@ -188,7 +212,7 @@ describe("movie daily-game clues", () => {
       { text: "Same director: Ann Director", shared: true },
       { text: "Also from the 2000s", shared: true },
     ]);
-    expect(cluesOf(ranking, "Year before")).toStrictEqual([]);
+    expect(cluesOf(ranking, "Year before")).toStrictEqual([{ text: "Not 1990s", shared: false }]);
   });
 
   it("ranks a sequel by another director above a movie that shares the lead", () => {
