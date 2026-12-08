@@ -36,7 +36,7 @@
     "@tanstack/query-async-storage-persister": "^4.44.0",
     "@tanstack/query-persist-client-core": "^4.44.0",
     "@tanstack/vue-query": "^4.44.0",
-    "ag-charts-vue3": "^11.3.2",
+    "ag-charts-vue3": "^14.3.0",
     "axios": "^1.22.0",
     "bcrypt": "^6.0.0",
     "better-auth": "^1.7.30",

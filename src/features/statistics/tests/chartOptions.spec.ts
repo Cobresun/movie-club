@@ -48,7 +48,7 @@ function isTitledAxis(axis: unknown): axis is TitledAxis {
 }
 
 function axisAt(options: AgCartesianChartOptions, position: string): TitledAxis | undefined {
-  const axes: unknown[] = options.axes ?? [];
+  const axes: unknown[] = Object.values(options.axes ?? {});
   return axes.filter(isTitledAxis).find((axis) => axis.position === position);
 }
 

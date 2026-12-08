@@ -1,4 +1,4 @@
-import { type AgChartOptions } from "ag-charts-community";
+import { type AgChartModule, type AgChartOptions } from "ag-charts-community";
 import { defineComponent, ref, watchEffect, h, type PropType } from "vue";
 
 import { ensure } from "@/../lib/checks/checks";
@@ -21,12 +21,13 @@ import { ensure } from "@/../lib/checks/checks";
  * The dynamic import matters: `vi.mock` is hoisted above the file's imports, so
  * a factory that referenced a statically-imported stub would hit a TDZ error.
  */
-const SERIES_AREA_CLASS = "ag-charts-series-area";
+const SERIES_AREA_CLASS = "ag-charts-series-area-bounds";
 
 export const AgCharts = defineComponent({
   name: "AgCharts",
   props: {
     options: { type: Object as PropType<AgChartOptions>, required: true },
+    modules: { type: Array as PropType<AgChartModule[]>, default: undefined },
   },
   setup(props) {
     const element = ref<Element | null>(null);
