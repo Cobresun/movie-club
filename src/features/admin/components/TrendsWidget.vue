@@ -48,6 +48,7 @@ import { rangeWithin } from "../ranges";
 import {
   axisLabelFontSize,
   baseChartOptions,
+  baseChartPadding,
   baseLegendOptions,
   CHART_SURFACE,
   MEMBER_SERIES_COLORS,
@@ -97,10 +98,10 @@ const [reviewsColor, commentsColor, listAddsColor] = MEMBER_SERIES_COLORS;
 
 // Extra right padding so the last date label, which is always drawn, isn't
 // clipped by the chart's edge.
-const chartFrame = computed(() => {
-  const base = baseChartOptions(compact.value);
-  return { ...base, padding: { ...base.padding, right: compact.value ? 20 : 24 } };
-});
+const chartFrame = computed(() => ({
+  ...baseChartOptions(compact.value),
+  padding: { ...baseChartPadding(compact.value), right: compact.value ? 20 : 24 },
+}));
 
 function categoryAxis(count: number, format: (value: string) => string) {
   const showLabel = thinLabels(count, compact.value ? LABEL_TARGET_COMPACT : LABEL_TARGET_WIDE);
@@ -157,10 +158,10 @@ const activityOptions = computed<AgCartesianChartOptions>(() => {
       bar("listAdds", "List adds", listAddsColor),
     ],
     legend: baseLegendOptions(compact.value),
-    axes: [
-      categoryAxis(props.buckets.length, (value) => formatBucket(value, props.unit)),
-      countAxis(stackMax),
-    ],
+    axes: {
+      x: categoryAxis(props.buckets.length, (value) => formatBucket(value, props.unit)),
+      y: countAxis(stackMax),
+    },
   };
 });
 
@@ -197,10 +198,10 @@ const activesOptions = computed<AgCartesianChartOptions>(() => {
       line("clubs", "Active clubs", commentsColor),
     ],
     legend: baseLegendOptions(compact.value),
-    axes: [
-      categoryAxis(actives.value.length, (value) => formatBucket(value, "day")),
-      countAxis(max),
-    ],
+    axes: {
+      x: categoryAxis(actives.value.length, (value) => formatBucket(value, "day")),
+      y: countAxis(max),
+    },
   };
 });
 </script>

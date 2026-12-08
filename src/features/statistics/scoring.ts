@@ -96,20 +96,20 @@ export function createHistogramOptions(params: HistogramChartParams): AgCartesia
         },
       };
     }),
-    axes: [
-      {
+    axes: {
+      x: {
         type: "category",
         position: "bottom",
         label: { fontSize: axisLabelFontSize(compact) },
         title: { enabled: !compact, text: "Score" },
       },
-      {
+      y: {
         type: "number",
         position: "left",
         label: { fontSize: axisLabelFontSize(compact) },
         title: { enabled: !compact, text: "Reviews" },
       },
-    ],
+    },
     legend: baseLegendOptions(compact),
   };
 }
@@ -150,8 +150,8 @@ export function createScoreVarianceChartOptions(
         },
       },
     ],
-    axes: [
-      {
+    axes: {
+      x: {
         type: "time",
         position: "bottom",
         label: {
@@ -159,7 +159,7 @@ export function createScoreVarianceChartOptions(
           fontSize: axisLabelFontSize(compact),
         },
       },
-      {
+      y: {
         type: "number",
         position: "left",
         min: 0,
@@ -167,7 +167,7 @@ export function createScoreVarianceChartOptions(
         label: { fontSize: axisLabelFontSize(compact) },
         title: { enabled: !compact, text: "Score Spread (std dev)" },
       },
-    ],
+    },
     legend: {
       enabled: false,
     },
@@ -224,8 +224,8 @@ export function createScoreTrendChartOptions(
   return {
     ...baseChartOptions(compact),
     series,
-    axes: [
-      {
+    axes: {
+      x: {
         type: "time",
         position: "bottom",
         label: {
@@ -233,7 +233,7 @@ export function createScoreTrendChartOptions(
           fontSize: axisLabelFontSize(compact),
         },
       },
-      {
+      y: {
         type: "number",
         position: "left",
         nice: false,
@@ -242,7 +242,7 @@ export function createScoreTrendChartOptions(
         label: { fontSize: axisLabelFontSize(compact) },
         title: { enabled: !compact, text: "Rolling Avg Score" },
       },
-    ],
+    },
     legend: baseLegendOptions(compact),
   };
 }
@@ -277,8 +277,8 @@ export function createMonthlyActivityChartOptions(
         },
       },
     ],
-    axes: [
-      {
+    axes: {
+      x: {
         type: "time",
         position: "bottom",
         nice: false,
@@ -287,13 +287,13 @@ export function createMonthlyActivityChartOptions(
           fontSize: axisLabelFontSize(compact),
         },
       },
-      {
+      y: {
         type: "number",
         position: "left",
         label: { fontSize: axisLabelFontSize(compact) },
         title: { enabled: !compact, text: countLabel },
       },
-    ],
+    },
     legend: { enabled: false },
   };
 }
@@ -330,8 +330,8 @@ export function createCumulativeCountChartOptions(
         },
       },
     ],
-    axes: [
-      {
+    axes: {
+      x: {
         type: "time",
         position: "bottom",
         label: {
@@ -339,14 +339,14 @@ export function createCumulativeCountChartOptions(
           fontSize: axisLabelFontSize(compact),
         },
       },
-      {
+      y: {
         type: "number",
         position: "left",
         min: 0,
         label: { fontSize: axisLabelFontSize(compact) },
         title: { enabled: !compact, text: countLabel },
       },
-    ],
+    },
     legend: { enabled: false },
   };
 }
