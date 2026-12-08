@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { NOMINATIONS_PER_AWARD } from "../../../../lib/awards";
+import { NOMINATIONS_PER_AWARD, rebalanceSlate } from "../../../../lib/awards";
 import { hasValue } from "../../../../lib/checks/checks.js";
 import {
   type AwardsData,
@@ -32,8 +32,11 @@ function updateNominations(
   const target = data.awards.find((award) => award.title === awardTitle);
   if (!target) return reject(`"${awardTitle}" is not a category`);
 
-  const nominations = change(target);
-  if ("rejected" in nominations) return nominations;
+  const changed = change(target);
+  if ("rejected" in changed) return changed;
+
+  // Ballots exist here only when the club reopened nominations from voting.
+  const nominations = rebalanceSlate(target.nominations, changed);
 
   return {
     ...data,
