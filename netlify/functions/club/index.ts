@@ -1,7 +1,7 @@
 import { type Handler, type HandlerContext, type HandlerEvent } from "@netlify/functions";
 import { z } from "zod";
 
-import { hasValue, isDefined } from "../../../lib/checks/checks.js";
+import { hasElements, hasValue, isDefined } from "../../../lib/checks/checks.js";
 import {
   type ClubPreview,
   type ClubSlugResponse,
@@ -77,19 +77,25 @@ router.put("/:clubSlug/name", validClubSlug, secured, async ({ event, clubId }, 
 router.use("/join", joinRouter);
 router.use("/joinInfo/:token", joinRouter);
 
-const clubCreateSchema = z.object({
-  name: z.string(),
-  members: z.array(z.string()),
-  type: z.enum(ClubType).default(ClubType.MOVIE),
-});
+const clubCreateSchema = z
+  .object({
+    name: z.string(),
+    members: z.array(z.string()),
+    type: z.enum(ClubType).default(ClubType.MOVIE),
+    personal: z.boolean().default(false),
+  })
+  // A diary's one member is whoever creates it, taken from the session.
+  .refine(({ personal, members }) => !personal || !hasElements(members), {
+    message: "A diary has no members to add",
+  });
 
-router.post("/", loggedIn, async ({ event }, res) => {
+router.post("/", loggedIn, async ({ event, userId }, res) => {
   const body = parseBody(event, clubCreateSchema, res);
   if (isRouterResponse(body)) return body;
-  const { name, members, type } = body;
+  const { name, members, type, personal } = body;
 
   // Create Club
-  const newClub = await ClubRepository.insert(name, type);
+  const newClub = await ClubRepository.insert(name, type, personal);
 
   if (!newClub) {
     return res(badRequest("Failed to create club in database"));
@@ -100,6 +106,14 @@ router.post("/", loggedIn, async ({ event }, res) => {
 
   // Create default settings
   await SettingsRepository.createDefaultSettings(newClub.id);
+
+  if (personal) {
+    await db
+      .insertInto("club_member")
+      .values({ club_id: newClub.id, user_id: userId, role: "admin" })
+      .execute();
+    return res(ok<CreatedClubResponse>({ clubId: newClub.id, slug: newClub.slug }));
+  }
 
   // Create club_member entries for members
   let hasErrors = false;

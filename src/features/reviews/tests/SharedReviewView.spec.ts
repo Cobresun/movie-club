@@ -178,6 +178,7 @@ describe("SharedReviewView for a TV show", () => {
     slug: "test-club",
     slugUpdatedAt: undefined,
     type: ClubType.TV,
+    personal: false,
     settings: DEFAULT_CLUB_SETTINGS,
   };
 

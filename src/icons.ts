@@ -15,6 +15,7 @@ import {
   mdiArrowUpDropCircle,
   mdiBookOpenPageVariant,
   mdiBookOpenPageVariantOutline,
+  mdiBookmarkOutline,
   mdiBookshelf,
   mdiBullhornOutline,
   mdiCakeVariant,
@@ -108,6 +109,7 @@ import {
   mdiTrophyBroken,
   mdiTrophyOutline,
   mdiTuneVariant,
+  mdiUpload,
   mdiViewDashboard,
 } from "@mdi/js";
 
@@ -149,6 +151,7 @@ export const icons = {
   mdiArrowUpDropCircle,
   mdiBookOpenPageVariant,
   mdiBookOpenPageVariantOutline,
+  mdiBookmarkOutline,
   mdiBookshelf,
   mdiBullhornOutline,
   mdiCakeVariant,
@@ -242,5 +245,6 @@ export const icons = {
   mdiTrophyBroken,
   mdiTrophyOutline,
   mdiTuneVariant,
+  mdiUpload,
   mdiViewDashboard,
 };

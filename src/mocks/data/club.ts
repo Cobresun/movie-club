@@ -7,6 +7,7 @@ const club: ClubPreview = {
   slug: "test-club",
   slugUpdatedAt: undefined,
   type: ClubType.MOVIE,
+  personal: false,
   reviewsListId: "reviews",
   settings: DEFAULT_CLUB_SETTINGS,
 };

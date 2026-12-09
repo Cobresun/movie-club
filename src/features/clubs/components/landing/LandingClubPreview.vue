@@ -26,7 +26,9 @@
             </span>
             <div class="min-w-0 text-left">
               <p class="truncate font-semibold">{{ club.clubName }}</p>
-              <p class="text-xs text-gray-400">{{ clubMetaLine(club.clubType, MEMBERS.length) }}</p>
+              <p class="text-xs text-gray-400">
+                {{ clubMetaLine({ type: club.clubType, personal: false }, MEMBERS.length) }}
+              </p>
             </div>
           </div>
           <ul class="flex shrink-0 -space-x-2" aria-label="Members">
