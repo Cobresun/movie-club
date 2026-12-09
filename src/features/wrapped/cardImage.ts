@@ -98,6 +98,7 @@ const IMAGE_PROXIES: Record<string, string> = {
   "books.google.com": "/image-proxy/google-books",
   "lh3.googleusercontent.com": "/image-proxy/google-avatars",
   "res.cloudinary.com": "/image-proxy/cloudinary",
+  "images.igdb.com": "/image-proxy/igdb",
 };
 
 function proxiedUrl(src: string): string | undefined {
