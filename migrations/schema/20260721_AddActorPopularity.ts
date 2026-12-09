@@ -37,7 +37,7 @@ async function fetchCredits(externalId: string): Promise<TMDBCreditsResponse> {
 /**
  * Snapshot of just the columns this backfill reads/writes, so the SELECT and
  * UPDATE below are type-checked against the schema rather than stringly-typed
- * SQL. The migration handle is `Kysely<unknown>`, so `withTables` is how we
+ * SQL. The migration handle is `Kysely<unknown>`, so `$extendTables` is how we
  * teach it about the tables (including the freshly added `popularity` column).
  */
 type MigrationTables = {
@@ -58,11 +58,12 @@ type MigrationTables = {
  * 20260315_AddPersonProfilePaths.ts.
  */
 async function up(db: Kysely<unknown>) {
-  // Kysely's addColumn can't express ADD COLUMN IF NOT EXISTS, which we rely on
-  // for idempotent re-runs (CockroachDB has no transactional DDL, so a mid-run
-  // failure leaves the column behind). Keep this one step as raw DDL; the data
-  // queries below run through a typed handle.
-  await sql`ALTER TABLE movie_actors ADD COLUMN IF NOT EXISTS popularity NUMERIC`.execute(db);
+  // IF NOT EXISTS keeps re-runs idempotent: CockroachDB has no transactional
+  // DDL, so a mid-run failure leaves the column behind.
+  await db.schema
+    .alterTable("movie_actors")
+    .addColumn("popularity", "numeric", (col) => col.ifNotExists())
+    .execute();
 
   const typedDb = db.$extendTables<MigrationTables>();
 

@@ -3,7 +3,7 @@ import { type Kysely, sql } from "kysely";
 /**
  * Snapshot of just the columns the backfill reads/writes, so its queries are
  * type-checked against the schema rather than stringly-typed SQL. The migration
- * handle is `Kysely<unknown>`, so `withTables` is how we teach it about these
+ * handle is `Kysely<unknown>`, so `$extendTables` is how we teach it about these
  * tables (including the `created_at` columns added moments earlier). int8 keys
  * come back from CockroachDB as strings.
  */
