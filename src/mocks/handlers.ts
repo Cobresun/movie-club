@@ -1,6 +1,7 @@
 import { http, HttpResponse } from "msw";
 
 import { type ClubPreview, type InviteTokenResponse, type Member } from "../../lib/types/club";
+import { type GameBrowsePage, type GameSearchResult } from "../../lib/types/game";
 import {
   type CastNamesByExternalId,
   type ClubListSummary,
@@ -20,6 +21,7 @@ import {
 import { type CastMember, type TMDBWatchProvidersResponse } from "../../lib/types/tmdb";
 import adminMetrics from "./data/adminMetrics.json";
 import club from "./data/club";
+import { gameBrowsePage, gameSearchResults } from "./data/games";
 import googleBooksSearch from "./data/googleBooksSearch.json";
 import members from "./data/members.json";
 import reviews from "./data/reviews";
@@ -76,6 +78,10 @@ export const handlers = [
     HttpResponse.json<DetailedWorkData | null>(null),
   ),
   http.get("/api/club/:id/reviews/cast", () => HttpResponse.json<Record<string, CastMember[]>>({})),
+  http.get("/api/game/search", () => HttpResponse.json<GameSearchResult[]>(gameSearchResults)),
+  http.get("/api/game/browse/:tab/:page", ({ params }) =>
+    HttpResponse.json<GameBrowsePage>(gameBrowsePage(String(params.tab), Number(params.page))),
+  ),
   http.get(`https://api.themoviedb.org/3/search/movie`, () => HttpResponse.json(TMDBSearch)),
   http.get(`https://api.themoviedb.org/3/:media/:id/watch/providers`, ({ params }) =>
     HttpResponse.json<TMDBWatchProvidersResponse>({

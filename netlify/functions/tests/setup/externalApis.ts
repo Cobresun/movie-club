@@ -2,9 +2,13 @@ import { http, HttpResponse } from "msw";
 import { setupServer } from "msw/node";
 import { z } from "zod";
 
+import { isDefined } from "../../../../lib/checks/checks";
 import {
   geminiJsonResponse,
   googleBooksVolume,
+  IGDB_ACCESS_TOKEN,
+  igdbGame,
+  igdbGameSummary,
   tmdbConfig,
   tmdbMovie,
   tmdbTvSeason,
@@ -29,6 +33,30 @@ import {
 
 export const TMDB = "https://api.themoviedb.org/3";
 export const GOOGLE_BOOKS = "https://www.googleapis.com/books/v1";
+export const IGDB = "https://api.igdb.com/v4";
+export const TWITCH_TOKEN = "https://id.twitch.tv/oauth2/token";
+
+/** How many games the fake IGDB pages through for a query that names none. */
+export const IGDB_BROWSE_CATALOG_SIZE = 25;
+
+/**
+ * Answers an Apicalypse query the way IGDB would for the parts the fake can
+ * read: `where id = (…)` returns those games, `search "…"` one game of that
+ * name, and anything else a page (`limit`, `offset`) of a fixed catalog.
+ */
+function igdbGamesAnswer(query: string) {
+  const ids = /where id = \((?<ids>[0-9,]+)\)/u.exec(query)?.groups?.ids;
+  if (isDefined(ids)) return ids.split(",").map((id) => igdbGame(Number(id)));
+
+  const search = /search "(?<text>[^"]*)"/u.exec(query)?.groups?.text;
+  if (isDefined(search)) return [igdbGameSummary(1, { name: search })];
+
+  const limit = Number(/limit (?<n>[0-9]+)/u.exec(query)?.groups?.n ?? 10);
+  const offset = Number(/offset (?<n>[0-9]+)/u.exec(query)?.groups?.n ?? 0);
+  return Array.from({ length: IGDB_BROWSE_CATALOG_SIZE }, (_, index) =>
+    igdbGameSummary(index + 1),
+  ).slice(offset, offset + limit);
+}
 // The Gemini path ends in `models/<model>:generateContent`; the colon would be
 // read as a path parameter by MSW's matcher, so match the host instead.
 const GEMINI = /generativelanguage\.googleapis\.com/u;
@@ -87,6 +115,33 @@ export const server = setupServer(
   http.get(`${GOOGLE_BOOKS}/volumes`, ({ request }) => {
     const query = new URL(request.url).searchParams.get("q") ?? "";
     return HttpResponse.json({ totalItems: 1, items: [googleBooksVolume(`vol-${query}`)] });
+  }),
+
+  // Twitch mints IGDB's app access token from the client id and secret,
+  // posted as a form body.
+  http.post(TWITCH_TOKEN, async ({ request }) => {
+    const params = new URLSearchParams(await request.text());
+    if (
+      params.get("client_id") !== process.env.IGDB_CLIENT_ID ||
+      params.get("client_secret") !== process.env.IGDB_CLIENT_SECRET
+    ) {
+      return HttpResponse.json({ status: 403, message: "invalid client secret" }, { status: 403 });
+    }
+    return HttpResponse.json({
+      access_token: IGDB_ACCESS_TOKEN,
+      expires_in: 5_000_000,
+      token_type: "bearer",
+    });
+  }),
+
+  http.post(`${IGDB}/games`, async ({ request }) => {
+    if (
+      request.headers.get("Client-ID") !== process.env.IGDB_CLIENT_ID ||
+      request.headers.get("Authorization") !== `Bearer ${IGDB_ACCESS_TOKEN}`
+    ) {
+      return HttpResponse.json({ message: "Authorization Failure" }, { status: 401 });
+    }
+    return HttpResponse.json(igdbGamesAnswer(await request.text()));
   }),
 
   http.post(GEMINI, () =>

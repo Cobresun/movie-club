@@ -1,8 +1,10 @@
 import { screen } from "@testing-library/vue";
 import { http, HttpResponse } from "msw";
 
+import { type ClubPreview } from "../../../../lib/types/club";
 import { type WorkRecommendation } from "../../../../lib/types/recommendations";
 import AddWorkModal from "../components/AddWorkModal.vue";
+import { gameClub } from "@/mocks/data/games";
 import { mockIntersectionObserver } from "@/mocks/IntersectionObserver";
 import { server } from "@/mocks/server";
 import { render } from "@/tests/utils";
@@ -138,5 +140,53 @@ describe("AddWorkModal", () => {
       "true",
     );
     expect(screen.queryByRole("button", { name: "Recommended" })).not.toBeInTheDocument();
+  });
+
+  describe("in a video game club", () => {
+    beforeEach(() => {
+      server.use(http.get("/api/club/:id", () => HttpResponse.json<ClubPreview>(gameClub)));
+    });
+
+    it("recommends games like the ones the club has scored", async () => {
+      respondWithRecommendations([
+        {
+          externalId: "119388",
+          title: "The Legend of Zelda: Tears of the Kingdom",
+          subtitle: "2023",
+          similarTo: ["Elden Ring"],
+        },
+      ]);
+      render(AddWorkModal, { props: { listId: "1" } });
+
+      expect(await screen.findByRole("button", { name: /Tears of the Kingdom/ })).toHaveTextContent(
+        "Similar to Elden Ring",
+      );
+    });
+
+    it("browses recent releases a page at a time", async () => {
+      respondWithRecommendations([]);
+      const { user } = render(AddWorkModal, { props: { listId: "1" } });
+
+      await user.click(await screen.findByRole("button", { name: "Recently released" }));
+
+      expect(await screen.findByText("recent game 1")).toBeInTheDocument();
+      expect(screen.queryByText("popular game 1")).not.toBeInTheDocument();
+
+      await user.click(screen.getByRole("button", { name: "Load More" }));
+
+      expect(await screen.findByText("recent game 2")).toBeInTheDocument();
+    });
+
+    it("searches for a game to add", async () => {
+      respondWithRecommendations([]);
+      const { user } = render(AddWorkModal, { props: { listId: "1" } });
+
+      await user.type(await screen.findByPlaceholderText("Type to filter or search"), "zelda");
+
+      expect(await screen.findByRole("button", { name: /Tears of the Kingdom/ })).toHaveTextContent(
+        "2023 · Switch",
+      );
+      expect(screen.getByRole("button", { name: /Breath of the Wild/ })).toBeInTheDocument();
+    });
   });
 });

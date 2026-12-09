@@ -12,12 +12,12 @@ import { http, HttpResponse } from "msw";
 import { ClubType, WorkType } from "../../../lib/types/generated/db";
 import { type DetailedWorkListItem } from "../../../lib/types/lists";
 import { handler as clubHandler } from "../club/index";
-import refreshHandler from "../scheduled-work-refresh";
-import { googleBooksVolume, tmdbMovie } from "./fixtures/external";
+import refreshHandler, { BATCH_SIZE } from "../scheduled-work-refresh";
+import { googleBooksVolume, igdbGame, tmdbMovie } from "./fixtures/external";
 import { signIn } from "./helpers/auth";
 import { addWork, createClub, type SeededClub } from "./helpers/factories";
 import { requester } from "./helpers/http";
-import { failOnRequest, GOOGLE_BOOKS, server } from "./setup/externalApis";
+import { failOnRequest, GOOGLE_BOOKS, IGDB, server } from "./setup/externalApis";
 
 const api = requester(clubHandler);
 
@@ -154,6 +154,73 @@ describe("scheduled work refresh", () => {
     });
     await expect(metadataOf(club)).resolves.toMatchObject([
       { kind: "book", title: "Fresh Book", authors: ["Fresh Author"] },
+    ]);
+  });
+
+  it("refreshes game details and replaces their genres", async () => {
+    const alice = await signIn("alice");
+    const club = await createClub(alice, { type: ClubType.GAME });
+    await addWork(club, alice, { type: WorkType.GAME, externalId: "7346" });
+
+    server.use(
+      http.post(`${IGDB}/games`, () =>
+        HttpResponse.json([igdbGame(7346, { name: "Fresh Game", genres: [{ name: "Puzzle" }] })]),
+      ),
+    );
+
+    const response = await run();
+
+    await expect(response.json()).resolves.toMatchObject({
+      success: true,
+      processed: 1,
+      updated: 1,
+    });
+    await expect(metadataOf(club)).resolves.toMatchObject([
+      { kind: "game", title: "Fresh Game", genres: ["Puzzle"] },
+    ]);
+  });
+
+  it("reports games IGDB no longer lists, keeps them, and moves the next batch past them", async () => {
+    const alice = await signIn("alice");
+    const club = await createClub(alice, { type: ClubType.GAME });
+    // A full batch of games that drop out of IGDB, cached before one that stays.
+    for (let id = 1001; id < 1001 + BATCH_SIZE; id++) {
+      await addWork(club, alice, { type: WorkType.GAME, externalId: String(id) });
+    }
+    await addWork(club, alice, { type: WorkType.GAME, externalId: "7346" });
+    server.use(
+      http.post(`${IGDB}/games`, async ({ request }) =>
+        HttpResponse.json(
+          (await request.text()).includes("7346") ? [igdbGame(7346, { name: "Fresh Game" })] : [],
+        ),
+      ),
+    );
+
+    const first = parseJson<RefreshBody>(await (await run()).text());
+    const second = parseJson<RefreshBody>(await (await run()).text());
+
+    expect(first).toMatchObject({ processed: BATCH_SIZE, updated: 0, skipped: BATCH_SIZE });
+    expect(first.errors[0]).toStrictEqual({
+      type: "game",
+      externalId: "1001",
+      error: "IGDB no longer lists this game",
+    });
+    expect(second).toMatchObject({ processed: BATCH_SIZE, updated: 1 });
+    const metadata = await metadataOf(club);
+    expect(metadata).toContainEqual(expect.objectContaining({ title: "Fresh Game" }));
+    expect(metadata).toContainEqual(expect.objectContaining({ title: "Game 1001" }));
+  });
+
+  it("reports an IGDB failure by its endpoint and status", async () => {
+    const alice = await signIn("alice");
+    const club = await createClub(alice, { type: ClubType.GAME });
+    await addWork(club, alice, { type: WorkType.GAME, externalId: "7346" });
+    server.use(http.post(`${IGDB}/games`, () => new HttpResponse(null, { status: 500 })));
+
+    const body = parseJson<RefreshBody>(await (await run()).text());
+
+    expect(body.errors).toStrictEqual([
+      { type: "game", externalId: "7346", error: "IGDB /games query failed with HTTP 500" },
     ]);
   });
 

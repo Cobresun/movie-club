@@ -5,6 +5,7 @@ import {
   type TMDBPageResponse,
 } from "../../../../lib/types/movie";
 import { type TMDBTvSeasonData, type TMDBTvShowData } from "../../../../lib/types/tv";
+import { type IgdbGame, type IgdbGameSummary } from "../../utils/providers/igdb";
 
 /**
  * Payload builders for the third-party APIs the backend talks to.
@@ -203,5 +204,57 @@ export function tmdbTvSeason(showId: number, seasonNumber: number): TMDBTvSeason
       runtime: 48,
       vote_average: 8.1,
     })),
+  };
+}
+
+/** The app access token the fake Twitch OAuth endpoint hands out. */
+export const IGDB_ACCESS_TOKEN = "test-igdb-access-token";
+
+/** 2017-03-03, as IGDB sends dates: unix seconds. */
+export const IGDB_RELEASE_DATE = Date.UTC(2017, 2, 3) / 1000;
+
+/** A game as IGDB lists it in search, browse and `similar_games`. */
+export function igdbGameSummary(
+  id: number,
+  overrides: Partial<IgdbGameSummary> = {},
+): IgdbGameSummary {
+  return {
+    id,
+    name: `Game ${id}`,
+    first_release_date: IGDB_RELEASE_DATE,
+    cover: { image_id: `cover${id}` },
+    platforms: [
+      { name: "Nintendo Switch", abbreviation: "Switch" },
+      { name: "Wii U", abbreviation: "WiiU" },
+    ],
+    total_rating_count: 100,
+    ...overrides,
+  };
+}
+
+export type IgdbFixtureGame = IgdbGame & { similar_games?: IgdbGameSummary[] };
+
+/**
+ * A game with every field the provider caches. IGDB lists two similar games
+ * for each, `id * 10 + 1` (more rated) and `id * 10 + 2`.
+ */
+export function igdbGame(id: number, overrides: Partial<IgdbFixtureGame> = {}): IgdbFixtureGame {
+  return {
+    id,
+    name: `Game ${id}`,
+    summary: `Summary of game ${id}`,
+    first_release_date: IGDB_RELEASE_DATE,
+    aggregated_rating: 91.6,
+    genres: [{ name: "Adventure" }, { name: "Role-playing (RPG)" }],
+    platforms: [{ name: "Wii U" }, { name: "Nintendo Switch" }],
+    involved_companies: [
+      { company: { name: `Studio ${id}` }, developer: true, publisher: false },
+      { company: { name: "Nintendo" }, developer: true, publisher: true },
+    ],
+    similar_games: [
+      igdbGameSummary(id * 10 + 2, { total_rating_count: 10 }),
+      igdbGameSummary(id * 10 + 1, { total_rating_count: 500 }),
+    ],
+    ...overrides,
   };
 }

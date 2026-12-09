@@ -4,8 +4,8 @@
       <div class="flex flex-col gap-2">
         <h1 class="text-3xl leading-tight font-bold">{{ heading }}</h1>
         <p v-if="isFirstClub" class="text-[15px] leading-relaxed font-light text-white/65">
-          A club is a handful of friends who watch the same films or shows — or read the same books
-          — and score them together.
+          A club is a handful of friends who watch the same films or shows, read the same books, or
+          play the same games — and score them together.
         </p>
         <p v-else class="text-[15px] leading-relaxed font-light text-white/65">
           Start a second club, or join one you were invited to.
@@ -27,12 +27,12 @@
         </span>
 
         <p class="text-[13px] text-white/55">What will this club review?</p>
-        <div class="flex gap-3">
+        <div class="grid grid-cols-2 gap-3">
           <button
             v-for="option in typeOptions"
             :key="option.clubType"
             type="button"
-            class="duration-fast ease-standard flex min-h-[44px] grow flex-col items-center gap-1.5 rounded-lg p-3 text-[15px] font-medium ring-2 transition-colors ring-inset"
+            class="duration-fast ease-standard flex min-h-[44px] flex-col items-center gap-1.5 rounded-lg p-3 text-[15px] font-medium ring-2 transition-colors ring-inset"
             :class="
               clubType === option.clubType
                 ? 'bg-primary/[0.14] text-highlight ring-primary'
@@ -83,8 +83,9 @@
       <div class="flex flex-col gap-2">
         <h1 class="text-3xl leading-tight font-bold">Start your own club</h1>
         <p class="text-[15px] leading-relaxed font-light text-white/65">
-          A club is a handful of friends who watch the same films — or read the same books — and
-          score them together. Sign up, name your club, and invite them with one link.
+          A club is a handful of friends who watch the same films or shows, read the same books, or
+          play the same games — and score them together. Sign up, name your club, and invite them
+          with one link.
         </p>
       </div>
       <v-btn class="min-h-[44px]" @click="authStore.signUp()">Sign up to start a club</v-btn>

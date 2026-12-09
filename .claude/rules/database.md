@@ -11,7 +11,7 @@ Kysely with the CockroachDB dialect; see the `kysely` skill for syntax. The sche
 
 ## Model
 
-- A `work` is a movie, a book, a TV show, or an episode. Metadata is cached per type in `*_details` tables.
+- A `work` is a movie, a book, a TV show, an episode, or a video game. Metadata is cached per type in `*_details` tables.
 - A `work_list` is user-defined (`system_type IS NULL`) or a system list (`'reviews'`, at most one per club by a partial unique index).
 - An episode is a child work of its show (`work.parent_work_id`). Only the show is on a list; deleting it cascades to its episodes and their reviews.
 - A show and each episode carry their own reviews. A show score is never written to its episodes. A season is never a work: it is each member's episode average, computed in the client (`reviewTree.ts`).

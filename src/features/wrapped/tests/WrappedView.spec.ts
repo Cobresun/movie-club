@@ -4,8 +4,10 @@ import { domToCanvas } from "modern-screenshot";
 import { http, HttpResponse } from "msw";
 import { useRouter } from "vue-router";
 
+import { type ClubPreview } from "../../../../lib/types/club";
 import WrappedView from "../views/WrappedView.vue";
 import { mockCanvas } from "@/mocks/canvas";
+import { gameClub, gameReviews } from "@/mocks/data/games";
 import members from "@/mocks/data/members.json";
 import { mockDownloads } from "@/mocks/downloads";
 import { server } from "@/mocks/server";
@@ -412,6 +414,21 @@ describe("WrappedView", () => {
     const author = await screen.findByRole("group", { name: /Most-read author/ });
     expect(within(author).getByText("Ursula K. Le Guin")).toBeInTheDocument();
     expect(within(author).getByText("2 books · 7.5 avg")).toBeInTheDocument();
+  });
+
+  it("names the most-played developer for a video game club", async () => {
+    server.use(
+      http.get("/api/club/:id", () => HttpResponse.json<ClubPreview>(gameClub)),
+      reviews(gameReviews),
+    );
+    const { user } = renderWrapped("2024");
+
+    expect(within(await slide()).getByText("games played")).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: /Most-played developer/ }));
+    const developer = await screen.findByRole("group", { name: /Most-played developer/ });
+    expect(within(developer).getByText("FromSoftware")).toBeInTheDocument();
+    expect(within(developer).getByText("2 games · 8.5 avg")).toBeInTheDocument();
   });
 
   it("says so when the requested year has nothing in it", async () => {

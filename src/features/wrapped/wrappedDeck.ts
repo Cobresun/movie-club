@@ -6,8 +6,10 @@ import { ClubType } from "../../../lib/types/generated/db";
 import {
   computeClubConsensus,
   computeTasteSimilarity,
-  computeTopAuthors,
+  bookAuthors,
   computeTopDirectors,
+  computeTopNames,
+  gameDevelopers,
   type PersonStats,
 } from "../statistics/statsComputers";
 import { type BookData, type MovieData, type WorkStatsData } from "../statistics/types";
@@ -282,7 +284,15 @@ const topAuthor: WrappedCardDef = {
   label: "Most-read author",
   tone: "amber",
   component: PersonCard,
-  cards: (ctx) => personCard(computeTopAuthors(ctx.bookData).at(0), countNoun(ctx)),
+  cards: (ctx) => personCard(computeTopNames(ctx.workData, bookAuthors).at(0), countNoun(ctx)),
+};
+
+const topDeveloper: WrappedCardDef = {
+  key: "top-developer",
+  label: "Most-played developer",
+  tone: "amber",
+  component: PersonCard,
+  cards: (ctx) => personCard(computeTopNames(ctx.workData, gameDevelopers).at(0), countNoun(ctx)),
 };
 
 const hoursTrivia: TriviaCardDef = {
@@ -378,6 +388,19 @@ const WRAPPED_DECKS: Record<ClubType, WrappedCardDef[]> = {
     closestMatches,
   ],
   [ClubType.TV]: [intro, topPicks, bottomPicks, mostDivisive, hotTakes, tasteTwins, closestMatches],
+  [ClubType.GAME]: [
+    intro,
+    topPickTriviaCard,
+    topPicks,
+    bottomPicks,
+    mostDivisive,
+    topDeveloper,
+    hotTakeTriviaCard,
+    hotTakes,
+    tasteTwinsTriviaCard,
+    tasteTwins,
+    closestMatches,
+  ],
 };
 
 function buildCards(def: WrappedCardDef, ctx: WrappedContext): WrappedCard[] {

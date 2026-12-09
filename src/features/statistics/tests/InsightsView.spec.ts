@@ -4,7 +4,9 @@ import { ClubType } from "../../../../lib/types/generated/db";
 import InsightsView from "../views/InsightsView.vue";
 import {
   makeExternalBook,
+  makeExternalGame,
   makeExternalMovie,
+  makeGame,
   makeHistogram,
   makeMember,
   makeMovie,
@@ -71,6 +73,31 @@ const bookData = [
   }),
 ];
 
+const gameData = [
+  makeGame({
+    id: "g1",
+    title: "Elden Ring",
+    average: 9,
+    userScores: { m1: 9, m2: 9, m3: 9 },
+    externalData: makeExternalGame({
+      genres: ["Role-playing (RPG)"],
+      platforms: ["PlayStation 5"],
+      developers: ["FromSoftware"],
+    }),
+  }),
+  makeGame({
+    id: "g2",
+    title: "Sekiro: Shadows Die Twice",
+    average: 7,
+    userScores: { m1: 7, m2: 7, m3: 7 },
+    externalData: makeExternalGame({
+      genres: ["Adventure"],
+      platforms: ["PlayStation 5"],
+      developers: ["FromSoftware"],
+    }),
+  }),
+];
+
 describe("InsightsView", () => {
   it("renders the movie club's widget set", () => {
     render(InsightsView, {
@@ -117,6 +144,20 @@ describe("InsightsView", () => {
 
     expect(screen.queryByRole("heading", { name: /Genres/ })).not.toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: /Filmmakers/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: /Club vs TMDB/ })).not.toBeInTheDocument();
+  });
+
+  it("renders the video game club's widget set", () => {
+    render(InsightsView, {
+      props: { workData: gameData, members, histogramData, clubType: ClubType.GAME },
+    });
+
+    expect(screen.getByText("games played")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Genres" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Platforms" })).toBeInTheDocument();
+    expect(screen.getByText("Average score per platform (2+ games)")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Most Played Developers" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /FromSoftware/ })).toHaveTextContent("2 games");
     expect(screen.queryByRole("heading", { name: /Club vs TMDB/ })).not.toBeInTheDocument();
   });
 

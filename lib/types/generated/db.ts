@@ -7,6 +7,7 @@ import type { ColumnType } from "kysely";
 
 export enum ClubType {
   BOOK = "book",
+  GAME = "game",
   MOVIE = "movie",
   TV = "tv",
 }
@@ -24,6 +25,7 @@ export enum WorkListSystemType {
 
 export enum WorkType {
   BOOK = "book",
+  GAME = "game",
   MOVIE = "movie",
   TV = "tv",
 }
@@ -153,6 +155,40 @@ export interface DailyGameResult {
   solved: boolean;
   user_id: Int8 | null;
   work_type: WorkType;
+}
+
+export interface GameDetails {
+  critic_rating: Numeric | null;
+  external_id: string;
+  first_release_date: Timestamp | null;
+  id: Generated<Int8>;
+  summary: string | null;
+  title: string | null;
+  updated_date: Generated<Timestamp>;
+}
+
+export interface GameDevelopers {
+  company_name: string;
+  external_id: string;
+  rowid: Generated<Int8>;
+}
+
+export interface GameGenres {
+  external_id: string;
+  genre_name: string;
+  rowid: Generated<Int8>;
+}
+
+export interface GamePlatforms {
+  external_id: string;
+  platform_name: string;
+  rowid: Generated<Int8>;
+}
+
+export interface GamePublishers {
+  company_name: string;
+  external_id: string;
+  rowid: Generated<Int8>;
 }
 
 export interface MetricSnapshot {
@@ -404,6 +440,11 @@ export interface DB {
   daily_game_cta_click: DailyGameCtaClick;
   daily_game_puzzle: DailyGamePuzzle;
   daily_game_result: DailyGameResult;
+  game_details: GameDetails;
+  game_developers: GameDevelopers;
+  game_genres: GameGenres;
+  game_platforms: GamePlatforms;
+  game_publishers: GamePublishers;
   metric_snapshot: MetricSnapshot;
   movie_actors: MovieActors;
   movie_details: MovieDetails;
