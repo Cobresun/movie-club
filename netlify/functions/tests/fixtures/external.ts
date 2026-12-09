@@ -245,7 +245,6 @@ export function igdbGame(id: number, overrides: Partial<IgdbFixtureGame> = {}): 
     summary: `Summary of game ${id}`,
     first_release_date: IGDB_RELEASE_DATE,
     aggregated_rating: 91.6,
-    cover: { image_id: `cover${id}` },
     genres: [{ name: "Adventure" }, { name: "Role-playing (RPG)" }],
     platforms: [{ name: "Wii U" }, { name: "Nintendo Switch" }],
     involved_companies: [

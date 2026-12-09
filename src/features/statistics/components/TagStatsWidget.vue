@@ -18,7 +18,7 @@
         </div>
         <div class="flex shrink-0 items-center gap-3 text-sm">
           <span class="text-gray-400">
-            {{ tag.count }} {{ tag.count === 1 ? noun : `${noun}s` }}
+            {{ tag.count }} {{ tag.count === 1 ? noun : pluralNoun }}
           </span>
           <span
             class="min-w-[3rem] rounded bg-emerald-900/40 px-2 py-1 text-center font-semibold text-emerald-300"
@@ -59,16 +59,17 @@
 <script setup lang="ts">
 import { computed, ref } from "vue";
 
+import { hasElements } from "../../../../lib/checks/checks.js";
 import { type ClubType } from "../../../../lib/types/generated/db";
 import { computeTagCounts, computeTagStats, MIN_TAG_COUNT } from "../statsComputers";
 import { type WorkStatsData } from "../types";
 import SegmentedToggle from "./SegmentedToggle.vue";
-import { clubTypeConfig } from "@/common/clubType";
+import { clubTypeConfig, clubTypeStats } from "@/common/clubType";
 import WidgetShell from "@/common/components/WidgetShell.vue";
 
 type Mode = "rated" | "counted";
 
-const { works, tagsOf, title, tagNoun, clubType } = defineProps<{
+const { works, tagsOf, title, tagNoun, countedLabel, clubType } = defineProps<{
   works: WorkStatsData[];
   /** The tags one work carries, e.g. its subjects or its platforms. */
   tagsOf: (work: WorkStatsData) => readonly string[];
@@ -76,24 +77,24 @@ const { works, tagsOf, title, tagNoun, clubType } = defineProps<{
   title: string;
   /** One tag, in the singular ("subject"). */
   tagNoun: string;
+  /** The counts tab's label, e.g. "Most Read". */
+  countedLabel: string;
   clubType: ClubType;
 }>();
 
-const config = computed(() => clubTypeConfig(clubType));
-const noun = computed(() => config.value.noun);
-
-const titleCase = (word: string) => `${word.charAt(0).toUpperCase()}${word.slice(1)}`;
+const noun = computed(() => clubTypeConfig(clubType).noun);
+const pluralNoun = computed(() => clubTypeStats(clubType).pluralNoun.toLowerCase());
 
 const tagScores = computed(() => computeTagStats(works, tagsOf));
 const tagCounts = computed(() => computeTagCounts(works, tagsOf));
 
 const modeOptions = computed(() => {
   const options: { value: Mode; label: string }[] = [];
-  if (tagScores.value.length > 0) {
+  if (hasElements(tagScores.value)) {
     options.push({ value: "rated", label: "Top Rated" });
   }
-  if (tagCounts.value.length > 0) {
-    options.push({ value: "counted", label: `Most ${titleCase(config.value.finishedVerb)}` });
+  if (hasElements(tagCounts.value)) {
+    options.push({ value: "counted", label: countedLabel });
   }
   return options;
 });
@@ -115,11 +116,11 @@ const mode = computed<Mode>({
 
 const subtitle = computed(() =>
   mode.value === "rated"
-    ? `Average score per ${tagNoun} (${MIN_TAG_COUNT}+ ${noun.value}s)`
+    ? `Average score per ${tagNoun} (${MIN_TAG_COUNT}+ ${pluralNoun.value})`
     : `The ${tagNoun}s your club reaches for most`,
 );
 
-const maxCount = computed(() => (tagCounts.value.length > 0 ? tagCounts.value[0].count : 1));
+const maxCount = computed(() => (hasElements(tagCounts.value) ? tagCounts.value[0].count : 1));
 
 function barWidth(count: number): string {
   return `${Math.round((count / maxCount.value) * 100)}%`;

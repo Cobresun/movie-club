@@ -11,8 +11,6 @@ export interface DetailedGameData {
   summary?: string;
   /** First release date anywhere, "YYYY-MM-DD". */
   releaseDate?: string;
-  releaseYear?: number;
-  coverUrl?: string;
   genres: string[];
   platforms: string[];
   developers: string[];

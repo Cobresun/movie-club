@@ -16,7 +16,6 @@ import {
   getIgdbSimilarGames,
   type IgdbGame,
   type IgdbGameSummary,
-  igdbCoverUrl,
   toGameSearchResult,
 } from "./igdb";
 import { type MediaProvider, numOrUndefined, type RefreshResult } from "./types";
@@ -38,7 +37,6 @@ async function saveGameDetails(game: IgdbGame, trx: Db): Promise<void> {
     first_release_date: isDefined(game.first_release_date)
       ? new Date(game.first_release_date * 1000)
       : null,
-    cover_image_id: game.cover?.image_id ?? null,
     critic_rating: game.aggregated_rating ?? null,
   };
   await trx
@@ -156,7 +154,6 @@ function summaryQuery(externalIds: string[]) {
       "game_details.external_id",
       "game_details.title",
       "game_details.first_release_date",
-      "game_details.cover_image_id",
       "game_details.critic_rating",
       "genres_agg.genres",
       "platforms_agg.platforms",
@@ -168,7 +165,6 @@ function summaryQuery(externalIds: string[]) {
 interface GameSummaryRow {
   title: string | null;
   first_release_date: Date | null;
-  cover_image_id: string | null;
   critic_rating: string | null;
   genres: string[] | null;
   platforms: string[] | null;
@@ -182,8 +178,6 @@ function toGameDataSummary(row: GameSummaryRow): GameDataSummary {
     kind: "game",
     title: row.title ?? "",
     releaseDate: row.first_release_date?.toISOString().slice(0, 10),
-    releaseYear: row.first_release_date?.getUTCFullYear(),
-    coverUrl: hasValue(row.cover_image_id) ? igdbCoverUrl(row.cover_image_id) : undefined,
     genres: row.genres ?? [],
     platforms: row.platforms ?? [],
     developers: row.developers ?? [],
@@ -253,7 +247,8 @@ class GameProvider implements MediaProvider {
       : undefined;
     const developers = game?.developers ?? [];
     const byline = hasElements(developers) ? ` by ${developers.join(" and ")}` : "";
-    const yearSuffix = isDefined(game?.releaseYear) ? ` (${game.releaseYear})` : "";
+    const releaseYear = game?.releaseDate?.slice(0, 4);
+    const yearSuffix = hasValue(releaseYear) ? ` (${releaseYear})` : "";
     const genres = game?.genres ?? [];
     const genreLine = hasElements(genres) ? ` It is a ${genres.join(" / ")} game.` : "";
 
@@ -319,9 +314,11 @@ If you do not recognize this game or cannot confirm it is a real game, return 0 
       return result;
     }
 
+    const unlisted: string[] = [];
     for (const { external_id } of stale) {
       const game = games.get(external_id);
       if (!isDefined(game)) {
+        unlisted.push(external_id);
         result.errors.push({ externalId: external_id, error: "IGDB no longer lists this game" });
         continue;
       }
@@ -331,6 +328,16 @@ If you do not recognize this game or cannot confirm it is a real game, return 0 
       } catch (error) {
         result.errors.push({ externalId: external_id, error: errorMessage(error) });
       }
+    }
+
+    // Kept, since reviews still show it, but moved to the back of the queue so
+    // it can't hold the oldest slots of every batch.
+    if (hasElements(unlisted)) {
+      await db
+        .updateTable("game_details")
+        .set({ updated_date: new Date() })
+        .where("external_id", "in", unlisted)
+        .execute();
     }
     return result;
   }

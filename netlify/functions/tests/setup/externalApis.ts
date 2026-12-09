@@ -117,9 +117,10 @@ export const server = setupServer(
     return HttpResponse.json({ totalItems: 1, items: [googleBooksVolume(`vol-${query}`)] });
   }),
 
-  // Twitch mints IGDB's app access token from the client id and secret.
-  http.post(TWITCH_TOKEN, ({ request }) => {
-    const params = new URL(request.url).searchParams;
+  // Twitch mints IGDB's app access token from the client id and secret,
+  // posted as a form body.
+  http.post(TWITCH_TOKEN, async ({ request }) => {
+    const params = new URLSearchParams(await request.text());
     if (
       params.get("client_id") !== process.env.IGDB_CLIENT_ID ||
       params.get("client_secret") !== process.env.IGDB_CLIENT_SECRET

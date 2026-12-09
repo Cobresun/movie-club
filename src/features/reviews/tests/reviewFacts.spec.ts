@@ -632,10 +632,10 @@ describe("computeReviewFact in a video game club", () => {
     const reviews = [
       ...Array.from({ length: 10 }, (_, i) =>
         gameWork(`g-${i}`, `2024-0${1 + (i % 9)}-1${i % 10}T12:00:00.000Z`, 5 + (i % 3), {
-          releaseYear: 2015 + i,
+          releaseDate: `${2015 + i}-06-01`,
         }),
       ),
-      gameWork("t", "2025-06-01T12:00:00.000Z", 6, { releaseYear: 1998 }),
+      gameWork("t", "2025-06-01T12:00:00.000Z", 6, { releaseDate: "1998-11-19" }),
     ];
 
     const fact = computeReviewFact(reviews, "t");

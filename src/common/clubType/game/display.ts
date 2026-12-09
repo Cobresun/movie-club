@@ -1,5 +1,5 @@
 import { type WorkDisplay, type WorkFact } from "../types";
-import { asGame } from "./data";
+import { asGame, gameReleaseYear } from "./data";
 import { hasElements, hasValue, isDefined } from "@/../lib/checks/checks";
 import { formatDate } from "@/common/workDisplay";
 
@@ -7,7 +7,7 @@ const listFormat = new Intl.ListFormat("en", { type: "conjunction" });
 
 export const gameDisplay: WorkDisplay = {
   subtitle: (data) => {
-    const year = asGame(data)?.releaseYear;
+    const year = gameReleaseYear(asGame(data));
     return isDefined(year) ? String(year) : undefined;
   },
   metaLine: (data) => {

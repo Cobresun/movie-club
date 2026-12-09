@@ -18,9 +18,6 @@ const IGDB_URL = "https://api.igdb.com/v4";
 const TWITCH_TOKEN_URL = "https://id.twitch.tv/oauth2/token";
 const COVER_URL = "https://images.igdb.com/igdb/image/upload/t_cover_big";
 
-/** IGDB's largest `limit`. */
-const MAX_LIMIT = 500;
-
 /** Renewed this long before Twitch says the token expires. */
 const TOKEN_EXPIRY_MARGIN_MS = 60 * 60 * 1000;
 
@@ -43,13 +40,30 @@ function credentials() {
   return { clientId, clientSecret };
 }
 
+/**
+ * An axios error carries the request's config, headers included, and the
+ * router logs what a handler throws, so a failed request is rethrown as its
+ * endpoint and status alone.
+ */
+function requestFailure(endpoint: string, error: unknown): Error {
+  if (!isAxiosError(error)) return error instanceof Error ? error : new Error(String(error));
+  const status = error.response?.status;
+  return new Error(`${endpoint} failed${isDefined(status) ? ` with HTTP ${status}` : ""}`);
+}
+
 async function requestToken(clientId: string, clientSecret: string): Promise<AccessToken> {
-  const params = new URLSearchParams({
+  // In the body, not the query string, so the secret stays out of any logged URL.
+  const body = new URLSearchParams({
     client_id: clientId,
     client_secret: clientSecret,
     grant_type: "client_credentials",
   });
-  const { data } = await axios.post<unknown>(`${TWITCH_TOKEN_URL}?${params.toString()}`);
+  const data = await axios
+    .post<unknown>(TWITCH_TOKEN_URL, body)
+    .then((response) => response.data)
+    .catch((error: unknown) => {
+      throw requestFailure("Twitch token request", error);
+    });
   const token = tokenSchema.parse(data);
   return {
     value: token.access_token,
@@ -75,20 +89,21 @@ async function accessToken(clientId: string, clientSecret: string): Promise<stri
 async function queryGames<T>(query: string, schema: z.ZodType<T>): Promise<T[]> {
   const { clientId, clientSecret } = credentials();
   const token = await accessToken(clientId, clientSecret);
-  try {
-    const { data } = await axios.post<unknown>(`${IGDB_URL}/games`, query, {
+  const data = await axios
+    .post<unknown>(`${IGDB_URL}/games`, query, {
       headers: {
         "Client-ID": clientId,
         Authorization: `Bearer ${token}`,
         "Content-Type": "text/plain",
       },
+    })
+    .then((response) => response.data)
+    .catch((error: unknown) => {
+      // A revoked token would otherwise be reused until it expires.
+      if (isAxiosError(error) && error.response?.status === 401) cachedToken = undefined;
+      throw requestFailure("IGDB /games query", error);
     });
-    return z.array(schema).parse(data);
-  } catch (error) {
-    // A revoked token would otherwise be reused until it expires.
-    if (isAxiosError(error) && error.response?.status === 401) cachedToken = undefined;
-    throw error;
-  }
+  return z.array(schema).parse(data);
 }
 
 const namedSchema = z.object({ name: z.string() });
@@ -120,7 +135,6 @@ const gameDetailsSchema = z.object({
   summary: z.string().optional(),
   first_release_date: z.number().optional(),
   aggregated_rating: z.number().optional(),
-  cover: coverSchema.optional(),
   genres: z.array(namedSchema).optional(),
   platforms: z.array(platformSchema).optional(),
   involved_companies: z
@@ -134,7 +148,6 @@ const DETAIL_FIELDS = [
   "summary",
   "first_release_date",
   "aggregated_rating",
-  "cover.image_id",
   "genres.name",
   "platforms.name",
   "involved_companies.company.name",
@@ -162,24 +175,18 @@ function idList(ids: readonly string[]): string {
   return `(${ids.join(",")})`;
 }
 
-function chunks<T>(items: readonly T[], size: number): T[][] {
-  return Array.from({ length: Math.ceil(items.length / size) }, (_, index) =>
-    items.slice(index * size, (index + 1) * size),
-  );
-}
-
-/** Whole details for each game id IGDB knows. Ids it doesn't are left out. */
+/**
+ * Whole details for each game id IGDB knows. Ids it doesn't are left out.
+ * Callers pass a refresh batch or a handful of seeds, well under IGDB's
+ * 500-row `limit`, so one query covers them.
+ */
 export async function getIgdbGames(externalIds: readonly string[]): Promise<IgdbGame[]> {
   const ids = externalIds.filter((id) => IGDB_ID_PATTERN.test(id));
-  const pages = await Promise.all(
-    chunks(ids, MAX_LIMIT).map((batch) =>
-      queryGames(
-        `fields ${DETAIL_FIELDS.join(",")}; where id = ${idList(batch)}; limit ${batch.length};`,
-        gameDetailsSchema,
-      ),
-    ),
+  if (!hasElements(ids)) return [];
+  return queryGames(
+    `fields ${DETAIL_FIELDS.join(",")}; where id = ${idList(ids)}; limit ${ids.length};`,
+    gameDetailsSchema,
   );
-  return pages.flat();
 }
 
 /** The games IGDB lists as similar to each of `externalIds`, keyed by that id. */
@@ -187,19 +194,16 @@ export async function getIgdbSimilarGames(
   externalIds: readonly string[],
 ): Promise<Map<string, IgdbGameSummary[]>> {
   const ids = externalIds.filter((id) => IGDB_ID_PATTERN.test(id));
+  if (!hasElements(ids)) return new Map();
   const fields = SUMMARY_FIELDS.map((field) => `similar_games.${field}`).join(",");
-  const pages = await Promise.all(
-    chunks(ids, MAX_LIMIT).map((batch) =>
-      queryGames(
-        `fields ${fields}; where id = ${idList(batch)}; limit ${batch.length};`,
-        similarGamesSchema,
-      ),
-    ),
+  const games = await queryGames(
+    `fields ${fields}; where id = ${idList(ids)}; limit ${ids.length};`,
+    similarGamesSchema,
   );
-  return new Map(pages.flat().map((game) => [String(game.id), game.similar_games ?? []]));
+  return new Map(games.map((game) => [String(game.id), game.similar_games ?? []]));
 }
 
-export function igdbCoverUrl(imageId: string): string {
+function igdbCoverUrl(imageId: string): string {
   return `${COVER_URL}/${imageId}.jpg`;
 }
 
@@ -301,8 +305,16 @@ const BROWSE_QUERIES: Record<GameBrowseTab, (now: number) => { where: string; so
 const BROWSE_PAGE_SIZE = 20;
 
 /**
- * One page of a browse tab (pages count from 1). One game past the page is
- * asked for, so its presence says whether there is a next page.
+ * The last browse page served. Each page is its own CDN entry, so an uncapped
+ * page number would let any caller miss the cache on every request and spend
+ * the app's IGDB rate limit.
+ */
+export const MAX_BROWSE_PAGE = 25;
+
+/**
+ * One page of a browse tab (pages count from 1 to {@link MAX_BROWSE_PAGE}).
+ * One game past the page is asked for, so its presence says whether there is a
+ * next page.
  */
 export async function browseIgdbGames(tab: GameBrowseTab, page: number): Promise<GameBrowsePage> {
   const { where, sort } = BROWSE_QUERIES[tab](Math.floor(Date.now() / 1000));
@@ -312,6 +324,6 @@ export async function browseIgdbGames(tab: GameBrowseTab, page: number): Promise
   );
   return {
     results: games.slice(0, BROWSE_PAGE_SIZE).map(toGameSearchResult),
-    ...(games.length > BROWSE_PAGE_SIZE ? { nextPage: page + 1 } : {}),
+    ...(games.length > BROWSE_PAGE_SIZE && page < MAX_BROWSE_PAGE ? { nextPage: page + 1 } : {}),
   };
 }

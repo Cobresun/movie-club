@@ -178,7 +178,7 @@ describe("GET /api/game/browse/:tab/:page", () => {
     expect(res.statusCode).toBe(400);
   });
 
-  it.each(["0", "-1", "1.5", "first"])("returns 400 for page %s", async (page) => {
+  it.each(["0", "-1", "1.5", "first", "26"])("returns 400 for page %s", async (page) => {
     const res = await api.get(`/api/game/browse/recent/${page}`);
 
     expect(res.statusCode).toBe(400);
