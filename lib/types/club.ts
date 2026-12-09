@@ -45,6 +45,7 @@ export interface InviteTokenResponse {
 export const clubSettingsSchema = z.object({
   features: z.object({
     awards: z.boolean(),
+    funFacts: z.boolean(),
   }),
 });
 
@@ -54,6 +55,7 @@ export type ClubSettings = z.infer<typeof clubSettingsSchema>;
 export const DEFAULT_CLUB_SETTINGS: ClubSettings = {
   features: {
     awards: false,
+    funFacts: false,
   },
 };
 

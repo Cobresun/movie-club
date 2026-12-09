@@ -137,6 +137,13 @@ export interface MediaProvider {
   getDiscussionPrompt: (work: { title: string; externalId: string | null }) => Promise<string>;
 
   /**
+   * Build the LLM prompt asking for trivia and creator-revealed story details
+   * about one work, from the same server-resolved data as
+   * {@link getDiscussionPrompt}.
+   */
+  getFunFactsPrompt: (work: { title: string; externalId: string | null }) => Promise<string>;
+
+  /**
    * The child of `parent` that `childExternalId` names — a TV episode of its
    * show — as the work to upsert under it, or undefined when there is no such
    * child (media without children, a season, an episode the source does not

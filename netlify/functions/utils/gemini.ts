@@ -3,11 +3,23 @@ import { z } from "zod";
 
 import { hasValue } from "../../../lib/checks/checks.js";
 
-// Flash-Lite rather than full Flash: the larger Flash models shed load with
-// 503s often enough to fail most requests, and answer too slowly for a
-// function timeout when they do succeed.
-const GEMINI_MODEL = "gemini-3.5-flash-lite";
-const GEMINI_ENDPOINT = `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent`;
+const GEMINI_API_BASE = "https://generativelanguage.googleapis.com/v1beta/models";
+
+interface GeminiModelConfig {
+  model: string;
+  thinkingLevel?: "LOW";
+}
+
+// Prefer Gemini 4 Hydrogen for lower hallucination rates (with low thinking so
+// it answers within a Netlify function timeout). Fall back to Flash-Lite if
+// Hydrogen hits a rate limit (429), where free-tier quotas are tighter.
+const PRIMARY_MODEL: GeminiModelConfig = {
+  model: "gemini-4-hydrogen",
+  thinkingLevel: "LOW",
+};
+const FALLBACK_MODEL: GeminiModelConfig = {
+  model: "gemini-3.5-flash-lite",
+};
 
 // Gemini's 503 "high demand" responses usually clear within a second.
 const RETRY_DELAYS_MS = [250, 750];
@@ -26,7 +38,6 @@ interface GenerateJsonOptions<T> {
   responseSchema: Record<string, unknown>;
   /** Validates the JSON Gemini returns and types the result. */
   schema: z.ZodType<T>;
-  temperature?: number;
 }
 
 /**
@@ -40,14 +51,7 @@ export async function generateJson<T>(options: GenerateJsonOptions<T>): Promise<
     throw new Error("GEMINI_API_KEY is not configured");
   }
 
-  const response = await post(apiKey, {
-    contents: [{ parts: [{ text: options.prompt }] }],
-    generationConfig: {
-      temperature: options.temperature,
-      responseMimeType: "application/json",
-      responseSchema: options.responseSchema,
-    },
-  });
+  const response = await postWithFallback(apiKey, options);
 
   const rawText = response.data.candidates?.[0]?.content?.parts?.[0]?.text;
   if (!hasValue(rawText)) {
@@ -62,13 +66,52 @@ export async function generateJson<T>(options: GenerateJsonOptions<T>): Promise<
   return parsed.data;
 }
 
+async function postWithFallback(
+  apiKey: string,
+  options: { prompt: string; responseSchema: Record<string, unknown> },
+): Promise<AxiosResponse<GeminiResponse>> {
+  try {
+    return await postModel(apiKey, PRIMARY_MODEL, options);
+  } catch (error) {
+    if (isAxiosError(error) && error.response?.status === 429) {
+      try {
+        return await postModel(apiKey, FALLBACK_MODEL, options);
+      } catch (fallbackError) {
+        throw toGeminiError(fallbackError);
+      }
+    }
+    throw toGeminiError(error);
+  }
+}
+
+function postModel(
+  apiKey: string,
+  config: GeminiModelConfig,
+  options: { prompt: string; responseSchema: Record<string, unknown> },
+): Promise<AxiosResponse<GeminiResponse>> {
+  const endpoint = `${GEMINI_API_BASE}/${config.model}:generateContent`;
+  const generationConfig: Record<string, unknown> = {
+    responseMimeType: "application/json",
+    responseSchema: options.responseSchema,
+  };
+  if (config.thinkingLevel !== undefined) {
+    generationConfig.thinkingConfig = { thinkingLevel: config.thinkingLevel };
+  }
+
+  return post(apiKey, endpoint, {
+    contents: [{ parts: [{ text: options.prompt }] }],
+    generationConfig,
+  });
+}
+
 async function post(
   apiKey: string,
+  endpoint: string,
   body: unknown,
   attempt = 0,
 ): Promise<AxiosResponse<GeminiResponse>> {
   try {
-    return await axios.post<GeminiResponse>(GEMINI_ENDPOINT, body, {
+    return await axios.post<GeminiResponse>(endpoint, body, {
       headers: { "x-goog-api-key": apiKey },
     });
   } catch (error) {
@@ -77,9 +120,9 @@ async function post(
       await new Promise((resolve) => {
         setTimeout(resolve, delay);
       });
-      return post(apiKey, body, attempt + 1);
+      return post(apiKey, endpoint, body, attempt + 1);
     }
-    throw toGeminiError(error);
+    throw error;
   }
 }
 

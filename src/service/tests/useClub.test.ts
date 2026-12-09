@@ -38,6 +38,7 @@ const settingsBodySchema = z.object({
   features: z
     .object({
       awards: z.boolean(),
+      funFacts: z.boolean(),
     })
     .partial()
     .optional(),
@@ -49,7 +50,7 @@ const createClubBodySchema = z.object({
 });
 
 function settingsApi(hold?: { until: Promise<void> }) {
-  const stored = { features: { awards: false } };
+  const stored = structuredClone(DEFAULT_CLUB_SETTINGS);
 
   return {
     stored,

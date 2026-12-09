@@ -50,9 +50,22 @@ describe("POST /api/club/:clubSlug/settings", () => {
     });
 
     expect(res.statusCode).toBe(200);
-    expect(res.body).toStrictEqual({ features: { awards: true } });
+    expect(res.body).toStrictEqual({ features: { awards: true, funFacts: false } });
 
     expect((await settingsOf(club.slug)).features.awards).toBe(true);
+  });
+
+  it("enables fun facts without touching awards", async () => {
+    const alice = await signIn("alice");
+    const club = await createClub(alice, { features: { awards: true } });
+
+    const res = await api.post<ClubSettings>(`/api/club/${club.slug}/settings`, {
+      body: { features: { funFacts: true } },
+      as: alice,
+    });
+
+    expect(res.statusCode).toBe(200);
+    expect((await settingsOf(club.slug)).features).toStrictEqual({ awards: true, funFacts: true });
   });
 
   it("treats an empty body object as a no-op", async () => {
@@ -65,7 +78,7 @@ describe("POST /api/club/:clubSlug/settings", () => {
     });
 
     expect(res.statusCode).toBe(200);
-    expect(res.body).toStrictEqual({ features: { awards: true } });
+    expect(res.body).toStrictEqual({ features: { awards: true, funFacts: false } });
   });
 
   it.each([

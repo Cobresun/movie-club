@@ -11,6 +11,8 @@ import { http, HttpResponse } from "msw";
 import { WorkType } from "../../../lib/types/generated/db";
 import {
   type DetailedReviewListItem,
+  type FunFact,
+  type FunFactsResponse,
   type ReviewScores,
   type SharedReviewResponse,
   type WorkCommentDto,
@@ -571,6 +573,64 @@ describe("POST /api/club/:clubSlug/reviews/:workId/discussion-questions", () => 
     );
 
     const res = await api.post(`/api/club/${club.slug}/reviews/${work.id}/discussion-questions`, {
+      as: alice,
+    });
+
+    expect(res.statusCode).toBe(500);
+  });
+});
+
+describe("POST /api/club/:clubSlug/reviews/:workId/fun-facts", () => {
+  it("returns the facts Gemini generated for the work", async () => {
+    const alice = await signIn("alice");
+    const club = await createClub(alice);
+    const work = await addReviewedWork(club, alice, {
+      title: "The Lord of the Rings",
+      externalId: "120",
+    });
+    const facts: FunFact[] = [
+      { kind: "trivia", text: "Viggo Mortensen broke two toes kicking a helmet." },
+      { kind: "revealed", text: "Tolkien wrote that the eagles were not a taxi service." },
+    ];
+    server.use(
+      http.post("https://generativelanguage.googleapis.com/*", () =>
+        HttpResponse.json(geminiJsonResponse({ facts })),
+      ),
+    );
+
+    const res = await api.post<FunFactsResponse>(
+      `/api/club/${club.slug}/reviews/${work.id}/fun-facts`,
+      { as: alice },
+    );
+
+    expect(res.statusCode).toBe(200);
+    expect(res.body.facts).toStrictEqual(facts);
+  });
+
+  it("returns 400 for a work that is not in the club", async () => {
+    const alice = await signIn("alice");
+    const club = await createClub(alice);
+
+    const res = await api.post<{ error: string }>(
+      `/api/club/${club.slug}/reviews/999999/fun-facts`,
+      { as: alice },
+    );
+
+    expect(res.statusCode).toBe(400);
+    expect(res.body.error).toBe("Work not found");
+  });
+
+  it("returns 500 when Gemini labels a fact with a kind the schema rejects", async () => {
+    const alice = await signIn("alice");
+    const club = await createClub(alice);
+    const work = await addReviewedWork(club, alice, { externalId: null });
+    server.use(
+      http.post("https://generativelanguage.googleapis.com/*", () =>
+        HttpResponse.json(geminiJsonResponse({ facts: [{ kind: "rumour", text: "Maybe" }] })),
+      ),
+    );
+
+    const res = await api.post(`/api/club/${club.slug}/reviews/${work.id}/fun-facts`, {
       as: alice,
     });
 
