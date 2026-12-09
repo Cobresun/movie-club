@@ -1,8 +1,9 @@
 import { type DetailedBookData } from "../../../../lib/types/book";
 import { type Member } from "../../../../lib/types/club";
+import { type GameDataSummary } from "../../../../lib/types/game";
 import { WorkType } from "../../../../lib/types/generated/db";
 import { type DetailedMovieData } from "../../../../lib/types/movie";
-import { type BookData, type HistogramData, type MovieData } from "../types";
+import { type BookData, type GameData, type HistogramData, type MovieData } from "../types";
 
 /** Shorthand for the `{ name, profilePath }` shape TMDB people arrive in. */
 export function person(name: string): { name: string; profilePath: string | null } {
@@ -80,6 +81,34 @@ export function makeBook(overrides: Partial<BookData> = {}): BookData {
     id: "b1",
     type: WorkType.BOOK,
     title: "Test Book",
+    createdDate: "2024-01-01T00:00:00.000Z",
+    externalId: undefined,
+    imageUrl: undefined,
+    average: 7,
+    userScores: {},
+    scores: {},
+    dateWatched: "1/1/2024",
+    ...overrides,
+  };
+}
+
+export function makeExternalGame(overrides: Partial<GameDataSummary> = {}): GameDataSummary {
+  return {
+    kind: "game",
+    title: "Test Game",
+    genres: [],
+    platforms: [],
+    developers: [],
+    publishers: [],
+    ...overrides,
+  };
+}
+
+export function makeGame(overrides: Partial<GameData> = {}): GameData {
+  return {
+    id: "g1",
+    type: WorkType.GAME,
+    title: "Test Game",
     createdDate: "2024-01-01T00:00:00.000Z",
     externalId: undefined,
     imageUrl: undefined,

@@ -2,6 +2,7 @@ import { hasElements, hasValue, isDefined } from "../../../lib/checks/checks.js"
 import { WorkType } from "../../../lib/types/generated/db";
 import { type DetailedReviewListItem } from "../../../lib/types/lists";
 import { CLUB_TYPE_CONFIG, isScoredUnit } from "@/common/clubType";
+import { asGame } from "@/common/clubType/game/data";
 import { utcYear } from "@/common/dates";
 import { asBook, asMovie, formatRuntime } from "@/common/workDisplay";
 
@@ -44,6 +45,7 @@ export const FACT_ICONS = {
   decadeFirst: "calendar-star",
   firstGenre: "star-shooting",
   tmdbDeviation: "scale-unbalanced",
+  criticDeviation: "scale-unbalanced",
 } as const;
 
 export type FactKind = keyof typeof FACT_ICONS;
@@ -61,7 +63,7 @@ interface FactContext {
   targetAverage: number;
   /** The calendar year the target was reviewed in. */
   targetYear: number;
-  /** "movie" or "book", from the shared club-type registry. */
+  /** What one work is called ("movie", "game"), from the shared club-type registry. */
   noun: string;
 }
 
@@ -326,6 +328,20 @@ const authorRecord: FactGenerator = (ctx) => {
   );
 };
 
+const developerRecord: FactGenerator = (ctx) => {
+  const game = asGame(ctx.target.externalData);
+  if (!isDefined(game)) return undefined;
+  return personRecord(
+    ctx,
+    game.developers,
+    (work) => asGame(work.externalData)?.developers ?? [],
+    (count, name) => ({
+      high: `Your club's highest-rated of ${count} games from ${name}.`,
+      low: `Your club's lowest-rated of ${count} games from ${name}.`,
+    }),
+  );
+};
+
 const isActorMilestone = (n: number): boolean => n >= 5 && n % 5 === 0;
 
 // A "familiar face" milestone should celebrate a recognizable recurring actor,
@@ -401,6 +417,19 @@ const oldestBook: FactGenerator = (ctx) => {
   );
 };
 
+const oldestGame: FactGenerator = (ctx) => {
+  if (ctx.works.length < MIN_WORKS_FOR_ALL_TIME_RECORD) return undefined;
+  const year = asGame(ctx.target.externalData)?.releaseYear;
+  if (!isDefined(year)) return undefined;
+  const others = otherValues(ctx, (work) => asGame(work.externalData)?.releaseYear);
+  if (!hasElements(others) || year >= Math.min(...others)) return undefined;
+  return fact(
+    "timeTravel",
+    "Time travel",
+    `Released in ${year}, this is the oldest game your club has ever played.`,
+  );
+};
+
 const longestRuntime: FactGenerator = (ctx) => {
   if (ctx.works.length < MIN_WORKS_FOR_ALL_TIME_RECORD) return undefined;
   const runtime = runtimeOf(ctx.target);
@@ -468,6 +497,22 @@ const tmdbDeviation: FactGenerator = (ctx) => {
   );
 };
 
+// Critics score out of 100; the club scores out of 10.
+const CRITIC_DEVIATION_THRESHOLD = 2.5;
+
+const criticDeviation: FactGenerator = (ctx) => {
+  const criticRating = asGame(ctx.target.externalData)?.criticRating;
+  if (!isDefined(criticRating)) return undefined;
+  const deviation = ctx.targetAverage - criticRating / 10;
+  if (Math.abs(deviation) < CRITIC_DEVIATION_THRESHOLD) return undefined;
+  const direction = deviation > 0 ? "higher" : "lower";
+  return fact(
+    "criticDeviation",
+    "Hot take",
+    `Your club scored this ${formatScore(Math.abs(deviation))} points ${direction} than critics, who gave it ${Math.round(criticRating)}/100.`,
+  );
+};
+
 /**
  * Ordered candidate generators per work type, most interesting first — the
  * first one that fires wins. Keyed by WorkType (same feature-local registry
@@ -501,6 +546,15 @@ const FACT_GENERATORS: Record<WorkType, FactGenerator[]> = {
   // The media-agnostic generators only: the movie and book ones read metadata
   // an episode does not carry.
   [WorkType.TV]: [allTimeRecord, clubMilestone, divisiveRecord, yearRecord],
+  [WorkType.GAME]: [
+    allTimeRecord,
+    clubMilestone,
+    divisiveRecord,
+    yearRecord,
+    developerRecord,
+    oldestGame,
+    criticDeviation,
+  ],
 };
 
 const nounFor = (type: WorkType): string =>

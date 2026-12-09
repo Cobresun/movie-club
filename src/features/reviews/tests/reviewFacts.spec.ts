@@ -1,6 +1,7 @@
 import { isDefined } from "../../../../lib/checks/checks";
 import { isMajorCastMember } from "../../../../lib/movie/majorCast";
 import { type DetailedBookData } from "../../../../lib/types/book";
+import { type GameDataSummary } from "../../../../lib/types/game";
 import { WorkType } from "../../../../lib/types/generated/db";
 import {
   type DetailedReviewListItem,
@@ -572,5 +573,73 @@ describe("computeReviewFact in a TV club", () => {
     const show = tvWork("s1", "2025-06-01T12:00:00.000Z", 10, "show");
 
     expect(computeReviewFact([...episodes(11), show], "s1")).toBeUndefined();
+  });
+});
+
+describe("computeReviewFact in a video game club", () => {
+  function gameWork(
+    id: string,
+    date: string,
+    score: number,
+    game: Partial<GameDataSummary> = {},
+  ): DetailedReviewListItem {
+    return work(
+      id,
+      date,
+      { [MEMBER_A]: score, [MEMBER_B]: score },
+      {
+        type: WorkType.GAME,
+        externalData: {
+          kind: "game",
+          title: `Work ${id}`,
+          genres: [],
+          platforms: [],
+          developers: [],
+          publishers: [],
+          ...game,
+        },
+      },
+    );
+  }
+
+  it("spots the best game yet from a repeat developer", () => {
+    const fromSoftware = { developers: ["FromSoftware"] };
+    const reviews = [
+      gameWork("g-1", "2024-01-10T12:00:00.000Z", 7, fromSoftware),
+      gameWork("g-2", "2024-04-10T12:00:00.000Z", 6, fromSoftware),
+      gameWork("t", "2025-02-10T12:00:00.000Z", 8, fromSoftware),
+    ];
+
+    const fact = computeReviewFact(reviews, "t");
+    expect(fact?.kind).toBe("personHigh");
+    expect(fact?.text).toBe("Your club's highest-rated of 3 games from FromSoftware.");
+  });
+
+  it("flags a big deviation from the critics' rating", () => {
+    const reviews = [
+      gameWork("g-1", "2024-01-10T12:00:00.000Z", 6),
+      gameWork("t", "2025-02-10T12:00:00.000Z", 5, { criticRating: 91 }),
+    ];
+
+    const fact = computeReviewFact(reviews, "t");
+    expect(fact?.kind).toBe("criticDeviation");
+    expect(fact?.text).toBe(
+      "Your club scored this 4.1 points lower than critics, who gave it 91/100.",
+    );
+  });
+
+  it("time-travels to the oldest game the club has played", () => {
+    const reviews = [
+      ...Array.from({ length: 10 }, (_, i) =>
+        gameWork(`g-${i}`, `2024-0${1 + (i % 9)}-1${i % 10}T12:00:00.000Z`, 5 + (i % 3), {
+          releaseYear: 2015 + i,
+        }),
+      ),
+      gameWork("t", "2025-06-01T12:00:00.000Z", 6, { releaseYear: 1998 }),
+    ];
+
+    const fact = computeReviewFact(reviews, "t");
+    expect(fact?.kind).toBe("timeTravel");
+    expect(fact?.text).toBe("Released in 1998, this is the oldest game your club has ever played.");
   });
 });

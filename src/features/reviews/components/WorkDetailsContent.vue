@@ -178,6 +178,7 @@
           :networks="tvData.networks"
           :status="tvData.status"
         />
+        <WorkFacts :facts="facts" />
         <div
           v-if="isDefined(tmdbScore)"
           :class="{ 'cursor-pointer hover:opacity-80': shouldBlurTmdbScore }"
@@ -309,6 +310,7 @@ import ScoreEntryDock from "./ScoreEntryDock.vue";
 import ScoreEntryModal from "./ScoreEntryModal.vue";
 import ScoreLabel from "./ScoreLabel.vue";
 import {
+  workFacts,
   workMetaLine,
   workNoun,
   workOverview,
@@ -329,6 +331,7 @@ import TvMetadataGrid from "@/common/components/TvMetadataGrid.vue";
 import VAvatar from "@/common/components/VAvatar.vue";
 import WatchProviders from "@/common/components/WatchProviders.vue";
 import WorkDescription from "@/common/components/WorkDescription.vue";
+import WorkFacts from "@/common/components/WorkFacts.vue";
 import WorkPosterHero from "@/common/components/WorkPosterHero.vue";
 import { dateInputValueToIso, parseIsoDate, toDateInputValue } from "@/common/dates";
 import { asBook, asMovie, formatDate, workPosterUrl } from "@/common/workDisplay";
@@ -495,6 +498,8 @@ const metaLine = computed(() => workMetaLine(props.work.externalData));
 
 const overview = computed(() => workOverview(workDetails.value ?? props.work.externalData));
 
+const facts = computed(() => workFacts(props.work.externalData));
+
 // TMDB publishes ratings with three decimals (7.783); one is plenty here.
 const tmdbScore = computed(() =>
   movieData.value?.vote_average === undefined
@@ -505,7 +510,9 @@ const tmdbScore = computed(() =>
 // Movies always have external links (Rotten Tomatoes is a title search);
 // books only warrant the section when they have any facts to show.
 const hasDetails = computed(() => {
-  if (isDefined(movieData.value) || isDefined(tvData.value)) return true;
+  if (isDefined(movieData.value) || isDefined(tvData.value) || hasElements(facts.value)) {
+    return true;
+  }
   const book = bookData.value;
   return isDefined(book) && (book.firstPublishYear !== undefined || book.subjects.length > 0);
 });

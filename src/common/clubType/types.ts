@@ -10,7 +10,7 @@ import { type RangePreset } from "@/common/components/filterTypes";
 
 /**
  * A media-agnostic search result. `externalId` is the provider's stable
- * identifier (TMDB movie id or Google Books volume id) and `imageUrl` is a
+ * identifier (a TMDB id, a Google Books volume id, an IGDB game id) and `imageUrl` is a
  * fully-qualified poster/cover URL — both ready to drop into a ListInsertDto.
  */
 export interface WorkSearchResult {
@@ -230,6 +230,17 @@ export interface WorkDisplay {
   /** A landscape frame from the work itself, for media whose poster is shared
    * by many works (every episode of a show has the same one). */
   readonly still?: (data: WorkDataSummary | undefined) => string | undefined;
+  /** Labelled facts for a details drawer's Details section, for media whose
+   * facts are plain text with no layout of their own. */
+  readonly facts?: (data: WorkDataSummary | undefined) => WorkFact[];
+}
+
+/** One labelled fact about a work ("Publisher": "Nintendo"). */
+export interface WorkFact {
+  readonly label: string;
+  readonly value: string;
+  /** Spans the whole row, for a value too long to share it. */
+  readonly wide?: boolean;
 }
 
 /**

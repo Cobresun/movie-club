@@ -1,11 +1,12 @@
 import { screen } from "@testing-library/vue";
 import { http, HttpResponse } from "msw";
 
-import { type Member } from "../../../../lib/types/club";
+import { type ClubPreview, type Member } from "../../../../lib/types/club";
 import { WorkType } from "../../../../lib/types/generated/db";
 import { type DetailedWorkListItem } from "../../../../lib/types/lists";
 import ListItemDetailsContent from "../components/ListItemDetailsContent.vue";
 import club from "@/mocks/data/club";
+import { gameClub, gameReviews } from "@/mocks/data/games";
 import { mockIntersectionObserver } from "@/mocks/IntersectionObserver";
 import { server } from "@/mocks/server";
 import { render } from "@/tests/utils";
@@ -277,5 +278,19 @@ describe("ListItemDetailsContent", () => {
     await rendered.user.click(await screen.findByRole("button", { name: "Remove" }));
 
     expect(rendered.emitted().delete).toHaveLength(1);
+  });
+
+  it("describes a game by its developer, publisher and platforms", async () => {
+    server.use(http.get("/api/club/:id", () => HttpResponse.json<ClubPreview>(gameClub)));
+    const [balatro] = gameReviews.filter((review) => review.title === "Balatro");
+    render(ListItemDetailsContent, { props: { ...baseProps, movie: balatro } });
+
+    expect(await screen.findByRole("button", { name: "Mark as played" })).toBeInTheDocument();
+    expect(screen.getByText("LocalThunk · Card & Board Game, Strategy, Indie")).toBeInTheDocument();
+    expect(screen.getByText("Publisher")).toBeInTheDocument();
+    expect(screen.getByText("Playstack")).toBeInTheDocument();
+    expect(
+      screen.getByText("PC (Microsoft Windows), Nintendo Switch, and iOS"),
+    ).toBeInTheDocument();
   });
 });

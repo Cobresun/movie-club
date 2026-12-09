@@ -1,4 +1,5 @@
 import { type DetailedBookData } from "../../../../lib/types/book";
+import { type GameDataSummary } from "../../../../lib/types/game";
 import { WorkType } from "../../../../lib/types/generated/db";
 import {
   type DetailedReviewListItem,
@@ -546,6 +547,33 @@ describe("workSimilarity", () => {
     const closeLength = workSimilarity(WorkType.BOOK, t, bookData({ numberOfPages: 320 }));
     const farLength = workSimilarity(WorkType.BOOK, t, bookData({ numberOfPages: 900 }));
     expect(closeLength).toBeGreaterThan(farLength);
+  });
+
+  it("weighs a shared game developer above a shared genre, and a genre above a platform", () => {
+    const game = (overrides: Partial<GameDataSummary>): GameDataSummary => ({
+      kind: "game",
+      title: "A Game",
+      genres: [],
+      platforms: [],
+      developers: [],
+      publishers: [],
+      ...overrides,
+    });
+    const t = game({
+      developers: ["FromSoftware"],
+      genres: ["Role-playing (RPG)"],
+      platforms: ["PlayStation 5"],
+    });
+    const sharedDeveloper = workSimilarity(
+      WorkType.GAME,
+      t,
+      game({ developers: ["fromsoftware"] }),
+    );
+    const sharedGenre = workSimilarity(WorkType.GAME, t, game({ genres: ["Role-playing (RPG)"] }));
+    const sharedPlatform = workSimilarity(WorkType.GAME, t, game({ platforms: ["PlayStation 5"] }));
+    expect(sharedDeveloper).toBeGreaterThan(sharedGenre);
+    expect(sharedGenre).toBeGreaterThan(sharedPlatform);
+    expect(sharedPlatform).toBeGreaterThan(0);
   });
 
   it("scores 0 for missing or mismatched metadata", () => {

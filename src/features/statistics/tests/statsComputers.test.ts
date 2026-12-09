@@ -1,5 +1,7 @@
 import { ensure } from "../../../../lib/checks/checks.js";
 import {
+  bookAuthors,
+  bookSubjects,
   computeClubCurmudgeons,
   computeClubRecords,
   computeCumulativeCounts,
@@ -9,11 +11,11 @@ import {
   computeMemberLeaderboard,
   computeMonthlyActivity,
   computeScoreVariance,
-  computeSubjectReadCounts,
-  computeSubjectStats,
+  computeTagCounts,
+  computeTagStats,
   computeTasteSimilarity,
-  computeTopAuthors,
   computeTopDirectors,
+  computeTopNames,
 } from "../statsComputers";
 import { type MovieData } from "../types";
 import {
@@ -1153,16 +1155,16 @@ describe("score-based computers with book data", () => {
   });
 });
 
-// ---------- computeTopAuthors ----------
+// ---------- computeTopNames ----------
 
-describe("computeTopAuthors", () => {
+describe("computeTopNames", () => {
   it("returns empty for an empty book list", () => {
-    expect(computeTopAuthors([])).toStrictEqual([]);
+    expect(computeTopNames([], bookAuthors)).toStrictEqual([]);
   });
 
   it("skips books without external metadata", () => {
     const books = [makeBook({ average: 8 })];
-    expect(computeTopAuthors(books)).toStrictEqual([]);
+    expect(computeTopNames(books, bookAuthors)).toStrictEqual([]);
   });
 
   it("accumulates books per author with no avatar", () => {
@@ -1178,7 +1180,7 @@ describe("computeTopAuthors", () => {
         externalData: makeBookData({ authors: ["Le Guin"] }),
       }),
     ];
-    const result = computeTopAuthors(books);
+    const result = computeTopNames(books, bookAuthors);
     expect(result).toHaveLength(1);
     expect(result[0].name).toBe("Le Guin");
     expect(result[0].workCount).toBe(2);
@@ -1200,7 +1202,7 @@ describe("computeTopAuthors", () => {
         externalData: makeBookData({ authors: ["Gaiman"] }),
       }),
     ];
-    const result = computeTopAuthors(books);
+    const result = computeTopNames(books, bookAuthors);
     const gaiman = ensure(result.find((a) => a.name === "Gaiman"));
     const pratchett = ensure(result.find((a) => a.name === "Pratchett"));
     expect(gaiman.workCount).toBe(2);
@@ -1220,15 +1222,15 @@ describe("computeTopAuthors", () => {
         externalData: makeBookData({ authors: [author] }),
       }),
     ]);
-    expect(computeTopAuthors(books)).toHaveLength(5);
+    expect(computeTopNames(books, bookAuthors)).toHaveLength(5);
   });
 });
 
-// ---------- computeSubjectStats / computeSubjectReadCounts ----------
+// ---------- computeTagStats / computeTagCounts ----------
 
-describe("computeSubjectStats", () => {
+describe("computeTagStats", () => {
   it("returns empty for an empty book list", () => {
-    expect(computeSubjectStats([])).toStrictEqual([]);
+    expect(computeTagStats([], bookSubjects)).toStrictEqual([]);
   });
 
   it("excludes subjects read fewer than twice", () => {
@@ -1242,7 +1244,7 @@ describe("computeSubjectStats", () => {
         externalData: makeBookData({ subjects: ["History"] }),
       }),
     ];
-    expect(computeSubjectStats(books)).toStrictEqual([]);
+    expect(computeTagStats(books, bookSubjects)).toStrictEqual([]);
   });
 
   it("averages scores for subjects read at least twice", () => {
@@ -1256,9 +1258,9 @@ describe("computeSubjectStats", () => {
         externalData: makeBookData({ subjects: ["Fantasy"] }),
       }),
     ];
-    const result = computeSubjectStats(books);
+    const result = computeTagStats(books, bookSubjects);
     expect(result).toHaveLength(1);
-    expect(result[0].subject).toBe("Fantasy");
+    expect(result[0].tag).toBe("Fantasy");
     expect(result[0].averageScore).toBe(7);
     expect(result[0].count).toBe(2);
   });
@@ -1276,8 +1278,8 @@ describe("computeSubjectStats", () => {
         externalData: makeBookData({ subjects: ["Sci-Fi"] }),
       }),
     ];
-    expect(computeSubjectStats(books, "m1")[0].averageScore).toBe(8);
-    expect(computeSubjectStats(books)[0].averageScore).toBe(5);
+    expect(computeTagStats(books, bookSubjects, "m1")[0].averageScore).toBe(8);
+    expect(computeTagStats(books, bookSubjects)[0].averageScore).toBe(5);
   });
 
   it("caps the result at the top 5 subjects by score", () => {
@@ -1292,16 +1294,16 @@ describe("computeSubjectStats", () => {
         externalData: makeBookData({ subjects: [subject] }),
       }),
     ]);
-    const result = computeSubjectStats(books);
+    const result = computeTagStats(books, bookSubjects);
     expect(result).toHaveLength(5);
-    expect(result[0].subject).toBe("F");
-    expect(result.map((s) => s.subject)).not.toContain("A");
+    expect(result[0].tag).toBe("F");
+    expect(result.map((s) => s.tag)).not.toContain("A");
   });
 });
 
-describe("computeSubjectReadCounts", () => {
+describe("computeTagCounts", () => {
   it("returns empty for an empty book list", () => {
-    expect(computeSubjectReadCounts([])).toStrictEqual([]);
+    expect(computeTagCounts([], bookSubjects)).toStrictEqual([]);
   });
 
   it("counts every subject occurrence, ranked by count", () => {
@@ -1313,9 +1315,9 @@ describe("computeSubjectReadCounts", () => {
       makeBook({ externalData: makeBookData({ subjects: ["Epic"] }) }),
       makeBook({ externalData: makeBookData({ subjects: ["Fantasy"] }) }),
     ];
-    const result = computeSubjectReadCounts(books);
-    expect(result[0]).toStrictEqual({ subject: "Fantasy", count: 3 });
-    expect(result[1]).toStrictEqual({ subject: "Epic", count: 2 });
+    const result = computeTagCounts(books, bookSubjects);
+    expect(result[0]).toStrictEqual({ tag: "Fantasy", count: 3 });
+    expect(result[1]).toStrictEqual({ tag: "Epic", count: 2 });
   });
 
   it("caps the result at the top 5 subjects by count", () => {
@@ -1325,10 +1327,10 @@ describe("computeSubjectReadCounts", () => {
         makeBook({ externalData: makeBookData({ subjects: [subject] }) }),
       ),
     );
-    const result = computeSubjectReadCounts(books);
+    const result = computeTagCounts(books, bookSubjects);
     expect(result).toHaveLength(5);
-    expect(result[0].subject).toBe("F");
-    expect(result.map((s) => s.subject)).not.toContain("A");
+    expect(result[0].tag).toBe("F");
+    expect(result.map((s) => s.tag)).not.toContain("A");
   });
 });
 

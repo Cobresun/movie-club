@@ -1,4 +1,5 @@
 import { bookClubConfig } from "./book";
+import { gameClubConfig } from "./game";
 import { movieClubConfig } from "./movie";
 import { tvClubConfig } from "./tv";
 import {
@@ -7,6 +8,7 @@ import {
   type InviteConfig,
   type StatsConfig,
   type WorkDisplay,
+  type WorkFact,
   type WorkSimilarityScorer,
 } from "./types";
 import { hasValue, isDefined } from "@/../lib/checks/checks";
@@ -18,7 +20,7 @@ export type * from "./types";
 
 /**
  * Everything that varies by a club's media type, one entry per type. Each type
- * lives in its own folder (`movie/`, `book/`, `tv/`); to add another club type, add the
+ * lives in its own folder (`movie/`, `book/`, `tv/`, `game/`); to add another club type, add the
  * enum value (migration + codegen), a sibling folder exporting its
  * `ClubTypeConfig`, and register it here — copy, icons, search, and filters all
  * flow from this registry rather than scattered `if (clubType === ...)` branches.
@@ -27,6 +29,7 @@ export const CLUB_TYPE_CONFIG: Record<ClubType, ClubTypeConfig> = {
   [ClubType.MOVIE]: movieClubConfig,
   [ClubType.BOOK]: bookClubConfig,
   [ClubType.TV]: tvClubConfig,
+  [ClubType.GAME]: gameClubConfig,
 };
 
 export function clubTypeConfig(type: ClubType): ClubTypeConfig {
@@ -113,12 +116,14 @@ const CLUB_TYPE_BY_KIND: Record<WorkDataSummary["kind"], ClubType> = {
   movie: ClubType.MOVIE,
   book: ClubType.BOOK,
   tv: ClubType.TV,
+  game: ClubType.GAME,
 };
 
 const CLUB_TYPE_BY_WORK_TYPE: Record<WorkType, ClubType> = {
   [WorkType.MOVIE]: ClubType.MOVIE,
   [WorkType.BOOK]: ClubType.BOOK,
   [WorkType.TV]: ClubType.TV,
+  [WorkType.GAME]: ClubType.GAME,
 };
 
 function workDisplay(data: WorkDataSummary | undefined): WorkDisplay | undefined {
@@ -169,6 +174,11 @@ export function workNoun(work: { type: WorkType; externalData?: WorkDataSummary 
     workDisplay(work.externalData)?.noun?.(work.externalData) ??
     clubTypeConfig(CLUB_TYPE_BY_WORK_TYPE[work.type]).noun
   );
+}
+
+/** Labelled facts for a details drawer, for media that list theirs as plain text. */
+export function workFacts(data: WorkDataSummary | undefined): WorkFact[] {
+  return workDisplay(data)?.facts?.(data) ?? [];
 }
 
 /** The work's own still, for media whose poster is shared across works. */

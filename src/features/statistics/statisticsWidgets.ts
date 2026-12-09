@@ -3,31 +3,37 @@ import { type Component } from "vue";
 import { type Member } from "../../../lib/types/club.js";
 import { ClubType } from "../../../lib/types/generated/db";
 import ActivityWidget from "./components/ActivityWidget.vue";
-import AuthorLeaderboardWidget from "./components/AuthorLeaderboardWidget.vue";
 import ClubConsensusWidget from "./components/ClubConsensusWidget.vue";
 import ClubRecordsWidget from "./components/ClubRecordsWidget.vue";
 import GenresWidget from "./components/GenresWidget.vue";
 import MemberOutliersWidget from "./components/MemberOutliersWidget.vue";
+import NameLeaderboardWidget from "./components/NameLeaderboardWidget.vue";
 import PeopleWidget from "./components/PeopleWidget.vue";
 import PickerLeaderboardWidget from "./components/PickerLeaderboardWidget.vue";
 import ReviewerLeaderboardWidget from "./components/ReviewerLeaderboardWidget.vue";
 import ScoreChartsWidget from "./components/ScoreChartsWidget.vue";
 import StatsWidget from "./components/StatsWidget.vue";
-import SubjectStatsWidget from "./components/SubjectStatsWidget.vue";
+import TagStatsWidget from "./components/TagStatsWidget.vue";
 import TasteSimilarityWidget from "./components/TasteSimilarityWidget.vue";
 import TmdbDeviationWidget from "./components/TmdbDeviationWidget.vue";
-import { type BookData, type HistogramData, type MovieData, type WorkStatsData } from "./types";
+import {
+  bookAuthors,
+  bookSubjects,
+  gameDevelopers,
+  gameGenres,
+  gamePlatforms,
+} from "./statsComputers";
+import { type HistogramData, type MovieData, type WorkStatsData } from "./types";
 
 /**
  * Everything a statistics widget might need, assembled once by InsightsView and
- * handed to each widget's `props` builder. `movieData` / `bookData` are the
- * club-type-narrowed slices; widgets that only apply to one media type read
- * from those (see {@link STAT_WIDGETS}).
+ * handed to each widget's `props` builder. `movieData` is the movie-narrowed
+ * slice the movie-only widgets read; the others take `workData` and read each
+ * work's metadata through an accessor (see {@link STAT_WIDGETS}).
  */
 export interface StatWidgetContext {
   workData: WorkStatsData[];
   movieData: MovieData[];
-  bookData: BookData[];
   members: Member[];
   histogramData: HistogramData[];
   clubType: ClubType;
@@ -160,13 +166,24 @@ export const STAT_WIDGETS: Record<ClubType, StatWidgetDef[]> = {
     activityWidget,
     {
       key: "subjects",
-      component: SubjectStatsWidget,
-      props: (ctx) => ({ bookData: ctx.bookData }),
+      component: TagStatsWidget,
+      props: (ctx) => ({
+        works: ctx.workData,
+        tagsOf: bookSubjects,
+        title: "Subjects",
+        tagNoun: "subject",
+        clubType: ctx.clubType,
+      }),
     },
     {
       key: "authors",
-      component: AuthorLeaderboardWidget,
-      props: (ctx) => ({ bookData: ctx.bookData }),
+      component: NameLeaderboardWidget,
+      props: (ctx) => ({
+        works: ctx.workData,
+        namesOf: bookAuthors,
+        title: "Most Read Authors",
+        clubType: ctx.clubType,
+      }),
     },
     reviewerLeaderboardWidget,
     pickerLeaderboardWidget,
@@ -183,6 +200,49 @@ export const STAT_WIDGETS: Record<ClubType, StatWidgetDef[]> = {
     scoreChartsWidget,
     activityWidget,
     reviewerLeaderboardWidget,
+    tasteSimilarityWidget,
+    memberOutliersWidget,
+    clubConsensusWidget,
+  ],
+  [ClubType.GAME]: [
+    statsWidget,
+    clubRecordsWidget,
+    scoreChartsWidget,
+    activityWidget,
+    {
+      key: "genres",
+      component: TagStatsWidget,
+      props: (ctx) => ({
+        works: ctx.workData,
+        tagsOf: gameGenres,
+        title: "Genres",
+        tagNoun: "genre",
+        clubType: ctx.clubType,
+      }),
+    },
+    {
+      key: "platforms",
+      component: TagStatsWidget,
+      props: (ctx) => ({
+        works: ctx.workData,
+        tagsOf: gamePlatforms,
+        title: "Platforms",
+        tagNoun: "platform",
+        clubType: ctx.clubType,
+      }),
+    },
+    {
+      key: "developers",
+      component: NameLeaderboardWidget,
+      props: (ctx) => ({
+        works: ctx.workData,
+        namesOf: gameDevelopers,
+        title: "Most Played Developers",
+        clubType: ctx.clubType,
+      }),
+    },
+    reviewerLeaderboardWidget,
+    pickerLeaderboardWidget,
     tasteSimilarityWidget,
     memberOutliersWidget,
     clubConsensusWidget,

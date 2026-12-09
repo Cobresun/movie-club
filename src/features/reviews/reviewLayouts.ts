@@ -27,7 +27,7 @@ const gallery: ReviewLayout = {
 };
 
 /**
- * How a club type lays its reviews out. Movies and books are a flat grid of
+ * How a club type lays its reviews out. Movies, books and games are a flat grid of
  * one card per scored work; TV is a list of shows that open in place onto
  * their seasons and episodes, because a club working through a series would
  * otherwise bury every other entry under sixty cards. A show is built from
@@ -40,5 +40,6 @@ const gallery: ReviewLayout = {
 export const REVIEW_LAYOUTS: Record<ClubType, ReviewLayout> = {
   [ClubType.MOVIE]: gallery,
   [ClubType.BOOK]: gallery,
+  [ClubType.GAME]: gallery,
   [ClubType.TV]: { component: ShowListView, skeleton: ShowListSkeleton, select: wholeShows },
 };
