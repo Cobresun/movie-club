@@ -185,6 +185,39 @@ describe("GET /api/daily-game/:clubType/:date", () => {
     );
   });
 
+  it("notes a shared star who goes uncredited", async () => {
+    server.use(
+      http.get(`${TMDB}/movie/:movieId`, ({ params }) => {
+        const base = tmdbMovie(Number(params.movieId));
+        return HttpResponse.json(
+          tmdbMovie(Number(params.movieId), {
+            credits: {
+              crew: base.credits?.crew ?? [],
+              cast: [
+                ...(base.credits?.cast ?? []),
+                {
+                  id: 9999,
+                  name: "Famous Cameo",
+                  character: "Himself (uncredited)",
+                  order: 30,
+                  profile_path: null,
+                  popularity: 20,
+                },
+              ],
+            },
+          }),
+        );
+      }),
+    );
+    await seedCatalog(12);
+
+    const { works } = (await api.get<DailyGamePuzzle>(`/api/daily-game/movie/${TODAY}`)).body;
+
+    expect(works.flatMap((work) => work.clues.map((clue) => clue.text))).toContain(
+      "Also stars Famous Cameo (uncredited in both)",
+    );
+  });
+
   it("leaves out movies clubs have added that aren't in the catalog", async () => {
     await seedCatalog(12);
     const alice = await signIn("alice");
