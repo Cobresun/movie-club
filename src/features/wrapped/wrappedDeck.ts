@@ -20,21 +20,16 @@ import RankedWorksCard from "./components/cards/RankedWorksCard.vue";
 import TasteTwinsCard from "./components/cards/TasteTwinsCard.vue";
 import VolumeCard from "./components/cards/VolumeCard.vue";
 import {
-  countLabel,
   hotTakeTrivia,
   numberTrivia,
   tasteTwinsTrivia,
   topPickTrivia,
   type Trivia,
 } from "./trivia";
-import {
-  activeMemberCount,
-  chunk,
-  computeClosestMatches,
-  computeHotTakes,
-  computePicks,
-} from "./wrapped";
+import { activeMemberCount, computeClosestMatches, computeHotTakes, computePicks } from "./wrapped";
+import { chunk } from "@/common/chunk";
 import { clubTypeConfig, clubTypeIcon, clubTypeStats } from "@/common/clubType";
+import { countLabel } from "@/common/countLabel";
 
 export type WrappedTone = "violet" | "blue" | "emerald" | "rose" | "amber" | "sky";
 

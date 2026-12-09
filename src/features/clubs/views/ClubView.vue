@@ -8,9 +8,36 @@
       </div>
     </header>
 
-    <ClubMembersCard :club-slug="clubSlug" />
+    <ClubMembersCard v-if="isDefined(club) && !club.personal" :club-slug="clubSlug" />
 
     <ClubSettingsCard :club-slug="clubSlug" />
+
+    <section
+      v-if="isDefined(importSource)"
+      class="bg-lowBackground flex flex-col overflow-hidden rounded-xl"
+    >
+      <button
+        class="duration-fast ease-standard flex min-h-[56px] items-center gap-3 px-4 py-3.5 text-left transition-colors hover:bg-white/10"
+        @click="isImporting = true"
+      >
+        <mdicon name="upload" :size="22" class="shrink-0 text-white/60" />
+        <span class="flex grow flex-col gap-0.5">
+          <span class="text-[15px] font-medium">Import from {{ importSource.name }}</span>
+          <span class="text-xs text-white/50">
+            Your ratings, reviews and what you saved for later. Anything already here stays as it
+            is.
+          </span>
+        </span>
+        <mdicon name="chevron-right" :size="20" class="text-white/35" />
+      </button>
+    </section>
+
+    <ImportHistoryModal
+      v-if="isImporting && isDefined(club) && isDefined(importSource)"
+      :club="club"
+      :source="importSource"
+      @close="isImporting = false"
+    />
 
     <section class="bg-lowBackground flex flex-col overflow-hidden rounded-xl">
       <button
@@ -18,16 +45,26 @@
         @click="showLeaveConfirm = true"
       >
         <mdicon name="logout" :size="22" class="shrink-0 text-white/60" />
-        <span class="grow text-[15px] font-medium text-orange-300">Leave club</span>
+        <span class="grow text-[15px] font-medium text-orange-300">{{
+          club?.personal === true ? "Remove diary" : "Leave club"
+        }}</span>
         <mdicon name="chevron-right" :size="20" class="text-white/35" />
       </button>
     </section>
 
     <v-modal v-if="showLeaveConfirm" size="sm" @close="showLeaveConfirm = false">
-      <h3 class="mb-4 text-xl font-semibold">Leave club?</h3>
-      <p class="mb-6 text-white/70">
-        Are you sure you want to leave this club? This action cannot be undone.
-      </p>
+      <template v-if="club?.personal === true">
+        <h3 class="mb-4 text-xl font-semibold">Remove diary?</h3>
+        <p class="mb-6 text-white/70">
+          You won't be able to open this diary or its scores again. This action cannot be undone.
+        </p>
+      </template>
+      <template v-else>
+        <h3 class="mb-4 text-xl font-semibold">Leave club?</h3>
+        <p class="mb-6 text-white/70">
+          Are you sure you want to leave this club? This action cannot be undone.
+        </p>
+      </template>
       <div class="flex gap-3">
         <v-btn class="flex-1 bg-gray-600 hover:bg-gray-700" @click="showLeaveConfirm = false">
           Cancel
@@ -38,7 +75,7 @@
           :loading="isLeaving"
           @click="leaveClub()"
         >
-          Leave
+          {{ club?.personal === true ? "Remove" : "Leave" }}
         </v-btn>
       </div>
     </v-modal>
@@ -48,10 +85,11 @@
 <script setup lang="ts">
 import { computed, ref } from "vue";
 
-import { hasValue } from "../../../../lib/checks/checks.js";
+import { hasValue, isDefined } from "../../../../lib/checks/checks.js";
 import ClubMembersCard from "../components/ClubMembersCard.vue";
 import ClubSettingsCard from "../components/ClubSettingsCard.vue";
-import { clubMetaLine } from "@/common/clubType";
+import { clubMetaLine, clubTypeConfig } from "@/common/clubType";
+import ImportHistoryModal from "@/features/import/components/ImportHistoryModal.vue";
 import { useClub, useClubSlug, useLeaveClub, useMembers } from "@/service/useClub";
 
 const clubSlug = useClubSlug();
@@ -62,5 +100,11 @@ const { mutate: leaveClub, isPending: isLeaving } = useLeaveClub(clubSlug);
 
 const showLeaveConfirm = ref(false);
 
-const meta = computed(() => clubMetaLine(club.value?.type, members.value?.length));
+// Only a diary imports another service's history.
+const importSource = computed(() =>
+  club.value?.personal === true ? clubTypeConfig(club.value.type).importSource : undefined,
+);
+const isImporting = ref(false);
+
+const meta = computed(() => clubMetaLine(club.value, members.value?.length));
 </script>

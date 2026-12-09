@@ -232,12 +232,13 @@ class ListRepository {
    * Append a work to a list in a single statement: the INSERT ... SELECT
    * computes the next position, and the (list_id, work_id) unique constraint
    * turns a duplicate into a no-op. Returns false when the work was already
-   * on the list (nothing inserted).
+   * on the list (nothing inserted). `addedAt` back-dates an item brought in
+   * from elsewhere; otherwise it is added now.
    */
-  async insertItemInList(listId: string, workId: string, userId: string) {
+  async insertItemInList(listId: string, workId: string, userId: string, addedAt?: Date) {
     const result = await db
       .insertInto("work_list_item")
-      .columns(["list_id", "work_id", "position", "added_by_user_id"])
+      .columns(["list_id", "work_id", "position", "added_by_user_id", "time_added"])
       .expression((eb) =>
         eb
           .selectFrom("work_list_item")
@@ -247,6 +248,9 @@ class ListRepository {
             eb.val(workId).as("work_id"),
             sql<number>`COALESCE(MAX(position), 0) + 1`.as("position"),
             eb.val(userId).as("added_by_user_id"),
+            isDefined(addedAt)
+              ? eb.val(addedAt).as("time_added")
+              : eb.fn<Date>("now", []).as("time_added"),
           ]),
       )
       .onConflict((oc) => oc.columns(["list_id", "work_id"]).doNothing())

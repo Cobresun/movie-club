@@ -84,6 +84,8 @@ export interface ClubTypeConfig {
   readonly icon: string;
   /** Human label, e.g. for tooltips/aria ("Movie club"). */
   readonly label: string;
+  /** What a diary of this type is called, where a club would be "Movie club" ("Movie diary"). */
+  readonly diaryLabel: string;
   /** What a club of this type reviews, in the plural — the club-type picker's
    * option ("Movies", "Books", "TV shows"). */
   readonly pluralLabel: string;
@@ -152,7 +154,60 @@ export interface ClubTypeConfig {
   readonly dailyGame: DailyGameConfig | undefined;
   /** The sample club the landing page previews for this club type. */
   readonly landingPreview: LandingPreview;
+  /**
+   * The service a diary of this type can bring a member's history in from,
+   * for media that have one.
+   */
+  readonly importSource?: ImportSource;
 }
+
+/**
+ * Another service's export of one member's history: what they finished, with
+ * their scores and reviews, and what they mean to get to. A diary imports it
+ * onto its reviews list and its first user list.
+ */
+export interface ImportSource {
+  /** The service, as its users know it ("Letterboxd"). */
+  readonly name: string;
+  /** Where on the service the member asks for their export. */
+  readonly exportUrl: string;
+  /** How to get the export there, in one sentence. */
+  readonly exportHelp: string;
+  /** The file picker's `accept`: the export's file types. */
+  readonly accept: string;
+  /**
+   * The history in the chosen export files. Rejects with an
+   * {@link ImportFileError} when they hold none of it.
+   */
+  readonly read: (files: readonly File[]) => Promise<ImportedHistory>;
+  /** The work in this club type's source an entry names, if one can be found. */
+  readonly match: (
+    entry: ImportedEntry,
+    signal?: AbortSignal,
+  ) => Promise<WorkSearchResult | undefined>;
+}
+
+export interface ImportedHistory {
+  /** Works the member finished, oldest first. */
+  readonly finished: ImportedEntry[];
+  /** Works the member means to get to, in the service's order. */
+  readonly wanted: ImportedEntry[];
+}
+
+/** One work in an imported history, named as the other service names it. */
+export interface ImportedEntry {
+  readonly title: string;
+  readonly year?: number;
+  /** The member's score, on this app's 0–10 scale. */
+  readonly score?: number;
+  /** When it was finished, or for a wanted work when it was added: an ISO date-time. */
+  readonly date: string;
+  /** The member's review of it. */
+  readonly note?: string;
+}
+
+/** Export files that hold no history the source can read, with a message for the member. */
+export class ImportFileError extends Error {}
 
 /** The landing page's sample club members, the same people in every club type. */
 export type LandingPreviewMember = "Maya" | "Jordan" | "Sam" | "Priya";

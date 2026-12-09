@@ -29,6 +29,7 @@
             :club-slug="currentSlug"
             :club-name="activeClubName"
             :meta="activeClubMeta"
+            :personal="activeClub?.personal === true"
             row-role="menuitem"
             @navigated="close()"
           />
@@ -55,7 +56,7 @@
                       {{ club.clubName }}
                     </span>
                     <span class="truncate text-[11px] leading-tight text-white/50">
-                      {{ clubTypeLabel(club.type) }}
+                      {{ clubKindLabel(club) }}
                     </span>
                   </span>
                   <mdicon
@@ -77,7 +78,7 @@
                 @click="createNewClub"
               >
                 <mdicon name="plus" :size="16" />
-                Create new club
+                New club or diary
               </button>
             </MenuItem>
           </div>
@@ -107,6 +108,7 @@
           :club-slug="currentSlug"
           :club-name="activeClubName"
           :meta="activeClubMeta"
+          :personal="activeClub?.personal === true"
           show-identity
           @navigated="isMobileOpen = false"
         />
@@ -132,7 +134,7 @@
                     {{ club.clubName }}
                   </span>
                   <span class="truncate text-xs leading-tight text-white/50">
-                    {{ clubTypeLabel(club.type) }}
+                    {{ clubKindLabel(club) }}
                   </span>
                 </span>
                 <mdicon
@@ -152,7 +154,7 @@
             @click="createNewClub"
           >
             <mdicon name="plus" :size="20" />
-            Create new club
+            New club or diary
           </button>
         </div>
       </VBottomSheet>
@@ -172,7 +174,7 @@ import ClubChipBody from "./ClubChipBody.vue";
 import ClubPanelRows from "./ClubPanelRows.vue";
 import MemberAvatarStack from "./MemberAvatarStack.vue";
 import VBottomSheet from "./VBottomSheet.vue";
-import { clubMetaLine, clubTypeLabel, clubTypeSupportsAwards } from "@/common/clubType";
+import { clubKindLabel, clubMetaLine, clubTypeSupportsAwards } from "@/common/clubType";
 import { useIsDesktop } from "@/common/composables/useIsDesktop";
 import { setLastClubSlug } from "@/common/composables/useLastClubSlug";
 import { useMembers } from "@/service/useClub";
@@ -198,7 +200,7 @@ const activeClubName = computed(() => activeClub.value?.clubName ?? "Select Club
 
 const { data: members } = useMembers(currentSlug);
 
-const activeClubMeta = computed(() => clubMetaLine(activeClub.value?.type, members.value?.length));
+const activeClubMeta = computed(() => clubMetaLine(activeClub.value, members.value?.length));
 
 /**
  * Switching clubs keeps you in the section you were reading. Awards has no

@@ -1,11 +1,11 @@
 <template>
   <section class="flex flex-col">
-    <SectionHeader title="Club settings" />
+    <SectionHeader :title="`${noun} settings`" />
 
     <div class="bg-lowBackground flex flex-col overflow-hidden rounded-xl">
       <ClubEditableRow
         v-model:editing="isEditingName"
-        label="Club name"
+        :label="`${noun} name`"
         input-id="club-name"
         :value="club?.clubName ?? ''"
         :error="nameError"
@@ -16,7 +16,7 @@
 
       <ClubEditableRow
         v-model:editing="isEditingSlug"
-        label="Club link"
+        :label="`${noun} link`"
         input-id="club-slug"
         highlight-value
         warn-hint
@@ -25,7 +25,7 @@
         :error="slugError"
         :saving="isSavingSlug"
         placeholder="your-club-name"
-        hint="Changing this breaks existing links to your club."
+        :hint="`Changing this breaks existing links to your ${noun.toLowerCase()}.`"
         @save="saveSlug"
         @dirty="slugError = ''"
       />
@@ -97,6 +97,7 @@ const isEditingSlug = ref(false);
 const slugError = ref("");
 
 const currentSlug = computed(() => club.value?.slug ?? clubSlug);
+const noun = computed(() => (club.value?.personal === true ? "Diary" : "Club"));
 const urlPrefix = computed(() => `${window.location.origin}/club/`);
 
 const isEnabled = (key: FeatureKey) => club.value?.settings.features[key] === true;
@@ -126,9 +127,9 @@ const saveName = (name: string) => {
   // editor on what was typed so nothing is lost.
   isEditingName.value = false;
   updateName(name, {
-    onSuccess: () => toast.success("Club name updated successfully"),
+    onSuccess: () => toast.success(`${noun.value} name updated successfully`),
     onError: () => {
-      nameError.value = "Failed to update club name";
+      nameError.value = `Failed to update ${noun.value.toLowerCase()} name`;
       isEditingName.value = true;
     },
   });
@@ -155,7 +156,7 @@ const saveSlug = (slug: string) => {
 
   updateSlug(slug, {
     onSuccess: () => {
-      toast.success("Club link updated successfully");
+      toast.success(`${noun.value} link updated successfully`);
       isEditingSlug.value = false;
     },
     onError: (error: unknown) => {

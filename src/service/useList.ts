@@ -16,6 +16,8 @@ import {
   type DetailedReviewListItem,
   type DetailedWorkData,
   type DetailedWorkListItem,
+  type ImportItem,
+  type ImportItemsResponse,
   type ListInsertDto,
   type NextWorkResponse,
   type SharedReviewResponse,
@@ -337,6 +339,34 @@ export function useQueueReview(clubSlug: string) {
       }
       await Promise.all(invalidations);
     },
+  });
+}
+
+/**
+ * Bring one batch of a member's history from elsewhere onto a list. Nothing
+ * is shown before the server answers: an import is a progress bar, not an
+ * edit, and the lists refill behind it as each batch lands.
+ */
+export function useImportItems(clubSlug: string) {
+  const auth = useAuthStore();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ listId, items }: { listId: string; items: ImportItem[] }) =>
+      (
+        await auth.request.post<ImportItemsResponse>(
+          `/api/club/${clubSlug}/list/${listId}/import`,
+          { items },
+        )
+      ).data,
+    onSettled: (_data, _error, { listId }) =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: reviewsListKey(clubSlug) }),
+        queryClient.invalidateQueries({ queryKey: listKey(clubSlug, listId) }),
+        queryClient.invalidateQueries({ queryKey: clubListsKey(clubSlug) }),
+        queryClient.invalidateQueries({ queryKey: allUserListItemsKey(clubSlug) }),
+        queryClient.invalidateQueries({ queryKey: castNamesKey(clubSlug) }),
+        queryClient.invalidateQueries({ queryKey: memberScoresKey }),
+      ]),
   });
 }
 

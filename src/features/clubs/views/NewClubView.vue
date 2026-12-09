@@ -5,7 +5,7 @@
         <h1 class="text-3xl leading-tight font-bold">{{ heading }}</h1>
         <p v-if="isFirstClub" class="text-[15px] leading-relaxed font-light text-white/65">
           A club is a handful of friends who watch the same films or shows — or read the same books
-          — and score them together.
+          — and score them together. Or keep a diary of your own.
         </p>
         <p v-else class="text-[15px] leading-relaxed font-light text-white/65">
           Start a second club, or join one you were invited to.
@@ -13,11 +13,36 @@
       </div>
 
       <div class="bg-lowBackground flex flex-col gap-3 rounded-xl p-4">
-        <h2 class="text-lg font-semibold">Start a club</h2>
+        <h2 class="text-lg font-semibold">{{ isDiary ? "Start a diary" : "Start a club" }}</h2>
+
+        <p id="audience-label" class="text-[13px] text-white/55">Who's it for?</p>
+        <div class="flex gap-3" role="group" aria-labelledby="audience-label">
+          <button
+            v-for="option in AUDIENCE_OPTIONS"
+            :key="option.label"
+            type="button"
+            class="duration-fast ease-standard flex min-h-[44px] grow items-center justify-center gap-2 rounded-lg p-3 text-[15px] font-medium ring-2 transition-colors ring-inset"
+            :class="
+              isDiary === option.personal
+                ? 'bg-primary/[0.14] text-highlight ring-primary'
+                : 'text-white/70 ring-slate-600 hover:ring-slate-500'
+            "
+            :aria-pressed="isDiary === option.personal"
+            @click="isDiary = option.personal"
+          >
+            <mdicon
+              :name="option.personal ? 'account-outline' : 'account-group-outline'"
+              :size="22"
+            />
+            <span>{{ option.label }}</span>
+          </button>
+        </div>
+
         <input
           id="club-name"
           v-model="clubName"
-          placeholder="Club name"
+          :placeholder="isDiary ? defaultDiaryName : 'Club name'"
+          :aria-label="isDiary ? 'Diary name' : 'Club name'"
           type="text"
           class="bg-background focus:border-primary min-h-[44px] w-full rounded-md border-2 border-slate-600 px-3 text-base outline-hidden"
           :class="{ 'border-red-500': showErrors && !isClubNameValid }"
@@ -26,7 +51,9 @@
           Club name is required
         </span>
 
-        <p class="text-[13px] text-white/55">What will this club review?</p>
+        <p class="text-[13px] text-white/55">
+          {{ isDiary ? "What will you keep track of?" : "What will this club review?" }}
+        </p>
         <div class="flex gap-3">
           <button
             v-for="option in typeOptions"
@@ -47,11 +74,9 @@
         </div>
 
         <v-btn class="min-h-[44px] w-full" :disabled="isCreating" @click="submit()">
-          Create club
+          {{ isDiary ? "Start diary" : "Create club" }}
         </v-btn>
-        <p class="text-xs leading-relaxed font-light text-white/45">
-          You'll get an invite link to send your friends.
-        </p>
+        <p class="text-xs leading-relaxed font-light text-white/45">{{ createHint }}</p>
       </div>
 
       <div class="flex items-center gap-3">
@@ -98,7 +123,7 @@ import { useRouter } from "vue-router";
 
 import { hasValue } from "@/../lib/checks/checks";
 import { ClubType } from "@/../lib/types/generated/db";
-import { clubTypeOptions } from "@/common/clubType";
+import { clubTypeConfig, clubTypeOptions } from "@/common/clubType";
 import { setLastClubSlug } from "@/common/composables/useLastClubSlug";
 import { useCreateClub } from "@/service/useClub";
 import { useAuthStore } from "@/stores/auth";
@@ -106,9 +131,27 @@ import { useAuthStore } from "@/stores/auth";
 const router = useRouter();
 const clubName = ref("");
 const clubType = ref<ClubType>(ClubType.MOVIE);
+const isDiary = ref(false);
 const showErrors = ref(false);
 
 const typeOptions = clubTypeOptions();
+
+const AUDIENCE_OPTIONS = [
+  { label: "With friends", personal: false },
+  { label: "Just me", personal: true },
+] as const;
+
+const defaultDiaryName = computed(
+  () => `My ${clubTypeConfig(clubType.value).diaryLabel.toLowerCase()}`,
+);
+
+const createHint = computed(() => {
+  if (!isDiary.value) return "You'll get an invite link to send your friends.";
+  const source = clubTypeConfig(clubType.value).importSource?.name;
+  return hasValue(source)
+    ? `Just your scores, never shared. You can bring your ${source} history in next.`
+    : "Just your scores, never shared.";
+});
 
 const authStore = useAuthStore();
 const isLoggedIn = computed(() => authStore.isLoggedIn);
@@ -121,13 +164,32 @@ const isLoggedIn = computed(() => authStore.isLoggedIn);
 const isFirstClub = computed(() => (authStore.userClubs?.length ?? 0) === 0);
 const heading = computed(() => (isFirstClub.value ? "You're not in a club yet" : "New club"));
 
-const isClubNameValid = computed(() => clubName.value.trim().length > 0);
+// A diary left unnamed takes the name its placeholder shows.
+const isClubNameValid = computed(() => isDiary.value || hasValue(clubName.value.trim()));
 const { mutateAsync: createClub, isPending: isCreating } = useCreateClub();
 
 const submit = async () => {
   showErrors.value = true;
 
   if (!isClubNameValid.value || isCreating.value) {
+    return;
+  }
+
+  if (isDiary.value) {
+    const name = clubName.value.trim();
+    try {
+      const response = await createClub({
+        clubName: hasValue(name) ? name : defaultDiaryName.value,
+        members: [],
+        type: clubType.value,
+        personal: true,
+      });
+      const { slug } = response.data;
+      setLastClubSlug(slug);
+      router.push({ name: "Reviews", params: { clubSlug: slug } }).catch(console.error);
+    } catch (error) {
+      console.error("Failed to create diary:", error);
+    }
     return;
   }
 
@@ -139,6 +201,7 @@ const submit = async () => {
         clubName: clubName.value.trim(),
         members: validMembers,
         type: clubType.value,
+        personal: false,
       });
       const { slug } = response.data;
       setLastClubSlug(slug);

@@ -142,6 +142,40 @@ export const listInsertDtoSchema = z.object({
 
 export type ListInsertDto = z.infer<typeof listInsertDtoSchema>;
 
+/** The most works one import request carries. */
+export const MAX_IMPORT_BATCH = 50;
+
+/** The most a note on an imported work holds, the same as a comment. */
+export const MAX_IMPORT_NOTE_LENGTH = 2000;
+
+/**
+ * One work brought in from the member's history elsewhere, with when it
+ * happened there. A score and a note are the member's own and go only to the
+ * reviews list.
+ */
+export const importItemSchema = z.object({
+  work: listInsertDtoSchema,
+  /** When the work joined the list: when it was watched or read, for the reviews list. */
+  addedDate: z.iso.datetime({ offset: true }),
+  score: z.number().min(0).max(10).optional(),
+  /** The member's own review text, kept as their comment on the work. */
+  note: z.string().trim().min(1).max(MAX_IMPORT_NOTE_LENGTH).optional(),
+});
+
+export type ImportItem = z.infer<typeof importItemSchema>;
+
+export const importItemsSchema = z.object({
+  items: z.array(importItemSchema).min(1).max(MAX_IMPORT_BATCH),
+});
+
+/** Whether each imported work was added, or was on the list already and left as it was. */
+export type ImportItemResult = "added" | "existing";
+
+/** `POST /api/club/:clubSlug/list/:listId/import`, one result per item, in order. */
+export interface ImportItemsResponse {
+  results: ImportItemResult[];
+}
+
 export interface SharedReviewResponse {
   members: {
     id: string;

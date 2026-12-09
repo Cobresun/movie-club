@@ -31,6 +31,7 @@ describe("GET /api/club/:clubSlug", () => {
       clubName: "Film Buffs",
       slug: club.slug,
       type: ClubType.MOVIE,
+      personal: false,
       reviewsListId: club.reviewsListId,
       settings: { features: { awards: false } },
     });

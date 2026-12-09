@@ -15,6 +15,7 @@ const club = (slug: string) => ({
   slug,
   slugUpdatedAt: undefined,
   type: ClubType.MOVIE,
+  personal: false,
   settings: DEFAULT_CLUB_SETTINGS,
 });
 

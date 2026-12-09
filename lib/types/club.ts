@@ -19,6 +19,8 @@ export interface ClubPreview {
   slug: string;
   slugUpdatedAt: string | undefined;
   type: ClubType;
+  /** A diary: one member's own club, never shared, so it takes no invites. */
+  personal: boolean;
   /** The club's `reviews` system list, which the reviews page adds works to. */
   reviewsListId?: string;
   settings: ClubSettings;

@@ -87,9 +87,10 @@ class ReviewRepository {
    * Write `userId`'s score to `workId`, updating the score they already gave
    * it if any. A child work created by the score itself has no review id the
    * client could update, so two quick saves both arrive here; they leave one
-   * row, which keeps the date of the first.
+   * row, which keeps the date of the first. `scoredAt` dates a new score given
+   * elsewhere; otherwise it is dated now.
    */
-  async setScore(listId: string, workId: string, userId: string, score: number) {
+  async setScore(listId: string, workId: string, userId: string, score: number, scoredAt?: Date) {
     return db.transaction().execute(async (trx) => {
       const updated = await trx
         .updateTable("review")
@@ -102,7 +103,13 @@ class ReviewRepository {
 
       await trx
         .insertInto("review")
-        .values({ list_id: listId, work_id: workId, user_id: userId, score })
+        .values({
+          list_id: listId,
+          work_id: workId,
+          user_id: userId,
+          score,
+          created_date: scoredAt,
+        })
         .execute();
     });
   }

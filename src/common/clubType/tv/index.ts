@@ -14,6 +14,7 @@ export const tvClubConfig: ClubTypeConfig = {
   workType: WorkType.TV,
   icon: "television-classic",
   label: "TV club",
+  diaryLabel: "TV diary",
   pluralLabel: "TV shows",
   // The unit a TV club scores is the episode. A club adds a show and works
   // down into it, so the add-prompt copy lives in `searchHint` instead.

@@ -33,7 +33,15 @@ class WorkCommentRepository {
     }));
   }
 
-  insert(workId: string, clubId: string, userId: string, content: string, spoiler: boolean) {
+  /** `createdDate` dates a comment written elsewhere; otherwise it is dated now. */
+  insert(
+    workId: string,
+    clubId: string,
+    userId: string,
+    content: string,
+    spoiler: boolean,
+    createdDate?: Date,
+  ) {
     return db
       .insertInto("work_comment")
       .values({
@@ -42,6 +50,7 @@ class WorkCommentRepository {
         user_id: userId,
         content,
         spoiler,
+        created_date: createdDate,
       })
       .execute();
   }

@@ -58,9 +58,12 @@ export async function createClub(
     type?: ClubType;
     members?: TestSession[];
     features?: { awards?: boolean };
+    /** A diary: its only member is the owner, taken from the session. */
+    personal?: boolean;
   } = {},
 ): Promise<SeededClub> {
   const name = options.name ?? `Test Club ${unique()}`;
+  const personal = options.personal ?? false;
   const members = options.members ?? [owner];
   // The settings write is member-only. A club seeded with no members still
   // needs its features set, so the owner is created as its member for the
@@ -72,7 +75,8 @@ export async function createClub(
     body: {
       name,
       type: options.type ?? ClubType.MOVIE,
-      members: initialMembers.map((member) => member.email),
+      members: personal ? [] : initialMembers.map((member) => member.email),
+      personal,
     },
     as: owner,
   });

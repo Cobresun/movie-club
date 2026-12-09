@@ -1,6 +1,7 @@
 import "@testing-library/jest-dom";
 import PiniaStoreHelper from "./PiniaStoreHelper.test.vue";
 import { render, setViewport } from "./utils";
+import { isString } from "@/../lib/checks/checks";
 import { server } from "@/mocks/server";
 
 // One router instance for the whole suite, so a test can assert navigation with
@@ -43,6 +44,36 @@ Object.defineProperty(window, "matchMedia", { writable: true, value: vi.fn() });
 
 // Nor scrolling: a show the reader has just added scrolls itself into view.
 Element.prototype.scrollIntoView = () => {};
+
+// Nor `Blob.arrayBuffer()` or `Blob.text()`, which read a file the member
+// chooses to import. Its FileReader does the same reading.
+const readBlob = <T>(
+  blob: Blob,
+  read: (reader: FileReader) => void,
+  parse: (result: unknown) => T,
+) =>
+  new Promise<T>((resolve, reject) => {
+    const reader = new FileReader();
+    reader.addEventListener("load", () => resolve(parse(reader.result)));
+    reader.addEventListener("error", () =>
+      reject(reader.error ?? new Error("The file could not be read")),
+    );
+    read(reader);
+  });
+Blob.prototype.arrayBuffer = function () {
+  return readBlob(
+    this,
+    (reader) => reader.readAsArrayBuffer(this),
+    (result) => (result instanceof ArrayBuffer ? result : new ArrayBuffer(0)),
+  );
+};
+Blob.prototype.text = function () {
+  return readBlob(
+    this,
+    (reader) => reader.readAsText(this),
+    (result) => (isString(result) ? result : ""),
+  );
+};
 
 beforeAll(() => {
   server.listen({ onUnhandledRequest: "error" });

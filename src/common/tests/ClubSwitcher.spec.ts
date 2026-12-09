@@ -14,6 +14,7 @@ const makeClub = (slug: string, name: string, type = ClubType.MOVIE): ClubPrevie
   slug,
   slugUpdatedAt: undefined,
   type,
+  personal: false,
   settings: DEFAULT_CLUB_SETTINGS,
 });
 
@@ -152,7 +153,7 @@ describe("ClubSwitcher", () => {
       await openSheet(user);
 
       expect(screen.getByRole("button", { name: /Members & settings/ })).toBeInTheDocument();
-      expect(screen.getByRole("button", { name: /Create new club/ })).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: /New club or diary/ })).toBeInTheDocument();
       expect(screen.queryByText("Your clubs")).not.toBeInTheDocument();
     });
   });
