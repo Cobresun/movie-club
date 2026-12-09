@@ -50,6 +50,11 @@ const DOMAIN_TABLES = [
   "tv_show_genres",
   "tv_show_networks",
   "tv_show_details",
+  "game_genres",
+  "game_platforms",
+  "game_developers",
+  "game_publishers",
+  "game_details",
   "metric_snapshot",
 ] as const satisfies readonly DomainTable[];
 
