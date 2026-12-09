@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import { type DetailedBookData } from "./book";
+import { type DetailedGameData, type GameDataSummary } from "./game";
 import { type WorkListSystemType, WorkType } from "./generated/db";
 import {
   type DetailedMovieData,
@@ -14,11 +15,15 @@ import { type DetailedTvData, type TvDataSummary } from "./tv";
  * (or on the sibling `WorkListItem.type`). Add a member here when introducing
  * a new club type.
  */
-export type DetailedWorkData = DetailedMovieData | DetailedBookData | DetailedTvData;
+export type DetailedWorkData =
+  | DetailedMovieData
+  | DetailedBookData
+  | DetailedTvData
+  | DetailedGameData;
 
 /**
  * The bulk-payload variant of {@link DetailedWorkData}: a movie leaves out its
- * cast and long-form text. List and reviews endpoints return this; the
+ * cast and long-form text, a game its summary. List and reviews endpoints return this; the
  * per-work details endpoint returns the full shape. Book metadata is small
  * enough to double as its own summary. A movie gains its cast names in the
  * client once the cast filter has loaded them.
@@ -27,7 +32,8 @@ export type WorkDataSummary =
   | MovieDataSummary
   | MovieDataWithCastNames
   | DetailedBookData
-  | TvDataSummary;
+  | TvDataSummary
+  | GameDataSummary;
 
 /** One entry in a club's list collection (`GET /api/club/:clubSlug/list`). */
 export interface ClubListSummary {
