@@ -1,4 +1,4 @@
-import { isDefined } from "../../../../lib/checks/checks.js";
+import { hasValue, isDefined } from "../../../../lib/checks/checks.js";
 import { type PoolWork, rankPool } from "../../../../lib/dailyGame.js";
 import { type MovieGameData, movieDailyGameRules } from "../../../../lib/movie/dailyGame.js";
 import { MAJOR_CAST_SIZE, STAR_POPULARITY } from "../../../../lib/movie/majorCast.js";
@@ -6,7 +6,7 @@ import { WorkType } from "../../../../lib/types/generated/db";
 import { topWorkIds } from "../dailyGame";
 import { db } from "../database";
 import { collectionFromRow } from "../movieDetailsUpdater";
-import { getTMDBMostRated } from "../tmdb";
+import { getTMDBMostRated, getTMDBPosterUrlBuilder } from "../tmdb";
 import { type DailyGame } from "./types";
 
 // 50 pages of 20: the 1000 most-rated. Any catalogued movie can be guessed,
@@ -26,12 +26,14 @@ const tagsByMovie = (rows: readonly { external_id: string; tag: string }[]) => {
   return tags;
 };
 
+type PooledMovie = PoolWork<MovieGameData> & { posterPath: string | null };
+
 /**
  * The catalog's movies with what the game compares them on. A movie without
  * an overview has no cached details worth ranking and is left out, as it is
  * from every list.
  */
-async function loadMovies(): Promise<PoolWork<MovieGameData>[]> {
+async function loadMovies(): Promise<PooledMovie[]> {
   const [details, directors, cast, companies, genres] = await Promise.all([
     db
       .selectFrom("movie_details")
@@ -47,6 +49,7 @@ async function loadMovies(): Promise<PoolWork<MovieGameData>[]> {
         "movie_details.original_language",
         "movie_details.collection_id",
         "movie_details.collection_name",
+        "movie_details.poster_path",
       ])
       .where("daily_game_catalog.work_type", "=", WorkType.MOVIE)
       .where("movie_details.overview", "is not", null)
@@ -92,6 +95,7 @@ async function loadMovies(): Promise<PoolWork<MovieGameData>[]> {
   return details.map((row) => ({
     id: row.external_id,
     title: row.title,
+    posterPath: row.poster_path,
     data: {
       directors: (directorsById.get(row.external_id) ?? []).map((name) => ({ name })),
       majorCastNames: castById.get(row.external_id) ?? [],
@@ -126,6 +130,12 @@ export const movieDailyGame: DailyGame = {
         return movies
           .filter((movie) => top.has(movie.id) && movieDailyGameRules.canBeAnswer(movie.data))
           .map((movie) => movie.id);
+      },
+      imageUrl: async (answerId) => {
+        const posterPath = movies.find((movie) => movie.id === answerId)?.posterPath;
+        if (!hasValue(posterPath)) return undefined;
+        const posterUrl = await getTMDBPosterUrlBuilder();
+        return posterUrl(posterPath);
       },
     };
   },
