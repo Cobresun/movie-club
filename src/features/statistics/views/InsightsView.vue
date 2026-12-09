@@ -15,7 +15,7 @@ import { computed } from "vue";
 import { Member } from "../../../../lib/types/club";
 import { ClubType } from "../../../../lib/types/generated/db";
 import { STAT_WIDGETS, type StatWidgetContext } from "../statisticsWidgets";
-import { isBookStats, isMovieStats, type HistogramData, type WorkStatsData } from "../types";
+import { isMovieStats, type HistogramData, type WorkStatsData } from "../types";
 import { useUser } from "@/service/useUser";
 
 const { workData, members, histogramData, clubType } = defineProps<{
@@ -30,14 +30,12 @@ const { workData, members, histogramData, clubType } = defineProps<{
 // who happens to be a member of that club gets their own scope there too.
 const currentUser = useUser();
 
-// Media-specific widgets read metadata off the narrowed slice: genres/TMDB for
-// movies, subjects/authors for books. The activity widget is
-// media-agnostic and takes workData. Which widgets appear (and in what order)
-// is driven by the per-club-type STAT_WIDGETS registry.
+// Movie widgets read genres/TMDB data off the narrowed slice; every other
+// widget takes workData. Which widgets appear (and in what order) is driven by
+// the per-club-type STAT_WIDGETS registry.
 const context = computed<StatWidgetContext>(() => ({
   workData,
   movieData: workData.filter(isMovieStats),
-  bookData: workData.filter(isBookStats),
   members,
   histogramData,
   clubType,

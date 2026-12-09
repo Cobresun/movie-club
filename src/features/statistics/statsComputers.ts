@@ -2,7 +2,6 @@ import { hasValue, isDefined, hasElements } from "../../../lib/checks/checks.js"
 import { type Member } from "../../../lib/types/club.js";
 import { type CastMember } from "../../../lib/types/tmdb.js";
 import {
-  type BookData,
   type ClubConsensusEntry,
   type ClubCurmudgeonEntry,
   type ClubRecordEntry,
@@ -20,11 +19,13 @@ import {
   type PickerLeaderboardEntry,
   type ScoreTrendPoint,
   type ScoreVariancePoint,
-  type SubjectReadCount,
-  type SubjectScoreStats,
+  type TagCount,
+  type TagScoreStats,
   type TmdbDeviationEntry,
   type WorkStatsData,
 } from "./types";
+import { asGame } from "@/common/clubType/game/data";
+import { asBook } from "@/common/workDisplay";
 
 const MIN_GENRE_COUNT = 2;
 
@@ -83,24 +84,35 @@ export function computeGenreStats(
   };
 }
 
-// Subjects are noisier and higher-cardinality than movie genres (a book can
-// carry a dozen), so require a couple of reads before a subject counts and cap
-// the widget to the top handful.
-const MIN_SUBJECT_COUNT = 2;
-const MAX_SUBJECTS = 5;
+export const bookSubjects = (work: WorkStatsData): readonly string[] =>
+  asBook(work.externalData)?.subjects ?? [];
+export const bookAuthors = (work: WorkStatsData): readonly string[] =>
+  asBook(work.externalData)?.authors ?? [];
+export const gameGenres = (work: WorkStatsData): readonly string[] =>
+  asGame(work.externalData)?.genres ?? [];
+export const gamePlatforms = (work: WorkStatsData): readonly string[] =>
+  asGame(work.externalData)?.platforms ?? [];
+export const gameDevelopers = (work: WorkStatsData): readonly string[] =>
+  asGame(work.externalData)?.developers ?? [];
 
-/** Average club/member score per book subject, top {@link MAX_SUBJECTS} by score. */
-export function computeSubjectStats(bookData: BookData[], memberId?: string): SubjectScoreStats[] {
-  const subjectScores = accumulateCategoryScores(
-    bookData,
-    (book) => book.externalData?.subjects ?? [],
-    memberId,
-  );
+// Tags like book subjects are noisier and higher-cardinality than movie genres
+// (a book can carry a dozen), so require a couple of works before a tag counts
+// and cap the widget to the top handful.
+export const MIN_TAG_COUNT = 2;
+const MAX_TAGS = 5;
 
-  return Object.entries(subjectScores)
-    .filter(([, data]) => data.count >= MIN_SUBJECT_COUNT)
-    .map(([subject, data]) => ({
-      subject,
+/** Average club/member score per tag, top {@link MAX_TAGS} by score. */
+export function computeTagStats(
+  works: WorkStatsData[],
+  tagsOf: (work: WorkStatsData) => readonly string[],
+  memberId?: string,
+): TagScoreStats[] {
+  const tagScores = accumulateCategoryScores(works, tagsOf, memberId);
+
+  return Object.entries(tagScores)
+    .filter(([, data]) => data.count >= MIN_TAG_COUNT)
+    .map(([tag, data]) => ({
+      tag,
       averageScore: Math.round((data.totalScore / data.count) * 100) / 100,
       count: data.count,
     }))
@@ -108,23 +120,26 @@ export function computeSubjectStats(bookData: BookData[], memberId?: string): Su
       const scoreDiff = b.averageScore - a.averageScore;
       return scoreDiff !== 0 ? scoreDiff : b.count - a.count;
     })
-    .slice(0, MAX_SUBJECTS);
+    .slice(0, MAX_TAGS);
 }
 
-/** Read counts per book subject, top {@link MAX_SUBJECTS} by count. */
-export function computeSubjectReadCounts(bookData: BookData[]): SubjectReadCount[] {
+/** How many works carry each tag, top {@link MAX_TAGS} by count. */
+export function computeTagCounts(
+  works: WorkStatsData[],
+  tagsOf: (work: WorkStatsData) => readonly string[],
+): TagCount[] {
   const counts: Record<string, number> = {};
 
-  for (const book of bookData) {
-    for (const subject of book.externalData?.subjects ?? []) {
-      counts[subject] = (counts[subject] ?? 0) + 1;
+  for (const work of works) {
+    for (const tag of tagsOf(work)) {
+      counts[tag] = (counts[tag] ?? 0) + 1;
     }
   }
 
   return Object.entries(counts)
-    .map(([subject, count]) => ({ subject, count }))
+    .map(([tag, count]) => ({ tag, count }))
     .sort((a, b) => b.count - a.count)
-    .slice(0, MAX_SUBJECTS);
+    .slice(0, MAX_TAGS);
 }
 
 export function computeGenreWatchCounts(movieData: MovieData[]): {
@@ -448,14 +463,14 @@ export function computeTopActors(
   );
 }
 
-/** Most-read authors leaderboard. Authors are plain strings from Google Books,
- * so there is no avatar to show. */
-export function computeTopAuthors(bookData: BookData[]): PersonStats[] {
-  return computeTopPeople(bookData, (book) =>
-    book.externalData?.authors.map((name) => ({
-      name,
-      profileImageUrl: undefined,
-    })),
+/** A leaderboard of people credited by name alone (authors, developers), so
+ * there is no avatar to show. */
+export function computeTopNames(
+  works: WorkStatsData[],
+  namesOf: (work: WorkStatsData) => readonly string[],
+): PersonStats[] {
+  return computeTopPeople(works, (work) =>
+    namesOf(work).map((name) => ({ name, profileImageUrl: undefined })),
   );
 }
 

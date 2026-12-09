@@ -1,29 +1,29 @@
 <template>
-  <WidgetShell v-if="hasData" title="Subjects" :subtitle="subtitle">
+  <WidgetShell v-if="hasData" :title="title" :subtitle="subtitle">
     <template #controls>
       <SegmentedToggle v-model="mode" :options="modeOptions" />
     </template>
 
     <ul v-if="mode === 'rated'" class="space-y-3">
       <li
-        v-for="(subject, index) in subjectScores"
-        :key="subject.subject"
+        v-for="(tag, index) in tagScores"
+        :key="tag.tag"
         class="flex items-center justify-between gap-3"
       >
         <div class="flex min-w-0 items-center gap-3">
           <span class="text-2xl font-bold text-emerald-400">
             {{ index + 1 }}
           </span>
-          <span class="truncate text-white">{{ subject.subject }}</span>
+          <span class="truncate text-white">{{ tag.tag }}</span>
         </div>
         <div class="flex shrink-0 items-center gap-3 text-sm">
           <span class="text-gray-400">
-            {{ subject.count }} {{ subject.count === 1 ? "book" : "books" }}
+            {{ tag.count }} {{ tag.count === 1 ? noun : `${noun}s` }}
           </span>
           <span
             class="min-w-[3rem] rounded bg-emerald-900/40 px-2 py-1 text-center font-semibold text-emerald-300"
           >
-            {{ subject.averageScore }}
+            {{ tag.averageScore }}
           </span>
         </div>
       </li>
@@ -31,8 +31,8 @@
 
     <ul v-else class="space-y-3">
       <li
-        v-for="(subject, index) in subjectCounts"
-        :key="subject.subject"
+        v-for="(tag, index) in tagCounts"
+        :key="tag.tag"
         class="flex items-center justify-between gap-3"
       >
         <div class="flex min-w-0 items-center gap-3">
@@ -40,19 +40,16 @@
             {{ index + 1 }}
           </span>
           <div class="flex min-w-0 flex-col">
-            <span class="truncate text-left text-white">{{ subject.subject }}</span>
+            <span class="truncate text-left text-white">{{ tag.tag }}</span>
             <div class="mt-1 h-1.5 w-24 overflow-hidden rounded-full bg-gray-700">
-              <div
-                class="bg-primary h-full rounded-full"
-                :style="{ width: barWidth(subject.count) }"
-              />
+              <div class="bg-primary h-full rounded-full" :style="{ width: barWidth(tag.count) }" />
             </div>
           </div>
         </div>
         <span
           class="bg-primary/20 text-highlight min-w-[3rem] rounded px-2 py-1 text-center text-sm font-semibold"
         >
-          {{ subject.count }}
+          {{ tag.count }}
         </span>
       </li>
     </ul>
@@ -62,27 +59,41 @@
 <script setup lang="ts">
 import { computed, ref } from "vue";
 
-import { computeSubjectReadCounts, computeSubjectStats } from "../statsComputers";
-import { type BookData } from "../types";
+import { type ClubType } from "../../../../lib/types/generated/db";
+import { computeTagCounts, computeTagStats, MIN_TAG_COUNT } from "../statsComputers";
+import { type WorkStatsData } from "../types";
 import SegmentedToggle from "./SegmentedToggle.vue";
+import { clubTypeConfig } from "@/common/clubType";
 import WidgetShell from "@/common/components/WidgetShell.vue";
 
-type Mode = "rated" | "read";
+type Mode = "rated" | "counted";
 
-const { bookData } = defineProps<{
-  bookData: BookData[];
+const { works, tagsOf, title, tagNoun, clubType } = defineProps<{
+  works: WorkStatsData[];
+  /** The tags one work carries, e.g. its subjects or its platforms. */
+  tagsOf: (work: WorkStatsData) => readonly string[];
+  /** The widget's heading, e.g. "Subjects". */
+  title: string;
+  /** One tag, in the singular ("subject"). */
+  tagNoun: string;
+  clubType: ClubType;
 }>();
 
-const subjectScores = computed(() => computeSubjectStats(bookData));
-const subjectCounts = computed(() => computeSubjectReadCounts(bookData));
+const config = computed(() => clubTypeConfig(clubType));
+const noun = computed(() => config.value.noun);
+
+const titleCase = (word: string) => `${word.charAt(0).toUpperCase()}${word.slice(1)}`;
+
+const tagScores = computed(() => computeTagStats(works, tagsOf));
+const tagCounts = computed(() => computeTagCounts(works, tagsOf));
 
 const modeOptions = computed(() => {
   const options: { value: Mode; label: string }[] = [];
-  if (subjectScores.value.length > 0) {
+  if (tagScores.value.length > 0) {
     options.push({ value: "rated", label: "Top Rated" });
   }
-  if (subjectCounts.value.length > 0) {
-    options.push({ value: "read", label: "Most Read" });
+  if (tagCounts.value.length > 0) {
+    options.push({ value: "counted", label: `Most ${titleCase(config.value.finishedVerb)}` });
   }
   return options;
 });
@@ -104,13 +115,11 @@ const mode = computed<Mode>({
 
 const subtitle = computed(() =>
   mode.value === "rated"
-    ? "Average score per subject (2+ books)"
-    : "The subjects your club reaches for most",
+    ? `Average score per ${tagNoun} (${MIN_TAG_COUNT}+ ${noun.value}s)`
+    : `The ${tagNoun}s your club reaches for most`,
 );
 
-const maxCount = computed(() =>
-  subjectCounts.value.length > 0 ? subjectCounts.value[0].count : 1,
-);
+const maxCount = computed(() => (tagCounts.value.length > 0 ? tagCounts.value[0].count : 1));
 
 function barWidth(count: number): string {
   return `${Math.round((count / maxCount.value) * 100)}%`;

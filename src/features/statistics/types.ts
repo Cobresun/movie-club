@@ -1,4 +1,5 @@
 import { type DetailedBookData } from "../../../lib/types/book";
+import { type GameDataSummary } from "../../../lib/types/game";
 import { WorkType } from "../../../lib/types/generated/db";
 import { type MovieDataSummary } from "../../../lib/types/movie";
 import { type TvDataSummary } from "../../../lib/types/tv";
@@ -45,7 +46,13 @@ export interface TvData extends WorkStatsBase {
   externalData?: TvDataSummary;
 }
 
-export type WorkStatsData = MovieData | BookData | TvData;
+export interface GameData extends WorkStatsBase {
+  type: WorkType.GAME;
+  // Like a book, a game counts on its scores alone.
+  externalData?: GameDataSummary;
+}
+
+export type WorkStatsData = MovieData | BookData | TvData | GameData;
 
 export function isMovieStats(work: WorkStatsData): work is MovieData {
   return work.type === WorkType.MOVIE;
@@ -71,14 +78,15 @@ export interface GenreWatchCount {
   count: number;
 }
 
-export interface SubjectScoreStats {
-  subject: string;
+/** The average score of the works carrying one tag (a subject, a genre, a platform). */
+export interface TagScoreStats {
+  tag: string;
   averageScore: number;
   count: number;
 }
 
-export interface SubjectReadCount {
-  subject: string;
+export interface TagCount {
+  tag: string;
   count: number;
 }
 
