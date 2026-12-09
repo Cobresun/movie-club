@@ -7,6 +7,7 @@ import type { ColumnType } from "kysely";
 
 export enum ClubType {
   BOOK = "book",
+  GAME = "game",
   MOVIE = "movie",
   TV = "tv",
 }
@@ -24,6 +25,7 @@ export enum WorkListSystemType {
 
 export enum WorkType {
   BOOK = "book",
+  GAME = "game",
   MOVIE = "movie",
   TV = "tv",
 }
