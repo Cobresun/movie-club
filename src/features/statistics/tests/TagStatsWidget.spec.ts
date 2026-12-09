@@ -20,6 +20,7 @@ const renderSubjects = (bookData: BookData[]) =>
       tagsOf: bookSubjects,
       title: "Subjects",
       tagNoun: "subject",
+      countedLabel: "Most Read",
       clubType: ClubType.BOOK,
     },
   });

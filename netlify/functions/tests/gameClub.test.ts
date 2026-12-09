@@ -6,6 +6,7 @@
  */
 import { http, HttpResponse } from "msw";
 
+import { isDefined } from "../../../lib/checks/checks";
 import { type ClubPreview } from "../../../lib/types/club";
 import { type DetailedGameData, type GameDataSummary } from "../../../lib/types/game";
 import { ClubType, WorkType } from "../../../lib/types/generated/db";
@@ -32,14 +33,14 @@ const api = requester(handler);
 const COVER_URL = "https://images.igdb.com/igdb/image/upload/t_cover_big";
 
 const createGameClub = (owner: TestSession, members?: TestSession[]) =>
-  createClub(owner, { type: ClubType.GAME, ...(members ? { members } : {}) });
+  createClub(owner, { type: ClubType.GAME, ...(isDefined(members) ? { members } : {}) });
 
 const addGame = (club: SeededClub, session: TestSession, externalId: string, listId?: string) =>
   addWork(club, session, {
     type: WorkType.GAME,
     externalId,
     title: `Game ${externalId}`,
-    ...(listId === undefined ? {} : { listId }),
+    ...(isDefined(listId) ? { listId } : {}),
   });
 
 const itemsOf = (club: SeededClub) =>
@@ -71,8 +72,6 @@ describe("a game club", () => {
       kind: "game",
       title: "Game 7346",
       releaseDate: "2017-03-03",
-      releaseYear: 2017,
-      coverUrl: `${COVER_URL}/cover7346.jpg`,
       genres: ["Adventure", "Role-playing (RPG)"],
       platforms: ["Nintendo Switch", "Wii U"],
       developers: ["Nintendo", "Studio 7346"],
@@ -126,7 +125,7 @@ describe("a game club", () => {
     const reviews = await reviewsOf(club);
     expect(reviews.body).toHaveLength(1);
     expect(reviews.body[0].scores[alice.userId]?.score).toBe(8.5);
-    expect(reviews.body[0].externalData).toMatchObject({ kind: "game", releaseYear: 2017 });
+    expect(reviews.body[0].externalData).toMatchObject({ kind: "game", releaseDate: "2017-03-03" });
   });
 });
 

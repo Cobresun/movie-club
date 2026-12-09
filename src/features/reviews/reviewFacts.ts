@@ -2,7 +2,7 @@ import { hasElements, hasValue, isDefined } from "../../../lib/checks/checks.js"
 import { WorkType } from "../../../lib/types/generated/db";
 import { type DetailedReviewListItem } from "../../../lib/types/lists";
 import { CLUB_TYPE_CONFIG, isScoredUnit } from "@/common/clubType";
-import { asGame } from "@/common/clubType/game/data";
+import { asGame, gameReleaseYear } from "@/common/clubType/game/data";
 import { utcYear } from "@/common/dates";
 import { asBook, asMovie, formatRuntime } from "@/common/workDisplay";
 
@@ -419,9 +419,9 @@ const oldestBook: FactGenerator = (ctx) => {
 
 const oldestGame: FactGenerator = (ctx) => {
   if (ctx.works.length < MIN_WORKS_FOR_ALL_TIME_RECORD) return undefined;
-  const year = asGame(ctx.target.externalData)?.releaseYear;
+  const year = gameReleaseYear(asGame(ctx.target.externalData));
   if (!isDefined(year)) return undefined;
-  const others = otherValues(ctx, (work) => asGame(work.externalData)?.releaseYear);
+  const others = otherValues(ctx, (work) => gameReleaseYear(asGame(work.externalData)));
   if (!hasElements(others) || year >= Math.min(...others)) return undefined;
   return fact(
     "timeTravel",
@@ -509,7 +509,7 @@ const criticDeviation: FactGenerator = (ctx) => {
   return fact(
     "criticDeviation",
     "Hot take",
-    `Your club scored this ${formatScore(Math.abs(deviation))} points ${direction} than critics, who gave it ${Math.round(criticRating)}/100.`,
+    `Your club scored this ${formatScore(Math.abs(deviation))} points ${direction} than critics, who gave it ${criticRating}/100.`,
   );
 };
 

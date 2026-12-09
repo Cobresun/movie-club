@@ -8,7 +8,7 @@ const ScheduledFunctionPayloadSchema = z.object({
 });
 
 // Refreshed works per provider per run (oldest cached details first).
-const BATCH_SIZE = 50;
+export const BATCH_SIZE = 50;
 
 /**
  * Scheduled function to refresh stale cached work metadata from external

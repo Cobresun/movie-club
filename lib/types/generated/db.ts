@@ -158,7 +158,6 @@ export interface DailyGameResult {
 }
 
 export interface GameDetails {
-  cover_image_id: string | null;
   critic_rating: Numeric | null;
   external_id: string;
   first_release_date: Timestamp | null;

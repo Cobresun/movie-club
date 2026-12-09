@@ -1,11 +1,20 @@
 import { clubScoreFilter, decadePresets, reviewedInFilter } from "../filterOptions";
-import { type ClubTypeConfig } from "../types";
-import { asGame } from "./data";
+import { type BrowseTab, type ClubTypeConfig } from "../types";
+import { asGame, gameReleaseYear } from "./data";
 import { gameDisplay } from "./display";
 import { gameLandingPreview } from "./landingPreview";
 import { browseGames, searchGames } from "./search";
 import { makeGameSimilarity } from "./similarity";
+import { type GameBrowseTab } from "@/../lib/types/game";
 import { ClubType, WorkType } from "@/../lib/types/generated/db";
+
+const BROWSE_TAB_LABELS: Record<GameBrowseTab, string> = {
+  popular: "Popular",
+  recent: "Recently released",
+  upcoming: "Upcoming",
+};
+
+const browseTab = (key: GameBrowseTab): BrowseTab => ({ key, label: BROWSE_TAB_LABELS[key] });
 
 export const gameClubConfig: ClubTypeConfig = {
   clubType: ClubType.GAME,
@@ -42,7 +51,7 @@ export const gameClubConfig: ClubTypeConfig = {
       key: "release_year",
       label: "Release year",
       icon: "calendar-range",
-      value: (work) => asGame(work.externalData)?.releaseYear,
+      value: (work) => gameReleaseYear(asGame(work.externalData)),
       step: 1,
       bucket: 5,
       format: String,
@@ -84,11 +93,7 @@ export const gameClubConfig: ClubTypeConfig = {
     reviewedInFilter,
   ],
   search: searchGames,
-  browseTabs: [
-    { key: "popular", label: "Popular" },
-    { key: "recent", label: "Recently released" },
-    { key: "upcoming", label: "Upcoming" },
-  ],
+  browseTabs: [browseTab("popular"), browseTab("recent"), browseTab("upcoming")],
   browse: browseGames,
   stats: {
     pluralNoun: "Games",

@@ -2,7 +2,7 @@ import { type Handler, type HandlerContext, type HandlerEvent } from "@netlify/f
 import { z } from "zod";
 
 import { GAME_BROWSE_TABS, type GameBrowsePage, type GameSearchResult } from "../../lib/types/game";
-import { browseIgdbGames, searchIgdbGames } from "./utils/providers/igdb";
+import { browseIgdbGames, MAX_BROWSE_PAGE, searchIgdbGames } from "./utils/providers/igdb";
 import { badRequest, cdnCached, ok } from "./utils/responses";
 import { Router } from "./utils/router";
 import { loggedIn } from "./utils/session";
@@ -33,7 +33,7 @@ router.get("/search", loggedIn, async ({ event }, res) => {
 
 const browseParamsSchema = z.object({
   tab: z.enum(GAME_BROWSE_TABS),
-  page: z.coerce.number().int().positive(),
+  page: z.coerce.number().int().positive().max(MAX_BROWSE_PAGE),
 });
 
 // Public: the response is the same for every caller and the CDN answers
@@ -41,7 +41,11 @@ const browseParamsSchema = z.object({
 router.get("/browse/:tab/:page", async ({ params }, res) => {
   const parsed = browseParamsSchema.safeParse(params);
   if (!parsed.success) {
-    return res(badRequest(`Expected a tab (${GAME_BROWSE_TABS.join(", ")}) and a page number`));
+    return res(
+      badRequest(
+        `Expected a tab (${GAME_BROWSE_TABS.join(", ")}) and a page from 1 to ${MAX_BROWSE_PAGE}`,
+      ),
+    );
   }
   const page = await browseIgdbGames(parsed.data.tab, parsed.data.page);
   return res(cdnCached(ok<GameBrowsePage>(page), BROWSE_CACHE_CONTROL));
