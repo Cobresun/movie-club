@@ -59,7 +59,15 @@ jobs:
           # `--receive-pack` that run programs aren't allowed. The push goes to
           # the branch checked out, which is the PR's branch; main's ruleset
           # refuses force pushes and direct pushes.
+          #
+          # Answering review comments: the action's own tools can only edit its
+          # tracking comment or start a new inline thread, not reply in an
+          # existing one. The action exports GH_TOKEN, so the two `gh api`
+          # rules below let Claude list this PR's review comments and reply
+          # in their threads, and nothing else.
           claude_args: |
             --model opus
-            --allowedTools "Bash(git fetch origin main),Bash(git rebase origin/main),Bash(git rebase --continue),Bash(git rebase --abort),Bash(git push --force-with-lease origin HEAD)"
-            --append-system-prompt 'In this repository you may rebase a pull request onto main and force push it, which overrides the instruction that you cannot rebase or perform other branch operations. Do it when asked to rebase, or to resolve conflicts with main. Run git fetch origin main, then git rebase origin/main. For each conflict, edit the files, stage them with your git add command, then run git rebase --continue; run git rebase --abort if you cannot resolve it. Once the rebase is done, push with git push --force-with-lease origin HEAD, and use that command only while the pull request branch is checked out, never main.'
+            --allowedTools "Bash(git fetch origin main),Bash(git rebase origin/main),Bash(git rebase --continue),Bash(git rebase --abort),Bash(git push --force-with-lease origin HEAD),Bash(gh api repos/${{ github.repository }}/pulls/${{ github.event.pull_request.number || github.event.issue.number }}/comments --paginate),Bash(gh api repos/${{ github.repository }}/pulls/${{ github.event.pull_request.number || github.event.issue.number }}/comments/*/replies -f body=*)"
+            --append-system-prompt 'In this repository you may rebase a pull request onto main and force push it, which overrides the instruction that you cannot rebase or perform other branch operations. Do it when asked to rebase, or to resolve conflicts with main. Run git fetch origin main, then git rebase origin/main. For each conflict, edit the files, stage them with your git add command, then run git rebase --continue; run git rebase --abort if you cannot resolve it. Once the rebase is done, push with git push --force-with-lease origin HEAD, and use that command only while the pull request branch is checked out, never main.
+
+            When you act on pull request review comments, answer each one in its own thread, as a reply to the reviewer, after you have pushed: what you changed and in which commit, or why you did not change it. List the review comments with gh api repos/${{ github.repository }}/pulls/${{ github.event.pull_request.number || github.event.issue.number }}/comments --paginate, and reply to a top-level one (in_reply_to_id null) with gh api repos/${{ github.repository }}/pulls/${{ github.event.pull_request.number || github.event.issue.number }}/comments/<comment id>/replies -f body=<reply>. Keep your tracking comment to a short summary instead of repeating those answers.'
