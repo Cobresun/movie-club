@@ -26,6 +26,15 @@ function servePuzzles(days: Record<string, number>) {
   );
 }
 
+/** What the signed-in player finished on their other devices. */
+function serveHistory(finishes: DailyGameHistory["finishes"]) {
+  server.use(
+    http.get("/api/daily-game/movie/history", () =>
+      HttpResponse.json<DailyGameHistory>({ clubType: ClubType.MOVIE, finishes }),
+    ),
+  );
+}
+
 const renderGame = async (date?: string) => {
   const rendered = render(DailyGameView, { props: { clubType: ClubType.MOVIE, date } });
   await screen.findByRole("heading", { level: 1 });
@@ -472,17 +481,10 @@ describe("DailyGameView", () => {
   });
 
   it("carries a signed-in player's streak over from their other devices", async () => {
-    server.use(
-      http.get("/api/daily-game/movie/history", () =>
-        HttpResponse.json<DailyGameHistory>({
-          clubType: ClubType.MOVIE,
-          finishes: [
-            { date: "2026-10-20", solved: true },
-            { date: "2026-10-21", solved: true },
-          ],
-        }),
-      ),
-    );
+    serveHistory([
+      { date: "2026-10-20", solved: true },
+      { date: "2026-10-21", solved: true },
+    ]);
     const { user, pinia } = await renderGame();
     logIn(pinia);
 
@@ -495,6 +497,17 @@ describe("DailyGameView", () => {
     expect(statValue("Played")).toBe("3");
     expect(statValue("Streak")).toBe("3");
     expect(within(screen.getByRole("group", { name: "Streak" })).getByText("Best 3")).toBeVisible();
+  });
+
+  it("doesn't ask a player to solve today's puzzle again after solving it on another device", async () => {
+    serveHistory([
+      { date: "2026-10-21", solved: true },
+      { date: "2026-10-22", solved: true },
+    ]);
+    const { pinia } = await renderGame();
+    logIn(pinia);
+
+    expect(await screen.findByText("2 days in a row, today's included.")).toBeInTheDocument();
   });
 
   it("keeps the best streak after the streak breaks", async () => {
@@ -691,6 +704,19 @@ describe("DailyGameView", () => {
       expect(statValue("Streak")).toBe("1");
     });
 
+    it("doesn't count a catch-up towards the streak when that day was given up on another device", async () => {
+      servePuzzles({ "2026-10-21": 6, "2026-10-22": 7 });
+      serveHistory([{ date: "2026-10-21", solved: false }]);
+      const { user, pinia } = await renderGame("2026-10-21");
+      logIn(pinia);
+
+      await guess(user, "Heat");
+
+      expect(statValue("Played")).toBe("1");
+      expect(statValue("Solved")).toBe("100%");
+      expect(statValue("Streak")).toBe("0");
+    });
+
     describe("catching up", () => {
       beforeEach(() => {
         servePuzzles({ "2026-10-20": 5, "2026-10-21": 6, "2026-10-22": 7 });
@@ -721,6 +747,18 @@ describe("DailyGameView", () => {
         expect(
           await screen.findByRole("link", { name: "Catch up on #5 from October 20, 2026" }),
         ).toHaveAttribute("href", "/reelated/2026-10-20");
+      });
+
+      it("skips a past puzzle the signed-in player finished on another device", async () => {
+        serveHistory([{ date: "2026-10-21", solved: false }]);
+        const { user, pinia } = await renderGame();
+        logIn(pinia);
+
+        await guess(user, "Heat");
+
+        expect(
+          await screen.findByRole("link", { name: "Catch up on #5 from October 20, 2026" }),
+        ).toBeInTheDocument();
       });
 
       it("offers a puzzle left half-played, past one given up on", async () => {

@@ -17,32 +17,24 @@ import { type ClubType } from "@/../lib/types/generated/db";
 import { type DailyGameConfig } from "@/common/clubType";
 import { puzzlePath } from "@/features/daily-game/archive";
 import { formatPuzzleDate } from "@/features/daily-game/game";
-import { dailyGameProgress } from "@/features/daily-game/useDailyGame";
 import { useDailyGameArchive } from "@/service/useDailyGame";
 
-const { clubType, dailyGame, today, current } = defineProps<{
+const { clubType, dailyGame, today, finishedOn } = defineProps<{
   clubType: ClubType;
   dailyGame: DailyGameConfig;
   /** The player's own date, `YYYY-MM-DD`. */
   today: string;
-  /** The puzzle just finished, which is never the one to catch up on. */
-  current: string;
+  /**
+   * Whether a day was finished, on this device or, for a signed-in player,
+   * another. The puzzle just finished is among them, so it is never offered.
+   */
+  finishedOn: (date: string) => boolean;
 }>();
 
 const { data } = useDailyGameArchive(clubType);
 
-// Read once: the link only shows once the open puzzle is finished, and the
-// open puzzle is never offered.
-const progress = dailyGameProgress(clubType);
-
 // The newest past day the player hasn't finished. Today has its own link.
 const missed = computed(() =>
-  data.value?.puzzles.find(
-    ({ date }) =>
-      date < today &&
-      date !== current &&
-      progress.get(date) !== "solved" &&
-      progress.get(date) !== "gaveUp",
-  ),
+  data.value?.puzzles.find(({ date }) => date < today && !finishedOn(date)),
 );
 </script>

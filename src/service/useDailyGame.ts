@@ -77,6 +77,8 @@ export function useDailyGameHistory(
   return useQuery({
     queryKey: ["user", "dailyGameHistory", clubType],
     enabled: computed(() => auth.isLoggedIn),
+    // A session assumed from the last visit may turn out to be gone.
+    retry: (failureCount) => auth.isLoggedIn && failureCount < 3,
     queryFn: async () =>
       (await http.get<DailyGameHistory>(`/api/daily-game/${clubType}/history`)).data,
   });

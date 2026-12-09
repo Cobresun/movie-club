@@ -108,11 +108,12 @@ export const useAuthStore = defineStore("auth", () => {
       const checkFailed = isDefined(session.value.error);
       if (!checkFailed) setRememberedUser(undefined);
 
-      // Nobody's clubs belong in the cache once signed out — including a
-      // fetch made on the assumption above, which would otherwise leave the
-      // query in an error state that a later sign-in's waitForClubsReady
-      // reads as settled.
-      queryClient.resetQueries({ queryKey: ["user", "clubs"] }).catch(console.error);
+      // Nothing of the member's belongs in the cache once signed out — not
+      // even what a public page they signed out on is still showing, like
+      // their daily-game history — including a fetch made on the assumption
+      // above, which would otherwise leave the clubs query in an error state
+      // that a later sign-in's waitForClubsReady reads as settled.
+      queryClient.resetQueries({ queryKey: ["user"] }).catch(console.error);
       if (wasAssumed) leaveAssumedSession().catch(console.error);
     },
     { immediate: true },

@@ -446,17 +446,17 @@ describe("GET /api/daily-game/:clubType/:date", () => {
   });
 });
 
+// Results are stamped by the database clock, which fake timers cannot move,
+// so these tests play the real day.
+const today = () => new Date().toISOString().slice(0, 10);
+
+const record = (body: object, date = today(), clubType = "movie", as?: TestSession) =>
+  api.post(`/api/daily-game/${clubType}/${date}/result`, { body, as });
+
+const player = () => crypto.randomUUID();
+
 describe("POST /api/daily-game/:clubType/:date/result", () => {
   const admin = requester(adminHandler);
-
-  // Results are stamped by the database clock, which fake timers cannot move,
-  // so these tests play the real day.
-  const today = () => new Date().toISOString().slice(0, 10);
-
-  const record = (body: object, date = today(), clubType = "movie", as?: TestSession) =>
-    api.post(`/api/daily-game/${clubType}/${date}/result`, { body, as });
-
-  const player = () => crypto.randomUUID();
 
   async function reelatedStats() {
     vi.stubEnv("ADMIN_USER_EMAILS", FIXTURE_USERS.alice.email);
@@ -521,35 +521,6 @@ describe("POST /api/daily-game/:clubType/:date/result", () => {
     expect(stats?.solves).toStrictEqual({ numerator: 1, denominator: 2 });
   });
 
-  describe("GET /api/daily-game/:clubType/history", () => {
-    it("gives a signed-in player the days they finished, from whichever browser", async () => {
-      await seedCatalog(12);
-      const puzzle = (await api.get<DailyGamePuzzle>(`/api/daily-game/movie/${today()}`)).body;
-      const answer = answerOf(puzzle.works);
-      const bob = await signIn("bob");
-      await record({ playerId: player(), guesses: [answer?.id], hints: 0 }, today(), "movie", bob);
-      await record({ playerId: player(), guesses: [answer?.id], hints: 0 });
-
-      const res = await api.get<DailyGameHistory>("/api/daily-game/movie/history", { as: bob });
-      const alice = await api.get<DailyGameHistory>("/api/daily-game/movie/history", {
-        as: await signIn("alice"),
-      });
-
-      expect(res.statusCode).toBe(200);
-      expect(res.body).toStrictEqual({
-        clubType: "movie",
-        finishes: [{ date: today(), solved: true }],
-      });
-      expect(alice.body.finishes).toStrictEqual([]);
-    });
-
-    it("is only for a signed-in player", async () => {
-      const res = await api.get("/api/daily-game/movie/history");
-
-      expect(res.statusCode).toBe(401);
-    });
-  });
-
   it("refuses a result for a day no player could be on", async () => {
     await seedCatalog(12);
 
@@ -576,10 +547,37 @@ describe("POST /api/daily-game/:clubType/:date/result", () => {
   });
 });
 
+describe("GET /api/daily-game/:clubType/history", () => {
+  it("gives a signed-in player the days they finished, from whichever browser", async () => {
+    await seedCatalog(12);
+    const puzzle = (await api.get<DailyGamePuzzle>(`/api/daily-game/movie/${today()}`)).body;
+    const answer = answerOf(puzzle.works);
+    const bob = await signIn("bob");
+    await record({ playerId: player(), guesses: [answer?.id], hints: 0 }, today(), "movie", bob);
+    await record({ playerId: player(), guesses: [answer?.id], hints: 0 });
+
+    const res = await api.get<DailyGameHistory>("/api/daily-game/movie/history", { as: bob });
+    const alice = await api.get<DailyGameHistory>("/api/daily-game/movie/history", {
+      as: await signIn("alice"),
+    });
+
+    expect(res.statusCode).toBe(200);
+    expect(res.body).toStrictEqual({
+      clubType: "movie",
+      finishes: [{ date: today(), solved: true }],
+    });
+    expect(alice.body.finishes).toStrictEqual([]);
+  });
+
+  it("is only for a signed-in player", async () => {
+    const res = await api.get("/api/daily-game/movie/history");
+
+    expect(res.statusCode).toBe(401);
+  });
+});
+
 describe("POST /api/daily-game/:clubType/:date/cta-click", () => {
   const admin = requester(adminHandler);
-  const today = () => new Date().toISOString().slice(0, 10);
-  const player = () => crypto.randomUUID();
 
   const finish = (playerId: string, as?: TestSession) =>
     api.post(`/api/daily-game/movie/${today()}/result`, {
