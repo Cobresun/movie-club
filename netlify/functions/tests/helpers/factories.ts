@@ -37,7 +37,7 @@ export interface SeededClub {
   slug: string;
   name: string;
   type: ClubType;
-  /** The club's single user-facing list ("Watch List" / "Reading List"). */
+  /** The club's single user-facing list ("Watch List", "Reading List", "Backlog"). */
   listId: string;
   /** The `reviews` system list. */
   reviewsListId: string;

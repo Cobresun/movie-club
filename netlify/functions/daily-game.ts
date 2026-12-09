@@ -1,9 +1,4 @@
-import {
-  type Handler,
-  type HandlerContext,
-  type HandlerEvent,
-  type HandlerResponse,
-} from "@netlify/functions";
+import { type Handler, type HandlerContext, type HandlerEvent } from "@netlify/functions";
 import { z } from "zod";
 
 import { hasElements, isDefined } from "../../lib/checks/checks.js";
@@ -22,7 +17,7 @@ import { addMissingWorks, answerFor, type CatalogError, MIN_POOL_SIZE } from "./
 import { parseBody } from "./utils/parseBody";
 import { providerForClub } from "./utils/providers";
 import { type DailyGame, type DailyGamePool, type MediaProvider } from "./utils/providers/types";
-import { badRequest, notFound, ok } from "./utils/responses";
+import { badRequest, cdnCached, notFound, ok } from "./utils/responses";
 import { isRouterResponse, Router } from "./utils/router";
 import { sessionUserId } from "./utils/session";
 
@@ -57,11 +52,6 @@ async function loadPlayablePool(provider: MediaProvider, game: DailyGame): Promi
   errors.forEach((e) => console.log(`Starter catalog: ${e.externalId}: ${e.error}`));
   return game.loadPool();
 }
-
-const cdnCached = (response: HandlerResponse, cacheControl: string): HandlerResponse => ({
-  ...response,
-  headers: { ...response.headers, "Netlify-CDN-Cache-Control": cacheControl },
-});
 
 const clubTypeSchema = z.object({ clubType: z.enum(ClubType) });
 

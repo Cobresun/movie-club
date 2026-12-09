@@ -64,6 +64,7 @@ The data model is in `database.md`.
 
 ## External calls and aggregates
 
+- IGDB is server-only (no CORS, and its token is minted from the client secret), so `game.ts` serves the game add modal's search (`/api/game/search`, signed in) and browse (`/api/game/browse/:tab/:page`, public and CDN-cached). All IGDB HTTP is in `providers/igdb.ts`, which caches the Twitch app token per container. A batch of ids is one IGDB query (`where id = (…)`), not a request per id, and ids are checked numeric before they reach a query.
 - A loop over an external API runs in bounded batches with `Promise.allSettled` and logs failures (`utils/dailyGame.ts`).
 - A response identical for every caller sets `Netlify-CDN-Cache-Control` (`PUZZLE_CACHE_CONTROL` and `ARCHIVE_CACHE_CONTROL` in `daily-game.ts`).
 - A date in a path is `z.string().date()` (`puzzleDateSchema`). A regex or `new Date()` accepts `2026-02-31`.

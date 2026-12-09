@@ -13,11 +13,11 @@ import { ClubType, WorkType } from "../../../lib/types/generated/db";
 import { type DetailedWorkListItem } from "../../../lib/types/lists";
 import { handler as clubHandler } from "../club/index";
 import refreshHandler from "../scheduled-work-refresh";
-import { googleBooksVolume, tmdbMovie } from "./fixtures/external";
+import { googleBooksVolume, igdbGame, tmdbMovie } from "./fixtures/external";
 import { signIn } from "./helpers/auth";
 import { addWork, createClub, type SeededClub } from "./helpers/factories";
 import { requester } from "./helpers/http";
-import { failOnRequest, GOOGLE_BOOKS, server } from "./setup/externalApis";
+import { failOnRequest, GOOGLE_BOOKS, IGDB, server } from "./setup/externalApis";
 
 const api = requester(clubHandler);
 
@@ -155,6 +155,45 @@ describe("scheduled work refresh", () => {
     await expect(metadataOf(club)).resolves.toMatchObject([
       { kind: "book", title: "Fresh Book", authors: ["Fresh Author"] },
     ]);
+  });
+
+  it("refreshes game details and replaces their genres", async () => {
+    const alice = await signIn("alice");
+    const club = await createClub(alice, { type: ClubType.GAME });
+    await addWork(club, alice, { type: WorkType.GAME, externalId: "7346" });
+
+    server.use(
+      http.post(`${IGDB}/games`, () =>
+        HttpResponse.json([igdbGame(7346, { name: "Fresh Game", genres: [{ name: "Puzzle" }] })]),
+      ),
+    );
+
+    const response = await run();
+
+    await expect(response.json()).resolves.toMatchObject({
+      success: true,
+      processed: 1,
+      updated: 1,
+    });
+    await expect(metadataOf(club)).resolves.toMatchObject([
+      { kind: "game", title: "Fresh Game", genres: ["Puzzle"] },
+    ]);
+  });
+
+  it("reports a game IGDB no longer lists", async () => {
+    const alice = await signIn("alice");
+    const club = await createClub(alice, { type: ClubType.GAME });
+    await addWork(club, alice, { type: WorkType.GAME, externalId: "7346" });
+    server.use(http.post(`${IGDB}/games`, () => HttpResponse.json([])));
+
+    const response = await run();
+    const body = parseJson<RefreshBody>(await response.text());
+
+    expect(body).toMatchObject({ processed: 1, updated: 0, skipped: 1 });
+    expect(body.errors).toStrictEqual([
+      { type: "game", externalId: "7346", error: "IGDB no longer lists this game" },
+    ]);
+    await expect(metadataOf(club)).resolves.toMatchObject([{ kind: "game", title: "Game 7346" }]);
   });
 
   it("skips legacy OpenLibrary ids that Google Books cannot resolve", async () => {

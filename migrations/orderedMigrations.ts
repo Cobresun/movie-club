@@ -31,6 +31,9 @@ import RekeyAwardsCaseInsensitiveNames from "./schema/20261019_RekeyAwardsCaseIn
 import AddDailyGame from "./schema/AddDailyGame.js";
 import AddDailyGameCtaClick from "./schema/AddDailyGameCtaClick.js";
 import AddDailyGameResult from "./schema/AddDailyGameResult.js";
+import AddGameClubType from "./schema/AddGameClubType.js";
+import AddGameDetails from "./schema/AddGameDetails.js";
+import AddGameWorkType from "./schema/AddGameWorkType.js";
 import AddMovieCollection from "./schema/AddMovieCollection.js";
 import AddTvClubType from "./schema/AddTvClubType.js";
 import AddTvDetails from "./schema/AddTvDetails.js";
@@ -104,4 +107,7 @@ export const orderedMigrations: NamedMigration[] = [
   IndexMovieCastLookups,
   AddMovieCollection,
   AddDailyGameCtaClick,
+  AddGameClubType,
+  AddGameWorkType,
+  AddGameDetails,
 ];

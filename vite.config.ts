@@ -164,6 +164,8 @@ export default defineConfig({
             TMDB_API_KEY: "test-tmdb-key",
             GOOGLE_BOOKS_API_KEY: "test-google-books-key",
             GEMINI_API_KEY: "test-gemini-key",
+            IGDB_CLIENT_ID: "test-igdb-client-id",
+            IGDB_CLIENT_SECRET: "test-igdb-client-secret",
             RESEND_API_KEY: "test-resend-key",
             CLOUDINARY_URL: "cloudinary://test-key:test-secret@test-cloud",
           },
