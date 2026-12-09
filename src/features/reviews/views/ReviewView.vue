@@ -1,6 +1,12 @@
 <template>
   <div class="p-2 text-center">
     <add-review-prompt v-if="modalOpen" @close="closePrompt" />
+    <ImportHistoryModal
+      v-if="isImporting && isDefined(club) && isDefined(importSource)"
+      :club="club"
+      :source="importSource"
+      @close="isImporting = false"
+    />
     <score-assist-modal
       v-if="isDefined(scoreAssistTarget)"
       :key="scoreAssistTarget.id"
@@ -42,12 +48,21 @@
 
       <div v-if="showEmptyState">
         <EmptyState
-          :title="hasSearchTerm ? 'No Results Found' : 'No Reviews Yet'"
+          :title="hasSearchTerm ? 'No Results Found' : noReviewsTitle"
           :description="hasSearchTerm ? searchEmptyDescription : noReviewsDescription"
           :action-label="hasSearchTerm ? undefined : 'Add Review'"
           :action-icon="hasSearchTerm ? undefined : 'plus'"
           @action="openPrompt"
-        />
+        >
+          <v-btn
+            v-if="!hasSearchTerm && isDefined(importSource)"
+            class="mb-3 bg-gray-600 hover:bg-gray-700"
+            @click="isImporting = true"
+          >
+            Import from {{ importSource.name }}
+            <mdicon name="upload" />
+          </v-btn>
+        </EmptyState>
       </div>
       <component
         :is="reviewLayout.component"
@@ -80,6 +95,7 @@ import { clubTypeConfig } from "@/common/clubType";
 import EmptyState from "@/common/components/EmptyState.vue";
 import SearchFilterBar from "@/common/components/SearchFilterBar.vue";
 import { useIdleAfter } from "@/common/composables/useIdleAfter";
+import ImportHistoryModal from "@/features/import/components/ImportHistoryModal.vue";
 import AddReviewPrompt from "@/features/reviews/components/AddReviewPrompt.vue";
 import { useClub, useMembers, useReviewsListId } from "@/service/useClub";
 import { useDeleteReview, useReviewsList } from "@/service/useList";
@@ -121,14 +137,35 @@ const shownReviews = computed(
 const hasSearchTerm = computed(() => hasActiveFilters.value);
 const showEmptyState = computed(() => !loading.value && shownReviews.value.length === 0);
 
-const searchEmptyDescription = computed(() => {
-  const fields = clubTypeConfig(club.value?.type ?? ClubType.MOVIE).searchableFieldsHint;
-  return `Try adjusting your search or filters. You can search by ${fields}`;
-});
+// The empty states render only once the club has loaded.
+const config = computed(() =>
+  isDefined(club.value) ? clubTypeConfig(club.value.type) : undefined,
+);
+const isDiary = computed(() => club.value?.personal === true);
+
+const searchEmptyDescription = computed(
+  () =>
+    `Try adjusting your search or filters. You can search by ${config.value?.searchableFieldsHint ?? ""}`,
+);
+const noReviewsTitle = computed(() =>
+  isDiary.value
+    ? `Your ${config.value?.diaryLabel.toLowerCase() ?? "diary"} is empty`
+    : "No Reviews Yet",
+);
 const noReviewsDescription = computed(() => {
-  const noun = clubTypeConfig(club.value?.type ?? ClubType.MOVIE).noun;
-  return `Start building your club's ${noun} collection by adding your first review`;
+  const noun = config.value?.noun ?? "";
+  if (!isDiary.value) {
+    return `Start building your club's ${noun} collection by adding your first review`;
+  }
+  const source = importSource.value?.name;
+  return hasValue(source)
+    ? `Log the first ${noun} you've ${config.value?.finishedVerb ?? ""}, or bring your history in from ${source}.`
+    : `Log the first ${noun} you've ${config.value?.finishedVerb ?? ""}.`;
 });
+
+// Only a diary imports another service's history.
+const importSource = computed(() => (isDiary.value ? config.value?.importSource : undefined));
+const isImporting = ref(false);
 
 const members = computed(() => membersResponse.value ?? []);
 

@@ -15,6 +15,7 @@ import { type DetailedWorkData, type WorkDataSummary } from "@/../lib/types/list
 import { type CastMember } from "@/../lib/types/tmdb";
 
 export type * from "./types";
+export { ImportFileError } from "./types";
 
 /**
  * Everything that varies by a club's media type, one entry per type. Each type
@@ -48,15 +49,25 @@ export function clubTypeLabel(type: ClubType): string {
   return clubTypeConfig(type).label;
 }
 
+/** What kind of club this is: "Movie club", or "Movie diary" for a diary. */
+export function clubKindLabel(club: { type: ClubType; personal: boolean }): string {
+  const config = clubTypeConfig(club.type);
+  return club.personal ? config.diaryLabel : config.label;
+}
+
 /**
  * The one-line club summary every club surface shows under the club's name:
- * "Movie club · 6 members". Either half may still be loading, so both are
- * optional and the line degrades to whichever half has arrived.
+ * "Movie club · 6 members", or "Movie diary" for a diary, which is only ever
+ * its one member's. Either half may still be loading, so both are optional
+ * and the line degrades to whichever half has arrived.
  */
-export function clubMetaLine(type: ClubType | undefined, memberCount: number | undefined): string {
-  if (!isDefined(type)) return "";
-  const label = clubTypeLabel(type);
-  if (!isDefined(memberCount)) return label;
+export function clubMetaLine(
+  club: { type: ClubType; personal: boolean } | undefined,
+  memberCount: number | undefined,
+): string {
+  if (!isDefined(club)) return "";
+  const label = clubKindLabel(club);
+  if (club.personal || !isDefined(memberCount)) return label;
   return `${label} · ${memberCount} ${memberCount === 1 ? "member" : "members"}`;
 }
 

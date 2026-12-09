@@ -1,11 +1,16 @@
 import { z } from "zod";
 
 import { hasValue, isDefined } from "../../../lib/checks/checks.js";
+import { WorkListSystemType } from "../../../lib/types/generated/db.js";
 import {
   type CastNamesByExternalId,
   type ClubListSummary,
   type DetailedReviewListItem,
   type DetailedWorkListItem,
+  type ImportItem,
+  type ImportItemResult,
+  type ImportItemsResponse,
+  importItemsSchema,
   type UserListItemWithSource,
   listInsertDtoSchema,
 } from "../../../lib/types/lists.js";
@@ -13,6 +18,7 @@ import ClubRepository from "../repositories/ClubRepository";
 import ListRepository from "../repositories/ListRepository";
 import ReviewRepository from "../repositories/ReviewRepository";
 import UserRepository from "../repositories/UserRepository";
+import WorkCommentRepository from "../repositories/WorkCommentRepository";
 import WorkRepository from "../repositories/WorkRepository";
 import { toDetailedListItem, toUserListItemsWithSource } from "../utils/listItems";
 import { parseBody } from "../utils/parseBody";
@@ -202,6 +208,50 @@ router.post(
   },
 );
 
+// A member's history from elsewhere, back-dated to when it happened there.
+// Only a diary imports: in a shared club it would fill everyone's lists with
+// one member's past. A work already on the list is left exactly as it is, so
+// running the same import again changes nothing.
+router.post(
+  "/:listId/import",
+  validListId,
+  secured<ListRequest>,
+  async ({ listId, listSystemType, clubId, clubPersonal, userId, event }, res) => {
+    if (!clubPersonal) {
+      return res(badRequest("Only a diary can import history"));
+    }
+    const body = parseBody(event, importItemsSchema, res);
+    if (isRouterResponse(body)) return body;
+
+    const isReviews = listSystemType === WorkListSystemType.REVIEWS;
+    if (!isReviews && body.items.some((item) => isDefined(item.score) || hasValue(item.note))) {
+      return res(badRequest("Scores and notes go on the reviews list"));
+    }
+
+    await cacheImportedDetails(body.items);
+
+    // One item at a time, in the order sent, so positions follow that order.
+    const results: ImportItemResult[] = [];
+    for (const item of body.items) {
+      const addedDate = new Date(item.addedDate);
+      const work = await WorkRepository.insert(clubId, item.work);
+      const added = await ListRepository.insertItemInList(listId, work.id, userId, addedDate);
+      if (!added) {
+        results.push("existing");
+        continue;
+      }
+      if (isDefined(item.score)) {
+        await ReviewRepository.setScore(listId, work.id, userId, item.score, addedDate);
+      }
+      if (hasValue(item.note)) {
+        await WorkCommentRepository.insert(work.id, clubId, userId, item.note, false, addedDate);
+      }
+      results.push("added");
+    }
+    return res(ok<ImportItemsResponse>({ results }));
+  },
+);
+
 router.delete(
   "/:listId/items/:workId",
   validListId,
@@ -334,6 +384,38 @@ router.post(
 // ---------------------------------------------------------------------------
 // Internal helpers
 // ---------------------------------------------------------------------------
+
+/** How many works' details an import fetches from their source at once. */
+const IMPORT_CACHE_CONCURRENCY = 10;
+
+/**
+ * Cache the details of every imported work. Best-effort, as for a single add:
+ * a work whose source fails is still imported, and a later refresh fills it in.
+ */
+async function cacheImportedDetails(items: ImportItem[]) {
+  const works = [
+    ...new Map(
+      items
+        .map((item) => item.work)
+        .filter((work) => hasValue(work.externalId))
+        .map((work) => [`${work.type}:${work.externalId}`, work]),
+    ).values(),
+  ];
+  for (let i = 0; i < works.length; i += IMPORT_CACHE_CONCURRENCY) {
+    const batch = works.slice(i, i + IMPORT_CACHE_CONCURRENCY);
+    const results = await Promise.allSettled(
+      batch.map((work) => getProvider(work.type).fetchAndCacheDetails(work.externalId ?? "")),
+    );
+    results.forEach((result, index) => {
+      if (result.status === "rejected") {
+        const work = batch[index];
+        console.error(
+          `Failed to cache ${work.type} details for ${work.externalId}: ${String(result.reason)}`,
+        );
+      }
+    });
+  }
+}
 
 /**
  * When a work joined the reviews: when it was put on the list, or, for a child

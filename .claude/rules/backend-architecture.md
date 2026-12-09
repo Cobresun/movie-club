@@ -42,6 +42,7 @@ The data model is in `database.md`.
 - A review references its work and its list separately, so taking a work off a list deletes that list's reviews of it and its children explicitly (`ListRepository`). Nothing cascades from the item.
 - The reviews list is a system list: excluded from the list-collection endpoint (its id is on the club preview, `ClubPreview.reviewsListId`), and rename and delete are rejected.
 - Reuse the generic list-item endpoints. Moving an item into the reviews list is the move endpoint with that list's id.
+- `POST /list/:listId/import` brings a member's history from another service into a diary, and only a diary. It back-dates each item, and on the reviews list its score and note. A work already on the list is left as it was. The client parses the export and matches each title (`ClubTypeConfig.importSource`), so the endpoint only takes works.
 - The TV provider re-reads TMDB for an episode its cache lacks only when the cached listing is over 15 minutes old. A season TMDB 404s is refused, not a 500.
 
 ## Awards

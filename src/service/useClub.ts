@@ -55,20 +55,24 @@ export function useCreateClub() {
       clubName,
       members,
       type,
+      personal,
     }: {
       clubName: string;
+      /** Left empty for a diary, whose one member is whoever creates it. */
       members: string[];
       type: ClubType;
+      personal: boolean;
     }) =>
       auth.request.post<CreatedClubResponse>(`/api/club`, {
         name: clubName,
         members,
         type,
+        personal,
       }),
     // The response names the new club, so the membership list can carry it
     // before the refetch lands and the club's route guard lets the owner
     // straight in.
-    onSuccess: ({ data }, { clubName, type }) => {
+    onSuccess: ({ data }, { clubName, type, personal }) => {
       queryClient.setQueryData<ClubPreview[]>(userClubsKey, (current) => [
         ...(current ?? []),
         {
@@ -77,6 +81,7 @@ export function useCreateClub() {
           slug: data.slug,
           slugUpdatedAt: undefined,
           type,
+          personal,
           settings: DEFAULT_CLUB_SETTINGS,
         },
       ]);

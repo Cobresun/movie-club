@@ -44,6 +44,7 @@ describe("GET /api/member/clubs", () => {
       clubName: "Movie Night",
       slug: movies.slug,
       type: ClubType.MOVIE,
+      personal: false,
       reviewsListId: movies.reviewsListId,
       settings: { features: { awards: false } },
     });
