@@ -11,6 +11,7 @@ Kysely with the CockroachDB dialect; see the `kysely` skill for syntax. The sche
 
 ## Model
 
+- A `club` with `personal` set is a diary: one member, its creator, and no invite link.
 - A `work` is a movie, a book, a TV show, or an episode. Metadata is cached per type in `*_details` tables.
 - A `work_list` is user-defined (`system_type IS NULL`) or a system list (`'reviews'`, at most one per club by a partial unique index).
 - An episode is a child work of its show (`work.parent_work_id`). Only the show is on a list; deleting it cascades to its episodes and their reviews.

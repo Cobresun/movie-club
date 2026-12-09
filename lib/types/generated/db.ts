@@ -99,6 +99,7 @@ export interface Club {
   created_at: Generated<Timestamp | null>;
   id: Generated<Int8>;
   name: string;
+  personal: Generated<boolean>;
   slug: string;
   slug_updated_at: Timestamp | null;
   type: Generated<ClubType>;

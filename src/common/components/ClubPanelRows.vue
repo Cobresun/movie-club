@@ -13,8 +13,14 @@
       :role="rowRole"
       @click="goTo('Club')"
     >
-      <mdicon name="account-group-outline" :size="22" class="shrink-0 text-white/60" />
-      <span class="grow text-[15px] font-medium">Members &amp; settings</span>
+      <mdicon
+        :name="personal ? 'cog' : 'account-group-outline'"
+        :size="22"
+        class="shrink-0 text-white/60"
+      />
+      <span class="grow text-[15px] font-medium">{{
+        personal ? "Diary settings" : "Members & settings"
+      }}</span>
       <mdicon name="chevron-right" :size="20" class="text-white/35" />
     </button>
   </div>
@@ -33,6 +39,8 @@ const {
   clubSlug: string;
   clubName: string;
   meta: string;
+  /** A diary has no members, only its settings. */
+  personal: boolean;
   /** Mobile repeats the club identity; on desktop the chip sits right above. */
   showIdentity?: boolean;
   /**

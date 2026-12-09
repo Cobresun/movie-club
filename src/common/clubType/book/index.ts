@@ -12,6 +12,7 @@ export const bookClubConfig: ClubTypeConfig = {
   workType: WorkType.BOOK,
   icon: "book-open-page-variant-outline",
   label: "Book club",
+  diaryLabel: "Reading diary",
   pluralLabel: "Books",
   noun: "book",
   finishedVerb: "read",

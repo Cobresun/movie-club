@@ -5,7 +5,7 @@ import { http } from "@/common/http";
 const TMDB_KEY = import.meta.env.VITE_TMDB_API_KEY;
 const TMDB_IMAGE_BASE = "https://image.tmdb.org/t/p/w154";
 
-function movieToResult(movie: TMDBMovieData): WorkSearchResult {
+export function movieToResult(movie: TMDBMovieData): WorkSearchResult {
   return {
     externalId: String(movie.id),
     title: movie.title,
