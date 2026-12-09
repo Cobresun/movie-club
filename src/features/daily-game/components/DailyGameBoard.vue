@@ -137,7 +137,7 @@
         :club-type="puzzle.clubType"
         :daily-game="dailyGame"
         :today="today"
-        :current="puzzle.date"
+        :finished-on="game.finishedOn"
       />
       <p v-if="!game.fromArchive" role="timer" class="text-sm text-white/60">
         Next {{ noun }} in
@@ -282,7 +282,11 @@ import { formatPuzzleDate, sharedGameUrl } from "@/features/daily-game/game";
 import { playerId } from "@/features/daily-game/playerId";
 import { untilMidnight, useClock } from "@/features/daily-game/useClock";
 import { type RankedGuess, useDailyGame } from "@/features/daily-game/useDailyGame";
-import { recordDailyGameCtaClick, useRecordDailyGameResult } from "@/service/useDailyGame";
+import {
+  recordDailyGameCtaClick,
+  useDailyGameHistory,
+  useRecordDailyGameResult,
+} from "@/service/useDailyGame";
 
 const { puzzle, dailyGame, noun, today } = defineProps<{
   puzzle: DailyGamePuzzle;
@@ -293,7 +297,8 @@ const { puzzle, dailyGame, noun, today } = defineProps<{
   today: string;
 }>();
 
-const game = useDailyGame(puzzle, dailyGame.name, today);
+const { data: history } = useDailyGameHistory(puzzle.clubType);
+const game = useDailyGame(puzzle, dailyGame.name, today, () => history.value?.finishes);
 const puzzleDate = formatPuzzleDate(puzzle.date);
 const failedHeading = game.fromArchive ? "Better luck next time" : "Better luck tomorrow";
 const { shareText } = useShare();
@@ -429,10 +434,12 @@ const stats = computed(() => {
   ];
 });
 
-const streakLine = computed(
-  () =>
-    `${plural(game.stats.value.streak, "day", "days")} in a row. Solve today's to keep it going.`,
-);
+// A player who finished today on another device has it in the count already.
+const streakLine = computed(() => {
+  const { streak, finishedToday } = game.stats.value;
+  const run = `${plural(streak, "day", "days")} in a row`;
+  return finishedToday ? `${run}, today's included.` : `${run}. Solve today's to keep it going.`;
+});
 
 const shareLabel = computed(() => (copied.value ? "Result copied" : "Share result"));
 
