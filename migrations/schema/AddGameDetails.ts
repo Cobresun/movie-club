@@ -16,8 +16,6 @@ async function up(db: Kysely<unknown>) {
     .addColumn("title", "varchar(255)")
     .addColumn("summary", "text")
     .addColumn("first_release_date", "timestamptz")
-    // IGDB's image id; the provider builds the cover URL at the size it serves.
-    .addColumn("cover_image_id", "varchar(255)")
     .addColumn("critic_rating", "decimal")
     .addColumn("updated_date", "timestamptz", (col) => col.notNull().defaultTo("now()"))
     .execute();

@@ -1,5 +1,5 @@
 import { type WorkSimilarityScorer } from "../types";
-import { asGame } from "./data";
+import { asGame, gameReleaseYear } from "./data";
 import { isDefined } from "@/../lib/checks/checks";
 import {
   buildIdf,
@@ -35,7 +35,8 @@ export const makeGameSimilarity = (
       GAME_FIELD_WEIGHTS.developer * weightedJaccard(a.developers, b.developers, developerIdf) +
       GAME_FIELD_WEIGHTS.genre * weightedJaccard(a.genres, b.genres, genreIdf) +
       GAME_FIELD_WEIGHTS.platform * weightedJaccard(a.platforms, b.platforms, platformIdf) +
-      GAME_FIELD_WEIGHTS.era * proximityDecay(a.releaseYear, b.releaseYear, ERA_HALF_LIFE_YEARS);
+      GAME_FIELD_WEIGHTS.era *
+        proximityDecay(gameReleaseYear(a), gameReleaseYear(b), ERA_HALF_LIFE_YEARS);
     return weighted / totalWeight;
   };
 };
