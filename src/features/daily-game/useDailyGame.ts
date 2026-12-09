@@ -165,23 +165,28 @@ export function useDailyGame(
   };
 
   // Every finished day, from this device and the account. The server only
-  // takes results on a puzzle's own day, so its finishes all count for a streak.
+  // takes results on a puzzle's own day, so each of its solves counts for a
+  // streak; a day solved here from the archive doesn't, even if it was given
+  // up on the day elsewhere.
   const finishes = computed(() => {
-    const byDate = new Map<string, { solved: boolean; onTheDay: boolean }>();
+    const byDate = new Map<string, { solved: boolean; solvedOnTheDay: boolean }>();
     for (const [date, day] of Object.entries(stored.value.days)) {
       if (day.solved || day.gaveUp) {
-        byDate.set(date, { solved: day.solved, onTheDay: !day.fromArchive });
+        byDate.set(date, { solved: day.solved, solvedOnTheDay: day.solved && !day.fromArchive });
       }
     }
     for (const finish of toValue(history) ?? []) {
       const local = byDate.get(finish.date);
       byDate.set(finish.date, {
         solved: finish.solved || isTrue(local?.solved),
-        onTheDay: true,
+        solvedOnTheDay: finish.solved || isTrue(local?.solvedOnTheDay),
       });
     }
     return byDate;
   });
+
+  /** Whether the day's puzzle was solved or given up on, here or on another device. */
+  const finishedOn = (date: string) => finishes.value.has(date);
 
   const stats = computed(() => {
     const days = [...finishes.value.values()];
@@ -199,22 +204,20 @@ export function useDailyGame(
     // The streak runs back from the player's today, whichever day's puzzle is
     // open, and only through days solved on the day. Today's unfinished puzzle
     // doesn't break a streak that ran through yesterday.
-    const solvedOnTheDay = (date: string) => {
-      const day = finishes.value.get(date);
-      return isTrue(day?.solved) && isTrue(day?.onTheDay);
-    };
+    const solvedOnTheDay = (date: string) => isTrue(finishes.value.get(date)?.solvedOnTheDay);
     const runEndingOn = (last: string) => {
       let length = 0;
       for (let date = last; solvedOnTheDay(date); date = previousDate(date)) length++;
       return length;
     };
-    const streak = runEndingOn(finishes.value.has(today) ? today : previousDate(today));
+    const finishedToday = finishedOn(today);
+    const streak = runEndingOn(finishedToday ? today : previousDate(today));
     // Every run ends on a day solved on the day whose next day wasn't, so the
     // longest is the longest run counted back from one of those.
     const best = [...finishes.value.keys()]
       .filter((date) => solvedOnTheDay(date) && !solvedOnTheDay(nextDate(date)))
       .reduce((longest, date) => Math.max(longest, runEndingOn(date)), 0);
-    return { played, won, streak, best, averageGuesses };
+    return { played, won, streak, best, averageGuesses, finishedToday };
   });
 
   const share = (url: string) =>
@@ -247,6 +250,7 @@ export function useDailyGame(
     takeHint,
     giveUp,
     stats,
+    finishedOn,
     share,
   };
 }

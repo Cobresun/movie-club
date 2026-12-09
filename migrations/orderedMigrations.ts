@@ -38,6 +38,7 @@ import AddTvDetails from "./schema/AddTvDetails.js";
 import AddTvWorkType from "./schema/AddTvWorkType.js";
 import AddUserSignupSource from "./schema/AddUserSignupSource.js";
 import AddWorkParent from "./schema/AddWorkParent.js";
+import IndexDailyGameResultsByUser from "./schema/IndexDailyGameResultsByUser.js";
 import IndexMovieCastLookups from "./schema/IndexMovieCastLookups.js";
 import IndexReviewAndCommentLookups from "./schema/IndexReviewAndCommentLookups.js";
 import RekeyCredentialAccountIds from "./schema/RekeyCredentialAccountIds.js";
@@ -106,4 +107,5 @@ export const orderedMigrations: NamedMigration[] = [
   AddMovieCollection,
   AddDailyGameCtaClick,
   AddStreamingServices,
+  IndexDailyGameResultsByUser,
 ];

@@ -137,7 +137,7 @@
         :club-type="puzzle.clubType"
         :daily-game="dailyGame"
         :today="today"
-        :current="puzzle.date"
+        :finished-on="game.finishedOn"
       />
       <p v-if="!game.fromArchive" role="timer" class="text-sm text-white/60">
         Next {{ noun }} in
@@ -434,10 +434,12 @@ const stats = computed(() => {
   ];
 });
 
-const streakLine = computed(
-  () =>
-    `${plural(game.stats.value.streak, "day", "days")} in a row. Solve today's to keep it going.`,
-);
+// A player who finished today on another device has it in the count already.
+const streakLine = computed(() => {
+  const { streak, finishedToday } = game.stats.value;
+  const run = `${plural(streak, "day", "days")} in a row`;
+  return finishedToday ? `${run}, today's included.` : `${run}. Solve today's to keep it going.`;
+});
 
 const shareLabel = computed(() => (copied.value ? "Result copied" : "Share result"));
 
