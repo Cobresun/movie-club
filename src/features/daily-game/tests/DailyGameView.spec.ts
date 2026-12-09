@@ -149,7 +149,7 @@ describe("DailyGameView", () => {
       within(clues)
         .getAllByRole("listitem")
         .map((clue) => clue.textContent.trim()),
-    ).toStrictEqual(["Same director: Michael Mann", "Crime", "Drama", "Not Thriller"]);
+    ).toStrictEqual(["Same director: Michael Mann", "Crime", "Drama", "Not Thriller", "Not 2000s"]);
   });
 
   it("only offers movies that match what was typed", async () => {
