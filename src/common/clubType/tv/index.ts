@@ -1,4 +1,9 @@
-import { clubScoreFilter, decadePresets, reviewedInFilter } from "../filterOptions";
+import {
+  clubScoreFilter,
+  decadePresets,
+  reviewedInFilter,
+  streamingFilter,
+} from "../filterOptions";
 import { type ClubTypeConfig } from "../types";
 import { asTv, tvAirYear } from "./data";
 import { tvDisplay } from "./display";
@@ -110,6 +115,7 @@ export const tvClubConfig: ClubTypeConfig = {
       searchPlaceholder: "Find a network",
       order: "popular",
     },
+    streamingFilter,
     reviewedInFilter,
   ],
   search: searchTvShows,

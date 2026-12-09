@@ -1,11 +1,13 @@
 import { z } from "zod";
 
 import { hasValue, isDefined } from "../../../lib/checks/checks.js";
+import { streamingRegionSchema } from "../../../lib/streamingServices.js";
 import {
   type CastNamesByExternalId,
   type ClubListSummary,
   type DetailedReviewListItem,
   type DetailedWorkListItem,
+  type StreamingServicesByExternalId,
   type UserListItemWithSource,
   listInsertDtoSchema,
 } from "../../../lib/types/lists.js";
@@ -20,6 +22,7 @@ import {
   getCastNamesForWorks,
   getExternalSummariesForWorks,
   getProvider,
+  getStreamingServicesForWorks,
 } from "../utils/providers";
 import { requireParam } from "../utils/requireParam";
 import { badRequest, internalServerError, ok } from "../utils/responses";
@@ -120,6 +123,20 @@ router.get("/cast-names", async ({ clubId }, res) => {
     works.map((work) => ({ externalId: work.external_id, type: work.type })),
   );
   return res(ok<CastNamesByExternalId>(Object.fromEntries(castNames)));
+});
+
+// What the streaming filter offers, read from the details cache: one request
+// for the club rather than a TMDB lookup per work from every viewer.
+router.get("/streaming-services", async ({ clubId, event }, res) => {
+  const region = streamingRegionSchema.safeParse(event.queryStringParameters?.region);
+  if (!region.success) return res(badRequest("region must be a two-letter country code"));
+
+  const works = await ListRepository.getClubWorks(clubId);
+  const services = await getStreamingServicesForWorks(
+    works.map((work) => ({ externalId: work.external_id, type: work.type })),
+    region.data,
+  );
+  return res(ok<StreamingServicesByExternalId>(Object.fromEntries(services)));
 });
 
 router.get("/:listId", validListId, async ({ listId }, res) => {

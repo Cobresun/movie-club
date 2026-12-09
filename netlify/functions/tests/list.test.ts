@@ -16,9 +16,12 @@ import {
   type ClubListSummary,
   type DetailedReviewListItem,
   type DetailedWorkListItem,
+  type StreamingServicesByExternalId,
 } from "../../../lib/types/lists";
 import { type MovieDataSummary } from "../../../lib/types/movie";
+import { type TMDBWatchProvider } from "../../../lib/types/tmdb";
 import { handler } from "../club/index";
+import { tmdbMovie, tmdbTvShow } from "./fixtures/external";
 import { signIn } from "./helpers/auth";
 import {
   addReviewedWork,
@@ -246,6 +249,85 @@ describe("GET /api/club/:clubSlug/list/cast-names", () => {
     const res = await api.get<CastNamesByExternalId>(`/api/club/${club.slug}/list/cast-names`);
 
     expect(res.body).toStrictEqual({});
+  });
+});
+
+describe("GET /api/club/:clubSlug/list/streaming-services", () => {
+  const service = (provider_name: string, display_priority: number): TMDBWatchProvider => ({
+    provider_id: display_priority,
+    provider_name,
+    logo_path: `/${provider_name}.jpg`,
+    display_priority,
+  });
+  const watchProviders = {
+    results: {
+      US: {
+        link: "https://www.themoviedb.org/watch",
+        flatrate: [service("Max", 2), service("Netflix", 1)],
+        rent: [service("Apple TV", 3)],
+      },
+      GB: { link: "https://www.themoviedb.org/watch", flatrate: [service("Channel 4", 1)] },
+    },
+  };
+
+  const streamingIn = (slug: string, region: string) =>
+    api.get<StreamingServicesByExternalId>(`/api/club/${slug}/list/streaming-services`, {
+      query: { region },
+    });
+
+  it("returns each work's subscription services in the country asked for, cached when it was added", async () => {
+    const alice = await signIn("alice");
+    const club = await createClub(alice);
+    server.use(
+      http.get(`${TMDB}/movie/:movieId`, ({ params }) =>
+        HttpResponse.json(
+          params.movieId === "11"
+            ? tmdbMovie(11, { "watch/providers": watchProviders })
+            : tmdbMovie(Number(params.movieId)),
+        ),
+      ),
+    );
+    await addWork(club, alice, { title: "Star Wars", externalId: "11" });
+    await addReviewedWork(club, alice, { title: "Forrest Gump", externalId: "13" });
+    failOnRequest("get", `${TMDB}/movie/:movieId/watch/providers`);
+
+    expect((await streamingIn(club.slug, "US")).body).toStrictEqual({ "11": ["Netflix", "Max"] });
+    expect((await streamingIn(club.slug, "GB")).body).toStrictEqual({ "11": ["Channel 4"] });
+    expect((await streamingIn(club.slug, "FR")).body).toStrictEqual({});
+  });
+
+  it("returns where a TV club's shows stream", async () => {
+    const alice = await signIn("alice");
+    const club = await createClub(alice, { type: ClubType.TV });
+    server.use(
+      http.get(`${TMDB}/tv/:showId`, ({ params }) =>
+        HttpResponse.json(tmdbTvShow(Number(params.showId), { "watch/providers": watchProviders })),
+      ),
+    );
+    await addWork(club, alice, { type: WorkType.TV, title: "Severance", externalId: "95396" });
+
+    const res = await streamingIn(club.slug, "US");
+
+    expect(res.body).toStrictEqual({ "95396": ["Netflix", "Max"] });
+  });
+
+  it("returns nothing for a book club, whose works have no streaming source", async () => {
+    const alice = await signIn("alice");
+    const club = await createClub(alice, { type: ClubType.BOOK });
+    await addWork(club, alice, { type: WorkType.BOOK, title: "Dune", externalId: "B1C2D3" });
+
+    const res = await streamingIn(club.slug, "US");
+
+    expect(res.statusCode).toBe(200);
+    expect(res.body).toStrictEqual({});
+  });
+
+  it("rejects a region that is not a country code", async () => {
+    const alice = await signIn("alice");
+    const club = await createClub(alice);
+
+    expect((await streamingIn(club.slug, "419")).statusCode).toBe(400);
+    expect((await api.get(`/api/club/${club.slug}/list/streaming-services`)).statusCode).toBe(400);
   });
 });
 

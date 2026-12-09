@@ -119,6 +119,17 @@ export interface MediaProvider {
   readonly getCastNames?: (externalIds: string[]) => Promise<Map<string, string[]>>;
 
   /**
+   * The subscription services each of a set of works streams on in `region`
+   * (an ISO 3166-1 country code), keyed by external ID — what the streaming
+   * filter offers. Only for media with a streaming source; a work streaming
+   * nowhere in the region is left out.
+   */
+  readonly getStreamingServices?: (
+    externalIds: string[],
+    region: string,
+  ) => Promise<Map<string, string[]>>;
+
+  /**
    * Re-fetch the `limit` works whose cached details are stalest (oldest
    * `updated_date` first) and overwrite them with fresh external data, bumping
    * `updated_date`. Driven by the scheduled refresh cron; per-work failures are

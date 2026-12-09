@@ -1,6 +1,7 @@
 import { isAxiosError } from "axios";
 
 import { hasValue, isDefined } from "../../../../lib/checks/checks.js";
+import { streamingServicesIn } from "../../../../lib/streamingServices.js";
 import { WorkType } from "../../../../lib/types/generated/db";
 import {
   type DetailedWorkData,
@@ -499,6 +500,23 @@ Order the prompts by depth: the first should be casual and easy to answer — a 
 Whenever the ${unit} supports it, frame prompts as debates: questions with defensible answers on more than one side, designed to spark disagreement among friends rather than consensus. Keep each prompt succinct — one clear, concise question with no preamble.
 
 If you do not recognize this series or cannot confirm it is real, return 0 questions.`;
+  }
+
+  /** A show's services; an episode streams wherever its show does, and has no entry of its own. */
+  async getStreamingServices(externalIds: string[], region: string) {
+    const map = new Map<string, string[]>();
+    if (externalIds.length === 0) return map;
+
+    const rows = await db
+      .selectFrom("tv_show_details")
+      .where("external_id", "in", externalIds)
+      .select(["external_id", "streaming_services"])
+      .execute();
+    for (const row of rows) {
+      const services = streamingServicesIn(row.streaming_services, region);
+      if (services.length > 0) map.set(row.external_id, services);
+    }
+    return map;
   }
 
   getSimilarWorks(): Promise<Map<string, SimilarWork[]>> {

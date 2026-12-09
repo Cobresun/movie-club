@@ -1,4 +1,9 @@
-import { clubScoreFilter, decadePresets, reviewedInFilter } from "../filterOptions";
+import {
+  clubScoreFilter,
+  decadePresets,
+  reviewedInFilter,
+  streamingFilter,
+} from "../filterOptions";
 import { type ClubTypeConfig } from "../types";
 import { movieDisplay } from "./display";
 import { movieLandingPreview } from "./landingPreview";
@@ -91,6 +96,7 @@ export const movieClubConfig: ClubTypeConfig = {
       searchPlaceholder: "Find a studio",
       order: "popular",
     },
+    streamingFilter,
     reviewedInFilter,
   ],
   withCastNames: (work, castNames) => {

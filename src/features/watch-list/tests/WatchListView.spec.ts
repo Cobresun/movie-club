@@ -5,12 +5,9 @@ import { type ClubPreview } from "../../../../lib/types/club";
 import { ClubType, WorkType } from "../../../../lib/types/generated/db";
 import {
   type DetailedWorkListItem,
+  type StreamingServicesByExternalId,
   type UserListItemWithSource,
 } from "../../../../lib/types/lists";
-import {
-  type TMDBWatchProvider,
-  type TMDBWatchProvidersResponse,
-} from "../../../../lib/types/tmdb";
 import WatchListView from "../views/WatchListView.vue";
 import club from "@/mocks/data/club";
 import watchlist from "@/mocks/data/watchlist";
@@ -29,15 +26,6 @@ beforeEach(() => {
   );
 });
 
-const service = (provider_id: number, provider_name: string): TMDBWatchProvider => ({
-  provider_id,
-  provider_name,
-  logo_path: `/${provider_id}.jpg`,
-  display_priority: provider_id,
-});
-const NETFLIX = service(8, "Netflix");
-const MAX = service(1899, "Max");
-
 /** Serves the given works as the club's one list. */
 function serveList(clubType: ClubType, works: DetailedWorkListItem[]) {
   server.use(
@@ -51,14 +39,13 @@ function serveList(clubType: ClubType, works: DetailedWorkListItem[]) {
   );
 }
 
-/** Answers TMDB's watch-provider lookup for `media/id` with US subscription services. */
-function serveStreaming(media: string, id: string, flatrate: TMDBWatchProvider[]) {
+/** Answers the club's streaming-services index for the viewer's country (US in jsdom). */
+function serveStreaming(services: StreamingServicesByExternalId) {
   server.use(
-    http.get(`https://api.themoviedb.org/3/${media}/${id}/watch/providers`, () =>
-      HttpResponse.json<TMDBWatchProvidersResponse>({
-        id: Number(id),
-        results: { US: { link: `https://www.themoviedb.org/${media}/${id}/watch`, flatrate } },
-      }),
+    http.get("/api/club/:id/list/streaming-services", ({ request }) =>
+      HttpResponse.json<StreamingServicesByExternalId>(
+        new URL(request.url).searchParams.get("region") === "US" ? services : {},
+      ),
     ),
   );
 }
@@ -161,8 +148,7 @@ describe("WatchListView", () => {
 
   it("filters a movie club's lists by the services the viewer can stream on", async () => {
     serveList(ClubType.MOVIE, [movie("1", "Heat"), movie("2", "Ronin")]);
-    serveStreaming("movie", "1", [NETFLIX]);
-    serveStreaming("movie", "2", [NETFLIX, MAX]);
+    serveStreaming({ "1": ["Netflix"], "2": ["Netflix", "Max"] });
     const { user } = render(WatchListView);
 
     await user.click(await screen.findByRole("button", { name: "Filters" }));
@@ -180,8 +166,7 @@ describe("WatchListView", () => {
 
   it("filters a TV club's lists by where each show streams", async () => {
     serveList(ClubType.TV, [show("95396", "Severance"), show("1399", "Game of Thrones")]);
-    serveStreaming("tv", "95396", [service(350, "Apple TV Plus")]);
-    serveStreaming("tv", "1399", [MAX]);
+    serveStreaming({ "95396": ["Apple TV Plus"], "1399": ["Max"] });
     const { user } = render(WatchListView);
 
     await user.click(await screen.findByRole("button", { name: "Filters" }));

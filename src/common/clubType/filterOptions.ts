@@ -46,3 +46,18 @@ export const reviewedInFilter: ChoiceFilterOption = {
   searchPlaceholder: "Find a year",
   order: "newest",
 };
+
+/**
+ * Where a work streams on subscription in the viewer's country. Its values
+ * are attached by SearchFilterBar from the club's streaming-services index;
+ * a club type lists it when its works have a streaming source.
+ */
+export const streamingFilter: ChoiceFilterOption = {
+  kind: "choice",
+  key: "streaming",
+  label: "Streaming on",
+  icon: "play-circle-outline",
+  values: (work) => work.streamingServices ?? [],
+  searchPlaceholder: "Find a service",
+  order: "popular",
+};

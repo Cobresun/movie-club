@@ -33,9 +33,10 @@
 import { computed } from "vue";
 
 import { hasElements, hasValue } from "../../../lib/checks/checks";
+import { subscriptionServices } from "../../../lib/streamingServices";
 import { type WorkType } from "../../../lib/types/generated/db";
 import { workWatchProvidersPath } from "@/common/clubType";
-import { streamingServices, viewerAvailability } from "@/common/streamingServices";
+import { viewerAvailability } from "@/common/streamingServices";
 import { useWatchProviders } from "@/service/useTMDB";
 
 const { type, externalId = "" } = defineProps<{
@@ -48,7 +49,7 @@ const { data } = useWatchProviders(() => workWatchProvidersPath(type, externalId
 
 const availability = computed(() => viewerAvailability(data.value));
 
-const providers = computed(() => streamingServices(availability.value));
+const providers = computed(() => subscriptionServices(availability.value));
 
 const justWatchLink = computed(() => availability.value?.link);
 

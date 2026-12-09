@@ -1,5 +1,5 @@
 import { hasValue } from "../checks/checks.js";
-import { type CastMember } from "./tmdb";
+import { type CastMember, type TMDBWatchProvidersResponse } from "./tmdb";
 
 /**
  * A TV address: where something sits in a show, as TMDB numbers it.
@@ -175,6 +175,8 @@ export interface TMDBTvShowData {
   networks?: { id: number; name: string; logo_path: string | null }[];
   seasons?: TMDBTvSeasonSummary[];
   aggregate_credits?: { cast?: TMDBAggregateCastMember[] };
+  /** Appended to the details request (`append_to_response`). */
+  "watch/providers"?: Pick<TMDBWatchProvidersResponse, "results">;
 }
 
 export interface TMDBTvEpisodeData {

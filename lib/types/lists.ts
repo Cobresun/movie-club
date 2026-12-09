@@ -78,8 +78,18 @@ export interface ExternalWorkData<T> {
   externalData?: T;
 }
 
+/**
+ * The subscription services a work streams on in the viewer's country, which
+ * the streaming filter offers. The client attaches them from the club's
+ * {@link StreamingServicesByExternalId}; no endpoint serves them on a work.
+ */
+export interface AttachedStreamingServices {
+  streamingServices?: string[];
+}
+
 export type DetailedWorkListItem<T extends WorkDataSummary = WorkDataSummary> = WorkListItem &
-  ExternalWorkData<T>;
+  ExternalWorkData<T> &
+  AttachedStreamingServices;
 
 export type DetailedReviewListItem<T extends WorkDataSummary = WorkDataSummary> = ReviewListItem &
   ExternalWorkData<T>;
@@ -90,6 +100,14 @@ export type DetailedReviewListItem<T extends WorkDataSummary = WorkDataSummary> 
  * names out, so the cast filter reads them from here.
  */
 export type CastNamesByExternalId = Record<string, string[]>;
+
+/**
+ * The subscription services each work on the club's lists streams on in one
+ * country, keyed by external id
+ * (`GET /api/club/:clubSlug/list/streaming-services?region=US`). A work
+ * streaming nowhere there is left out.
+ */
+export type StreamingServicesByExternalId = Record<string, string[]>;
 
 /** An item from any of the club's user lists, tagged with the list it came from. */
 export interface UserListItemWithSource extends DetailedWorkListItem {

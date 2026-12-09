@@ -9,6 +9,7 @@ import {
   type DetailedWorkListItem,
   type MemberScoredWork,
   type ReviewScores,
+  type StreamingServicesByExternalId,
   type UserListItemWithSource,
   type WorkCommentDto,
 } from "../../lib/types/lists";
@@ -71,6 +72,9 @@ export const handlers = [
     ),
   ),
   http.get("/api/club/:id/list/cast-names", () => HttpResponse.json<CastNamesByExternalId>({})),
+  http.get("/api/club/:id/list/streaming-services", () =>
+    HttpResponse.json<StreamingServicesByExternalId>({}),
+  ),
   http.get("/api/club/:id/list/1", () => HttpResponse.json<DetailedWorkListItem[]>(watchlist)),
   http.get("/api/club/:id/work/:workId/details", () =>
     HttpResponse.json<DetailedWorkData | null>(null),

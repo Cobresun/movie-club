@@ -36,7 +36,7 @@
             ? 'border-primary bg-primary/15 text-white'
             : 'border-slate-600 text-slate-200 hover:border-slate-400 hover:text-white'
         "
-        @click="openFilters"
+        @click="panelOpen = true"
       >
         <mdicon name="tune-variant" />
         <span class="hidden md:inline">Filters</span>
@@ -116,6 +116,7 @@ import { hasElements, hasValue, isDefined } from "../../../lib/checks/checks";
 import { ClubType } from "../../../lib/types/generated/db";
 import { type DetailedWorkListItem } from "../../../lib/types/lists";
 import { clubTypeConfig, type FilterOption } from "../clubType";
+import { streamingFilter } from "../clubType/filterOptions";
 import { useIsDesktop } from "../composables/useIsDesktop.js";
 import { describeRange } from "../filterMatchers";
 import { filterWorks } from "../filterWorks";
@@ -123,7 +124,8 @@ import FilterPanel from "./FilterPanel.vue";
 import { type FilterSelection } from "./filterTypes";
 import VBottomSheet from "./VBottomSheet.vue";
 import VSideDrawer from "./VSideDrawer.vue";
-import { useCastNames } from "@/service/useList";
+import { viewerRegion } from "@/common/streamingServices";
+import { useCastNames, useStreamingServices } from "@/service/useList";
 
 interface Props {
   data: T[];
@@ -132,21 +134,13 @@ interface Props {
   searchPlaceholder?: string;
   className?: string;
   excludeFilterKeys?: string[];
-  /** Filters a view adds after the club type's own. */
-  extraFilterOptions?: FilterOption[];
 }
 
 const props = withDefaults(defineProps<Props>(), {
   searchPlaceholder: "Search",
   className: "mb-4",
   excludeFilterKeys: () => [],
-  extraFilterOptions: () => [],
 });
-
-const emit = defineEmits<{
-  /** The filter panel opened, so a view can start loading what its filters need. */
-  (e: "open"): void;
-}>();
 
 const filteredData = defineModel<T[]>("filteredData", {
   required: true,
@@ -162,13 +156,6 @@ const selections = ref<Partial<Record<string, FilterSelection>>>({});
 
 const config = computed(() => clubTypeConfig(props.clubType));
 
-const filterOptions = computed(() => [...config.value.filterOptions, ...props.extraFilterOptions]);
-
-function openFilters() {
-  panelOpen.value = true;
-  emit("open");
-}
-
 // The same work can sit on several watchlists; count and filter it once.
 const uniqueWorks = computed(() => new Map(props.data.map((work) => [work.id, work])));
 
@@ -179,7 +166,16 @@ const { data: castNames } = useCastNames(
   () => isDefined(config.value.withCastNames),
 );
 
-const works = computed(() => {
+// Streaming services load the same way, for the viewer's country.
+const { data: streamingServices } = useStreamingServices(
+  () => props.clubSlug,
+  viewerRegion(),
+  () =>
+    config.value.filterOptions.includes(streamingFilter) &&
+    !props.excludeFilterKeys.includes(streamingFilter.key),
+);
+
+const withCast = computed(() => {
   const unique = [...uniqueWorks.value.values()];
   const names = castNames.value;
   const { withCastNames } = config.value;
@@ -190,12 +186,21 @@ const works = computed(() => {
   });
 });
 
+const works = computed(() => {
+  const services = streamingServices.value;
+  if (!isDefined(services)) return withCast.value;
+  return withCast.value.map((work) => {
+    const streaming = hasValue(work.externalId) ? services[work.externalId] : undefined;
+    return isDefined(streaming) ? { ...work, streamingServices: streaming } : work;
+  });
+});
+
 // Filter options come from the club-type registry (movie/book have different
-// fields) and the view; excludeFilterKeys lets a view drop options that don't apply (e.g.
+// fields); excludeFilterKeys lets a view drop options that don't apply (e.g.
 // score-based filters on the watchlist). An option no work has a value for
 // would be an empty section, so it is left out.
 const availableOptions = computed(() =>
-  filterOptions.value.filter(
+  config.value.filterOptions.filter(
     (option) =>
       !props.excludeFilterKeys.includes(option.key) &&
       works.value.some((work) =>
@@ -223,7 +228,7 @@ const filtered = computed(() =>
   filterWorks(
     works.value,
     { selections: selections.value, freeText: freeText.value },
-    filterOptions.value,
+    props.clubType,
   ),
 );
 
@@ -236,7 +241,7 @@ const facets = computed(() => {
     result[option.key] = filterWorks(
       works.value,
       { selections: others, freeText: freeText.value },
-      filterOptions.value,
+      props.clubType,
     );
   }
   return result;
@@ -276,7 +281,7 @@ function chipsFor(option: FilterOption, selection: FilterSelection): ActiveChip[
 }
 
 const activeChips = computed(() =>
-  filterOptions.value.flatMap((option) => {
+  config.value.filterOptions.flatMap((option) => {
     const selection = selections.value[option.key];
     return selection === undefined ? [] : chipsFor(option, selection);
   }),
@@ -295,7 +300,7 @@ const resultLabel = computed(() => {
 
 watchEffect(() => {
   // Hand back the caller's own works rather than the copies carrying cast
-  // names, so the page does not re-render when the names arrive.
+  // names and services, so the page does not re-render when they arrive.
   filteredData.value = filtered.value.map((work) => uniqueWorks.value.get(work.id) ?? work);
   hasActiveFilters.value = hasElements(activeChips.value) || hasValue(freeText.value);
 });

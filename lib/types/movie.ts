@@ -1,4 +1,4 @@
-import { type CastMember } from "./tmdb";
+import { type CastMember, type TMDBWatchProvidersResponse } from "./tmdb";
 
 export interface BaseMovie {
   movieId: number;
@@ -50,6 +50,8 @@ export interface TMDBMovieData {
   belongs_to_collection: TMDBMovieCollection | null;
   budget: number;
   credits?: TMDBCredits;
+  /** Appended to the details request (`append_to_response`). */
+  "watch/providers"?: Pick<TMDBWatchProvidersResponse, "results">;
   genres: TMDBGenre[];
   homepage: string;
   id: number;

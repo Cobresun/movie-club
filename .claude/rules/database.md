@@ -21,7 +21,7 @@ Kysely with the CockroachDB dialect; see the `kysely` skill for syntax. The sche
 
 Raw `sql` is unchecked against the schema and fails in production instead of at `type-check`. This applies to repositories, providers, scheduled functions and migrations, and to an existing raw query you are editing.
 
-- In a migration, `db.withTables<{…}>()` gives the `Kysely<unknown>` handle types for the tables it touches, backfills included.
+- In a migration, `db.$extendTables<{…}>()` gives the `Kysely<unknown>` handle types for the tables it touches, backfills included.
 - Use the typed `eb.case()` builder and expression helpers before `sql`.
 - Raw `sql` is acceptable only for:
   - DDL the builder can't express: `ALTER TYPE … ADD VALUE`, `ADD COLUMN IF NOT EXISTS`, `DROP INDEX … CASCADE`, `CREATE`/`DROP DATABASE`.

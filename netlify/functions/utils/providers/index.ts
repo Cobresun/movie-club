@@ -78,6 +78,19 @@ export async function getCastNamesForWorks(
   });
 }
 
+/** The subscription services each work streams on in `region`, keyed by external id. */
+export async function getStreamingServicesForWorks(
+  works: { externalId: string | null | undefined; type: WorkType }[],
+  region: string,
+): Promise<Map<string, string[]>> {
+  return dispatchByType(works, async (type, ids) => {
+    const provider = getProvider(type);
+    return isDefined(provider.getStreamingServices)
+      ? provider.getStreamingServices(ids, region)
+      : new Map<string, string[]>();
+  });
+}
+
 /**
  * Works similar to each of `works`, keyed by the external id they are similar
  * to, with `excludedIds` left out — dispatched by each work's own type.
