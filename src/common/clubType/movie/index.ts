@@ -96,12 +96,16 @@ export const movieClubConfig: ClubTypeConfig = {
       searchPlaceholder: "Find a studio",
       order: "popular",
     },
-    streamingFilter,
+    streamingFilter((work) => asMovie(work.externalData)?.streamingServices ?? []),
     reviewedInFilter,
   ],
   withCastNames: (work, castNames) => {
     const movie = asMovie(work.externalData);
     return isDefined(movie) ? { ...work, externalData: { ...movie, castNames } } : work;
+  },
+  withStreamingServices: (work, streamingServices) => {
+    const movie = asMovie(work.externalData);
+    return isDefined(movie) ? { ...work, externalData: { ...movie, streamingServices } } : work;
   },
   search: searchMovies,
   browseTabs: [

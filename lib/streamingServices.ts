@@ -3,7 +3,7 @@ import { z } from "zod";
 import {
   type TMDBWatchProvider,
   type TMDBWatchProviderRegion,
-  type TMDBWatchProvidersResponse,
+  type TMDBWatchProviderResults,
 } from "./types/tmdb";
 
 /**
@@ -35,7 +35,7 @@ export type StreamingServicesByRegion = z.infer<typeof streamingServicesByRegion
  * country's subscription service names, leaving out countries with none.
  */
 export function streamingServicesByRegion(
-  watchProviders: Pick<TMDBWatchProvidersResponse, "results"> | undefined,
+  watchProviders: TMDBWatchProviderResults | undefined,
 ): StreamingServicesByRegion {
   const byRegion: StreamingServicesByRegion = {};
   for (const [region, availability] of Object.entries(watchProviders?.results ?? {})) {
@@ -50,3 +50,11 @@ export function streamingServicesIn(stored: unknown, region: string): string[] {
   const parsed = streamingServicesByRegionSchema.safeParse(stored);
   return parsed.success ? (parsed.data[region] ?? []) : [];
 }
+
+/**
+ * The subscription services each work on a club's lists streams on in one
+ * country, keyed by external id
+ * (`GET /api/club/:clubSlug/list/streaming-services?region=US`). A work
+ * streaming nowhere there is left out.
+ */
+export type StreamingServicesByExternalId = Record<string, string[]>;

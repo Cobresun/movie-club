@@ -266,6 +266,11 @@ await db.schema
   .alterColumn("position", (col) => col.setDefault(0))
   .execute();
 await db.schema.alterTable("work_list_item").dropColumn("old_column").execute();
+// Idempotent, for a migration that may rerun after a partial failure:
+await db.schema
+  .alterTable("movie_details")
+  .addColumn("streaming_services", "jsonb", (col) => col.ifNotExists())
+  .execute();
 ```
 
 **Backfills go through `$extendTables`, not raw `sql`.** The migration handle is
@@ -295,7 +300,7 @@ update, a derived table is a `selectFrom` callback ending in `.as(...)`, and
 `20260721_AddActorPopularity.ts` for a typed bulk `CASE` update.
 
 Reach for raw `sql` only where the builder genuinely can't reach — e.g.
-`ADD COLUMN IF NOT EXISTS`, `DROP INDEX ... CASCADE` — and keep it to that one
+`DROP INDEX ... CASCADE` — and keep it to that one
 statement rather than letting it swallow the surrounding data queries.
 
 ---

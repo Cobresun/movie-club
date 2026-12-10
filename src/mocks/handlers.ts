@@ -1,5 +1,6 @@
 import { http, HttpResponse } from "msw";
 
+import { type StreamingServicesByExternalId } from "../../lib/streamingServices";
 import { type ClubPreview, type InviteTokenResponse, type Member } from "../../lib/types/club";
 import {
   type CastNamesByExternalId,
@@ -9,7 +10,6 @@ import {
   type DetailedWorkListItem,
   type MemberScoredWork,
   type ReviewScores,
-  type StreamingServicesByExternalId,
   type UserListItemWithSource,
   type WorkCommentDto,
 } from "../../lib/types/lists";

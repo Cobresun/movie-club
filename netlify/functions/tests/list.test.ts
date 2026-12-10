@@ -9,6 +9,7 @@
  */
 import { http, HttpResponse } from "msw";
 
+import { type StreamingServicesByExternalId } from "../../../lib/streamingServices";
 import { type ClubPreview } from "../../../lib/types/club";
 import { ClubType, WorkType } from "../../../lib/types/generated/db";
 import {
@@ -16,7 +17,6 @@ import {
   type ClubListSummary,
   type DetailedReviewListItem,
   type DetailedWorkListItem,
-  type StreamingServicesByExternalId,
 } from "../../../lib/types/lists";
 import { type MovieDataSummary } from "../../../lib/types/movie";
 import { type TMDBWatchProvider } from "../../../lib/types/tmdb";

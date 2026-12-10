@@ -1,5 +1,5 @@
 import { hasValue } from "../checks/checks.js";
-import { type CastMember, type TMDBWatchProvidersResponse } from "./tmdb";
+import { type CastMember, type TMDBWatchProviderResults } from "./tmdb";
 
 /**
  * A TV address: where something sits in a show, as TMDB numbers it.
@@ -115,6 +115,10 @@ export interface TvDataSummary {
   networks: string[];
   /** Billed-order names from the show's aggregate credits. */
   castNames: string[];
+  /** Subscription services in the viewer's country, which the streaming
+   * filter offers. The client merges them in from the club's streaming index
+   * (`GET /api/club/:clubSlug/list/streaming-services`); no endpoint serves them here. */
+  streamingServices?: string[];
   status?: string;
   originalLanguage?: string;
   numberOfSeasons?: number;
@@ -176,7 +180,7 @@ export interface TMDBTvShowData {
   seasons?: TMDBTvSeasonSummary[];
   aggregate_credits?: { cast?: TMDBAggregateCastMember[] };
   /** Appended to the details request (`append_to_response`). */
-  "watch/providers"?: Pick<TMDBWatchProvidersResponse, "results">;
+  "watch/providers"?: TMDBWatchProviderResults;
 }
 
 export interface TMDBTvEpisodeData {

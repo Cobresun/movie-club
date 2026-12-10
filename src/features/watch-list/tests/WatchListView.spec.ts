@@ -1,11 +1,11 @@
 import { screen, within } from "@testing-library/vue";
 import { http, HttpResponse } from "msw";
 
+import { type StreamingServicesByExternalId } from "../../../../lib/streamingServices";
 import { type ClubPreview } from "../../../../lib/types/club";
 import { ClubType, WorkType } from "../../../../lib/types/generated/db";
 import {
   type DetailedWorkListItem,
-  type StreamingServicesByExternalId,
   type UserListItemWithSource,
 } from "../../../../lib/types/lists";
 import WatchListView from "../views/WatchListView.vue";

@@ -116,7 +116,7 @@ import { hasElements, hasValue, isDefined } from "../../../lib/checks/checks";
 import { ClubType } from "../../../lib/types/generated/db";
 import { type DetailedWorkListItem } from "../../../lib/types/lists";
 import { clubTypeConfig, type FilterOption } from "../clubType";
-import { streamingFilter } from "../clubType/filterOptions";
+import { STREAMING_FILTER_KEY } from "../clubType/filterOptions";
 import { useIsDesktop } from "../composables/useIsDesktop.js";
 import { describeRange } from "../filterMatchers";
 import { filterWorks } from "../filterWorks";
@@ -171,8 +171,8 @@ const { data: streamingServices } = useStreamingServices(
   () => props.clubSlug,
   viewerRegion(),
   () =>
-    config.value.filterOptions.includes(streamingFilter) &&
-    !props.excludeFilterKeys.includes(streamingFilter.key),
+    isDefined(config.value.withStreamingServices) &&
+    !props.excludeFilterKeys.includes(STREAMING_FILTER_KEY),
 );
 
 const withCast = computed(() => {
@@ -188,10 +188,11 @@ const withCast = computed(() => {
 
 const works = computed(() => {
   const services = streamingServices.value;
-  if (!isDefined(services)) return withCast.value;
+  const { withStreamingServices } = config.value;
+  if (!isDefined(services) || !isDefined(withStreamingServices)) return withCast.value;
   return withCast.value.map((work) => {
     const streaming = hasValue(work.externalId) ? services[work.externalId] : undefined;
-    return isDefined(streaming) ? { ...work, streamingServices: streaming } : work;
+    return isDefined(streaming) ? withStreamingServices(work, streaming) : work;
   });
 });
 

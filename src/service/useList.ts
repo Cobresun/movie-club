@@ -9,6 +9,7 @@ import { computed, type MaybeRef, type MaybeRefOrGetter, toValue, unref } from "
 import { useToast } from "vue-toastification";
 
 import { ensure, hasValue, isDefined } from "../../lib/checks/checks.js";
+import { type StreamingServicesByExternalId } from "../../lib/streamingServices.js";
 import { type ClubPreview } from "../../lib/types/club";
 import {
   type CastNamesByExternalId,
@@ -19,7 +20,6 @@ import {
   type ListInsertDto,
   type NextWorkResponse,
   type SharedReviewResponse,
-  type StreamingServicesByExternalId,
   type UserListItemWithSource,
 } from "../../lib/types/lists.js";
 import { recommendationsKey } from "./useRecommendations";

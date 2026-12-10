@@ -48,16 +48,19 @@ export const reviewedInFilter: ChoiceFilterOption = {
 };
 
 /**
- * Where a work streams on subscription in the viewer's country. Its values
- * are attached by SearchFilterBar from the club's streaming-services index;
- * a club type lists it when its works have a streaming source.
+ * Where a work streams on subscription in the viewer's country, read where
+ * the club type's `withStreamingServices` attached it.
  */
-export const streamingFilter: ChoiceFilterOption = {
-  kind: "choice",
-  key: "streaming",
-  label: "Streaming on",
-  icon: "play-circle-outline",
-  values: (work) => work.streamingServices ?? [],
-  searchPlaceholder: "Find a service",
-  order: "popular",
-};
+export function streamingFilter(values: ChoiceFilterOption["values"]): ChoiceFilterOption {
+  return {
+    kind: "choice",
+    key: STREAMING_FILTER_KEY,
+    label: "Streaming on",
+    icon: "play-circle-outline",
+    values,
+    searchPlaceholder: "Find a service",
+    order: "popular",
+  };
+}
+
+export const STREAMING_FILTER_KEY = "streaming";

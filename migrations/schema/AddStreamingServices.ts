@@ -1,5 +1,5 @@
 import axios from "axios";
-import { type Kysely, sql } from "kysely";
+import { type Kysely } from "kysely";
 
 import { hasValue } from "../../lib/checks/checks";
 import {
@@ -108,14 +108,14 @@ async function backfill(db: Kysely<MigrationTables>, table: keyof MigrationTable
  * failed one stopped.
  */
 async function up(db: Kysely<unknown>) {
-  // ADD COLUMN IF NOT EXISTS has no builder form, and a rerun after a partial
-  // backfill relies on it (CockroachDB has no transactional DDL).
-  await sql`ALTER TABLE movie_details ADD COLUMN IF NOT EXISTS streaming_services JSONB`.execute(
-    db,
-  );
-  await sql`ALTER TABLE tv_show_details ADD COLUMN IF NOT EXISTS streaming_services JSONB`.execute(
-    db,
-  );
+  // IF NOT EXISTS lets a rerun after a partial backfill get past the columns
+  // (CockroachDB has no transactional DDL).
+  for (const table of ["movie_details", "tv_show_details"]) {
+    await db.schema
+      .alterTable(table)
+      .addColumn("streaming_services", "jsonb", (col) => col.ifNotExists())
+      .execute();
+  }
 
   const typedDb = db.$extendTables<MigrationTables>();
   await backfill(typedDb, "movie_details");

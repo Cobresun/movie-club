@@ -1,13 +1,15 @@
 import { z } from "zod";
 
 import { hasValue, isDefined } from "../../../lib/checks/checks.js";
-import { streamingRegionSchema } from "../../../lib/streamingServices.js";
+import {
+  type StreamingServicesByExternalId,
+  streamingRegionSchema,
+} from "../../../lib/streamingServices.js";
 import {
   type CastNamesByExternalId,
   type ClubListSummary,
   type DetailedReviewListItem,
   type DetailedWorkListItem,
-  type StreamingServicesByExternalId,
   type UserListItemWithSource,
   listInsertDtoSchema,
 } from "../../../lib/types/lists.js";
@@ -22,13 +24,13 @@ import {
   getCastNamesForWorks,
   getExternalSummariesForWorks,
   getProvider,
-  getStreamingServicesForWorks,
 } from "../utils/providers";
 import { requireParam } from "../utils/requireParam";
 import { badRequest, internalServerError, ok } from "../utils/responses";
 import { buildReviewScores } from "../utils/reviewScores";
 import { isRouterResponse, Router } from "../utils/router";
 import { secured } from "../utils/session";
+import { getStreamingServicesForWorks } from "../utils/streamingServices";
 import { type ClubRequest, type ListRequest, validListId } from "../utils/validation";
 import { BadRequest } from "@/common/errorCodes";
 

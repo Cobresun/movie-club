@@ -24,7 +24,7 @@ Raw `sql` is unchecked against the schema and fails in production instead of at 
 - In a migration, `db.$extendTables<{…}>()` gives the `Kysely<unknown>` handle types for the tables it touches, backfills included.
 - Use the typed `eb.case()` builder and expression helpers before `sql`.
 - Raw `sql` is acceptable only for:
-  - DDL the builder can't express: `ALTER TYPE … ADD VALUE`, `ADD COLUMN IF NOT EXISTS`, `DROP INDEX … CASCADE`, `CREATE`/`DROP DATABASE`.
+  - DDL the builder can't express: `ALTER TYPE … ADD VALUE`, `DROP INDEX … CASCADE`, `CREATE`/`DROP DATABASE`.
   - A `CASE` over a caller-supplied id list (`ListRepository.reorderLists`, `reorderList`).
   - A scalar expression with no builder function, as a typed fragment (`sql<number>` for `COALESCE(MAX(position), 0) + 1`).
 - Write many rows in one statement: `insertInto(…).values(rows.map(…))` with `onConflict` for an upsert (`utils/tvDetailsUpdater.ts`), never a query per row.
@@ -53,7 +53,7 @@ Raw `sql` is unchecked against the schema and fails in production instead of at 
 
 ## CockroachDB gotchas
 
-- **No transactional DDL.** A migration that fails midway leaves enums and columns behind. Make `up()` idempotent or drop the orphans by hand.
+- **No transactional DDL.** A migration that fails midway leaves enums and columns behind. Make `up()` idempotent (`addColumn(…, (col) => col.ifNotExists())`) or drop the orphans by hand.
 - `up()` and `down()` already run in a transaction. Don't open another.
 - `ALTER TABLE DROP CONSTRAINT` can't drop a UNIQUE. Use `DROP INDEX <name> CASCADE`.
 - An enum can't be dropped while a column references it. Drop the column first.

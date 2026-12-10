@@ -3,7 +3,6 @@ import { jsonBuildObject } from "kysely/helpers/postgres";
 
 import { isDefined, hasValue } from "../../../../lib/checks/checks.js";
 import { MAJOR_CAST_SIZE, STAR_POPULARITY } from "../../../../lib/movie/majorCast.js";
-import { streamingServicesIn } from "../../../../lib/streamingServices.js";
 import { WorkType } from "../../../../lib/types/generated/db";
 import {
   type DetailedWorkData,
@@ -280,22 +279,6 @@ class MovieProvider implements MediaProvider {
       .execute();
     for (const row of rows) {
       map.set(row.external_id, row.cast_names.filter(Boolean));
-    }
-    return map;
-  }
-
-  async getStreamingServices(externalIds: string[], region: string) {
-    const map = new Map<string, string[]>();
-    if (externalIds.length === 0) return map;
-
-    const rows = await db
-      .selectFrom("movie_details")
-      .where("external_id", "in", externalIds)
-      .select(["external_id", "streaming_services"])
-      .execute();
-    for (const row of rows) {
-      const services = streamingServicesIn(row.streaming_services, region);
-      if (services.length > 0) map.set(row.external_id, services);
     }
     return map;
   }
