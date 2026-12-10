@@ -1,12 +1,3 @@
-<script setup lang="ts">
-import SkeletonBlock from "@/common/components/SkeletonBlock.vue";
-
-defineProps<{
-  /** The game's name ("Reelated"), so the placeholder announces what is loading. */
-  name: string;
-}>();
-</script>
-
 <template>
   <!-- Mirrors DailyGameBoard before a first guess — the title, the blurb, the
        rules and give-up buttons, the archive links, then the guess field and
@@ -39,3 +30,12 @@ defineProps<{
     </div>
   </div>
 </template>
+
+<script setup lang="ts">
+import SkeletonBlock from "@/common/components/SkeletonBlock.vue";
+
+defineProps<{
+  /** The game's name ("Reelated"), so the placeholder announces what is loading. */
+  name: string;
+}>();
+</script>

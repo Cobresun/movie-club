@@ -1,13 +1,3 @@
-<script setup lang="ts">
-import SkeletonBlock from "./SkeletonBlock.vue";
-
-const { count = 3 } = defineProps<{ count?: number }>();
-
-// Charts aren't all the same height; varying the plot area keeps the
-// placeholder from reading as a stack of identical boxes.
-const plotHeights = ["h-48", "h-36", "h-56"];
-</script>
-
 <template>
   <div class="space-y-6 pb-6" role="status" aria-label="Loading statistics">
     <!-- One block per WidgetShell: header row (title + subtitle + controls)
@@ -29,3 +19,13 @@ const plotHeights = ["h-48", "h-36", "h-56"];
     </div>
   </div>
 </template>
+
+<script setup lang="ts">
+import SkeletonBlock from "./SkeletonBlock.vue";
+
+const { count = 3 } = defineProps<{ count?: number }>();
+
+// Charts aren't all the same height; varying the plot area keeps the
+// placeholder from reading as a stack of identical boxes.
+const plotHeights = ["h-48", "h-36", "h-56"];
+</script>

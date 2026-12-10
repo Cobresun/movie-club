@@ -1,11 +1,11 @@
 ---
 name: kysely
-description: Kysely v0.29 query builder patterns with CockroachDB dialect. Use for any database queries, repository classes, or schema migrations.
+description: Kysely query builder patterns with the CockroachDB dialect. Use for any database queries, repository classes, or schema migrations.
 ---
 
 # Kysely — Project Reference
 
-**Version:** Kysely v0.29 with `@cubos/kysely-cockroach` dialect. `Migrator` and `Migration` import from `kysely/migration`; `sql.val` and `sql.lit` replace the removed `sql.value` and `sql.literal`.
+**Version:** Kysely 0.29 (`package.json`) with the `@cubos/kysely-cockroach` dialect. `Migrator` and `Migration` import from `kysely/migration`; `sql.val` and `sql.lit` replace the removed `sql.value` and `sql.literal`.
 
 **Always consult [kysely.dev](https://kysely.dev) for full API reference.**
 
@@ -307,20 +307,14 @@ statement rather than letting it swallow the surrounding data queries.
 
 ## Commands
 
-```bash
-npm run migrate:dev    # Apply migrations (development)
-npm run migrate:down   # Revert last migration
-npm run codegen        # Regenerate TypeScript types from schema
-```
-
-**Always run `npm run codegen` after applying migrations that change the schema.**
+Validate a migration against a freshly spawned database, never shared `dev`: the procedure is in `database.md` → Migrations. Run `npm run codegen` after a schema change.
 
 ---
 
 ## Common Gotchas
 
 1. **CockroachDB Int8:** Primary keys are `int8` (bigint), which Kysely returns as `string`. Convert with `String()` or `Number()` as needed.
-2. **JSON columns:** typed `Json` (a structural `JsonValue`) in the generated types, so the driver gives you a parsed value, not a string — but one the compiler can't narrow. Insert with `JSON.stringify()`; on the way out, parse with a Zod schema rather than `as MyType`, which asserts a shape nothing checked. (`SettingsRepository` still casts; that's the older pattern, not the one to copy — see `code-quality.md` on `as`.)
+2. **JSON columns:** typed `Json` (a structural `JsonValue`) in the generated types, so the driver gives you a parsed value, not a string — but one the compiler can't narrow. Insert with `JSON.stringify()`; on the way out, parse with a Zod schema rather than `as MyType`, which asserts a shape nothing checked. See `code-quality.md` on `as`.
 3. **Immutable queries:** `.where()` returns a new query — always reassign: `query = query.where(...)`.
 4. **Migration types:** Use `Kysely<unknown>` in migration functions, not `Kysely<DB>` — the schema may not match during migration. Then `db.$extendTables<...>()` for anything that reads or writes rows; `Kysely<unknown>` is not a licence to hand-write SQL strings (see Migrations above).
 5. **Named constraints:** Always name constraints (`pk_`, `fk_`, `uq_`, `idx_` prefixes) for debugging and `ON CONFLICT` references.

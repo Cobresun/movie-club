@@ -1,24 +1,3 @@
-<script setup lang="ts">
-import SkeletonBlock from "./SkeletonBlock.vue";
-
-/**
- * Placeholder for the poster grids (reviews gallery, watchlists, shared lists,
- * search results). `lines` and `avatars` shape the block under the poster so
- * the skeleton lands on roughly the same geometry as the cards that replace it.
- */
-const {
-  count = 12,
-  lines = 1,
-  avatars = false,
-  size = "md",
-} = defineProps<{
-  count?: number;
-  lines?: number;
-  avatars?: boolean;
-  size?: "sm" | "md";
-}>();
-</script>
-
 <template>
   <div
     class="grid justify-items-center gap-4"
@@ -45,3 +24,24 @@ const {
     </div>
   </div>
 </template>
+
+<script setup lang="ts">
+import SkeletonBlock from "./SkeletonBlock.vue";
+
+/**
+ * Placeholder for the poster grids (reviews gallery, watchlists, shared lists,
+ * search results). `lines` and `avatars` shape the block under the poster so
+ * the skeleton lands on roughly the same geometry as the cards that replace it.
+ */
+const {
+  count = 12,
+  lines = 1,
+  avatars = false,
+  size = "md",
+} = defineProps<{
+  count?: number;
+  lines?: number;
+  avatars?: boolean;
+  size?: "sm" | "md";
+}>();
+</script>

@@ -1,15 +1,19 @@
 import { useQuery } from "@tanstack/vue-query";
+import { computed, type MaybeRefOrGetter, toValue } from "vue";
 
 import { type DiscussionQuestionsResponse } from "../../lib/types/lists";
 import { useAuthStore } from "@/stores/auth";
 
-export function useDiscussionQuestions(clubSlug: string, workId: string) {
+export function useDiscussionQuestions(
+  clubSlug: MaybeRefOrGetter<string>,
+  workId: MaybeRefOrGetter<string>,
+) {
   const auth = useAuthStore();
   return useQuery<string[]>({
-    queryKey: ["discussion-questions", clubSlug, workId],
+    queryKey: computed(() => ["discussion-questions", toValue(clubSlug), toValue(workId)]),
     queryFn: async () => {
       const response = await auth.request.post<DiscussionQuestionsResponse>(
-        `/api/club/${clubSlug}/reviews/${workId}/discussion-questions`,
+        `/api/club/${toValue(clubSlug)}/reviews/${toValue(workId)}/discussion-questions`,
       );
       return response.data.questions;
     },
