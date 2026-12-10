@@ -1,10 +1,16 @@
-import { clubScoreFilter, decadePresets, reviewedInFilter } from "../filterOptions";
+import {
+  clubScoreFilter,
+  decadePresets,
+  reviewedInFilter,
+  streamingFilter,
+} from "../filterOptions";
 import { type ClubTypeConfig } from "../types";
 import { asTv, tvAirYear } from "./data";
 import { tvDisplay } from "./display";
 import { tvLandingPreview } from "./landingPreview";
 import { browseTvShows, searchTvShows } from "./search";
 import { makeTvSimilarity } from "./similarity";
+import { isDefined } from "@/../lib/checks/checks";
 import { ClubType, WorkType } from "@/../lib/types/generated/db";
 import { parseTvAddress } from "@/../lib/types/tv";
 import { formatRuntime } from "@/common/workDisplay";
@@ -110,8 +116,13 @@ export const tvClubConfig: ClubTypeConfig = {
       searchPlaceholder: "Find a network",
       order: "popular",
     },
+    streamingFilter((work) => asTv(work.externalData)?.streamingServices ?? []),
     reviewedInFilter,
   ],
+  withStreamingServices: (work, streamingServices) => {
+    const tv = asTv(work.externalData);
+    return isDefined(tv) ? { ...work, externalData: { ...tv, streamingServices } } : work;
+  },
   search: searchTvShows,
   browseTabs: [
     { key: "popular", label: "Popular" },

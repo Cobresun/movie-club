@@ -1,6 +1,7 @@
 import { type Kysely, type Transaction } from "kysely";
 
 import { hasValue, isDefined } from "../../../lib/checks/checks.js";
+import { streamingServicesByRegion } from "../../../lib/streamingServices.js";
 import { type DB } from "../../../lib/types/generated/db";
 import { type TMDBMovieCollection, type TMDBMovieData } from "../../../lib/types/movie";
 
@@ -50,6 +51,7 @@ export async function insertMovieDetails(
       title: tmdbData.title,
       collection_id: tmdbData.belongs_to_collection?.id ?? null,
       collection_name: tmdbData.belongs_to_collection?.name ?? null,
+      streaming_services: streamingServicesByRegion(tmdbData["watch/providers"]),
     })
     .onConflict((oc) => oc.column("external_id").doNothing())
     .execute();
@@ -182,6 +184,7 @@ export async function updateMovieDetails(
       title: tmdbData.title,
       collection_id: tmdbData.belongs_to_collection?.id ?? null,
       collection_name: tmdbData.belongs_to_collection?.name ?? null,
+      streaming_services: streamingServicesByRegion(tmdbData["watch/providers"]),
       updated_date: new Date(),
     })
     .where("external_id", "=", externalId)

@@ -1,4 +1,9 @@
-import { clubScoreFilter, decadePresets, reviewedInFilter } from "../filterOptions";
+import {
+  clubScoreFilter,
+  decadePresets,
+  reviewedInFilter,
+  streamingFilter,
+} from "../filterOptions";
 import { type ClubTypeConfig } from "../types";
 import { movieDisplay } from "./display";
 import { movieLandingPreview } from "./landingPreview";
@@ -91,11 +96,16 @@ export const movieClubConfig: ClubTypeConfig = {
       searchPlaceholder: "Find a studio",
       order: "popular",
     },
+    streamingFilter((work) => asMovie(work.externalData)?.streamingServices ?? []),
     reviewedInFilter,
   ],
   withCastNames: (work, castNames) => {
     const movie = asMovie(work.externalData);
     return isDefined(movie) ? { ...work, externalData: { ...movie, castNames } } : work;
+  },
+  withStreamingServices: (work, streamingServices) => {
+    const movie = asMovie(work.externalData);
+    return isDefined(movie) ? { ...work, externalData: { ...movie, streamingServices } } : work;
   },
   search: searchMovies,
   browseTabs: [

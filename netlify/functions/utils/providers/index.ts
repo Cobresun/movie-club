@@ -89,7 +89,7 @@ export async function getSimilarWorksForWorks(
   return dispatchByType(works, (type, ids) => getProvider(type).getSimilarWorks(ids, excludedIds));
 }
 
-async function dispatchByType<T>(
+export async function dispatchByType<T>(
   works: { externalId: string | null | undefined; type: WorkType }[],
   fetch: (type: WorkType, externalIds: string[]) => Promise<Map<string, T>>,
 ): Promise<Map<string, T>> {

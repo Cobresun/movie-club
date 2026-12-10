@@ -192,6 +192,7 @@ export interface MovieDetails {
   revenue: Int8 | null;
   runtime: Int8 | null;
   status: string | null;
+  streaming_services: Json | null;
   tagline: string | null;
   title: string | null;
   tmdb_score: Numeric | null;
@@ -313,6 +314,7 @@ export interface TvShowDetails {
   overview: string | null;
   poster_path: string | null;
   status: string | null;
+  streaming_services: Json | null;
   tmdb_score: Numeric | null;
   updated_date: Generated<Timestamp>;
 }

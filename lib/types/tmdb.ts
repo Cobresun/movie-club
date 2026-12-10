@@ -21,7 +21,11 @@ export interface TMDBWatchProviderRegion {
   buy?: TMDBWatchProvider[];
 }
 
-export interface TMDBWatchProvidersResponse {
-  id: number;
+/** Where a work is available, by country. */
+export interface TMDBWatchProviderResults {
   results: Record<string, TMDBWatchProviderRegion | undefined>;
+}
+
+export interface TMDBWatchProvidersResponse extends TMDBWatchProviderResults {
+  id: number;
 }

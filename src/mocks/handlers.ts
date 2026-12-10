@@ -1,5 +1,6 @@
 import { http, HttpResponse } from "msw";
 
+import { type StreamingServicesByExternalId } from "../../lib/streamingServices";
 import { type ClubPreview, type InviteTokenResponse, type Member } from "../../lib/types/club";
 import {
   type CastNamesByExternalId,
@@ -71,6 +72,9 @@ export const handlers = [
     ),
   ),
   http.get("/api/club/:id/list/cast-names", () => HttpResponse.json<CastNamesByExternalId>({})),
+  http.get("/api/club/:id/list/streaming-services", () =>
+    HttpResponse.json<StreamingServicesByExternalId>({}),
+  ),
   http.get("/api/club/:id/list/1", () => HttpResponse.json<DetailedWorkListItem[]>(watchlist)),
   http.get("/api/club/:id/work/:workId/details", () =>
     HttpResponse.json<DetailedWorkData | null>(null),

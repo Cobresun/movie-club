@@ -1,4 +1,4 @@
-import { type CastMember } from "./tmdb";
+import { type CastMember, type TMDBWatchProviderResults } from "./tmdb";
 
 export interface BaseMovie {
   movieId: number;
@@ -50,6 +50,8 @@ export interface TMDBMovieData {
   belongs_to_collection: TMDBMovieCollection | null;
   budget: number;
   credits?: TMDBCredits;
+  /** Appended to the details request (`append_to_response`). */
+  "watch/providers"?: TMDBWatchProviderResults;
   genres: TMDBGenre[];
   homepage: string;
   id: number;
@@ -93,6 +95,10 @@ export interface MovieDataSummary {
   genres: string[];
   production_companies: string[];
   production_countries: string[];
+  /** Subscription services in the viewer's country, which the streaming
+   * filter offers. The client merges them in from the club's streaming index
+   * (`GET /api/club/:clubSlug/list/streaming-services`); no endpoint serves them here. */
+  streamingServices?: string[];
   // Everything below comes from nullable `movie_details` columns, which the
   // mapper coerces null -> undefined, so each is optional. A few (id, title,
   // vote_count, video, spoken_languages, original_title) aren't read by the
