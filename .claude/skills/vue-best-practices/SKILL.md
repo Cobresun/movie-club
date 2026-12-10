@@ -1,6 +1,6 @@
 ---
 name: vue-best-practices
-description: MUST be used for Vue.js tasks. Strongly recommends Composition API with `<script setup>` and TypeScript as the standard approach. Covers Vue 3, SSR, Volar, vue-tsc. Load for any Vue, .vue files, Vue Router, Pinia, or Vite with Vue work. ALWAYS use Composition API unless the project explicitly requires Options API.
+description: MUST be used for Vue.js tasks. Strongly recommends Composition API with `<script setup>` and TypeScript as the standard approach. Covers Vue 3, SSR, Volar, vue-tsc. Load for any Vue, .vue files, Vue Router, Pinia, or Vite with Vue work.
 license: MIT
 metadata:
   author: github.com/vuejs-ai
@@ -9,7 +9,7 @@ metadata:
 
 # Vue Best Practices Workflow
 
-Use this skill as an instruction set. Follow the workflow in order unless the user explicitly asks for a different order.
+Use this skill as an instruction set.
 
 ## Core Principles
 - **Keep state predictable:** one source of truth, derive everything else.
@@ -24,40 +24,25 @@ Use this skill as an instruction set. Follow the workflow in order unless the us
 - If the project explicitly uses Options API, load `vue-options-api-best-practices` skill if available.
 - If the project explicitly uses JSX, load `vue-jsx-best-practices` skill if available.
 
-### 1.1 Must-read core references (required)
+### 1.1 Core references
 
-- Before implementing any Vue task, make sure to read and apply these core references:
-  - `references/reactivity.md`
-  - `references/sfc.md`
-  - `references/component-data-flow.md`
-  - `references/composables.md`
-- Keep these references in active working context for the entire task, not only when a specific issue appears.
-
-### 1.2 Plan component boundaries before coding (required)
-
-Create a brief component map before implementation for any non-trivial feature.
-
-- Define each component's single responsibility in one sentence.
-- Keep entry/root and route-level view components as composition surfaces by default.
-- Move feature UI and feature logic out of entry/root/view components unless the task is intentionally a tiny single-file demo.
-- Define props/emits contracts for each child component in the map.
-- Prefer a feature folder layout (`components/<feature>/...`, `composables/use<Feature>.ts`) when adding more than one component.
+Read the core reference for the area a task touches: `references/reactivity.md`, `references/sfc.md`, `references/component-data-flow.md`, `references/composables.md`.
 
 ## 2) Apply essential Vue foundations (required)
 
-These are essential, must-know foundations. Apply all of them in every Vue task using the core references already loaded in section `1.1`.
+These are essential foundations. Apply them in every Vue task.
 
 ### Reactivity
 
-- Must-read reference from `1.1`: [reactivity](references/reactivity.md)
+- Reference: [reactivity](references/reactivity.md)
 - Keep source state minimal (`ref`/`reactive`), derive everything possible with `computed`.
 - Use watchers for side effects if needed.
 - Avoid recomputing expensive logic in templates.
 
 ### SFC structure and template safety
 
-- Must-read reference from `1.1`: [sfc](references/sfc.md)
-- Keep SFC sections in this order: `<script>` → `<template>` → `<style>`.
+- Reference: [sfc](references/sfc.md)
+- Keep SFC sections in this order: `<template>` → `<script>` → `<style>`.
 - Keep SFC responsibilities focused; split large components.
 - Keep templates declarative; move branching/derivation to script.
 - Apply Vue template safety rules (`v-html`, list rendering, conditional rendering choices).
@@ -70,26 +55,16 @@ Split a component when it has **more than one clear responsibility** (e.g. data 
 - Move **UI sections** into child components (props in, events out).
 - Move **state/side effects** into composables (`useXxx()`).
 
-Apply objective split triggers. Split the component if **any** condition is true:
-
-- It owns both orchestration/state and substantial presentational markup for multiple sections.
-- It has 3+ distinct UI sections (for example: form, filters, list, footer/status).
-- A template block is repeated or could become reusable (item rows, cards, list entries).
+How finely to split is a judgment call: match the components next to the one you are writing.
 
 Entry/root and route view rule:
 
 - Keep entry/root and route view components thin: app shell/layout, provider wiring, and feature composition.
 - Do not place full feature implementations in entry/root/view components when those features contain independent parts.
-- For CRUD/list features (todo, table, catalog, inbox), split at least into:
-  - feature container component
-  - input/form component
-  - list (and/or item) component
-  - footer/actions or filter/status component
-- Allow a single-file implementation only for very small throwaway demos; if chosen, explicitly justify why splitting is unnecessary.
 
 ### Component data flow
 
-- Must-read reference from `1.1`: [component-data-flow](references/component-data-flow.md)
+- Reference: [component-data-flow](references/component-data-flow.md)
 - Use props down, events up as the primary model.
 - Use `v-model` only for true two-way component contracts.
 - Use provide/inject only for deep-tree dependencies or shared context.
@@ -97,7 +72,7 @@ Entry/root and route view rule:
 
 ### Composables
 
-- Must-read reference from `1.1`: [composables](references/composables.md)
+- Reference: [composables](references/composables.md)
 - Extract logic into composables when it is reused, stateful, or side-effect heavy.
 - Keep composable APIs small, typed, and predictable.
 - Separate feature logic from presentational components.
@@ -141,7 +116,6 @@ Performance work is a post-functionality pass. Do not optimize before core behav
 ## 5) Final self-check before finishing
 
 - Core behavior works and matches requirements.
-- All must-read references were read and applied.
 - Reactivity model is minimal and predictable.
 - SFC structure and template rules are followed.
 - Components are focused and well-factored, splitting when needed.

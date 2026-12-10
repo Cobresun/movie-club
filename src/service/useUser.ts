@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/vue-query";
-import { computed, type Ref } from "vue";
+import { computed, type MaybeRefOrGetter, toValue } from "vue";
 
 import { isDefined } from "../../lib/checks/checks.js";
 import { type ClubPreview, type User } from "../../lib/types/club";
@@ -43,9 +43,9 @@ export const memberScoresKey = ["user", "scores"] as const;
  * reviewed in. `enabled` holds the request back without hiding scores another
  * caller has already fetched.
  */
-export function useMemberScores({ enabled }: { enabled?: Readonly<Ref<boolean>> } = {}) {
+export function useMemberScores({ enabled }: { enabled?: MaybeRefOrGetter<boolean> } = {}) {
   const auth = useAuthStore();
-  const isEnabled = computed(() => auth.isLoggedIn && (enabled?.value ?? true));
+  const isEnabled = computed(() => auth.isLoggedIn && (toValue(enabled) ?? true));
 
   return useQuery<MemberScoredWork[]>({
     queryKey: memberScoresKey,
@@ -97,13 +97,12 @@ export function useUpdateName() {
 }
 
 /** Whether the member signs in with a password, which deleting the account asks for. */
-export function useHasPassword({ enabled }: { enabled: Readonly<Ref<boolean>> }) {
+export function useHasPassword({ enabled }: { enabled: MaybeRefOrGetter<boolean> }) {
   const auth = useAuthStore();
-  const isEnabled = computed(() => auth.isLoggedIn && enabled.value);
 
   return useQuery({
     queryKey: ["user", "accounts"],
-    enabled: isEnabled,
+    enabled: () => auth.isLoggedIn && toValue(enabled),
     queryFn: async () => {
       const { data, error } = await authClient.listAccounts();
       if (error) throw new Error(error.message);

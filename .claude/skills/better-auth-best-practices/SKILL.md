@@ -22,12 +22,8 @@ Only define `baseURL`/`secret` in config if env vars are NOT set.
 ### File Location
 CLI looks for `auth.ts` in: `./`, `./lib`, `./utils`, or under `./src`. Use `--config` for custom path.
 
-### CLI Commands
-- `npx @better-auth/cli@latest migrate` - Apply schema (built-in adapter)
-- `npx @better-auth/cli@latest generate` - Generate schema for Prisma/Drizzle
-- `npx @better-auth/cli mcp --cursor` - Add MCP to AI tools
-
-**Re-run after adding/changing plugins.**
+### Schema
+The auth tables are created by this project's Kysely migrations (`migrations/schema/20251216_AddBetterAuth.ts`), not by the Better Auth CLI. A plugin that adds tables or columns gets a new schema migration like any other (CLAUDE.md → Database).
 
 ---
 
@@ -149,7 +145,7 @@ For separate client/server projects: `createAuthClient<typeof auth>()`.
 ## Common Gotchas
 
 1. **Model vs table name** - Config uses ORM model name, not DB table name
-2. **Plugin schema** - Re-run CLI after adding plugins
+2. **Plugin schema** - A plugin that adds tables needs a schema migration
 3. **Secondary storage** - Sessions go there by default, not DB
 4. **Cookie cache** - Custom session fields NOT cached, always re-fetched
 5. **Stateless mode** - No DB = session in cookie only, logout on cache expiry

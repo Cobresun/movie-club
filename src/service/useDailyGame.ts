@@ -34,10 +34,13 @@ export function useDailyGamePuzzle(
 }
 
 /** Records a finished puzzle for the site's stats. Nothing on screen depends on it. */
-export function useRecordDailyGameResult(clubType: ClubType, date: string) {
+export function useRecordDailyGameResult(
+  clubType: MaybeRefOrGetter<ClubType>,
+  date: MaybeRefOrGetter<string>,
+) {
   return useMutation({
     mutationFn: (result: DailyGameResultBody) =>
-      http.post(`/api/daily-game/${clubType}/${date}/result`, result),
+      http.post(`/api/daily-game/${toValue(clubType)}/${toValue(date)}/result`, result),
   });
 }
 
@@ -72,15 +75,15 @@ export function useDailyGameArchive(
  * so their streak follows the account. Nothing is asked for while signed out.
  */
 export function useDailyGameHistory(
-  clubType: ClubType,
+  clubType: MaybeRefOrGetter<ClubType>,
 ): UseQueryReturnType<DailyGameHistory, HttpError> {
   const auth = useAuthStore();
   return useQuery({
-    queryKey: ["user", "dailyGameHistory", clubType],
-    enabled: computed(() => auth.isLoggedIn),
+    queryKey: computed(() => ["user", "dailyGameHistory", toValue(clubType)]),
+    enabled: () => auth.isLoggedIn,
     // A session assumed from the last visit may turn out to be gone.
     retry: (failureCount) => auth.isLoggedIn && failureCount < 3,
     queryFn: async () =>
-      (await http.get<DailyGameHistory>(`/api/daily-game/${clubType}/history`)).data,
+      (await http.get<DailyGameHistory>(`/api/daily-game/${toValue(clubType)}/history`)).data,
   });
 }
