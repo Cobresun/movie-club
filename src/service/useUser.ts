@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/vue-query";
-import { computed, type Ref } from "vue";
+import { computed, type MaybeRefOrGetter, toValue } from "vue";
 
 import { type ClubPreview, type User } from "../../lib/types/club";
 import { type MemberScoredWork } from "../../lib/types/lists";
@@ -41,9 +41,9 @@ export const memberScoresKey = ["user", "scores"] as const;
  * reviewed in. `enabled` holds the request back without hiding scores another
  * caller has already fetched.
  */
-export function useMemberScores({ enabled }: { enabled?: Readonly<Ref<boolean>> } = {}) {
+export function useMemberScores({ enabled }: { enabled?: MaybeRefOrGetter<boolean> } = {}) {
   const auth = useAuthStore();
-  const isEnabled = computed(() => auth.isLoggedIn && (enabled?.value ?? true));
+  const isEnabled = computed(() => auth.isLoggedIn && (toValue(enabled) ?? true));
 
   return useQuery<MemberScoredWork[]>({
     queryKey: memberScoresKey,

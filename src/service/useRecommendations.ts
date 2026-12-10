@@ -1,16 +1,19 @@
 import { useQuery } from "@tanstack/vue-query";
-import { type MaybeRef } from "vue";
+import { computed, type MaybeRefOrGetter, toValue } from "vue";
 
 import { type WorkRecommendation } from "../../lib/types/recommendations";
 import { http } from "@/common/http";
 
 export const recommendationsKey = (clubSlug: string) => ["recommendations", clubSlug] as const;
 
-export function useRecommendations(clubSlug: string, enabled: MaybeRef<boolean>) {
+export function useRecommendations(
+  clubSlug: MaybeRefOrGetter<string>,
+  enabled: MaybeRefOrGetter<boolean>,
+) {
   return useQuery({
-    queryKey: recommendationsKey(clubSlug),
-    enabled,
+    queryKey: computed(() => recommendationsKey(toValue(clubSlug))),
+    enabled: () => toValue(enabled),
     queryFn: async () =>
-      (await http.get<WorkRecommendation[]>(`/api/club/${clubSlug}/recommendations`)).data,
+      (await http.get<WorkRecommendation[]>(`/api/club/${toValue(clubSlug)}/recommendations`)).data,
   });
 }

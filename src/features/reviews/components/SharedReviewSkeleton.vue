@@ -1,7 +1,3 @@
-<script setup lang="ts">
-import SkeletonBlock from "@/common/components/SkeletonBlock.vue";
-</script>
-
 <template>
   <!-- Mirrors SharedReviewView: title and poster on the left, the club-average
        box and one row per member's score on the right. -->
@@ -36,3 +32,7 @@ import SkeletonBlock from "@/common/components/SkeletonBlock.vue";
     </div>
   </div>
 </template>
+
+<script setup lang="ts">
+import SkeletonBlock from "@/common/components/SkeletonBlock.vue";
+</script>

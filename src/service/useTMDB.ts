@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/vue-query";
-import { computed, type MaybeRefOrGetter, type Ref, toValue } from "vue";
+import { computed, type MaybeRefOrGetter, toValue } from "vue";
 
 import { hasValue, isDefined } from "../../lib/checks/checks.js";
 import { type TMDBWatchProvidersResponse } from "../../lib/types/tmdb";
@@ -14,19 +14,19 @@ const key = import.meta.env.VITE_TMDB_API_KEY;
  * rest and score one once they have watched it.
  */
 export function useTvSeason(
-  showId: Ref<string | undefined>,
-  seasonNumber: Ref<number | undefined>,
+  showId: MaybeRefOrGetter<string | undefined>,
+  seasonNumber: MaybeRefOrGetter<number | undefined>,
 ) {
   return useQuery<TMDBTvSeasonData>({
-    queryKey: ["tmdb", "tv-season", showId, seasonNumber],
-    enabled: computed(() => hasValue(showId.value) && isDefined(seasonNumber.value)),
+    queryKey: computed(() => ["tmdb", "tv-season", toValue(showId), toValue(seasonNumber)]),
+    enabled: computed(() => hasValue(toValue(showId)) && isDefined(toValue(seasonNumber))),
     // An airing season gains episodes week to week, so this is not per-id
     // immutable data; an hour matches the watch-providers window.
     staleTime: 1000 * 60 * 60,
     queryFn: async ({ signal }) =>
       (
         await http.get<TMDBTvSeasonData>(
-          `https://api.themoviedb.org/3/tv/${showId.value}/season/${seasonNumber.value}?api_key=${key}&language=en-US`,
+          `https://api.themoviedb.org/3/tv/${toValue(showId)}/season/${toValue(seasonNumber)}?api_key=${key}&language=en-US`,
           { signal },
         )
       ).data,
