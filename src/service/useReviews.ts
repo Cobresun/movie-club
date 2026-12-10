@@ -5,6 +5,7 @@ import {
   useQuery,
   useQueryClient,
 } from "@tanstack/vue-query";
+import { computed, type MaybeRefOrGetter, toValue } from "vue";
 
 import { hasValue, isDefined } from "../../lib/checks/checks.js";
 import { type Member } from "../../lib/types/club";
@@ -25,12 +26,13 @@ import { useAuthStore } from "@/stores/auth";
  * this map instead, and only fetch it while the statistics page is open.
  */
 export function useReviewsCast(
-  clubSlug: string,
+  clubSlug: MaybeRefOrGetter<string>,
 ): UseQueryReturnType<Record<string, CastMember[]>, HttpError> {
   return useQuery({
-    queryKey: ["reviewsCast", clubSlug] as const,
+    queryKey: computed(() => ["reviewsCast", toValue(clubSlug)]),
     queryFn: async () =>
-      (await http.get<Record<string, CastMember[]>>(`/api/club/${clubSlug}/reviews/cast`)).data,
+      (await http.get<Record<string, CastMember[]>>(`/api/club/${toValue(clubSlug)}/reviews/cast`))
+        .data,
   });
 }
 
@@ -97,7 +99,7 @@ function cancelScorePoll(clubSlug: string, workId: string) {
   activeScorePolls.delete(`${clubSlug}:${workId}`);
 }
 
-function useReviewWork(clubSlug: string) {
+function useReviewWork(clubSlug: MaybeRefOrGetter<string>) {
   const auth = useAuthStore();
   const queryClient = useQueryClient();
   const user = useUser();
@@ -114,7 +116,7 @@ function useReviewWork(clubSlug: string) {
       sourceListId?: string;
       childExternalId?: string;
     }) =>
-      auth.request.post(`/api/club/${clubSlug}/reviews`, {
+      auth.request.post(`/api/club/${toValue(clubSlug)}/reviews`, {
         score,
         workId,
         sourceListId,
@@ -125,9 +127,9 @@ function useReviewWork(clubSlug: string) {
     // caller shows the save as pending instead.
     onMutate: async ({ workId, score, childExternalId }) => {
       if (!workId || hasValue(childExternalId)) return;
-      await queryClient.cancelQueries({ queryKey: reviewsListKey(clubSlug) });
+      await queryClient.cancelQueries({ queryKey: reviewsListKey(toValue(clubSlug)) });
       queryClient.setQueryData<DetailedReviewListItem[]>(
-        reviewsListKey(clubSlug),
+        reviewsListKey(toValue(clubSlug)),
         (currentReviews) => {
           const userId = user.value?.id;
           if (!currentReviews || !isDefined(userId)) return currentReviews;
@@ -151,18 +153,18 @@ function useReviewWork(clubSlug: string) {
     },
     onSuccess: (_data, { workId, childExternalId }) => {
       if (hasValue(childExternalId)) return;
-      startScorePoll(auth.request, queryClient, clubSlug, workId);
+      startScorePoll(auth.request, queryClient, toValue(clubSlug), workId);
     },
     onSettled: async () => {
       await Promise.all([
-        queryClient.invalidateQueries({ queryKey: reviewsListKey(clubSlug) }),
+        queryClient.invalidateQueries({ queryKey: reviewsListKey(toValue(clubSlug)) }),
         queryClient.invalidateQueries({ queryKey: memberScoresKey }),
       ]);
     },
   });
 }
 
-function useUpdateReviewScore(clubSlug: string) {
+function useUpdateReviewScore(clubSlug: MaybeRefOrGetter<string>) {
   const auth = useAuthStore();
   const queryClient = useQueryClient();
   const user = useUser();
@@ -170,15 +172,15 @@ function useUpdateReviewScore(clubSlug: string) {
     // `workId` isn't part of the PUT body — it's carried through so `onSuccess`
     // can poll the per-work scores endpoint after an edit.
     mutationFn: ({ reviewId, score }: { reviewId: string; workId: string; score: number }) =>
-      auth.request.put(`/api/club/${clubSlug}/reviews/${reviewId}`, {
+      auth.request.put(`/api/club/${toValue(clubSlug)}/reviews/${reviewId}`, {
         score,
       }),
     onMutate: async ({ reviewId, score }) => {
       if (!reviewId) return;
-      await queryClient.cancelQueries({ queryKey: reviewsListKey(clubSlug) });
+      await queryClient.cancelQueries({ queryKey: reviewsListKey(toValue(clubSlug)) });
       const currentUser = user.value;
       queryClient.setQueryData<DetailedReviewListItem[]>(
-        reviewsListKey(clubSlug),
+        reviewsListKey(toValue(clubSlug)),
         (currentReviews) => {
           if (!currentReviews || !currentUser) return currentReviews;
           return currentReviews.map((review) =>
@@ -200,11 +202,11 @@ function useUpdateReviewScore(clubSlug: string) {
       );
     },
     onSuccess: (_data, { workId }) => {
-      startScorePoll(auth.request, queryClient, clubSlug, workId);
+      startScorePoll(auth.request, queryClient, toValue(clubSlug), workId);
     },
     onSettled: async () => {
       await Promise.all([
-        queryClient.invalidateQueries({ queryKey: reviewsListKey(clubSlug) }),
+        queryClient.invalidateQueries({ queryKey: reviewsListKey(toValue(clubSlug)) }),
         queryClient.invalidateQueries({ queryKey: memberScoresKey }),
       ]);
     },
@@ -218,7 +220,7 @@ function useUpdateReviewScore(clubSlug: string) {
  * ScoreAssistModal all otherwise repeat. Callers are responsible for validating
  * the score (see `isValidScore` in scoreScale.ts) before calling.
  */
-export function useSubmitScore(clubSlug: string) {
+export function useSubmitScore(clubSlug: MaybeRefOrGetter<string>) {
   // mutateAsync rather than mutate: a mutate-level callback only fires for the
   // latest call, so two saves in quick succession would drop the first one's
   // onSettled. Each promise settles on its own.
@@ -275,7 +277,7 @@ function withoutMemberScore(scores: ReviewScores, userId: string): ReviewScores 
  * club's reviews list with everyone else's scores intact; removing the work
  * itself is `useDeleteReview`.
  */
-export function useDeleteScore(clubSlug: string) {
+export function useDeleteScore(clubSlug: MaybeRefOrGetter<string>) {
   const auth = useAuthStore();
   const queryClient = useQueryClient();
   const user = useUser();
@@ -284,77 +286,93 @@ export function useDeleteScore(clubSlug: string) {
     // `workId` isn't part of the request; it is carried through so the cache
     // update can find the work whose score map lost an entry.
     mutationFn: ({ reviewId }: { reviewId: string; workId: string }) =>
-      auth.request.delete(`/api/club/${clubSlug}/reviews/${reviewId}`),
+      auth.request.delete(`/api/club/${toValue(clubSlug)}/reviews/${reviewId}`),
     onMutate: async ({ workId }) => {
-      cancelScorePoll(clubSlug, workId);
+      cancelScorePoll(toValue(clubSlug), workId);
       const userId = user.value?.id;
       if (!isDefined(userId)) return;
-      await queryClient.cancelQueries({ queryKey: reviewsListKey(clubSlug) });
-      queryClient.setQueryData<DetailedReviewListItem[]>(reviewsListKey(clubSlug), (current) =>
-        current?.map((review) =>
-          review.id === workId
-            ? { ...review, scores: withoutMemberScore(review.scores, userId) }
-            : review,
-        ),
+      await queryClient.cancelQueries({ queryKey: reviewsListKey(toValue(clubSlug)) });
+      queryClient.setQueryData<DetailedReviewListItem[]>(
+        reviewsListKey(toValue(clubSlug)),
+        (current) =>
+          current?.map((review) =>
+            review.id === workId
+              ? { ...review, scores: withoutMemberScore(review.scores, userId) }
+              : review,
+          ),
       );
     },
     onSettled: () =>
       queryClient.invalidateQueries({
-        queryKey: reviewsListKey(clubSlug),
+        queryKey: reviewsListKey(toValue(clubSlug)),
       }),
   });
 }
 
-export function useReviewComments(clubSlug: string, workId: string) {
+export function useReviewComments(
+  clubSlug: MaybeRefOrGetter<string>,
+  workId: MaybeRefOrGetter<string>,
+) {
   const auth = useAuthStore();
   return useQuery<WorkCommentDto[]>({
-    queryKey: ["comments", clubSlug, workId],
+    queryKey: computed(() => ["comments", toValue(clubSlug), toValue(workId)]),
     queryFn: async () => {
       const response = await auth.request.get<WorkCommentDto[]>(
-        `/api/club/${clubSlug}/reviews/${workId}/comments`,
+        `/api/club/${toValue(clubSlug)}/reviews/${toValue(workId)}/comments`,
       );
       return response.data;
     },
   });
 }
 
-export function useAddReviewComment(clubSlug: string, workId: string) {
+export function useAddReviewComment(
+  clubSlug: MaybeRefOrGetter<string>,
+  workId: MaybeRefOrGetter<string>,
+) {
   const auth = useAuthStore();
   const queryClient = useQueryClient();
   const user = useUser();
 
   return useMutation({
     mutationFn: ({ content, spoiler }: { content: string; spoiler: boolean }) =>
-      auth.request.post(`/api/club/${clubSlug}/reviews/${workId}/comments`, {
+      auth.request.post(`/api/club/${toValue(clubSlug)}/reviews/${toValue(workId)}/comments`, {
         content,
         spoiler,
       }),
     onMutate: async ({ content, spoiler }) => {
       const currentUser = user.value;
       if (!isDefined(currentUser)) return;
-      await queryClient.cancelQueries({ queryKey: ["comments", clubSlug, workId] });
-      queryClient.setQueryData<WorkCommentDto[]>(["comments", clubSlug, workId], (current) => [
-        ...(current ?? []),
-        {
-          id: `temp-${Date.now()}`,
-          workId,
-          userId: currentUser.id,
-          userName: currentUser.name,
-          userImage: currentUser.image ?? undefined,
-          content,
-          createdDate: new Date().toISOString(),
-          spoiler,
-        },
-      ]);
+      await queryClient.cancelQueries({
+        queryKey: ["comments", toValue(clubSlug), toValue(workId)],
+      });
+      queryClient.setQueryData<WorkCommentDto[]>(
+        ["comments", toValue(clubSlug), toValue(workId)],
+        (current) => [
+          ...(current ?? []),
+          {
+            id: `temp-${Date.now()}`,
+            workId: toValue(workId),
+            userId: currentUser.id,
+            userName: currentUser.name,
+            userImage: currentUser.image ?? undefined,
+            content,
+            createdDate: new Date().toISOString(),
+            spoiler,
+          },
+        ],
+      );
     },
     onSettled: () =>
       queryClient.invalidateQueries({
-        queryKey: ["comments", clubSlug, workId],
+        queryKey: ["comments", toValue(clubSlug), toValue(workId)],
       }),
   });
 }
 
-export function useEditReviewComment(clubSlug: string, workId: string) {
+export function useEditReviewComment(
+  clubSlug: MaybeRefOrGetter<string>,
+  workId: MaybeRefOrGetter<string>,
+) {
   const auth = useAuthStore();
   const queryClient = useQueryClient();
 
@@ -368,14 +386,19 @@ export function useEditReviewComment(clubSlug: string, workId: string) {
       content: string;
       spoiler?: boolean;
     }) =>
-      auth.request.put(`/api/club/${clubSlug}/reviews/${workId}/comments/${commentId}`, {
-        content,
-        spoiler,
-      }),
+      auth.request.put(
+        `/api/club/${toValue(clubSlug)}/reviews/${toValue(workId)}/comments/${commentId}`,
+        {
+          content,
+          spoiler,
+        },
+      ),
     onMutate: async ({ commentId, content, spoiler }) => {
-      await queryClient.cancelQueries({ queryKey: ["comments", clubSlug, workId] });
+      await queryClient.cancelQueries({
+        queryKey: ["comments", toValue(clubSlug), toValue(workId)],
+      });
       queryClient.setQueryData<WorkCommentDto[]>(
-        ["comments", clubSlug, workId],
+        ["comments", toValue(clubSlug), toValue(workId)],
         (current) =>
           current?.map((comment) =>
             comment.id === commentId
@@ -390,28 +413,35 @@ export function useEditReviewComment(clubSlug: string, workId: string) {
     },
     onSettled: () =>
       queryClient.invalidateQueries({
-        queryKey: ["comments", clubSlug, workId],
+        queryKey: ["comments", toValue(clubSlug), toValue(workId)],
       }),
   });
 }
 
-export function useDeleteReviewComment(clubSlug: string, workId: string) {
+export function useDeleteReviewComment(
+  clubSlug: MaybeRefOrGetter<string>,
+  workId: MaybeRefOrGetter<string>,
+) {
   const auth = useAuthStore();
   const queryClient = useQueryClient();
 
   return useMutation({
     mutationFn: (commentId: string) =>
-      auth.request.delete(`/api/club/${clubSlug}/reviews/${workId}/comments/${commentId}`),
+      auth.request.delete(
+        `/api/club/${toValue(clubSlug)}/reviews/${toValue(workId)}/comments/${commentId}`,
+      ),
     onMutate: async (commentId: string) => {
-      await queryClient.cancelQueries({ queryKey: ["comments", clubSlug, workId] });
+      await queryClient.cancelQueries({
+        queryKey: ["comments", toValue(clubSlug), toValue(workId)],
+      });
       queryClient.setQueryData<WorkCommentDto[]>(
-        ["comments", clubSlug, workId],
+        ["comments", toValue(clubSlug), toValue(workId)],
         (current) => current?.filter((comment) => comment.id !== commentId) ?? [],
       );
     },
     onSettled: () =>
       queryClient.invalidateQueries({
-        queryKey: ["comments", clubSlug, workId],
+        queryKey: ["comments", toValue(clubSlug), toValue(workId)],
       }),
   });
 }

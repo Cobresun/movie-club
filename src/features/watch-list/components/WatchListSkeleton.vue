@@ -1,8 +1,3 @@
-<script setup lang="ts">
-import SkeletonBlock from "@/common/components/SkeletonBlock.vue";
-import WorkGridSkeleton from "@/common/components/WorkGridSkeleton.vue";
-</script>
-
 <template>
   <!-- Mirrors WatchListView: the search/filter bar, then a couple of list
        sections with their header row and poster grid. -->
@@ -32,3 +27,8 @@ import WorkGridSkeleton from "@/common/components/WorkGridSkeleton.vue";
     </div>
   </div>
 </template>
+
+<script setup lang="ts">
+import SkeletonBlock from "@/common/components/SkeletonBlock.vue";
+import WorkGridSkeleton from "@/common/components/WorkGridSkeleton.vue";
+</script>

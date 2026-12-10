@@ -1,6 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/vue-query";
-import { computed, unref } from "vue";
-import { type ComputedRef, type MaybeRef } from "vue";
+import { computed, type ComputedRef, type MaybeRefOrGetter, toValue } from "vue";
 import { useRoute, useRouter } from "vue-router";
 
 import { hasValue, isDefined } from "../../lib/checks/checks.js";
@@ -26,11 +25,11 @@ const userClubsKey = ["user", "clubs"] as const;
 const fetchClub = async (clubSlug: string) =>
   (await http.get<ClubPreview>(`/api/club/${clubSlug}`)).data;
 
-export function useClub(clubSlug: string) {
+export function useClub(clubSlug: MaybeRefOrGetter<string>) {
   const queryClient = useQueryClient();
   return useQuery<ClubPreview>({
-    queryKey: ["club", clubSlug],
-    queryFn: async () => fetchClub(clubSlug),
+    queryKey: computed(() => ["club", toValue(clubSlug)]),
+    queryFn: async () => fetchClub(toValue(clubSlug)),
     // A member only reaches a club page once the clubs list has confirmed
     // they belong to it, and that list holds this same preview. Starting from
     // it means the page (whose layout hangs on the club's type) renders
@@ -38,11 +37,15 @@ export function useClub(clubSlug: string) {
     // still goes out and replaces it. A visitor on a shared page has no such
     // entry and loads as usual.
     initialData: () =>
-      queryClient.getQueryData<ClubPreview[]>(userClubsKey)?.find((club) => club.slug === clubSlug),
+      queryClient
+        .getQueryData<ClubPreview[]>(userClubsKey)
+        ?.find((club) => club.slug === toValue(clubSlug)),
   });
 }
 
-export function useReviewsListId(clubSlug: string): ComputedRef<string | undefined> {
+export function useReviewsListId(
+  clubSlug: MaybeRefOrGetter<string>,
+): ComputedRef<string | undefined> {
   const { data: club } = useClub(clubSlug);
   return computed(() => club.value?.reviewsListId);
 }
@@ -85,8 +88,8 @@ export function useCreateClub() {
   });
 }
 
-export function useMembers(clubSlug: MaybeRef<string>) {
-  const slug = computed(() => unref(clubSlug));
+export function useMembers(clubSlug: MaybeRefOrGetter<string>) {
+  const slug = computed(() => toValue(clubSlug));
   return useQuery<Member[]>({
     queryKey: computed(() => ["members", slug.value]),
     queryFn: async () => (await http.get<Member[]>(`/api/club/${slug.value}/members`)).data,
@@ -102,28 +105,29 @@ export function useClubSlug(): string {
   throw Error("This route does not include a clubSlug");
 }
 
-export function useIsInClub(clubSlug: MaybeRef<string>) {
+export function useIsInClub(clubSlug: MaybeRefOrGetter<string>) {
   const { data: clubs, isLoading } = useUserClubs();
   const isUserInClub = computed(() => {
-    const slug = unref(clubSlug);
+    const slug = toValue(clubSlug);
     return isLoading.value ? false : (clubs.value?.some((club) => club.slug === slug) ?? false);
   });
   return isUserInClub;
 }
 
-export function useLeaveClub(clubSlug: string) {
+export function useLeaveClub(clubSlug: MaybeRefOrGetter<string>) {
   const auth = useAuthStore();
   const router = useRouter();
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: () => auth.request.delete(`/api/club/${clubSlug}/members/self`),
+    mutationFn: () => auth.request.delete(`/api/club/${toValue(clubSlug)}/members/self`),
     onSuccess: () => {
+      const slug = toValue(clubSlug);
       queryClient.setQueryData<ClubPreview[]>(userClubsKey, (current) =>
-        current?.filter((club) => club.slug !== clubSlug),
+        current?.filter((club) => club.slug !== slug),
       );
       // Clear lastClubSlug so the Clubs guard doesn't redirect back to the left club
-      if (getLastClubSlug() === clubSlug) {
+      if (getLastClubSlug() === slug) {
         clearLastClubSlug();
       }
       // Revalidate only once the Clubs guard has read the list above: started
@@ -136,21 +140,24 @@ export function useLeaveClub(clubSlug: string) {
   });
 }
 
-export function useJoinClub(inviteToken: string) {
+export function useJoinClub(inviteToken: MaybeRefOrGetter<string>) {
   const auth = useAuthStore();
   const queryClient = useQueryClient();
 
   return useMutation({
     mutationFn: () =>
       auth.request.post(`/api/club/join`, {
-        token: inviteToken,
+        token: toValue(inviteToken),
         userId: auth.user?.id,
       }),
     // Navigation to the joined club is handled by JoinClubView, which reacts
     // to the membership list gaining the club. The invite page already holds
     // the club's preview, so the list carries it before the refetch lands.
     onSuccess: () => {
-      const invited = queryClient.getQueryData<ClubInviteDetails>(["club-details", inviteToken]);
+      const invited = queryClient.getQueryData<ClubInviteDetails>([
+        "club-details",
+        toValue(inviteToken),
+      ]);
       if (isDefined(invited)) {
         const { expiresAt: _expiresAt, ...joined } = invited;
         queryClient.setQueryData<ClubPreview[]>(userClubsKey, (current) =>
@@ -164,12 +171,14 @@ export function useJoinClub(inviteToken: string) {
   });
 }
 
-export function useClubDetails(inviteToken: string) {
+export function useClubDetails(inviteToken: MaybeRefOrGetter<string>) {
   return useQuery<ClubInviteDetails>({
-    queryKey: ["club-details", inviteToken],
+    queryKey: computed(() => ["club-details", toValue(inviteToken)]),
     queryFn: async () => {
       try {
-        const response = await http.get<ClubInviteDetails>(`/api/club/joinInfo/${inviteToken}`);
+        const response = await http.get<ClubInviteDetails>(
+          `/api/club/joinInfo/${toValue(inviteToken)}`,
+        );
         return response.data;
       } catch (error) {
         console.error("Error fetching club details:", error);
@@ -179,52 +188,54 @@ export function useClubDetails(inviteToken: string) {
   });
 }
 
-export function useRemoveMember(clubSlug: string) {
+export function useRemoveMember(clubSlug: MaybeRefOrGetter<string>) {
   const auth = useAuthStore();
   const queryClient = useQueryClient();
 
   return useMutation({
     mutationFn: (memberId: string) =>
-      auth.request.delete(`/api/club/${clubSlug}/members/${memberId}`),
+      auth.request.delete(`/api/club/${toValue(clubSlug)}/members/${memberId}`),
     onMutate: async (memberId) => {
-      await queryClient.cancelQueries(["members", clubSlug]);
-      const previous = queryClient.getQueryData<Member[]>(["members", clubSlug]);
-      queryClient.setQueryData<Member[]>(["members", clubSlug], (current) =>
+      await queryClient.cancelQueries(["members", toValue(clubSlug)]);
+      const previous = queryClient.getQueryData<Member[]>(["members", toValue(clubSlug)]);
+      queryClient.setQueryData<Member[]>(["members", toValue(clubSlug)], (current) =>
         current?.filter((member) => member.id !== memberId),
       );
       return { previous };
     },
     onError: (_error, _memberId, context) => {
       if (isDefined(context?.previous)) {
-        queryClient.setQueryData(["members", clubSlug], context.previous);
+        queryClient.setQueryData(["members", toValue(clubSlug)], context.previous);
       }
     },
     onSettled: () => {
-      queryClient.invalidateQueries(["members", clubSlug]).catch(console.error);
+      queryClient.invalidateQueries(["members", toValue(clubSlug)]).catch(console.error);
       queryClient
         .invalidateQueries({
-          queryKey: reviewsListKey(clubSlug),
+          queryKey: reviewsListKey(toValue(clubSlug)),
         })
         .catch(console.error);
     },
   });
 }
 
-export function useInviteToken(clubSlug: string) {
+export function useInviteToken(clubSlug: MaybeRefOrGetter<string>) {
   return useQuery({
-    queryKey: ["invite-token", clubSlug],
+    queryKey: computed(() => ["invite-token", toValue(clubSlug)]),
     queryFn: async () => {
-      const response = await http.post<InviteTokenResponse>(`/api/club/${clubSlug}/invite`);
+      const response = await http.post<InviteTokenResponse>(
+        `/api/club/${toValue(clubSlug)}/invite`,
+      );
       return response.data.token;
     },
   });
 }
 
 /** Settings live on the club preview, both the club's own and its entry in the clubs list. */
-export function useUpdateClubSettings(clubSlug: string) {
+export function useUpdateClubSettings(clubSlug: MaybeRefOrGetter<string>) {
   const auth = useAuthStore();
   const queryClient = useQueryClient();
-  const clubKey = ["club", clubSlug];
+  const clubKey = () => ["club", toValue(clubSlug)];
 
   const withUpdate = (club: ClubPreview, update: ClubSettingsUpdate): ClubPreview => ({
     ...club,
@@ -233,45 +244,47 @@ export function useUpdateClubSettings(clubSlug: string) {
 
   return useMutation({
     mutationFn: (newSettings: ClubSettingsUpdate) =>
-      auth.request.post(`/api/club/${clubSlug}/settings`, newSettings),
+      auth.request.post(`/api/club/${toValue(clubSlug)}/settings`, newSettings),
     onMutate: async (newSettings: ClubSettingsUpdate) => {
       await Promise.all([
-        queryClient.cancelQueries(clubKey, { exact: true }),
+        queryClient.cancelQueries(clubKey(), { exact: true }),
         queryClient.cancelQueries(userClubsKey),
       ]);
-      const previousClub = queryClient.getQueryData<ClubPreview>(clubKey);
+      const previousClub = queryClient.getQueryData<ClubPreview>(clubKey());
       const previousClubs = queryClient.getQueryData<ClubPreview[]>(userClubsKey);
       if (isDefined(previousClub)) {
-        queryClient.setQueryData<ClubPreview>(clubKey, withUpdate(previousClub, newSettings));
+        queryClient.setQueryData<ClubPreview>(clubKey(), withUpdate(previousClub, newSettings));
       }
       queryClient.setQueryData<ClubPreview[]>(userClubsKey, (current) =>
-        current?.map((club) => (club.slug === clubSlug ? withUpdate(club, newSettings) : club)),
+        current?.map((club) =>
+          club.slug === toValue(clubSlug) ? withUpdate(club, newSettings) : club,
+        ),
       );
       return { previousClub, previousClubs };
     },
     onError: (_error, _variables, context) => {
       if (isDefined(context?.previousClub)) {
-        queryClient.setQueryData(clubKey, context.previousClub);
+        queryClient.setQueryData(clubKey(), context.previousClub);
       }
       if (isDefined(context?.previousClubs)) {
         queryClient.setQueryData(userClubsKey, context.previousClubs);
       }
     },
     onSettled: () => {
-      queryClient.invalidateQueries(clubKey, { exact: true }).catch(console.error);
+      queryClient.invalidateQueries(clubKey(), { exact: true }).catch(console.error);
       queryClient.invalidateQueries(userClubsKey).catch(console.error);
     },
   });
 }
 
-export function useUpdateClubSlug(clubSlug: string) {
+export function useUpdateClubSlug(clubSlug: MaybeRefOrGetter<string>) {
   const auth = useAuthStore();
   const queryClient = useQueryClient();
   const router = useRouter();
 
   return useMutation({
     mutationFn: (newSlug: string) =>
-      auth.request.put<ClubSlugResponse>(`/api/club/${clubSlug}/slug`, {
+      auth.request.put<ClubSlugResponse>(`/api/club/${toValue(clubSlug)}/slug`, {
         slug: newSlug,
       }),
     onSuccess: (response) => {
@@ -279,9 +292,11 @@ export function useUpdateClubSlug(clubSlug: string) {
       // The club guard on the new URL checks membership by slug, so the list
       // has to know the new one before the push rather than after a refetch.
       queryClient.setQueryData<ClubPreview[]>(userClubsKey, (current) =>
-        current?.map((club) => (club.slug === clubSlug ? { ...club, slug: newSlug } : club)),
+        current?.map((club) =>
+          club.slug === toValue(clubSlug) ? { ...club, slug: newSlug } : club,
+        ),
       );
-      const previewed = queryClient.getQueryData<ClubPreview>(["club", clubSlug]);
+      const previewed = queryClient.getQueryData<ClubPreview>(["club", toValue(clubSlug)]);
       if (isDefined(previewed)) {
         queryClient.setQueryData<ClubPreview>(["club", newSlug], { ...previewed, slug: newSlug });
       }
@@ -303,40 +318,42 @@ export function useUpdateClubSlug(clubSlug: string) {
   });
 }
 
-export function useUpdateClubName(clubId: string) {
+export function useUpdateClubName(clubId: MaybeRefOrGetter<string>) {
   const auth = useAuthStore();
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: (name: string) => auth.request.put(`/api/club/${clubId}/name`, { name }),
+    mutationFn: (name: string) => auth.request.put(`/api/club/${toValue(clubId)}/name`, { name }),
     onMutate: async (name) => {
       await Promise.all([
-        queryClient.cancelQueries(["club", clubId], { exact: true }),
+        queryClient.cancelQueries(["club", toValue(clubId)], { exact: true }),
         queryClient.cancelQueries(userClubsKey),
       ]);
-      const previousClub = queryClient.getQueryData<ClubPreview>(["club", clubId]);
+      const previousClub = queryClient.getQueryData<ClubPreview>(["club", toValue(clubId)]);
       const previousClubs = queryClient.getQueryData<ClubPreview[]>(userClubsKey);
       if (isDefined(previousClub)) {
-        queryClient.setQueryData<ClubPreview>(["club", clubId], {
+        queryClient.setQueryData<ClubPreview>(["club", toValue(clubId)], {
           ...previousClub,
           clubName: name,
         });
       }
       queryClient.setQueryData<ClubPreview[]>(userClubsKey, (current) =>
-        current?.map((club) => (club.slug === clubId ? { ...club, clubName: name } : club)),
+        current?.map((club) =>
+          club.slug === toValue(clubId) ? { ...club, clubName: name } : club,
+        ),
       );
       return { previousClub, previousClubs };
     },
     onError: (_error, _name, context) => {
       if (isDefined(context?.previousClub)) {
-        queryClient.setQueryData(["club", clubId], context.previousClub);
+        queryClient.setQueryData(["club", toValue(clubId)], context.previousClub);
       }
       if (isDefined(context?.previousClubs)) {
         queryClient.setQueryData(userClubsKey, context.previousClubs);
       }
     },
     onSettled: () => {
-      queryClient.invalidateQueries(["club", clubId]).catch(console.error);
+      queryClient.invalidateQueries(["club", toValue(clubId)]).catch(console.error);
       queryClient.invalidateQueries(userClubsKey).catch(console.error);
     },
   });

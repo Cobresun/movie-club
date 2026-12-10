@@ -1,73 +1,3 @@
-<script setup lang="ts">
-import { computed, ref, shallowRef } from "vue";
-
-import { hasElements, isDefined } from "../../../../lib/checks/checks";
-import { ClubListSummary, DetailedWorkListItem } from "../../../../lib/types/lists";
-import AddWorkModal from "../components/AddWorkModal.vue";
-import ListItems from "../components/ListItems.vue";
-import ManageListsModal from "../components/ManageListsModal.vue";
-import WatchListSkeleton from "../components/WatchListSkeleton.vue";
-import { useCollapsedLists } from "../composables/useCollapsedLists";
-import SearchFilterBar from "@/common/components/SearchFilterBar.vue";
-import { useShare } from "@/common/composables/useShare";
-import { useClub, useClubSlug, useMembers, useReviewsListId } from "@/service/useClub";
-import { useAllUserListItems, useClubLists } from "@/service/useList";
-
-const clubSlug = useClubSlug();
-const { data: club } = useClub(clubSlug);
-const { data: lists, isLoading } = useClubLists(clubSlug);
-const reviewsListId = useReviewsListId(clubSlug);
-const { data: membersData } = useMembers(clubSlug);
-
-const userLists = computed<ClubListSummary[]>(() => lists.value ?? []);
-const members = computed(() => membersData.value ?? []);
-
-const otherLists = (listId: string) =>
-  userLists.value.filter((l) => l.id !== listId).map((l) => ({ id: l.id, title: l.title }));
-
-const { isCollapsed, toggle } = useCollapsedLists(clubSlug);
-
-// -- single selected item across all lists --
-const selectedInfo = shallowRef<{ listId: string; workId: string } | null>(null);
-
-// -- manage lists modal --
-const managingLists = shallowRef(false);
-
-// -- add movie (to a specific list) --
-const addingToListId = shallowRef<string | null>(null);
-const randomOpenListId = shallowRef<string | null>(null);
-const startAdd = (listId: string) => {
-  addingToListId.value = listId;
-};
-
-// -- search & filters --
-// Aggregate items across every list so the shared SearchFilterBar can build its
-// filter suggestions and decide which works match. Score-based filters don't
-// apply to watchlist items, so they're excluded.
-const { data: allItems } = useAllUserListItems(clubSlug);
-const searchData = computed<DetailedWorkListItem[]>(() => allItems.value ?? []);
-const excludedFilterKeys = ["average_score", "review_date"];
-
-const filteredItems = ref<DetailedWorkListItem[]>([]);
-const hasActiveFilters = ref(false);
-
-// When filters are active, pass the matching work ids down to each list; null
-// tells a list to show all of its items (avoids hiding everything before the
-// SearchFilterBar has synced its first result).
-const visibleIds = computed(() =>
-  hasActiveFilters.value ? new Set(filteredItems.value.map((i) => i.id)) : null,
-);
-
-const { share } = useShare();
-const shareList = (listId: string) => {
-  const list = userLists.value.find((l) => l.id === listId);
-  share({
-    url: `${window.location.origin}/share/club/${clubSlug}/list/${listId}`,
-    title: list?.title ?? "List",
-  }).catch(console.error);
-};
-</script>
-
 <template>
   <div class="p-2 text-center">
     <page-header :has-back="false" page-name="Lists" />
@@ -173,3 +103,73 @@ const shareList = (listId: string) => {
     <ManageListsModal :show="managingLists" :club-slug="clubSlug" @close="managingLists = false" />
   </div>
 </template>
+
+<script setup lang="ts">
+import { computed, ref, shallowRef } from "vue";
+
+import { hasElements, isDefined } from "../../../../lib/checks/checks";
+import { ClubListSummary, DetailedWorkListItem } from "../../../../lib/types/lists";
+import AddWorkModal from "../components/AddWorkModal.vue";
+import ListItems from "../components/ListItems.vue";
+import ManageListsModal from "../components/ManageListsModal.vue";
+import WatchListSkeleton from "../components/WatchListSkeleton.vue";
+import { useCollapsedLists } from "../composables/useCollapsedLists";
+import SearchFilterBar from "@/common/components/SearchFilterBar.vue";
+import { useShare } from "@/common/composables/useShare";
+import { useClub, useClubSlug, useMembers, useReviewsListId } from "@/service/useClub";
+import { useAllUserListItems, useClubLists } from "@/service/useList";
+
+const clubSlug = useClubSlug();
+const { data: club } = useClub(clubSlug);
+const { data: lists, isLoading } = useClubLists(clubSlug);
+const reviewsListId = useReviewsListId(clubSlug);
+const { data: membersData } = useMembers(clubSlug);
+
+const userLists = computed<ClubListSummary[]>(() => lists.value ?? []);
+const members = computed(() => membersData.value ?? []);
+
+const otherLists = (listId: string) =>
+  userLists.value.filter((l) => l.id !== listId).map((l) => ({ id: l.id, title: l.title }));
+
+const { isCollapsed, toggle } = useCollapsedLists(clubSlug);
+
+// -- single selected item across all lists --
+const selectedInfo = shallowRef<{ listId: string; workId: string } | null>(null);
+
+// -- manage lists modal --
+const managingLists = shallowRef(false);
+
+// -- add movie (to a specific list) --
+const addingToListId = shallowRef<string | null>(null);
+const randomOpenListId = shallowRef<string | null>(null);
+const startAdd = (listId: string) => {
+  addingToListId.value = listId;
+};
+
+// -- search & filters --
+// Aggregate items across every list so the shared SearchFilterBar can build its
+// filter suggestions and decide which works match. Score-based filters don't
+// apply to watchlist items, so they're excluded.
+const { data: allItems } = useAllUserListItems(clubSlug);
+const searchData = computed<DetailedWorkListItem[]>(() => allItems.value ?? []);
+const excludedFilterKeys = ["average_score", "review_date"];
+
+const filteredItems = ref<DetailedWorkListItem[]>([]);
+const hasActiveFilters = ref(false);
+
+// When filters are active, pass the matching work ids down to each list; null
+// tells a list to show all of its items (avoids hiding everything before the
+// SearchFilterBar has synced its first result).
+const visibleIds = computed(() =>
+  hasActiveFilters.value ? new Set(filteredItems.value.map((i) => i.id)) : null,
+);
+
+const { share } = useShare();
+const shareList = (listId: string) => {
+  const list = userLists.value.find((l) => l.id === listId);
+  share({
+    url: `${window.location.origin}/share/club/${clubSlug}/list/${listId}`,
+    title: list?.title ?? "List",
+  }).catch(console.error);
+};
+</script>

@@ -19,7 +19,7 @@ Before writing a component, open the one next to it and do what it does.
 - **Charts go through `VChart`**, which closes the tooltip on scroll.
 - **Poster grids are `grid grid-cols-auto justify-items-center gap-4`.** Don't invent a breakpoint set.
 - **Teleport overlays out of animated content.** A `transform` (`animate-fade-up`) becomes the containing block for `position: fixed` descendants, so a modal inside it covers that element instead of the screen. Wrap it in `<Teleport to="body">`.
-- **Template above script** in every SFC. Older files that open with `<script>` are not the convention.
+- **Template above script** in every SFC.
 - **Counts read correctly at one** ("1 hour"). Join variable-length lists with `Intl.ListFormat`.
 
 ## Accessibility
@@ -42,7 +42,7 @@ Every element a user can act on has a role and an accessible name. Specs query b
 
 Components never fetch directly. Response types come from `lib/types/`, the same ones the handler passes to `ok<T>()`. See the `tanstack-query-vue` skill for keys and mutation patterns.
 
-- **Hook arguments are reactive.** Take ids as `MaybeRefOrGetter<T>` and read them with `toValue` inside a `computed` query key (`useDailyGamePuzzle`). A plain string is captured once, and a reused router view keeps showing the first value.
+- **Hook arguments are reactive.** Take ids as `MaybeRefOrGetter<T>` and read them with `toValue`: inside a `computed` query key (`useDailyGamePuzzle`), and in a mutation when it runs. A plain string is captured once, and a reused router view keeps showing the first value.
 - **Mutations that change the screen update optimistically.**
   - `await queryClient.cancelQueries(…)` for every key `onMutate` writes, or an in-flight refetch snaps the screen back.
   - Update both ends of a move.

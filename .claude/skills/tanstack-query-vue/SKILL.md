@@ -31,7 +31,7 @@ Always use **string arrays** (not objects). Patterns:
 
 | Pattern                   | Example                              | Used for           |
 | ------------------------- | ------------------------------------ | ------------------ |
-| `[resource, id]`          | `["club", clubSlug]`                 | Single resource    |
+| `[resource, id]`          | `["club", toValue(clubSlug)]`                 | Single resource    |
 | `[resource, id, sub]`     | `["dailyGame", clubType, "archive"]` | Nested resource    |
 | `[resource, id, subId]`   | `["list", clubSlug, listId]`         | Sub-resource by id |
 | `[domain, action, param]` | `["tmdb", "search", query]`          | External API       |
@@ -44,18 +44,18 @@ Prefix matching for invalidation: `invalidateQueries(["club"])` invalidates all 
 
 ## useQuery Patterns
 
-**Standard query:**
+**Hook arguments are reactive.** Take every id a hook uses (slug, list id, work id, year, date) as `MaybeRefOrGetter<T>`, build the key in a `computed`, and read the id with `toValue` wherever it is used: in the `queryFn`, and in a mutation's `mutationFn`, `onMutate` and `onSettled` when they run. A plain string is captured once, so a reused router view keeps showing the first value. Callers pass a string, a ref or a getter.
 
 ```typescript
-export function useClub(clubSlug: string) {
+export function useClub(clubSlug: MaybeRefOrGetter<string>) {
   return useQuery<ClubPreview>({
-    queryKey: ["club", clubSlug],
-    queryFn: async () => await fetchClub(clubSlug),
+    queryKey: computed(() => ["club", toValue(clubSlug)]),
+    queryFn: async () => fetchClub(toValue(clubSlug)),
   });
 }
 ```
 
-**Conditional fetching with `enabled`:**
+**Conditional fetching with `enabled`** — `enabled` takes a ref or a getter. Pass a flag argument on as `() => toValue(enabled)`; `toValue(enabled)` alone reads it once.
 
 ```typescript
 export function useUserClubs() {
@@ -69,31 +69,28 @@ export function useUserClubs() {
 }
 ```
 
-**Reactive query keys with Refs** — query auto-refetches when Ref values change:
-
-```typescript
-export function useAwards(clubId: Ref<string>, year: Ref<string>) {
-  return useQuery({ queryKey: ["awards", clubId, year], queryFn: ... });
-}
-```
-
-**`MaybeRef` ids** — take the id as `MaybeRef<string>`, unwrap it into a `computed`, build the key from a `computed`, and guard the empty case with `enabled` so the query doesn't fire against a not-yet-resolved id:
+**Ids that resolve later** — guard the empty case with `enabled` so the query doesn't fire against a not-yet-resolved id:
 
 ```typescript
 export function useList(
-  clubSlug: string,
-  listId: MaybeRef<string>,
-): UseQueryReturnType<DetailedWorkListItem[], AxiosError> {
-  const listIdRef = computed(() => unref(listId));
+  clubSlug: MaybeRefOrGetter<string>,
+  listId: MaybeRefOrGetter<string>,
+): UseQueryReturnType<DetailedWorkListItem[], HttpError> {
+  const listIdRef = computed(() => toValue(listId));
   return useQuery({
-    queryKey: computed(() => listKey(clubSlug, listIdRef.value)),
-    queryFn: async () => (await axios.get(`/api/club/${clubSlug}/list/${listIdRef.value}`)).data,
+    queryKey: computed(() => listKey(toValue(clubSlug), listIdRef.value)),
+    queryFn: async () =>
+      (
+        await http.get<DetailedWorkListItem[]>(
+          `/api/club/${toValue(clubSlug)}/list/${listIdRef.value}`,
+        )
+      ).data,
     enabled: () => listIdRef.value !== "",
   });
 }
 ```
 
-This matters where an id comes from another query — a list view reading `reviewsListId` off the club preview through `useReviewsListId`, which is `undefined` until the club loads. Callers pass either a plain string or a ref and get the same composable.
+This matters where an id comes from another query — a list view reading `reviewsListId` off the club preview through `useReviewsListId`, which is `undefined` until the club loads.
 
 ---
 
@@ -120,12 +117,12 @@ return useMutation({
   mutationFn: ({ workId, score }) => auth.request.post(...),
   onMutate: async ({ workId, score }) => {
     // An in-flight refetch would otherwise land on top of the optimistic write.
-    await queryClient.cancelQueries({ queryKey: reviewsListKey(clubSlug) });
-    queryClient.setQueryData<DetailedReviewListItem[]>(reviewsListKey(clubSlug), (current) =>
+    await queryClient.cancelQueries({ queryKey: reviewsListKey(toValue(clubSlug)) });
+    queryClient.setQueryData<DetailedReviewListItem[]>(reviewsListKey(toValue(clubSlug)), (current) =>
       current?.map(item => item.id === workId ? { ...item, updatedField } : item),
     );
   },
-  onSettled: () => queryClient.invalidateQueries({ queryKey: reviewsListKey(clubSlug) }),
+  onSettled: () => queryClient.invalidateQueries({ queryKey: reviewsListKey(toValue(clubSlug)) }),
 });
 ```
 
@@ -137,19 +134,19 @@ return useMutation({
 return useMutation({
   mutationFn: (newSettings) => auth.request.post(...),
   onMutate: async (newSettings) => {
-    await queryClient.cancelQueries(["club", clubSlug], { exact: true });
-    const previous = queryClient.getQueryData<ClubPreview>(["club", clubSlug]);
+    await queryClient.cancelQueries(["club", toValue(clubSlug)], { exact: true });
+    const previous = queryClient.getQueryData<ClubPreview>(["club", toValue(clubSlug)]);
     if (isDefined(previous)) {
-      queryClient.setQueryData<ClubPreview>(["club", clubSlug], withUpdate(previous, newSettings));
+      queryClient.setQueryData<ClubPreview>(["club", toValue(clubSlug)], withUpdate(previous, newSettings));
     }
     return { previous };
   },
   onError: (_error, _variables, context) => {
     if (isDefined(context?.previous)) {
-      queryClient.setQueryData(["club", clubSlug], context.previous);
+      queryClient.setQueryData(["club", toValue(clubSlug)], context.previous);
     }
   },
-  onSettled: () => queryClient.invalidateQueries(["club", clubSlug], { exact: true }).catch(console.error),
+  onSettled: () => queryClient.invalidateQueries(["club", toValue(clubSlug)], { exact: true }).catch(console.error),
 });
 ```
 
@@ -158,7 +155,7 @@ return useMutation({
 ## Conventions
 
 - **Naming:** `use[Resource]` for queries, `use[Action][Resource]` for mutations (e.g., `useCreateClub`, `useDeleteListItem`)
-- **Always** provide generic type parameter: `useQuery<ReturnType>(...)`, `useQuery<ReturnType, AxiosError>(...)`
+- **Always** provide generic type parameter: `useQuery<ReturnType>(...)`, `useQuery<ReturnType, HttpError>(...)` (`HttpError` and the `http` client are in `src/common/http.ts`)
 - **Always** `.catch(console.error)` on `invalidateQueries()` calls to prevent unhandled rejections
 - **Optimistic IDs:** Use `OPTIMISTIC_WORK_ID = "temp"` constant for temporary items (defined in `src/service/useList.ts`)
 - **Component-level callbacks:** Mutations accept inline `onSuccess` at call site for navigation/UI side effects
@@ -180,4 +177,4 @@ return useMutation({
 1. **v4 vs v5 API:** This project uses v4. Key differences from v5: `cacheTime` (not `gcTime`), array-form `invalidateQueries(["key"])` (not always object-form), `isLoading` (not `isPending` for queries), `onSuccess`/`onError`/`onSettled` callbacks exist on useQuery (removed in v5)
 2. **User queries never persisted:** `queryKey[0] === "user"` is excluded from dehydration, so auth-dependent data never survives a reload
 3. **Refetch suppression:** custom `refetchOnMount` counts fetches per query hash and goes quiet after the first couple of mounts, so a component that mounts repeatedly in one session will _not_ refetch. Invalidate explicitly after a mutation rather than expecting a remount to refresh anything
-4. **Reactive keys:** Pass `Ref` values directly in queryKey arrays — Vue Query unwraps them automatically
+4. **Reactive keys:** Build a key that reads an argument in a `computed` (`computed(() => listKey(toValue(clubSlug), …))`). A key on `queryClient` (`invalidateQueries`, `setQueryData`) is read once, so pass it `toValue(...)` directly

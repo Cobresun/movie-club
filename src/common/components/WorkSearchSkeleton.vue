@@ -1,8 +1,3 @@
-<script setup lang="ts">
-import SkeletonBlock from "./SkeletonBlock.vue";
-import WorkGridSkeleton from "./WorkGridSkeleton.vue";
-</script>
-
 <template>
   <!-- Mirrors WorkSearchPrompt: filter box, section heading, results grid. -->
   <div class="flex flex-col" role="status" aria-label="Loading">
@@ -11,3 +6,8 @@ import WorkGridSkeleton from "./WorkGridSkeleton.vue";
     <WorkGridSkeleton class="mt-3" size="sm" :count="8" :lines="0" />
   </div>
 </template>
+
+<script setup lang="ts">
+import SkeletonBlock from "./SkeletonBlock.vue";
+import WorkGridSkeleton from "./WorkGridSkeleton.vue";
+</script>

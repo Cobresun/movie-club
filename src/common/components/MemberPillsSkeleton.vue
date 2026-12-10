@@ -1,12 +1,3 @@
-<script setup lang="ts">
-import SkeletonBlock from "./SkeletonBlock.vue";
-
-const { count = 4 } = defineProps<{ count?: number }>();
-
-// Cycled so the pills come out uneven, the way real names are.
-const nameWidths = ["w-16", "w-24", "w-14", "w-20"];
-</script>
-
 <template>
   <div class="flex flex-wrap justify-center gap-2">
     <div
@@ -20,3 +11,12 @@ const nameWidths = ["w-16", "w-24", "w-14", "w-20"];
     </div>
   </div>
 </template>
+
+<script setup lang="ts">
+import SkeletonBlock from "./SkeletonBlock.vue";
+
+const { count = 4 } = defineProps<{ count?: number }>();
+
+// Cycled so the pills come out uneven, the way real names are.
+const nameWidths = ["w-16", "w-24", "w-14", "w-20"];
+</script>
