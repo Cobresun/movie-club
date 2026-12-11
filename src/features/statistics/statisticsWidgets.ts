@@ -187,4 +187,17 @@ export const STAT_WIDGETS: Record<ClubType, StatWidgetDef[]> = {
     memberOutliersWidget,
     clubConsensusWidget,
   ],
+  // Score-based widgets: the genre and people widgets read movie or book
+  // metadata.
+  [ClubType.ALBUM]: [
+    statsWidget,
+    clubRecordsWidget,
+    scoreChartsWidget,
+    activityWidget,
+    reviewerLeaderboardWidget,
+    pickerLeaderboardWidget,
+    tasteSimilarityWidget,
+    memberOutliersWidget,
+    clubConsensusWidget,
+  ],
 };

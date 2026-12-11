@@ -2,6 +2,7 @@ import { hasElements, hasValue, isDefined } from "../../../lib/checks/checks.js"
 import { WorkType } from "../../../lib/types/generated/db";
 import { type DetailedReviewListItem } from "../../../lib/types/lists";
 import { CLUB_TYPE_CONFIG, isScoredUnit } from "@/common/clubType";
+import { asAlbum } from "@/common/clubType/album/data";
 import { utcYear } from "@/common/dates";
 import { asBook, asMovie, formatRuntime } from "@/common/workDisplay";
 
@@ -326,6 +327,20 @@ const authorRecord: FactGenerator = (ctx) => {
   );
 };
 
+const artistRecord: FactGenerator = (ctx) => {
+  const album = asAlbum(ctx.target.externalData);
+  if (!isDefined(album)) return undefined;
+  return personRecord(
+    ctx,
+    album.artists,
+    (work) => asAlbum(work.externalData)?.artists ?? [],
+    (count, name) => ({
+      high: `Your club's highest-rated of ${count} albums by ${name}.`,
+      low: `Your club's lowest-rated of ${count} albums by ${name}.`,
+    }),
+  );
+};
+
 const isActorMilestone = (n: number): boolean => n >= 5 && n % 5 === 0;
 
 // A "familiar face" milestone should celebrate a recognizable recurring actor,
@@ -501,6 +516,7 @@ const FACT_GENERATORS: Record<WorkType, FactGenerator[]> = {
   // The media-agnostic generators only: the movie and book ones read metadata
   // an episode does not carry.
   [WorkType.TV]: [allTimeRecord, clubMilestone, divisiveRecord, yearRecord],
+  [WorkType.ALBUM]: [allTimeRecord, clubMilestone, divisiveRecord, yearRecord, artistRecord],
 };
 
 const nounFor = (type: WorkType): string =>

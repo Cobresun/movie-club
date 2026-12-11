@@ -29,7 +29,8 @@ The backend half of the registry rule in `code-quality.md`: adding a club type s
 
 - Repositories, route handlers and shared utilities never branch on club or work type, import a provider-specific type, or parse a provider's address format. `utils/gemini.ts` is an LLM interface; prompts belong to the provider.
 - Reach a provider from the work: `getProvider(work.type)`. `providerForClub(clubType)` is only for cases with no work to ask (a new club's default list, a club type's daily game).
-- A per-type constant is a field on `MediaProvider` (`defaultListTitle`). A per-type feature is an optional interface on it (`dailyGame`).
+- A per-type constant is a field on `MediaProvider` (`defaultListTitle`). A per-type feature is an optional interface on it (`dailyGame`, `catalogSearch`).
+- Search runs in the browser where the source allows it (TMDB, Google Books). A source that sends no CORS headers (Deezer) is searched through `work-search.ts`, which serves any provider's `catalogSearch`.
 - Names that every club type passes through are media-agnostic: "work", not "movie".
 - Stale-metadata refresh is per provider (`refreshStaleDetails`), swept by `scheduled-work-refresh.ts`. It is deliberately not a repository.
 

@@ -1,8 +1,10 @@
 import {
   mdiAccountGroupOutline,
+  mdiAccountMusic,
   mdiAccountOffOutline,
   mdiAccountOutline,
   mdiAccountStar,
+  mdiAlbum,
   mdiAlertCircle,
   mdiAlertOutline,
   mdiApproximatelyEqual,
@@ -67,6 +69,7 @@ import {
   mdiMovie,
   mdiMovieOpenOutline,
   mdiMovieOutline,
+  mdiMusicNote,
   mdiOpenInNew,
   mdiPencil,
   mdiPencilOutline,
@@ -127,9 +130,11 @@ import {
  */
 export const icons = {
   mdiAccountGroupOutline,
+  mdiAccountMusic,
   mdiAccountOffOutline,
   mdiAccountOutline,
   mdiAccountStar,
+  mdiAlbum,
   mdiAlertCircle,
   mdiAlertOutline,
   mdiApproximatelyEqual,
@@ -194,6 +199,7 @@ export const icons = {
   mdiMovie,
   mdiMovieOpenOutline,
   mdiMovieOutline,
+  mdiMusicNote,
   mdiOpenInNew,
   mdiPencil,
   mdiPencilOutline,
