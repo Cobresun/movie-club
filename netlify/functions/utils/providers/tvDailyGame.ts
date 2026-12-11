@@ -1,11 +1,11 @@
-import { isDefined } from "../../../../lib/checks/checks.js";
+import { hasValue, isDefined } from "../../../../lib/checks/checks.js";
 import { type PoolWork, rankPool } from "../../../../lib/dailyGame.js";
 import { tvDailyGameRules } from "../../../../lib/tv/dailyGame.js";
 import { WorkType } from "../../../../lib/types/generated/db";
 import { type TvDataSummary } from "../../../../lib/types/tv";
 import { topWorkIds } from "../dailyGame";
 import { db } from "../database";
-import { getTMDBTvMostRated } from "../tmdb";
+import { getTMDBPosterUrlBuilder, getTMDBTvMostRated } from "../tmdb";
 import { type DailyGame, type MediaProvider } from "./types";
 
 // 25 pages of 20: the 500 most-rated shows. Any catalogued show can be
@@ -55,6 +55,12 @@ export const makeTvDailyGame = (
         return shows
           .filter((show) => top.has(show.id) && tvDailyGameRules.canBeAnswer(show.data))
           .map((show) => show.id);
+      },
+      imageUrl: async (answerId) => {
+        const posterPath = shows.find((show) => show.id === answerId)?.data.posterPath;
+        if (!hasValue(posterPath)) return undefined;
+        const posterUrl = await getTMDBPosterUrlBuilder();
+        return posterUrl(posterPath);
       },
     };
   },

@@ -71,6 +71,12 @@
             : 'bg-background/60 ring-highlight/60'
         "
       >
+        <PosterImage
+          v-if="hasValue(puzzle.answerImageUrl)"
+          :image-url="puzzle.answerImageUrl"
+          :alt="game.answer?.title"
+          class="mb-3 w-28 shadow-lg shadow-black/40 sm:w-32"
+        />
         <p class="flex flex-col items-center gap-1">
           <span class="text-xs font-semibold tracking-wide text-white/60 uppercase"
             >{{ game.fromArchive ? "The" : "Today's" }} {{ noun }} was</span
@@ -264,6 +270,7 @@ import { hasElements, hasValue, isDefined } from "@/../lib/checks/checks";
 import { type DailyGamePuzzle, type DailyGameWork } from "@/../lib/types/dailyGame";
 import { type DailyGameConfig } from "@/common/clubType";
 import DeleteConfirmationModal from "@/common/components/DeleteConfirmationModal.vue";
+import PosterImage from "@/common/components/PosterImage.vue";
 import { useShare } from "@/common/composables/useShare";
 import { archivePath, puzzlePath } from "@/features/daily-game/archive";
 import CatchUpLink from "@/features/daily-game/components/CatchUpLink.vue";

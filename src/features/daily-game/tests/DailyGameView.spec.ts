@@ -91,6 +91,21 @@ describe("DailyGameView", () => {
     expect(screen.getByRole("heading", { level: 1, name: "Reelated #7" })).toBeInTheDocument();
   });
 
+  it("names the browser tab after the game while it is open", async () => {
+    const { unmount } = await renderGame();
+
+    expect(document.title).toBe("Reelated: The daily movie guessing game");
+    unmount();
+    expect(document.title).toBe("Movie Club");
+  });
+
+  it("names the browser tab after a past puzzle's day", async () => {
+    servePuzzles({ "2026-10-20": 5 });
+    await renderGame("2026-10-20");
+
+    expect(document.title).toBe("Reelated: October 20, 2026");
+  });
+
   it("holds the board's shape with a placeholder while the puzzle loads", async () => {
     server.use(http.get("/api/daily-game/movie/:date", () => delay("infinite")));
 
@@ -352,6 +367,19 @@ describe("DailyGameView", () => {
     expect(screen.getByRole("heading", { name: "Better luck tomorrow" })).toBeInTheDocument();
     expect(screen.getByText("Heat")).toBeInTheDocument();
     expect(statValue("Solved")).toBe("0%");
+  });
+
+  it("shows the answer's poster only once the game is over", async () => {
+    const { user } = await renderGame();
+
+    expect(screen.queryByRole("img", { name: "Heat" })).not.toBeInTheDocument();
+
+    await giveUp(user);
+
+    expect(screen.getByRole("img", { name: "Heat" })).toHaveAttribute(
+      "src",
+      "https://image.tmdb.org/t/p/w154/heat.jpg",
+    );
   });
 
   it("keeps playing when the player backs out of giving up", async () => {
