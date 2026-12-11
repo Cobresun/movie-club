@@ -9,6 +9,7 @@
  */
 import { http, HttpResponse } from "msw";
 
+import { isDefined } from "../../../lib/checks/checks";
 import { SIGNUP_CAMPAIGN_COOKIE, SIGNUP_SOURCE_COOKIE } from "../../../lib/signupSource";
 import {
   type DailyGameArchive,
@@ -20,11 +21,18 @@ import { type AdminDashboard } from "../../../lib/types/metrics";
 import { handler as adminHandler } from "../admin";
 import { handler } from "../daily-game";
 import topUpCatalog from "../scheduled-daily-game-catalog";
-import { tmdbMovie, tmdbPage } from "./fixtures/external";
+import { BOOK_LIST } from "../utils/providers/bookDailyGameList";
+import {
+  googleBooksVolume,
+  tmdbMovie,
+  tmdbPage,
+  tmdbTvPage,
+  tmdbTvShow,
+} from "./fixtures/external";
 import { FIXTURE_USERS, signIn, signUpNewUser, type TestSession } from "./helpers/auth";
 import { addWork, createClub, type SeededClub } from "./helpers/factories";
 import { requester } from "./helpers/http";
-import { failOnRequest, server, TMDB } from "./setup/externalApis";
+import { failOnRequest, GOOGLE_BOOKS, server, TMDB } from "./setup/externalApis";
 
 const api = requester(handler);
 
@@ -289,10 +297,9 @@ describe("GET /api/daily-game/:clubType/:date", () => {
     expect((await api.get(`/api/daily-game/movie/2026-02-31`)).statusCode).toBe(400);
   });
 
-  it("only serves the club types that have a game", async () => {
+  it("refuses a club type that doesn't exist", async () => {
     await seedCatalog(12);
 
-    expect((await api.get(`/api/daily-game/book/${TODAY}`)).statusCode).toBe(404);
     expect((await api.get(`/api/daily-game/opera/${TODAY}`)).statusCode).toBe(400);
   });
 
@@ -361,8 +368,7 @@ describe("GET /api/daily-game/:clubType/:date", () => {
       expect(res.body.puzzles).toStrictEqual([]);
     });
 
-    it("only lists the club types that have a game", async () => {
-      expect((await api.get("/api/daily-game/book/archive")).statusCode).toBe(404);
+    it("refuses a club type that doesn't exist", async () => {
       expect((await api.get("/api/daily-game/opera/archive")).statusCode).toBe(400);
     });
   });
@@ -442,6 +448,164 @@ describe("GET /api/daily-game/:clubType/:date", () => {
       const after = (await api.get<DailyGamePuzzle>(`/api/daily-game/movie/${TODAY}`)).body;
       expect(after.works.map((movie) => movie.id)).toContain("505");
     });
+  });
+});
+
+/**
+ * Shows come in pairs that share a creator and nothing else the ranking can
+ * tell apart (TMDB's fixture otherwise gives each show its own creator and
+ * lead), so whichever show is drawn as the answer, its twin is the closest guess.
+ */
+function tmdbShowPairs() {
+  server.use(
+    http.get(`${TMDB}/tv/:showId`, ({ params }) => {
+      const id = Number(params.showId);
+      const pair = Math.floor(id / 2);
+      return HttpResponse.json(
+        tmdbTvShow(id, {
+          first_air_date: `${1950 + pair * 7}-01-01`,
+          created_by: [{ id: pair, name: `Creator of pair ${pair}`, profile_path: null }],
+        }),
+      );
+    }),
+  );
+}
+
+/** TMDB's most-rated shows: `count` of them on the first page, ids from `firstId` up. */
+async function seedTvCatalog(count: number, firstId = 100) {
+  server.use(
+    http.get(`${TMDB}/discover/tv`, ({ request }) => {
+      const page = Number(new URL(request.url).searchParams.get("page"));
+      const ids = page === 1 ? range(firstId, count) : [];
+      return HttpResponse.json(tmdbTvPage(ids.map((id) => tmdbTvShow(id))));
+    }),
+  );
+  mostRated(0, 0);
+  await runCatalogTopUp();
+}
+
+describe("the TV game", () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date(`${TODAY}T12:00:00Z`));
+    tmdbShowPairs();
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("ranks TMDB's most-rated shows against one answer, its co-created twin second", async () => {
+    await seedTvCatalog(12);
+
+    const res = await api.get<DailyGamePuzzle>(`/api/daily-game/tv/${TODAY}`);
+
+    expect(res.statusCode).toBe(200);
+    expect(new Set(res.body.works.map((show) => show.id))).toStrictEqual(
+      new Set(range(100, 12).map(String)),
+    );
+    const answer = answerOf(res.body.works);
+    const twinId = String(Number(answer?.id) ^ 1);
+    const twin = res.body.works.find((show) => show.id === twinId);
+    expect(twin?.rank).toBe(2);
+    expect(twin?.clues.map((clue) => clue.text)).toContain(
+      `Same creator: Creator of pair ${Math.floor(Number(twinId) / 2)}`,
+    );
+  });
+
+  it("keeps its shows apart from the movie game's, though TMDB reuses ids across the two", async () => {
+    await seedTvCatalog(12);
+    await seedCatalog(12);
+
+    const shows = (await api.get<DailyGamePuzzle>(`/api/daily-game/tv/${TODAY}`)).body;
+    const movies = (await api.get<DailyGamePuzzle>(`/api/daily-game/movie/${TODAY}`)).body;
+
+    expect(shows.works.map((show) => show.title)).toContain("Show 100");
+    expect(shows.works.map((show) => show.title)).not.toContain("Movie 100");
+    expect(movies.works.map((movie) => movie.title)).not.toContain("Show 100");
+  });
+});
+
+const volumeIdOf = (title: string) => `vol-${title.replaceAll(/\W+/gu, "-")}`;
+
+/**
+ * Google Books finds each listed book by its title and author, except those
+ * in `missing`. Its volumes say they came out in 2015, as a reprint would.
+ */
+function googleBooksFindsListed(missing: readonly string[] = []) {
+  server.use(
+    http.get(`${GOOGLE_BOOKS}/volumes`, ({ request }) => {
+      const query = new URL(request.url).searchParams.get("q") ?? "";
+      const { title, author } =
+        /^intitle:"(?<title>.+)" inauthor:"(?<author>.+)"$/u.exec(query)?.groups ?? {};
+      if (!isDefined(title) || !isDefined(author) || missing.includes(title)) {
+        return HttpResponse.json({ totalItems: 0 });
+      }
+      return HttpResponse.json({
+        totalItems: 1,
+        items: [googleBooksVolume(volumeIdOf(title), { title, authors: [author] })],
+      });
+    }),
+    http.get(`${GOOGLE_BOOKS}/volumes/:volumeId`, ({ params }) =>
+      HttpResponse.json(
+        googleBooksVolume(String(params.volumeId), { publishedDate: "2015-01-01" }),
+      ),
+    ),
+  );
+}
+
+const listedYear = new Map(BOOK_LIST.map(([title, , year]) => [title, year]));
+
+describe("the books game", () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date(`${TODAY}T12:00:00Z`));
+    mostRated(0, 0);
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("ranks the best-known listed books, dated by first publication, not the edition", async () => {
+    googleBooksFindsListed();
+    await runCatalogTopUp();
+
+    const res = await api.get<DailyGamePuzzle>(`/api/daily-game/book/${TODAY}`);
+
+    expect(res.statusCode).toBe(200);
+    const titles = new Set(res.body.works.map((book) => book.title));
+    expect(titles.size).toBe(50);
+    expect(titles).toContain("To Kill a Mockingbird");
+    expect(res.body.works.map((book) => book.year)).toStrictEqual(
+      res.body.works.map((book) => listedYear.get(book.title)),
+    );
+    expect(res.body.answerImageUrl).toMatch(/^https:\/\/books\.google\.com\//u);
+  });
+
+  it("leaves out a listed book Google Books has no match for", async () => {
+    googleBooksFindsListed(["1984"]);
+    await runCatalogTopUp();
+
+    const res = await api.get<DailyGamePuzzle>(`/api/daily-game/book/${TODAY}`);
+
+    const titles = res.body.works.map((book) => book.title);
+    expect(titles).toContain("Pride and Prejudice");
+    expect(titles).not.toContain("1984");
+  });
+
+  it("is playable before the catalog job has ever run, from the top of the list", async () => {
+    googleBooksFindsListed();
+
+    const first = await api.get<DailyGamePuzzle>(`/api/daily-game/book/${TODAY}`);
+    failOnRequest("get", `${GOOGLE_BOOKS}/volumes`);
+    const again = await api.get<DailyGamePuzzle>(`/api/daily-game/book/${TODAY}`);
+
+    expect(first.statusCode).toBe(200);
+    expect(first.body.works).toHaveLength(20);
+    expect(again.body.works.map((book) => book.title)).toStrictEqual(
+      first.body.works.map((book) => book.title),
+    );
   });
 });
 
@@ -538,10 +702,10 @@ describe("POST /api/daily-game/:clubType/:date/result", () => {
   });
 
   it("has nowhere to record a game that doesn't exist", async () => {
-    const book = await record({ playerId: player(), guesses: [], hints: 0 }, today(), "book");
+    const opera = await record({ playerId: player(), guesses: [], hints: 0 }, today(), "opera");
     const unplayed = await record({ playerId: player(), guesses: [], hints: 0 });
 
-    expect(book.statusCode).toBe(404);
+    expect(opera.statusCode).toBe(400);
     expect(unplayed.statusCode).toBe(404);
   });
 });
@@ -618,8 +782,8 @@ describe("POST /api/daily-game/:clubType/:date/cta-click", () => {
   });
 
   it("has nowhere to record a click for a game that doesn't exist", async () => {
-    const res = await click({ playerId: player() }, today(), "book");
+    const res = await click({ playerId: player() }, today(), "opera");
 
-    expect(res.statusCode).toBe(404);
+    expect(res.statusCode).toBe(400);
   });
 });

@@ -66,3 +66,67 @@ export const dailyGamePuzzle = (date: string, puzzle: number): DailyGamePuzzle =
   works: dailyGameMovies,
   answerImageUrl: "https://image.tmdb.org/t/p/w154/heat.jpg",
 });
+
+const show = (
+  rank: number,
+  title: string,
+  year: number,
+  clues: DailyGameClue[] = [],
+): DailyGameWork => ({ id: `tmdb-tv-${rank}`, title, year, rank, clues });
+
+const GILLIGAN = clue("Same creator: Vince Gilligan");
+const AMC = clue("Also on AMC");
+
+/** A small TV-game day whose answer is Better Call Saul. */
+export const dailyGameShows: DailyGameWork[] = [
+  show(1, "Better Call Saul", 2015),
+  show(2, "Breaking Bad", 2008, [GILLIGAN, clue("Also stars Bob Odenkirk"), AMC, CRIME, DRAMA]),
+  show(3, "Mad Men", 2007, [AMC, DRAMA]),
+  show(4, "Fargo", 2014, [CRIME, DRAMA, clue("Also premiered in the 2010s")]),
+  show(5, "The Sopranos", 1999, [CRIME, DRAMA]),
+  show(6, "The Wire", 2002, [CRIME, DRAMA]),
+  show(7, "Succession", 2018, [DRAMA, clue("Also premiered in the 2010s")]),
+  show(8, "The Office", 2005, [not("Comedy")]),
+  show(9, "Friends", 1994, [not("Comedy")]),
+  show(10, "Bluey", 2018, [not("Animation", "Kids", "Comedy")]),
+];
+
+export const dailyGameTvPuzzle = (date: string, puzzle: number): DailyGamePuzzle => ({
+  clubType: ClubType.TV,
+  date,
+  puzzle,
+  works: dailyGameShows,
+});
+
+const book = (
+  rank: number,
+  title: string,
+  year: number,
+  clues: DailyGameClue[] = [],
+): DailyGameWork => ({ id: `google-books-${rank}`, title, year, rank, clues });
+
+const HUNGER_GAMES = clue("Same series: The Hunger Games");
+const COLLINS = clue("Same author: Suzanne Collins");
+const DYSTOPIAN = clue("Dystopian");
+const YOUNG_ADULT = clue("Young adult");
+
+/** A small books-game day whose answer is The Hunger Games. */
+export const dailyGameBooks: DailyGameWork[] = [
+  book(1, "The Hunger Games", 2008),
+  book(2, "Catching Fire", 2009, [HUNGER_GAMES, COLLINS, DYSTOPIAN, YOUNG_ADULT]),
+  book(3, "Mockingjay", 2010, [HUNGER_GAMES, COLLINS, DYSTOPIAN, YOUNG_ADULT]),
+  book(4, "The Giver", 1993, [DYSTOPIAN, YOUNG_ADULT]),
+  book(5, "Divergent", 2011, [DYSTOPIAN, YOUNG_ADULT]),
+  book(6, "1984", 1949, [DYSTOPIAN]),
+  book(7, "Fahrenheit 451", 1953, [DYSTOPIAN]),
+  book(8, "Little Women", 1868, [not("Literary fiction", "Family saga")]),
+  book(9, "Emma", 1815, [not("Romance", "Literary fiction")]),
+  book(10, "Pride and Prejudice", 1813, [not("Romance", "Literary fiction")]),
+];
+
+export const dailyGameBookPuzzle = (date: string, puzzle: number): DailyGamePuzzle => ({
+  clubType: ClubType.BOOK,
+  date,
+  puzzle,
+  works: dailyGameBooks,
+});

@@ -28,9 +28,13 @@ describe("HomeView", () => {
   it("switches the preview to a book club", async () => {
     const { user } = render(HomeView);
 
-    await user.click(screen.getByRole("tab", { name: "Books" }));
+    const clubTypes = screen.getByRole("tablist", { name: "Preview a club type" });
+    await user.click(within(clubTypes).getByRole("tab", { name: "Books" }));
 
-    expect(screen.getByRole("tab", { name: "Books" })).toHaveAttribute("aria-selected", "true");
+    expect(within(clubTypes).getByRole("tab", { name: "Books" })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
     const club = screen.getByRole("region", { name: /Second Chapter Book Club/i });
     expect(within(club).getByRole("heading", { name: "Piranesi" })).toBeInTheDocument();
     expect(
@@ -55,5 +59,18 @@ describe("HomeView", () => {
     const game = screen.getByRole("region", { name: "Reelated" });
     expect(within(game).getByRole("link", { name: "Play today’s movie" })).toBeInTheDocument();
     expect(within(game).getByRole("listitem", { name: /^Arrival/ })).toBeInTheDocument();
+  });
+
+  it("previews the daily game's TV mode from its tab", async () => {
+    const { user } = render(HomeView);
+    const game = screen.getByRole("region", { name: "Reelated" });
+
+    await user.click(within(game).getByRole("tab", { name: "TV" }));
+
+    expect(within(game).getByRole("link", { name: "Play today’s show" })).toHaveAttribute(
+      "href",
+      "/reelated/tv",
+    );
+    expect(within(game).getByRole("listitem", { name: /^Breaking Bad/ })).toBeInTheDocument();
   });
 });
