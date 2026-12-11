@@ -56,6 +56,9 @@ const DOMAIN_TABLES = [
   "video_game_developers",
   "video_game_publishers",
   "video_game_details",
+  "album_artists",
+  "album_genres",
+  "album_details",
   "metric_snapshot",
 ] as const satisfies readonly DomainTable[];
 

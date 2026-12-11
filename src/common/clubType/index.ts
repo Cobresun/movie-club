@@ -1,3 +1,4 @@
+import { albumClubConfig } from "./album";
 import { bookClubConfig } from "./book";
 import { movieClubConfig } from "./movie";
 import { tvClubConfig } from "./tv";
@@ -22,7 +23,7 @@ export { ImportFileError } from "./types";
 
 /**
  * Everything that varies by a club's media type, one entry per type. Each type
- * lives in its own folder (`movie/`, `book/`, `tv/`, `videoGame/`); to add another club type, add the
+ * lives in its own folder (`movie/`, `book/`, `tv/`, `videoGame/`, `album/`); to add another club type, add the
  * enum value (migration + codegen), a sibling folder exporting its
  * `ClubTypeConfig`, and register it here — copy, icons, search, and filters all
  * flow from this registry rather than scattered `if (clubType === ...)` branches.
@@ -32,6 +33,7 @@ export const CLUB_TYPE_CONFIG: Record<ClubType, ClubTypeConfig> = {
   [ClubType.BOOK]: bookClubConfig,
   [ClubType.TV]: tvClubConfig,
   [ClubType.VIDEO_GAME]: videoGameClubConfig,
+  [ClubType.ALBUM]: albumClubConfig,
 };
 
 export function clubTypeConfig(type: ClubType): ClubTypeConfig {
@@ -129,6 +131,7 @@ const CLUB_TYPE_BY_KIND: Record<WorkDataSummary["kind"], ClubType> = {
   book: ClubType.BOOK,
   tv: ClubType.TV,
   videoGame: ClubType.VIDEO_GAME,
+  album: ClubType.ALBUM,
 };
 
 const CLUB_TYPE_BY_WORK_TYPE: Record<WorkType, ClubType> = {
@@ -136,6 +139,7 @@ const CLUB_TYPE_BY_WORK_TYPE: Record<WorkType, ClubType> = {
   [WorkType.BOOK]: ClubType.BOOK,
   [WorkType.TV]: ClubType.TV,
   [WorkType.VIDEO_GAME]: ClubType.VIDEO_GAME,
+  [WorkType.ALBUM]: ClubType.ALBUM,
 };
 
 function workDisplay(data: WorkDataSummary | undefined): WorkDisplay | undefined {

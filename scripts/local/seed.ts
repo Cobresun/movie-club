@@ -28,6 +28,7 @@ const CLUB_NAMES: Record<ClubType, string> = {
   [ClubType.BOOK]: "Local Book Club",
   [ClubType.TV]: "Local TV Club",
   [ClubType.VIDEO_GAME]: "Local Game Club",
+  [ClubType.ALBUM]: "Local Album Club",
 };
 
 const mailboxSchema = z.array(z.object({ html: z.string() }));

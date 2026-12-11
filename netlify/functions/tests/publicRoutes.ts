@@ -33,6 +33,8 @@ export const PUBLIC_ROUTES: Readonly<Record<string, string>> = {
   "POST /api/daily-game/:clubType/:date/cta-click": DAILY_GAME,
   "GET /api/video-game/browse/:tab/:page":
     "The game browse tabs read the same for everyone and the CDN caches them.",
+  "GET /api/work-search/:workType/browse/:tab":
+    "Browse tabs read the same for everyone and the CDN caches them.",
 };
 
 /** Functions that answer HTTP without the typed router, so have no route table. */

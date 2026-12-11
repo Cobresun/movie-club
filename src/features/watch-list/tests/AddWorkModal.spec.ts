@@ -2,9 +2,12 @@ import { screen, waitForElementToBeRemoved } from "@testing-library/vue";
 import { http, HttpResponse } from "msw";
 
 import { type ClubPreview } from "../../../../lib/types/club";
+import { ClubType } from "../../../../lib/types/generated/db";
 import { type WorkRecommendation } from "../../../../lib/types/recommendations";
+import { type BrowsePage, type WorkSearchResult } from "../../../../lib/types/search";
 import AddWorkModal from "../components/AddWorkModal.vue";
 import { gameClub } from "@/mocks/data/videoGames";
+import club from "@/mocks/data/club";
 import { mockIntersectionObserver } from "@/mocks/IntersectionObserver";
 import { server } from "@/mocks/server";
 import { render } from "@/tests/utils";
@@ -201,5 +204,37 @@ describe("AddWorkModal", () => {
         screen.queryByRole("button", { name: /Tears of the Kingdom/ }),
       );
     });
+  });
+
+  it("lets album clubs browse the charts and search for albums", async () => {
+    server.use(
+      http.get("/api/club/:id", () =>
+        HttpResponse.json<ClubPreview>({ ...club, type: ClubType.ALBUM }),
+      ),
+      http.get("/api/work-search/album/browse/:tab", ({ params }) =>
+        HttpResponse.json<BrowsePage>({
+          results: [
+            { externalId: "1", title: params.tab === "top" ? "Chart Topper" : "Fresh Drop" },
+          ],
+        }),
+      ),
+      http.get("/api/work-search/album", ({ request }) =>
+        HttpResponse.json<WorkSearchResult[]>([
+          {
+            externalId: "2",
+            title: `${new URL(request.url).searchParams.get("q")} (Deluxe)`,
+            subtitle: "Some Artist",
+          },
+        ]),
+      ),
+    );
+    const { user } = render(AddWorkModal, { props: { listId: "1" } });
+
+    expect(await screen.findByText("Chart Topper")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "New Releases" }));
+    expect(await screen.findByText("Fresh Drop")).toBeInTheDocument();
+
+    await user.type(screen.getByPlaceholderText("Type to filter or search"), "Blue");
+    expect(await screen.findByText("Blue (Deluxe)")).toBeInTheDocument();
   });
 });

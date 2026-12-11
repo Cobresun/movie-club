@@ -73,6 +73,7 @@ describe("NewClubView", () => {
     expect(screen.getByRole("button", { name: "Books" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "TV shows" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Video games" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Albums" })).toBeInTheDocument();
   });
 
   it("moves the selection to the club type you pick", async () => {

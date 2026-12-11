@@ -254,4 +254,15 @@ export const STAT_WIDGETS: Record<ClubType, StatWidgetDef[]> = {
     memberOutliersWidget,
     clubConsensusWidget,
   ],
+  [ClubType.ALBUM]: [
+    statsWidget,
+    clubRecordsWidget,
+    scoreChartsWidget,
+    activityWidget,
+    reviewerLeaderboardWidget,
+    pickerLeaderboardWidget,
+    tasteSimilarityWidget,
+    memberOutliersWidget,
+    clubConsensusWidget,
+  ],
 };

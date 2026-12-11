@@ -2,6 +2,7 @@ import { hasValue, isDefined } from "../../../../lib/checks/checks.js";
 import { ClubType, WorkType } from "../../../../lib/types/generated/db";
 import { type DetailedWorkData, type WorkDataSummary } from "../../../../lib/types/lists";
 import { type SimilarWork } from "../../../../lib/types/recommendations";
+import albumProvider from "./albumProvider";
 import bookProvider from "./bookProvider";
 import movieProvider from "./movieProvider";
 import tvProvider from "./tvProvider";
@@ -18,6 +19,7 @@ const providers: Record<WorkType, MediaProvider> = {
   [WorkType.BOOK]: bookProvider,
   [WorkType.TV]: tvProvider,
   [WorkType.VIDEO_GAME]: videoGameProvider,
+  [WorkType.ALBUM]: albumProvider,
 };
 
 export function getProvider(type: WorkType): MediaProvider {
@@ -30,6 +32,7 @@ const providersByClubType: Record<ClubType, MediaProvider> = {
   [ClubType.BOOK]: bookProvider,
   [ClubType.TV]: tvProvider,
   [ClubType.VIDEO_GAME]: videoGameProvider,
+  [ClubType.ALBUM]: albumProvider,
 };
 
 /** The provider for the works a club of `type` reviews. */
