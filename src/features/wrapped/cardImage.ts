@@ -96,6 +96,7 @@ function placeImage(image: HTMLImageElement, card: HTMLElement): ImagePlacement 
 const IMAGE_PROXIES: Record<string, string> = {
   "image.tmdb.org": "/image-proxy/tmdb",
   "books.google.com": "/image-proxy/google-books",
+  "cdn-images.dzcdn.net": "/image-proxy/deezer",
   "lh3.googleusercontent.com": "/image-proxy/google-avatars",
   "res.cloudinary.com": "/image-proxy/cloudinary",
 };

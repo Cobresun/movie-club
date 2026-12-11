@@ -5,33 +5,16 @@ import {
   type DetailedWorkListItem,
   type WorkDataSummary,
 } from "@/../lib/types/lists";
+import { type BrowsePage, type WorkSearchResult } from "@/../lib/types/search";
 import { type CastMember } from "@/../lib/types/tmdb";
 import { type RangePreset } from "@/common/components/filterTypes";
 
-/**
- * A media-agnostic search result. `externalId` is the provider's stable
- * identifier (TMDB movie id or Google Books volume id) and `imageUrl` is a
- * fully-qualified poster/cover URL — both ready to drop into a ListInsertDto.
- */
-export interface WorkSearchResult {
-  externalId: string;
-  title: string;
-  subtitle?: string;
-  imageUrl?: string;
-  /** Why the work is being suggested, e.g. "Similar to Parasite". */
-  reason?: string;
-}
+export type { BrowsePage, WorkSearchResult } from "@/../lib/types/search";
 
 /** A tab the add modal offers for browsing an external source without searching. */
 export interface BrowseTab {
   readonly key: string;
   readonly label: string;
-}
-
-/** One page of a browse tab, and the number of the page after it if there is one. */
-export interface BrowsePage {
-  results: WorkSearchResult[];
-  nextPage?: number;
 }
 
 /**
