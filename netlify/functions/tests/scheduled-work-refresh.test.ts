@@ -13,11 +13,11 @@ import { ClubType, WorkType } from "../../../lib/types/generated/db";
 import { type DetailedWorkListItem } from "../../../lib/types/lists";
 import { handler as clubHandler } from "../club/index";
 import refreshHandler from "../scheduled-work-refresh";
-import { googleBooksVolume, tmdbMovie } from "./fixtures/external";
+import { deezerAlbum, googleBooksVolume, tmdbMovie } from "./fixtures/external";
 import { signIn } from "./helpers/auth";
 import { addWork, createClub, type SeededClub } from "./helpers/factories";
 import { requester } from "./helpers/http";
-import { failOnRequest, GOOGLE_BOOKS, server } from "./setup/externalApis";
+import { DEEZER, failOnRequest, GOOGLE_BOOKS, server } from "./setup/externalApis";
 
 const api = requester(clubHandler);
 
@@ -154,6 +154,31 @@ describe("scheduled work refresh", () => {
     });
     await expect(metadataOf(club)).resolves.toMatchObject([
       { kind: "book", title: "Fresh Book", authors: ["Fresh Author"] },
+    ]);
+  });
+
+  it("refreshes album details and their artists", async () => {
+    const alice = await signIn("alice");
+    const club = await createClub(alice, { type: ClubType.ALBUM });
+    await addWork(club, alice, { type: WorkType.ALBUM, externalId: "555" });
+
+    server.use(
+      http.get(`${DEEZER}/album/555`, () =>
+        HttpResponse.json(
+          deezerAlbum(555, {
+            title: "Remastered",
+            contributors: [{ id: 9, name: "New Artist", role: "Main" }],
+            genres: { data: [{ name: "Jazz" }] },
+          }),
+        ),
+      ),
+    );
+
+    const response = await run();
+
+    await expect(response.json()).resolves.toMatchObject({ success: true, updated: 1 });
+    await expect(metadataOf(club)).resolves.toMatchObject([
+      { kind: "album", title: "Remastered", artists: ["New Artist"], genres: ["Jazz"] },
     ]);
   });
 

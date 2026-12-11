@@ -1,3 +1,4 @@
+import { type DetailedAlbumData } from "../../../lib/types/album";
 import { type DetailedBookData } from "../../../lib/types/book";
 import { WorkType } from "../../../lib/types/generated/db";
 import { type MovieDataSummary } from "../../../lib/types/movie";
@@ -45,7 +46,13 @@ export interface TvData extends WorkStatsBase {
   externalData?: TvDataSummary;
 }
 
-export type WorkStatsData = MovieData | BookData | TvData;
+export interface AlbumData extends WorkStatsBase {
+  type: WorkType.ALBUM;
+  // Optional, as for books: a scored album counts before its metadata caches.
+  externalData?: DetailedAlbumData;
+}
+
+export type WorkStatsData = MovieData | BookData | TvData | AlbumData;
 
 export function isMovieStats(work: WorkStatsData): work is MovieData {
   return work.type === WorkType.MOVIE;

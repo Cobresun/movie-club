@@ -378,6 +378,18 @@ const WRAPPED_DECKS: Record<ClubType, WrappedCardDef[]> = {
     closestMatches,
   ],
   [ClubType.TV]: [intro, topPicks, bottomPicks, mostDivisive, hotTakes, tasteTwins, closestMatches],
+  [ClubType.ALBUM]: [
+    intro,
+    topPickTriviaCard,
+    topPicks,
+    bottomPicks,
+    mostDivisive,
+    hotTakeTriviaCard,
+    hotTakes,
+    tasteTwinsTriviaCard,
+    tasteTwins,
+    closestMatches,
+  ],
 };
 
 function buildCards(def: WrappedCardDef, ctx: WrappedContext): WrappedCard[] {

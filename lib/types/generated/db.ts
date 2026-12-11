@@ -6,6 +6,7 @@
 import type { ColumnType } from "kysely";
 
 export enum ClubType {
+  ALBUM = "album",
   BOOK = "book",
   MOVIE = "movie",
   TV = "tv",
@@ -23,6 +24,7 @@ export enum WorkListSystemType {
 }
 
 export enum WorkType {
+  ALBUM = "album",
   BOOK = "book",
   MOVIE = "movie",
   TV = "tv",
@@ -64,6 +66,29 @@ export interface Account {
   scope: string | null;
   updatedAt: Timestamp;
   userId: Int8;
+}
+
+export interface AlbumArtists {
+  artist_name: string;
+  artist_order: Int8;
+  external_id: string;
+  rowid: Generated<Int8>;
+}
+
+export interface AlbumDetails {
+  duration_seconds: Int8 | null;
+  external_id: string;
+  id: Generated<Int8>;
+  release_year: Int8 | null;
+  title: string | null;
+  track_count: Int8 | null;
+  updated_date: Generated<Timestamp>;
+}
+
+export interface AlbumGenres {
+  external_id: string;
+  genre_name: string;
+  rowid: Generated<Int8>;
 }
 
 export interface AwardsTemp {
@@ -392,6 +417,9 @@ export interface WorkListItem {
 
 export interface DB {
   account: Account;
+  album_artists: AlbumArtists;
+  album_details: AlbumDetails;
+  album_genres: AlbumGenres;
   awards_temp: AwardsTemp;
   book_authors: BookAuthors;
   book_details: BookDetails;

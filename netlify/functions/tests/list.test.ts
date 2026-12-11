@@ -31,7 +31,7 @@ import {
   setAddedDate,
 } from "./helpers/factories";
 import { requester } from "./helpers/http";
-import { failOnRequest, server, TMDB } from "./setup/externalApis";
+import { DEEZER, failOnRequest, server, TMDB } from "./setup/externalApis";
 
 const api = requester(handler);
 
@@ -433,6 +433,44 @@ describe("POST /api/club/:clubSlug/list/:listId/items", () => {
       firstPublishYear: 1998,
       numberOfPages: 321,
     });
+  });
+
+  it("caches Deezer metadata for an album club, crediting only its main artists", async () => {
+    const alice = await signIn("alice");
+    const club = await createClub(alice, { type: ClubType.ALBUM });
+
+    await addWork(club, alice, { type: WorkType.ALBUM, title: "OK Computer", externalId: "302" });
+
+    const items = await itemsOf(club.slug, club.listId);
+    expect(items.body[0].externalData).toStrictEqual({
+      kind: "album",
+      title: "Album 302",
+      artists: ["Artist 302", "Partner 302"],
+      genres: ["Alternative", "Rock"],
+      releaseYear: 1997,
+      trackCount: 11,
+      runtime: 46,
+    });
+  });
+
+  it("adds an album Deezer answers with an error, without metadata", async () => {
+    const alice = await signIn("alice");
+    const club = await createClub(alice, { type: ClubType.ALBUM });
+    server.use(
+      http.get(`${DEEZER}/album/:albumId`, () =>
+        HttpResponse.json({ error: { type: "DataException", message: "no data", code: 800 } }),
+      ),
+    );
+
+    const res = await api.post(`/api/club/${club.slug}/list/${club.listId}/items`, {
+      body: { type: WorkType.ALBUM, title: "Gone", externalId: "404404" },
+      as: alice,
+    });
+
+    expect(res.statusCode).toBe(200);
+    const items = await itemsOf(club.slug, club.listId);
+    expect(items.body[0].title).toBe("Gone");
+    expect(items.body[0].externalData).toBeUndefined();
   });
 
   it("returns 400 without a body", async () => {

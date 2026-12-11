@@ -1,3 +1,4 @@
+import { type DeezerAlbum, type DeezerAlbumSummary } from "../../../../lib/types/album";
 import { type GoogleBooksVolume } from "../../../../lib/types/book";
 import {
   type TMDBConfig,
@@ -130,6 +131,47 @@ export function googleBooksVolume(
       ...overrides,
     },
   };
+}
+
+/** An album as Deezer's search results and charts list it. */
+export function deezerAlbumSummary(
+  albumId: number,
+  overrides: Partial<DeezerAlbumSummary> = {},
+): DeezerAlbumSummary {
+  return {
+    id: albumId,
+    title: `Album ${albumId}`,
+    cover_medium: `https://cdn-images.dzcdn.net/images/cover/${albumId}/250x250.jpg`,
+    cover_big: `https://cdn-images.dzcdn.net/images/cover/${albumId}/500x500.jpg`,
+    record_type: "album",
+    nb_tracks: 11,
+    artist: { id: albumId + 1, name: `Artist ${albumId}` },
+    ...overrides,
+  };
+}
+
+/**
+ * A full Deezer album: two main artists and a featured one, whom the album is
+ * not credited to, and 45 minutes 30 seconds of music.
+ */
+export function deezerAlbum(albumId: number, overrides: Partial<DeezerAlbum> = {}): DeezerAlbum {
+  return {
+    ...deezerAlbumSummary(albumId),
+    release_date: "1997-05-21",
+    duration: 2730,
+    genres: { data: [{ name: "Rock" }, { name: "Alternative" }] },
+    contributors: [
+      { id: 1, name: `Artist ${albumId}`, role: "Main" },
+      { id: 2, name: `Partner ${albumId}`, role: "Main" },
+      { id: 3, name: `Guest ${albumId}`, role: "Featured" },
+    ],
+    ...overrides,
+  };
+}
+
+/** Deezer's paged list body: `next` is present while there is another page. */
+export function deezerAlbumPage(albums: DeezerAlbumSummary[], next?: string) {
+  return { data: albums, ...(next === undefined ? {} : { next }) };
 }
 
 /** The body shape `utils/gemini.ts` unwraps: JSON-as-text inside a candidate. */

@@ -7,6 +7,7 @@ import {
   type WorkDataSummary,
 } from "../../../../lib/types/lists";
 import { type SimilarWork } from "../../../../lib/types/recommendations";
+import { type BrowsePage, type WorkSearchResult } from "../../../../lib/types/search";
 import { type CastMember } from "../../../../lib/types/tmdb";
 
 /** Coerce a nullable Int8/decimal column (string | null) to number | undefined. */
@@ -68,6 +69,17 @@ export interface DailyGame {
    * work's full details would be thousands of rows of text nobody reads.
    */
   loadPool: () => Promise<DailyGamePool>;
+}
+
+/**
+ * Search and browse for works to add, served by the `work-search` function for
+ * media whose source a browser cannot call directly (it sends no CORS
+ * headers). Media the client searches itself have none.
+ */
+export interface CatalogSearch {
+  search: (query: string) => Promise<WorkSearchResult[]>;
+  /** One page of a browse tab (pages count from 1), or undefined for a tab the source lacks. */
+  browse: (tab: string, page: number) => Promise<BrowsePage | undefined>;
 }
 
 /**
@@ -164,4 +176,7 @@ export interface MediaProvider {
 
   /** This media's daily guessing game, or undefined when it has none. */
   readonly dailyGame: DailyGame | undefined;
+
+  /** Search and browse through the backend, for media whose source needs it. */
+  readonly catalogSearch?: CatalogSearch;
 }

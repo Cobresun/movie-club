@@ -69,6 +69,11 @@
     status = 200
 
 [[redirects]]
+    from = "/image-proxy/deezer/*"
+    to = "https://cdn-images.dzcdn.net/:splat"
+    status = 200
+
+[[redirects]]
     from = "/image-proxy/google-avatars/*"
     to = "https://lh3.googleusercontent.com/:splat"
     status = 200
