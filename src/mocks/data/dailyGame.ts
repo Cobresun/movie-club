@@ -97,3 +97,36 @@ export const dailyGameTvPuzzle = (date: string, puzzle: number): DailyGamePuzzle
   puzzle,
   works: dailyGameShows,
 });
+
+const book = (
+  rank: number,
+  title: string,
+  year: number,
+  clues: DailyGameClue[] = [],
+): DailyGameWork => ({ id: `google-books-${rank}`, title, year, rank, clues });
+
+const HUNGER_GAMES = clue("Same series: The Hunger Games");
+const COLLINS = clue("Same author: Suzanne Collins");
+const DYSTOPIAN = clue("Dystopian");
+const YOUNG_ADULT = clue("Young adult");
+
+/** A small books-game day whose answer is The Hunger Games. */
+export const dailyGameBooks: DailyGameWork[] = [
+  book(1, "The Hunger Games", 2008),
+  book(2, "Catching Fire", 2009, [HUNGER_GAMES, COLLINS, DYSTOPIAN, YOUNG_ADULT]),
+  book(3, "Mockingjay", 2010, [HUNGER_GAMES, COLLINS, DYSTOPIAN, YOUNG_ADULT]),
+  book(4, "The Giver", 1993, [DYSTOPIAN, YOUNG_ADULT]),
+  book(5, "Divergent", 2011, [DYSTOPIAN, YOUNG_ADULT]),
+  book(6, "1984", 1949, [DYSTOPIAN]),
+  book(7, "Fahrenheit 451", 1953, [DYSTOPIAN]),
+  book(8, "Little Women", 1868, [not("Literary fiction", "Family saga")]),
+  book(9, "Emma", 1815, [not("Romance", "Literary fiction")]),
+  book(10, "Pride and Prejudice", 1813, [not("Romance", "Literary fiction")]),
+];
+
+export const dailyGameBookPuzzle = (date: string, puzzle: number): DailyGamePuzzle => ({
+  clubType: ClubType.BOOK,
+  date,
+  puzzle,
+  works: dailyGameBooks,
+});

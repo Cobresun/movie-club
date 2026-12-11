@@ -9,6 +9,7 @@
  */
 import { http, HttpResponse } from "msw";
 
+import { isDefined } from "../../../lib/checks/checks";
 import { SIGNUP_CAMPAIGN_COOKIE, SIGNUP_SOURCE_COOKIE } from "../../../lib/signupSource";
 import {
   type DailyGameArchive,
@@ -20,11 +21,18 @@ import { type AdminDashboard } from "../../../lib/types/metrics";
 import { handler as adminHandler } from "../admin";
 import { handler } from "../daily-game";
 import topUpCatalog from "../scheduled-daily-game-catalog";
-import { tmdbMovie, tmdbPage, tmdbTvPage, tmdbTvShow } from "./fixtures/external";
+import { BOOK_LIST } from "../utils/providers/bookDailyGameList";
+import {
+  googleBooksVolume,
+  tmdbMovie,
+  tmdbPage,
+  tmdbTvPage,
+  tmdbTvShow,
+} from "./fixtures/external";
 import { FIXTURE_USERS, signIn, signUpNewUser, type TestSession } from "./helpers/auth";
 import { addWork, createClub, type SeededClub } from "./helpers/factories";
 import { requester } from "./helpers/http";
-import { failOnRequest, server, TMDB } from "./setup/externalApis";
+import { failOnRequest, GOOGLE_BOOKS, server, TMDB } from "./setup/externalApis";
 
 const api = requester(handler);
 
@@ -289,10 +297,9 @@ describe("GET /api/daily-game/:clubType/:date", () => {
     expect((await api.get(`/api/daily-game/movie/2026-02-31`)).statusCode).toBe(400);
   });
 
-  it("only serves the club types that have a game", async () => {
+  it("refuses a club type that doesn't exist", async () => {
     await seedCatalog(12);
 
-    expect((await api.get(`/api/daily-game/book/${TODAY}`)).statusCode).toBe(404);
     expect((await api.get(`/api/daily-game/opera/${TODAY}`)).statusCode).toBe(400);
   });
 
@@ -361,8 +368,7 @@ describe("GET /api/daily-game/:clubType/:date", () => {
       expect(res.body.puzzles).toStrictEqual([]);
     });
 
-    it("only lists the club types that have a game", async () => {
-      expect((await api.get("/api/daily-game/book/archive")).statusCode).toBe(404);
+    it("refuses a club type that doesn't exist", async () => {
       expect((await api.get("/api/daily-game/opera/archive")).statusCode).toBe(400);
     });
   });
@@ -520,6 +526,89 @@ describe("the TV game", () => {
   });
 });
 
+const volumeIdOf = (title: string) => `vol-${title.replaceAll(/\W+/gu, "-")}`;
+
+/**
+ * Google Books finds each listed book by its title and author, except those
+ * in `missing`. Its volumes say they came out in 2015, as a reprint would.
+ */
+function googleBooksFindsListed(missing: readonly string[] = []) {
+  server.use(
+    http.get(`${GOOGLE_BOOKS}/volumes`, ({ request }) => {
+      const query = new URL(request.url).searchParams.get("q") ?? "";
+      const { title, author } =
+        /^intitle:"(?<title>.+)" inauthor:"(?<author>.+)"$/u.exec(query)?.groups ?? {};
+      if (!isDefined(title) || !isDefined(author) || missing.includes(title)) {
+        return HttpResponse.json({ totalItems: 0 });
+      }
+      return HttpResponse.json({
+        totalItems: 1,
+        items: [googleBooksVolume(volumeIdOf(title), { title, authors: [author] })],
+      });
+    }),
+    http.get(`${GOOGLE_BOOKS}/volumes/:volumeId`, ({ params }) =>
+      HttpResponse.json(
+        googleBooksVolume(String(params.volumeId), { publishedDate: "2015-01-01" }),
+      ),
+    ),
+  );
+}
+
+const listedYear = new Map(BOOK_LIST.map(([title, , year]) => [title, year]));
+
+describe("the books game", () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date(`${TODAY}T12:00:00Z`));
+    mostRated(0, 0);
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("ranks the best-known listed books, dated by first publication, not the edition", async () => {
+    googleBooksFindsListed();
+    await runCatalogTopUp();
+
+    const res = await api.get<DailyGamePuzzle>(`/api/daily-game/book/${TODAY}`);
+
+    expect(res.statusCode).toBe(200);
+    const titles = new Set(res.body.works.map((book) => book.title));
+    expect(titles.size).toBe(50);
+    expect(titles).toContain("To Kill a Mockingbird");
+    expect(res.body.works.map((book) => book.year)).toStrictEqual(
+      res.body.works.map((book) => listedYear.get(book.title)),
+    );
+    expect(res.body.answerImageUrl).toMatch(/^https:\/\/books\.google\.com\//u);
+  });
+
+  it("leaves out a listed book Google Books has no match for", async () => {
+    googleBooksFindsListed(["1984"]);
+    await runCatalogTopUp();
+
+    const res = await api.get<DailyGamePuzzle>(`/api/daily-game/book/${TODAY}`);
+
+    const titles = res.body.works.map((book) => book.title);
+    expect(titles).toContain("Pride and Prejudice");
+    expect(titles).not.toContain("1984");
+  });
+
+  it("is playable before the catalog job has ever run, from the top of the list", async () => {
+    googleBooksFindsListed();
+
+    const first = await api.get<DailyGamePuzzle>(`/api/daily-game/book/${TODAY}`);
+    failOnRequest("get", `${GOOGLE_BOOKS}/volumes`);
+    const again = await api.get<DailyGamePuzzle>(`/api/daily-game/book/${TODAY}`);
+
+    expect(first.statusCode).toBe(200);
+    expect(first.body.works).toHaveLength(20);
+    expect(again.body.works.map((book) => book.title)).toStrictEqual(
+      first.body.works.map((book) => book.title),
+    );
+  });
+});
+
 describe("POST /api/daily-game/:clubType/:date/result", () => {
   const admin = requester(adminHandler);
 
@@ -613,10 +702,10 @@ describe("POST /api/daily-game/:clubType/:date/result", () => {
   });
 
   it("has nowhere to record a game that doesn't exist", async () => {
-    const book = await record({ playerId: player(), guesses: [], hints: 0 }, today(), "book");
+    const opera = await record({ playerId: player(), guesses: [], hints: 0 }, today(), "opera");
     const unplayed = await record({ playerId: player(), guesses: [], hints: 0 });
 
-    expect(book.statusCode).toBe(404);
+    expect(opera.statusCode).toBe(400);
     expect(unplayed.statusCode).toBe(404);
   });
 });
@@ -693,8 +782,8 @@ describe("POST /api/daily-game/:clubType/:date/cta-click", () => {
   });
 
   it("has nowhere to record a click for a game that doesn't exist", async () => {
-    const res = await click({ playerId: player() }, today(), "book");
+    const res = await click({ playerId: player() }, today(), "opera");
 
-    expect(res.statusCode).toBe(404);
+    expect(res.statusCode).toBe(400);
   });
 });

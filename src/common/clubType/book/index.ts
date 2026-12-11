@@ -1,3 +1,4 @@
+import { DAILY_GAME_NAME } from "../dailyGame";
 import { clubScoreFilter, reviewedInFilter } from "../filterOptions";
 import { type ClubTypeConfig } from "../types";
 import { bookDisplay } from "./display";
@@ -92,6 +93,68 @@ export const bookClubConfig: ClubTypeConfig = {
   display: bookDisplay,
   isScoredUnit: () => true,
   makeSimilarity: makeBookSimilarity,
-  dailyGame: undefined,
+  dailyGame: {
+    name: `${DAILY_GAME_NAME} Books`,
+    mode: "Books",
+    noun: "book",
+    path: "/reelated/books",
+    headline: "The daily book guessing game",
+    description:
+      "Guess the mystery book of the day. Every guess shows how related it is through shared series, authors, genres and era. Free, no account needed.",
+    tagline: "One mystery book a day. Every guess tells you how related it is. No account needed.",
+    similarityRule:
+      "A guess ranks by its clues: a shared series counts most, then a shared author, then a shared genre or the decade it was first published in, the rarer the more. Between guesses that share as much, each genre the guess has that the answer doesn't counts against it. When two guesses still tie, the one published nearer the answer ranks higher.",
+    clubPitch: {
+      heading: "Your friends have opinions about books too",
+      body: "Reelated is made by Movie Club, where friends score the books they read together and see whose taste lines up. Start a club and invite them with one link.",
+    },
+    preview: {
+      poolSize: 580,
+      guesses: [
+        {
+          id: "catching-fire",
+          title: "Catching Fire",
+          year: 2009,
+          rank: 2,
+          clues: [
+            { text: "Same series: The Hunger Games", shared: true },
+            { text: "Same author: Suzanne Collins", shared: true },
+            { text: "Dystopian", shared: true },
+            { text: "Young adult", shared: true },
+            { text: "Science fiction", shared: true },
+            { text: "Also published in the 2000s", shared: true },
+          ],
+        },
+        {
+          id: "the-giver",
+          title: "The Giver",
+          year: 1993,
+          rank: 8,
+          clues: [
+            { text: "Dystopian", shared: true },
+            { text: "Young adult", shared: true },
+            { text: "Science fiction", shared: true },
+          ],
+        },
+        {
+          id: "1984",
+          title: "1984",
+          year: 1949,
+          rank: 20,
+          clues: [
+            { text: "Dystopian", shared: true },
+            { text: "Science fiction", shared: true },
+          ],
+        },
+        {
+          id: "pride-and-prejudice",
+          title: "Pride and Prejudice",
+          year: 1813,
+          rank: 526,
+          clues: [{ text: "Not Romance, Literary fiction", shared: false }],
+        },
+      ],
+    },
+  },
   landingPreview: bookLandingPreview,
 };
