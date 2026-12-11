@@ -9,7 +9,7 @@ import {
   type DailyGamePuzzle,
 } from "@/../lib/types/dailyGame";
 import { ClubType } from "@/../lib/types/generated/db";
-import { dailyGamePuzzle, dailyGameTvPuzzle } from "@/mocks/data/dailyGame";
+import { dailyGameBookPuzzle, dailyGamePuzzle, dailyGameTvPuzzle } from "@/mocks/data/dailyGame";
 import { server } from "@/mocks/server";
 import { logIn, render } from "@/tests/utils";
 
@@ -902,6 +902,46 @@ describe("DailyGameView", () => {
           "Today's show list is still being put together. Check back in a little while.",
         ),
       ).toBeInTheDocument();
+    });
+  });
+
+  describe("in Books mode", () => {
+    beforeEach(() => {
+      server.use(
+        http.get("/api/daily-game/book/archive", () =>
+          HttpResponse.json<DailyGameArchive>({ clubType: ClubType.BOOK, puzzles: [] }),
+        ),
+        http.get("/api/daily-game/book/:date", ({ params }) =>
+          HttpResponse.json<DailyGamePuzzle>(dailyGameBookPuzzle(String(params.date), 2)),
+        ),
+      );
+    });
+
+    it("is played with books, dated by their first publication", async () => {
+      const { user } = render(DailyGameView, { props: { clubType: ClubType.BOOK } });
+      expect(
+        await screen.findByRole("heading", { level: 1, name: "Reelated Books #2" }),
+      ).toBeInTheDocument();
+
+      await user.type(screen.getByRole("combobox", { name: "Guess a book" }), "Catching");
+      await user.click(screen.getByRole("option", { name: "Catching Fire (2009)" }));
+
+      expect(
+        within(row("Catching Fire")).getByText("Same series: The Hunger Games"),
+      ).toBeInTheDocument();
+    });
+
+    it("shares its result as the Books mode", async () => {
+      const { user } = render(DailyGameView, { props: { clubType: ClubType.BOOK } });
+      await screen.findByRole("heading", { level: 1 });
+
+      await user.type(screen.getByRole("combobox", { name: "Guess a book" }), "Hunger");
+      await user.click(screen.getByRole("option", { name: /^The Hunger Games \(/ }));
+      await user.click(screen.getByRole("button", { name: "Share result" }));
+
+      const shared = await navigator.clipboard.readText();
+      expect(shared).toContain("Reelated Books #2: I got it in 1 guess.");
+      expect(shared).toContain("/reelated/books?utm_source=share&utm_campaign=reelated-books");
     });
   });
 
