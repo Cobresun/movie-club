@@ -128,7 +128,7 @@ export const movieClubConfig: ClubTypeConfig = {
       "Guess the mystery movie of the day. Every guess shows how related it is through shared directors, cast, genres and era. Free, no account needed.",
     tagline: "One mystery movie a day. Every guess tells you how related it is. No account needed.",
     similarityRule:
-      "A guess ranks by its clues: a shared series (sequels and prequels) counts most, then a shared director, then shared stars, then a shared studio (the big ones don't count), genre, language or decade, the rarer the more. Between guesses that share as much, each genre the guess has that the answer doesn't counts against it. When two guesses still tie, the one released nearer the answer ranks higher.",
+      "Rank comes from the clues shown: a shared series counts most, then director, stars, studio, genre, language and decade.",
     clubPitch: {
       heading: "Your friends have opinions about movies too",
       body: "Reelated is made by Movie Club, where friends score the movies they watch together and see whose taste lines up. Start a club and invite them with one link.",
