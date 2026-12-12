@@ -80,4 +80,16 @@ describe("SharedReviewComments", () => {
 
     expect(screen.getByRole("img", { name: "GIF" })).toBeInTheDocument();
   });
+
+  it("doesn't show a spoiler comment's GIF until it is clicked", async () => {
+    const { user } = render(SharedReviewComments, {
+      props: { comments: [makeComment({ content: "", gifId: "sadCat2", spoiler: true })] },
+    });
+
+    expect(screen.queryByAltText("GIF")).not.toBeInTheDocument();
+
+    await user.click(screen.getByText("Hidden GIF"));
+
+    expect(screen.getByRole("img", { name: "GIF" })).toBeInTheDocument();
+  });
 });

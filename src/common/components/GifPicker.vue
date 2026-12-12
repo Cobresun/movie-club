@@ -19,22 +19,33 @@
     <p v-else-if="!hasElements(gifs)" class="py-4 text-center text-sm text-gray-400">
       No GIFs found.
     </p>
-    <div v-else class="mt-2 grid max-h-60 grid-cols-3 gap-1 overflow-y-auto">
-      <button
-        v-for="gif in gifs"
-        :key="gif.id"
-        type="button"
-        :aria-label="hasValue(gif.title) ? gif.title : 'GIF'"
-        class="focus-visible:ring-primary overflow-hidden rounded focus-visible:ring-2 focus-visible:outline-hidden"
-        @click="emit('select', gif.id)"
+    <!-- Fixed-width columns, each GIF at its own height, so none is cropped.
+         The width and height attributes reserve each GIF's space before it
+         loads, so lazy loading doesn't reflow the columns. -->
+    <div v-else class="mt-2 flex max-h-60 items-start gap-1 overflow-y-auto">
+      <div
+        v-for="(column, index) in columns"
+        :key="index"
+        class="flex min-w-0 flex-1 flex-col gap-1"
       >
-        <img
-          :src="giphyImageUrl(gif.id, '100')"
-          alt=""
-          loading="lazy"
-          class="h-20 w-full bg-gray-700 object-cover"
-        />
-      </button>
+        <button
+          v-for="gif in column"
+          :key="gif.id"
+          type="button"
+          :aria-label="hasValue(gif.title) ? gif.title : 'GIF'"
+          class="focus-visible:ring-primary overflow-hidden rounded focus-visible:ring-2 focus-visible:outline-hidden"
+          @click="emit('select', gif.id)"
+        >
+          <img
+            :src="giphyImageUrl(gif.id, '200w')"
+            :width="gif.width"
+            :height="gif.height"
+            alt=""
+            loading="lazy"
+            class="block h-auto w-full bg-gray-700"
+          />
+        </button>
+      </div>
     </div>
 
     <p class="mt-2 text-right text-[10px] tracking-wide text-gray-500 uppercase">
@@ -44,13 +55,14 @@
 </template>
 
 <script setup lang="ts">
-import { onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from "vue";
+import { computed, onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from "vue";
 
 import { hasElements, hasValue } from "../../../lib/checks/checks.js";
 import { giphyImageUrl } from "../../../lib/giphy";
-import { useGifSearch } from "@/service/useGiphy";
+import { type Gif, useGifSearch } from "@/service/useGiphy";
 
 const DEBOUNCE_MS = 300;
+const COLUMN_COUNT = 3;
 
 const emit = defineEmits<{
   (e: "select", gifId: string): void;
@@ -75,4 +87,19 @@ onBeforeUnmount(() => clearTimeout(debounceTimer));
 onMounted(() => searchInput.value?.focus());
 
 const { data: gifs, isLoading, isError } = useGifSearch(debouncedQuery);
+
+// Each GIF goes to the column that is shortest so far, so GIPHY's ranking
+// still reads across the top rather than down the first column.
+const columns = computed(() => {
+  const built: { height: number; gifs: Gif[] }[] = Array.from({ length: COLUMN_COUNT }, () => ({
+    height: 0,
+    gifs: [],
+  }));
+  for (const gif of gifs.value ?? []) {
+    const shortest = built.reduce((a, b) => (b.height < a.height ? b : a));
+    shortest.gifs.push(gif);
+    shortest.height += gif.height / gif.width;
+  }
+  return built.map((column) => column.gifs);
+});
 </script>

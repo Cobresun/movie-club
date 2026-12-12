@@ -8,8 +8,8 @@ import { z } from "zod";
 export const giphyIdSchema = z.string().regex(/^[A-Za-z0-9]{1,64}$/);
 
 /**
- * `200` is the 200px-tall rendition shown in a comment, `100` the thumbnail
- * the picker lays out.
+ * `200` is the 200px-tall rendition shown in a comment, `200w` the 200px-wide
+ * one the picker lays out in columns.
  */
-export const giphyImageUrl = (id: string, height: "100" | "200") =>
-  `https://media.giphy.com/media/${id}/${height}.webp`;
+export const giphyImageUrl = (id: string, rendition: "200" | "200w") =>
+  `https://media.giphy.com/media/${id}/${rendition}.webp`;

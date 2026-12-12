@@ -27,8 +27,8 @@ const myComment = (content: string, spoiler = false, gifId?: string) =>
   });
 
 const GIFS = [
-  { id: "partyParrot1", title: "Party Parrot" },
-  { id: "sadCat2", title: "Sad Cat" },
+  { id: "partyParrot1", title: "Party Parrot", width: 200, height: 150 },
+  { id: "sadCat2", title: "Sad Cat", width: 200, height: 280 },
 ];
 
 const renderThread = () =>
@@ -257,15 +257,16 @@ describe("CommentThread", () => {
       expect(screen.getByRole("button", { name: /send/i })).toBeDisabled();
     });
 
-    it("keeps a spoiler GIF from assistive tech until it is revealed", async () => {
+    it("doesn't show a spoiler GIF, even to assistive tech, until it is revealed", async () => {
       server.use(...commentsApi([theirComment("", true, "sadCat2")]));
 
       const rendered = renderThread();
 
-      const gif = await screen.findByAltText("GIF");
-      expect(isInaccessible(gif)).toBe(true);
+      const placeholder = await screen.findByText("Hidden GIF");
+      expect(isInaccessible(placeholder)).toBe(true);
+      expect(screen.queryByAltText("GIF")).not.toBeInTheDocument();
 
-      await rendered.user.click(gif);
+      await rendered.user.click(placeholder);
 
       expect(screen.getByRole("img", { name: "GIF" })).toBeInTheDocument();
     });

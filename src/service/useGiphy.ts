@@ -8,9 +8,32 @@ import { http } from "@/common/http";
 
 const PAGE_SIZE = 24;
 
-const gifSchema = z.object({ id: giphyIdSchema, title: z.string() });
+// GIPHY sends dimensions as numeric strings.
+const dimensionSchema = z
+  .string()
+  .regex(/^[1-9]\d*$/)
+  .transform(Number);
 
-export type Gif = z.infer<typeof gifSchema>;
+const gifSchema = z
+  .object({
+    id: giphyIdSchema,
+    title: z.string(),
+    images: z.object({
+      fixed_width: z.object({ width: dimensionSchema, height: dimensionSchema }),
+    }),
+  })
+  .transform(({ id, title, images }) => ({
+    id,
+    title,
+    width: images.fixed_width.width,
+    height: images.fixed_width.height,
+  }));
+
+/** A GIF as GIPHY's API sends it. */
+export type GiphyGif = z.input<typeof gifSchema>;
+
+/** A GIF with the size of its fixed-width rendition, which the picker shows. */
+export type Gif = z.output<typeof gifSchema>;
 
 const responseSchema = z.object({ data: z.array(z.unknown()) });
 

@@ -11,22 +11,27 @@
           <span v-if="comment.spoiler" class="text-yellow-500"> &middot; Spoiler </span>
         </div>
       </div>
-      <!-- `blur-xs` is a purely visual filter, so while hidden it also
-           carries aria-hidden: without it the spoiler is read out in full to
-           a screen reader that cannot see the blur. -->
+      <!-- `blur-xs` is a purely visual filter, so while hidden the spoiler
+           also carries aria-hidden: without it the text is read out in full
+           to a screen reader that cannot see the blur. -->
       <div
         :aria-hidden="isSpoilerHidden(comment) || undefined"
-        class="mt-2 space-y-2 transition-all"
-        :class="{ 'cursor-pointer blur-xs select-none': isSpoilerHidden(comment) }"
+        class="mt-2 space-y-2"
+        :class="{ 'cursor-pointer select-none': isSpoilerHidden(comment) }"
         @click="revealedSpoilers.add(comment.id)"
       >
         <p
           v-if="hasValue(comment.content)"
-          class="text-left text-sm whitespace-pre-wrap text-gray-200"
+          class="text-left text-sm whitespace-pre-wrap text-gray-200 transition-all"
+          :class="{ 'blur-xs': isSpoilerHidden(comment) }"
         >
           {{ comment.content }}
         </p>
-        <CommentGif v-if="isDefined(comment.gifId)" :gif-id="comment.gifId" />
+        <CommentGif
+          v-if="isDefined(comment.gifId)"
+          :gif-id="comment.gifId"
+          :hidden="isSpoilerHidden(comment)"
+        />
       </div>
     </div>
   </div>
