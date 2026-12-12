@@ -225,19 +225,10 @@
         <section aria-labelledby="daily-game-rules" class="flex flex-col gap-4 text-left">
           <h2 id="daily-game-rules" class="text-xl font-bold">How to play</h2>
           <ul class="list-disc space-y-1.5 pl-5 text-sm text-white/80">
-            <li>
-              There is one mystery {{ noun }} a day, drawn from {{ game.poolSize }} well-known
-              {{ noun }}s. You can guess any of them.
-            </li>
-            <li>
-              Each guess gets a rank: #1 is the answer, #2 the next most similar {{ noun }}, and so
-              on down to #{{ game.poolSize }}.
-            </li>
-            <li>{{ dailyGame.similarityRule }} Nothing you can't see counts.</li>
-            <li>
-              Stuck? A hint reveals a {{ noun }} halfway between your best guess and the answer.
-              Your progress is saved on this device, so you can come back to it.
-            </li>
+            <li>Guess the mystery {{ noun }} from {{ game.poolSize }} well-known {{ noun }}s.</li>
+            <li>Each guess is ranked by how similar it is. #1 is the answer.</li>
+            <li>{{ dailyGame.similarityRule }}</li>
+            <li>Stuck? A hint reveals a {{ noun }} halfway to the answer.</li>
           </ul>
           <v-btn
             class="duration-slow! ease-spring! self-end px-4 active:scale-92! active:duration-75!"
