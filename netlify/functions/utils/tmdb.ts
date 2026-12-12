@@ -41,17 +41,17 @@ async function getTMDBConfig() {
 
 export async function getTMDBMovieData(movieId: number): Promise<AxiosResponse<TMDBMovieData>> {
   return makeTMDBApiCall<TMDBMovieData>(`/movie/${movieId}`, {
-    append_to_response: "credits",
+    append_to_response: "credits,watch/providers",
   });
 }
 
 /**
- * A show and its season list, plus the recurring cast. One call covers
+ * A show and its season list, plus the recurring cast and where it streams. One call covers
  * everything cached at show level; episodes come from {@link getTMDBTvSeason}.
  */
 export async function getTMDBTvShowData(showId: number): Promise<AxiosResponse<TMDBTvShowData>> {
   return makeTMDBApiCall<TMDBTvShowData>(`/tv/${showId}`, {
-    append_to_response: "aggregate_credits",
+    append_to_response: "aggregate_credits,watch/providers",
   });
 }
 

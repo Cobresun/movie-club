@@ -106,6 +106,16 @@ export interface ClubTypeConfig {
    * payload already carries the names, or whose works have no cast.
    */
   readonly withCastNames?: <T extends DetailedWorkListItem>(work: T, castNames: string[]) => T;
+  /**
+   * Attach the subscription services a work streams on in the viewer's
+   * country, loaded apart from the bulk list payload, where this club type's
+   * streaming filter reads them. Left out by a club type whose works have no
+   * streaming source.
+   */
+  readonly withStreamingServices?: <T extends DetailedWorkListItem>(
+    work: T,
+    streamingServices: string[],
+  ) => T;
   /** Search the club type's external source for works to add. */
   readonly search: (query: string, signal?: AbortSignal) => Promise<WorkSearchResult[]>;
   /** Tabs the add modal offers for browsing without a search; the first is the default. */

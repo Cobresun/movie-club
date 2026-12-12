@@ -116,6 +116,7 @@ import { hasElements, hasValue, isDefined } from "../../../lib/checks/checks";
 import { ClubType } from "../../../lib/types/generated/db";
 import { type DetailedWorkListItem } from "../../../lib/types/lists";
 import { clubTypeConfig, type FilterOption } from "../clubType";
+import { STREAMING_FILTER_KEY } from "../clubType/filterOptions";
 import { useIsDesktop } from "../composables/useIsDesktop.js";
 import { describeRange } from "../filterMatchers";
 import { filterWorks } from "../filterWorks";
@@ -123,7 +124,8 @@ import FilterPanel from "./FilterPanel.vue";
 import { type FilterSelection } from "./filterTypes";
 import VBottomSheet from "./VBottomSheet.vue";
 import VSideDrawer from "./VSideDrawer.vue";
-import { useCastNames } from "@/service/useList";
+import { viewerRegion } from "@/common/streamingServices";
+import { useCastNames, useStreamingServices } from "@/service/useList";
 
 interface Props {
   data: T[];
@@ -164,7 +166,16 @@ const { data: castNames } = useCastNames(
   () => isDefined(config.value.withCastNames),
 );
 
-const works = computed(() => {
+// Streaming services load the same way, for the viewer's country.
+const { data: streamingServices } = useStreamingServices(
+  () => props.clubSlug,
+  viewerRegion(),
+  () =>
+    isDefined(config.value.withStreamingServices) &&
+    !props.excludeFilterKeys.includes(STREAMING_FILTER_KEY),
+);
+
+const withCast = computed(() => {
   const unique = [...uniqueWorks.value.values()];
   const names = castNames.value;
   const { withCastNames } = config.value;
@@ -172,6 +183,16 @@ const works = computed(() => {
   return unique.map((work) => {
     const cast = hasValue(work.externalId) ? names[work.externalId] : undefined;
     return isDefined(cast) ? withCastNames(work, cast) : work;
+  });
+});
+
+const works = computed(() => {
+  const services = streamingServices.value;
+  const { withStreamingServices } = config.value;
+  if (!isDefined(services) || !isDefined(withStreamingServices)) return withCast.value;
+  return withCast.value.map((work) => {
+    const streaming = hasValue(work.externalId) ? services[work.externalId] : undefined;
+    return isDefined(streaming) ? withStreamingServices(work, streaming) : work;
   });
 });
 
@@ -280,7 +301,7 @@ const resultLabel = computed(() => {
 
 watchEffect(() => {
   // Hand back the caller's own works rather than the copies carrying cast
-  // names, so the page does not re-render when the names arrive.
+  // names and services, so the page does not re-render when they arrive.
   filteredData.value = filtered.value.map((work) => uniqueWorks.value.get(work.id) ?? work);
   hasActiveFilters.value = hasElements(activeChips.value) || hasValue(freeText.value);
 });
