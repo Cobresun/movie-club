@@ -169,10 +169,7 @@ const handleClose = () => {
 // sheet, and unmounting it first lets `useBackButtonClose` pop its synthetic
 // history entry and cancel the navigation.
 const toForgotPassword = () => {
-  router
-    .push("/forgot-password")
-    .then(handleClose)
-    .catch(console.error);
+  router.push("/forgot-password").then(handleClose).catch(console.error);
 };
 
 const getRedirectUrl = (): string | undefined => {
