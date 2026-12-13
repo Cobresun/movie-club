@@ -31,6 +31,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
+          # The closed PR's merge ref may not exist (conflicts), and cleanup
+          # should run main's script, not the PR's.
+          ref: ${{ github.event.repository.default_branch }}
           persist-credentials: false
       - uses: actions/setup-node@v4
         with:
