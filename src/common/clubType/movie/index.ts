@@ -1,3 +1,4 @@
+import { DAILY_GAME_NAME } from "../dailyGame";
 import {
   clubScoreFilter,
   decadePresets,
@@ -131,7 +132,9 @@ export const movieClubConfig: ClubTypeConfig = {
   isScoredUnit: () => true,
   makeSimilarity: makeMovieSimilarity,
   dailyGame: {
-    name: "Reelated",
+    name: DAILY_GAME_NAME,
+    mode: "Movies",
+    noun: "movie",
     path: "/reelated",
     headline: "The daily movie guessing game",
     description:
