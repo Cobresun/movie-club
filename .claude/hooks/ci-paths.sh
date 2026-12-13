@@ -1,4 +1,6 @@
-# The folders `npm run format:check` and `npm run lint` cover (package.json).
-# Sourced by the hooks so they check what CI checks and touch nothing else.
+# The folders CI checks (package.json): `npm run format:check` covers
+# format_paths, `npm run lint` runs oxlint on lint_paths. Sourced by the hooks
+# so they check what CI checks and touch nothing else.
 # shellcheck disable=SC2034
-ci_paths=(src migrations netlify lib scripts)
+format_paths=(src migrations netlify lib scripts lint)
+lint_paths=(src migrations netlify lib scripts)

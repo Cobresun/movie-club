@@ -23,17 +23,26 @@ block=2
 [ "$(jq -r '.stop_hook_active // false' <<<"$input")" = true ] && block=1
 
 base=$(git merge-base HEAD origin/main 2>/dev/null || git rev-parse HEAD)
-mapfile -t changed < <(
+# A read loop, not mapfile: macOS ships Bash 3.2.
+changed=()
+while IFS= read -r line; do
+  [ -n "$line" ] && changed+=("$line")
+done < <(
   {
-    git diff --name-only --diff-filter=d "$base" -- "${ci_paths[@]}"
-    git ls-files --others --exclude-standard -- "${ci_paths[@]}"
+    git diff --name-only --diff-filter=d "$base" -- "${format_paths[@]}"
+    git ls-files --others --exclude-standard -- "${format_paths[@]}"
   } | sort -u
 )
 [ ${#changed[@]} -eq 0 ] && exit 0
 
+# Type-check and oxlint only cover lint_paths, so lint/ is format-checked only.
 code=()
 for f in "${changed[@]}"; do
-  case "$f" in *.vue | *.ts | *.mts | *.cts | *.js | *.mjs | *.cjs) code+=("$f") ;; esac
+  for p in "${lint_paths[@]}"; do
+    case "$f" in
+      "$p"/*.vue | "$p"/*.ts | "$p"/*.mts | "$p"/*.cts | "$p"/*.js | "$p"/*.mjs | "$p"/*.cjs) code+=("$f") ;;
+    esac
+  done
 done
 
 report=""
