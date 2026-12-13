@@ -76,7 +76,7 @@ describe("TV daily-game clues", () => {
 
     expect(cluesOf(ranking, "Guess")).toStrictEqual([
       { text: "Also on AMC", shared: true },
-      { text: "Also premiered in the 2010s", shared: true },
+      { text: "Also premiered in the 2010s", shared: true, era: true },
     ]);
     expect(cluesOf(ranking, "Year before")).toStrictEqual([]);
   });

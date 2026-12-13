@@ -519,6 +519,16 @@ describe("the TV game", () => {
     );
   });
 
+  it("sends a thumbnail of each show's poster", async () => {
+    await seedTvCatalog(12);
+
+    const { works: shows } = (await api.get<DailyGamePuzzle>(`/api/daily-game/tv/${TODAY}`)).body;
+
+    expect(shows.find((show) => show.id === "105")?.imageUrl).toBe(
+      "https://image.tmdb.org/t/p/w92/show-105.jpg",
+    );
+  });
+
   it("keeps its shows apart from the movie game's, though TMDB reuses ids across the two", async () => {
     await seedTvCatalog(12);
     await seedCatalog(12);
