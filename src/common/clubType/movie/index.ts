@@ -148,6 +148,7 @@ export const movieClubConfig: ClubTypeConfig = {
     },
     preview: {
       poolSize: 3000,
+      answerYear: 2017,
       guesses: [
         {
           id: "329865",
@@ -158,7 +159,7 @@ export const movieClubConfig: ClubTypeConfig = {
             { text: "Same director: Denis Villeneuve", shared: true },
             { text: "Drama", shared: true },
             { text: "Science Fiction", shared: true },
-            { text: "Also from the 2010s", shared: true },
+            { text: "Also from the 2010s", shared: true, era: true },
             { text: "Not Mystery", shared: false },
           ],
         },
@@ -169,7 +170,7 @@ export const movieClubConfig: ClubTypeConfig = {
           rank: 8,
           clues: [
             { text: "Same director: Denis Villeneuve", shared: true },
-            { text: "Also from the 2010s", shared: true },
+            { text: "Also from the 2010s", shared: true, era: true },
             { text: "Not Action, Crime, Thriller", shared: false },
           ],
         },
@@ -181,7 +182,7 @@ export const movieClubConfig: ClubTypeConfig = {
           clues: [
             { text: "Science Fiction", shared: true },
             { text: "Drama", shared: true },
-            { text: "Also from the 2010s", shared: true },
+            { text: "Also from the 2010s", shared: true, era: true },
             { text: "Not Romance", shared: false },
           ],
         },

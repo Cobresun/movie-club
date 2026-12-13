@@ -33,7 +33,7 @@ type PooledMovie = PoolWork<MovieGameData> & { posterPath: string | null };
  * an overview has no cached details worth ranking and is left out, as it is
  * from every list.
  */
-async function loadMovies(): Promise<PooledMovie[]> {
+async function loadMovies(thumbnail: (posterPath: string) => string): Promise<PooledMovie[]> {
   const [details, directors, cast, companies, genres] = await Promise.all([
     db
       .selectFrom("movie_details")
@@ -96,6 +96,7 @@ async function loadMovies(): Promise<PooledMovie[]> {
     id: row.external_id,
     title: row.title,
     posterPath: row.poster_path,
+    imageUrl: hasValue(row.poster_path) ? thumbnail(row.poster_path) : undefined,
     data: {
       directors: (directorsById.get(row.external_id) ?? []).map((name) => ({ name })),
       majorCastNames: castById.get(row.external_id) ?? [],
@@ -121,7 +122,8 @@ export const movieDailyGame: DailyGame = {
   catalogPages: 150,
   catalogPage,
   loadPool: async () => {
-    const movies = await loadMovies();
+    // The board shows posters a few dozen pixels wide.
+    const movies = await loadMovies(await getTMDBPosterUrlBuilder("w92"));
     return {
       size: movies.length,
       rank: (answerId) => rankPool(answerId, movies, movieDailyGameRules),

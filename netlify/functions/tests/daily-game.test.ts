@@ -127,6 +127,17 @@ describe("GET /api/daily-game/:clubType/:date", () => {
     );
   });
 
+  it("sends a thumbnail of each movie's poster", async () => {
+    await seedCatalog(12);
+
+    const { works: movies } = (await api.get<DailyGamePuzzle>(`/api/daily-game/movie/${TODAY}`))
+      .body;
+
+    expect(movies.find((movie) => movie.id === "105")?.imageUrl).toBe(
+      "https://image.tmdb.org/t/p/w92/poster-105.jpg",
+    );
+  });
+
   it("ranks the answer's closest relative second, and says why", async () => {
     await seedCatalog(12);
 
@@ -505,6 +516,16 @@ describe("the TV game", () => {
     expect(twin?.rank).toBe(2);
     expect(twin?.clues.map((clue) => clue.text)).toContain(
       `Same creator: Creator of pair ${Math.floor(Number(twinId) / 2)}`,
+    );
+  });
+
+  it("sends a thumbnail of each show's poster", async () => {
+    await seedTvCatalog(12);
+
+    const { works: shows } = (await api.get<DailyGamePuzzle>(`/api/daily-game/tv/${TODAY}`)).body;
+
+    expect(shows.find((show) => show.id === "105")?.imageUrl).toBe(
+      "https://image.tmdb.org/t/p/w92/show-105.jpg",
     );
   });
 

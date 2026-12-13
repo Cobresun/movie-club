@@ -169,6 +169,7 @@ export const tvClubConfig: ClubTypeConfig = {
     },
     preview: {
       poolSize: 2000,
+      answerYear: 2015,
       guesses: [
         {
           id: "1396",
@@ -191,7 +192,7 @@ export const tvClubConfig: ClubTypeConfig = {
           clues: [
             { text: "Crime", shared: true },
             { text: "Drama", shared: true },
-            { text: "Also premiered in the 2010s", shared: true },
+            { text: "Also premiered in the 2010s", shared: true, era: true },
           ],
         },
         {
