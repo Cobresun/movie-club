@@ -104,13 +104,13 @@
         />
         <!-- Forgot Password Link (Sign In only) -->
         <div v-if="!isSignUp" class="mt-1 text-right">
-          <router-link
-            to="/forgot-password"
+          <a
+            href="/forgot-password"
             class="text-primary text-sm hover:underline"
-            @click="handleClose"
+            @click.prevent="toForgotPassword"
           >
             Forgot password?
-          </router-link>
+          </a>
         </div>
       </div>
 
@@ -128,7 +128,7 @@
 
 <script setup lang="ts">
 import { ref } from "vue";
-import { useRoute } from "vue-router";
+import { useRoute, useRouter } from "vue-router";
 import { useToast } from "vue-toastification";
 
 import { isString } from "../../../lib/checks/checks.js";
@@ -142,6 +142,7 @@ const emit = defineEmits<{
 
 const toast = useToast();
 const route = useRoute();
+const router = useRouter();
 const authStore = useAuthStore();
 
 const isSignUp = ref(authStore.authModalOpensOnSignUp);
@@ -162,6 +163,16 @@ const handleClose = () => {
   isSignUp.value = false;
   showResendVerification.value = false;
   emit("close");
+};
+
+// Close only once the navigation resolves: on mobile the modal is a bottom
+// sheet, and unmounting it first lets `useBackButtonClose` pop its synthetic
+// history entry and cancel the navigation.
+const toForgotPassword = () => {
+  router
+    .push("/forgot-password")
+    .then(handleClose)
+    .catch(console.error);
 };
 
 const getRedirectUrl = (): string | undefined => {
