@@ -1,4 +1,10 @@
-import { clubScoreFilter, decadePresets, reviewedInFilter } from "../filterOptions";
+import { DAILY_GAME_NAME } from "../dailyGame";
+import {
+  clubScoreFilter,
+  decadePresets,
+  reviewedInFilter,
+  streamingFilter,
+} from "../filterOptions";
 import { type ClubTypeConfig } from "../types";
 import { movieDisplay } from "./display";
 import { movieLandingPreview } from "./landingPreview";
@@ -91,11 +97,16 @@ export const movieClubConfig: ClubTypeConfig = {
       searchPlaceholder: "Find a studio",
       order: "popular",
     },
+    streamingFilter((work) => asMovie(work.externalData)?.streamingServices ?? []),
     reviewedInFilter,
   ],
   withCastNames: (work, castNames) => {
     const movie = asMovie(work.externalData);
     return isDefined(movie) ? { ...work, externalData: { ...movie, castNames } } : work;
+  },
+  withStreamingServices: (work, streamingServices) => {
+    const movie = asMovie(work.externalData);
+    return isDefined(movie) ? { ...work, externalData: { ...movie, streamingServices } } : work;
   },
   search: searchMovies,
   browseTabs: [
@@ -121,8 +132,13 @@ export const movieClubConfig: ClubTypeConfig = {
   isScoredUnit: () => true,
   makeSimilarity: makeMovieSimilarity,
   dailyGame: {
-    name: "Reelated",
+    name: DAILY_GAME_NAME,
+    mode: "Movies",
+    noun: "movie",
     path: "/reelated",
+    headline: "The daily movie guessing game",
+    description:
+      "Guess the mystery movie of the day. Every guess shows how related it is through shared directors, cast, genres and era. Free, no account needed.",
     tagline: "One mystery movie a day. Every guess tells you how related it is. No account needed.",
     similarityRule:
       "A guess ranks by its clues: a shared series (sequels and prequels) counts most, then a shared director, then shared stars, then a shared studio (the big ones don't count), genre, language or decade, the rarer the more. Between guesses that share as much, each genre the guess has that the answer doesn't counts against it. When two guesses still tie, the one released nearer the answer ranks higher.",

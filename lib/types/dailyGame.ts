@@ -34,6 +34,8 @@ export interface DailyGamePuzzle {
   /** Counts the days this game has been played, starting at 1. */
   puzzle: number;
   works: DailyGameWork[];
+  /** The answer's poster or cover, revealed once the game is over. */
+  answerImageUrl?: string;
 }
 
 /** One day's puzzle as the archive lists it — never with its answer. */
@@ -49,4 +51,19 @@ export interface DailyGameArchiveEntry {
 export interface DailyGameArchive {
   clubType: ClubType;
   puzzles: DailyGameArchiveEntry[];
+}
+
+/** A day a signed-in player finished that day's puzzle, on any device. */
+export interface DailyGameFinish {
+  date: string;
+  solved: boolean;
+}
+
+/**
+ * `GET /api/daily-game/:clubType/history` — every puzzle the signed-in player
+ * finished on its own day, oldest first, so their streak follows the account.
+ */
+export interface DailyGameHistory {
+  clubType: ClubType;
+  finishes: DailyGameFinish[];
 }

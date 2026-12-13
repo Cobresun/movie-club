@@ -77,7 +77,7 @@ describe("DailyGameArchiveView", () => {
     expect(puzzleLink("#3, October 22, 2026, Today")).not.toHaveAttribute("aria-current");
   });
 
-  it("shows the newest month first", async () => {
+  it("pages back through earlier months one at a time", async () => {
     serveArchive({
       clubType: ClubType.MOVIE,
       puzzles: [
@@ -86,15 +86,46 @@ describe("DailyGameArchiveView", () => {
         { date: "2026-09-30", puzzle: 1 },
       ],
     });
-    await renderArchive();
+    const { user } = await renderArchive();
 
-    expect(screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent)).toStrictEqual([
-      "October 2026",
-      "September 2026",
-    ]);
+    expect(screen.getByRole("heading", { level: 2 })).toHaveTextContent("October 2026");
+    expect(screen.getByRole("button", { name: "Next month" })).toBeDisabled();
+
+    await user.click(screen.getByRole("button", { name: "Previous month" }));
+
+    expect(screen.getByRole("heading", { level: 2 })).toHaveTextContent("September 2026");
     expect(puzzleLinks("September 2026")).toStrictEqual([
       puzzleLink("#1, September 30, 2026", "September 2026"),
     ]);
+    expect(screen.getByRole("button", { name: "Previous month" })).toBeDisabled();
+
+    await user.click(screen.getByRole("button", { name: "Next month" }));
+
+    expect(screen.getByRole("heading", { level: 2 })).toHaveTextContent("October 2026");
+  });
+
+  it("opens on the month of the past puzzle the player came from", async () => {
+    serveArchive({
+      clubType: ClubType.MOVIE,
+      puzzles: [
+        { date: "2026-10-02", puzzle: 3 },
+        { date: "2026-10-01", puzzle: 2 },
+        { date: "2026-09-30", puzzle: 1 },
+      ],
+    });
+    render(DailyGameArchiveView, { props: { clubType: ClubType.MOVIE, selected: "2026-09-30" } });
+
+    expect(await screen.findByRole("list", { name: "September 2026" })).toBeInTheDocument();
+    expect(puzzleLink("#1, September 30, 2026", "September 2026")).toHaveAttribute(
+      "aria-current",
+      "date",
+    );
+  });
+
+  it("names the browser tab after the archive", async () => {
+    await renderArchive();
+
+    expect(document.title).toBe("Reelated archive: play past puzzles");
   });
 
   it("sends today's puzzle to the game's own page and past ones to their day", async () => {
@@ -158,5 +189,26 @@ describe("DailyGameArchiveView", () => {
       "href",
       "/reelated",
     );
+  });
+
+  it("follows the mode switch to the TV archive", async () => {
+    server.use(
+      http.get("/api/daily-game/tv/archive", () =>
+        HttpResponse.json<DailyGameArchive>({
+          clubType: ClubType.TV,
+          puzzles: [{ date: "2026-10-22", puzzle: 1 }],
+        }),
+      ),
+    );
+    const page = await renderArchive();
+
+    // The router keeps this view when the mode switch changes the route.
+    await page.rerender({ clubType: ClubType.TV });
+
+    expect(
+      await screen.findByRole("heading", { level: 1, name: "Reelated TV archive" }),
+    ).toBeInTheDocument();
+    expect(await screen.findByRole("link", { name: /^#1, / })).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /^#3, / })).not.toBeInTheDocument();
   });
 });

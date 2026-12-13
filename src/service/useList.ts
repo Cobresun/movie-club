@@ -8,7 +8,8 @@ import {
 import { computed, type MaybeRef, type MaybeRefOrGetter, toValue, unref } from "vue";
 import { useToast } from "vue-toastification";
 
-import { hasValue, isDefined } from "../../lib/checks/checks.js";
+import { ensure, hasValue, isDefined } from "../../lib/checks/checks.js";
+import { type StreamingServicesByExternalId } from "../../lib/streamingServices.js";
 import { type ClubPreview } from "../../lib/types/club";
 import {
   type CastNamesByExternalId,
@@ -47,6 +48,11 @@ const nextWorkKey = (clubSlug: string) => ["nextWork", clubSlug] as const;
 
 // Its own prefix: list mutations that add or remove no work leave it alone.
 const castNamesKey = (clubSlug: string) => ["castNames", clubSlug] as const;
+
+const streamingServicesPrefix = (clubSlug: string) => ["streamingServices", clubSlug] as const;
+
+const streamingServicesKey = (clubSlug: string, region: string | undefined) =>
+  [...streamingServicesPrefix(clubSlug), region] as const;
 
 /**
  * Puts a work at the top of the reviews page (newest first, as the server
@@ -192,6 +198,7 @@ export function useDeleteList(clubSlug: string) {
         queryClient.invalidateQueries({ queryKey: clubListsKey(clubSlug) }),
         queryClient.invalidateQueries({ queryKey: nextWorkKey(clubSlug) }),
         queryClient.invalidateQueries({ queryKey: castNamesKey(clubSlug) }),
+        queryClient.invalidateQueries({ queryKey: streamingServicesPrefix(clubSlug) }),
       ]),
   });
 }
@@ -239,6 +246,30 @@ export function useCastNames(
       (await http.get<CastNamesByExternalId>(`/api/club/${toValue(clubSlug)}/list/cast-names`))
         .data,
     enabled,
+  });
+}
+
+/**
+ * The subscription services every work on the club's lists streams on in
+ * `region`, keyed by external id. `enabled` lets a club type whose works have
+ * no streaming source skip it.
+ */
+export function useStreamingServices(
+  clubSlug: MaybeRefOrGetter<string>,
+  region: string | undefined,
+  enabled: () => boolean,
+): UseQueryReturnType<StreamingServicesByExternalId, HttpError> {
+  return useQuery({
+    queryKey: computed(() => streamingServicesKey(toValue(clubSlug), region)),
+    queryFn: async () =>
+      (
+        await http.get<StreamingServicesByExternalId>(
+          `/api/club/${toValue(clubSlug)}/list/streaming-services`,
+          // `enabled` holds the query until there is a region to send.
+          { params: { region: ensure(region) } },
+        )
+      ).data,
+    enabled: () => hasValue(region) && enabled(),
   });
 }
 
@@ -360,6 +391,7 @@ export function useAddToReviewsList(clubSlug: string) {
       Promise.all([
         queryClient.invalidateQueries({ queryKey: reviewsListKey(clubSlug) }),
         queryClient.invalidateQueries({ queryKey: castNamesKey(clubSlug) }),
+        queryClient.invalidateQueries({ queryKey: streamingServicesPrefix(clubSlug) }),
       ]),
   });
 }
@@ -381,6 +413,7 @@ export function useDeleteReview(clubSlug: string) {
         queryClient.invalidateQueries({ queryKey: reviewsListKey(clubSlug) }),
         queryClient.invalidateQueries({ queryKey: memberScoresKey }),
         queryClient.invalidateQueries({ queryKey: castNamesKey(clubSlug) }),
+        queryClient.invalidateQueries({ queryKey: streamingServicesPrefix(clubSlug) }),
       ]);
     },
   });
@@ -432,6 +465,7 @@ export function useAddListItem(clubSlug: string, listId: string) {
         queryClient.invalidateQueries({ queryKey: recommendationsKey(clubSlug) }),
         queryClient.invalidateQueries({ queryKey: nextWorkKey(clubSlug) }),
         queryClient.invalidateQueries({ queryKey: castNamesKey(clubSlug) }),
+        queryClient.invalidateQueries({ queryKey: streamingServicesPrefix(clubSlug) }),
       ]);
     },
   });
@@ -456,6 +490,7 @@ export function useDeleteListItem(clubSlug: string, listId: string) {
         queryClient.invalidateQueries({ queryKey: clubListsKey(clubSlug) }),
         queryClient.invalidateQueries({ queryKey: nextWorkKey(clubSlug) }),
         queryClient.invalidateQueries({ queryKey: castNamesKey(clubSlug) }),
+        queryClient.invalidateQueries({ queryKey: streamingServicesPrefix(clubSlug) }),
       ]);
     },
   });

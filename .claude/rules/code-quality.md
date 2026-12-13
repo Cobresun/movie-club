@@ -65,5 +65,5 @@ A PR contains the change it says it contains.
 - **No unrequested surface area**: an endpoint that duplicates an existing one, a parameter no caller passes, a behavior change inside a refactor.
 - **Search before adding a helper.** Grep for the existing URL builder, mapper or aggregate and extend it. TMDB images: `src/common/tmdbImages.ts`, `src/common/workDisplay.ts`, `netlify/functions/utils/tmdb.ts`.
 - **Delete dead code completely**: the column, the repository method, the type and the branch together. Before pushing, check that every field, map entry and branch the PR adds is still read after any redesign.
-- **No drive-by diffs**: a lockfile (`package-lock.json`, `deno.lock`) whose manifest didn't change (`npm run lint` fails on one), reformatting of untouched files, stray local files.
+- **No drive-by diffs**: a lockfile (`package-lock.json`, `deno.lock`) whose manifest didn't change, reformatting of untouched files, stray local files.
 - A follow-up is a fair answer to a concern larger than the PR, if it is stated rather than silently deferred.

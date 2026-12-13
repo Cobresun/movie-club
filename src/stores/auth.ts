@@ -108,11 +108,12 @@ export const useAuthStore = defineStore("auth", () => {
       const checkFailed = isDefined(session.value.error);
       if (!checkFailed) setRememberedUser(undefined);
 
-      // Nobody's clubs belong in the cache once signed out — including a
-      // fetch made on the assumption above, which would otherwise leave the
-      // query in an error state that a later sign-in's waitForClubsReady
-      // reads as settled.
-      queryClient.resetQueries({ queryKey: ["user", "clubs"] }).catch(console.error);
+      // Nothing of the member's belongs in the cache once signed out — not
+      // even what a public page they signed out on is still showing, like
+      // their daily-game history — including a fetch made on the assumption
+      // above, which would otherwise leave the clubs query in an error state
+      // that a later sign-in's waitForClubsReady reads as settled.
+      queryClient.resetQueries({ queryKey: ["user"] }).catch(console.error);
       if (wasAssumed) leaveAssumedSession().catch(console.error);
     },
     { immediate: true },
@@ -213,8 +214,16 @@ export const useAuthStore = defineStore("auth", () => {
       },
     });
 
+    await leaveEndedSession();
+  };
+
+  /**
+   * Follows a request that ended the session (signing out, deleting the
+   * account) off member pages, once the session reflects it.
+   */
+  const leaveEndedSession = async () => {
     // Wait for BetterAuth's reactive session to clear
-    // (internally uses setTimeout + refetch after signOut)
+    // (internally uses setTimeout + refetch after the request)
     if (isLoggedIn.value) {
       await watchUntil(isLoggedIn, (loggedIn) => !loggedIn);
     }
@@ -328,6 +337,7 @@ export const useAuthStore = defineStore("auth", () => {
     signUp,
     closeAuthModal,
     logout,
+    leaveEndedSession,
     refreshSession,
 
     request,
