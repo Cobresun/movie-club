@@ -58,4 +58,4 @@ router.get("/browse/:tab/:page", async ({ params }, res) => {
 const handler: Handler = async (event: HandlerEvent, context: HandlerContext) =>
   router.route({ event, context, params: {} });
 
-export { handler };
+export { handler, router };
