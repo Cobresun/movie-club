@@ -17,6 +17,7 @@ export const PUBLIC_ROUTES: Readonly<Record<string, string>> = {
   "GET /api/club/:clubSlug/list/reviews": CLUB_PAGES,
   "GET /api/club/:clubSlug/list/all-items": CLUB_PAGES,
   "GET /api/club/:clubSlug/list/cast-names": CLUB_PAGES,
+  "GET /api/club/:clubSlug/list/streaming-services": CLUB_PAGES,
   "GET /api/club/:clubSlug/list/:listId": CLUB_PAGES,
   "GET /api/club/:clubSlug/reviews/cast": CLUB_PAGES,
   "GET /api/club/:clubSlug/reviews/:workId/shared": CLUB_PAGES,
@@ -35,4 +36,5 @@ export const PUBLIC_ROUTES: Readonly<Record<string, string>> = {
 /** Functions that answer HTTP without the typed router, so have no route table. */
 export const ROUTERLESS_FUNCTIONS: Readonly<Record<string, string>> = {
   "auth.ts": "BetterAuth serves /api/auth/* and checks its own sessions.",
+  "account-delete.ts": "BetterAuth serves /api/auth/delete-user and checks its own session.",
 };
