@@ -15,7 +15,7 @@
     />
 
     <p v-if="isError" class="py-4 text-center text-sm text-gray-400">Couldn't load GIFs.</p>
-    <p v-else-if="isLoading" class="py-4 text-center text-sm text-gray-400">Loading GIFs…</p>
+    <p v-else-if="isPending" class="py-4 text-center text-sm text-gray-400">Loading GIFs…</p>
     <p v-else-if="!hasElements(gifs)" class="py-4 text-center text-sm text-gray-400">
       No GIFs found.
     </p>
@@ -86,7 +86,7 @@ onBeforeUnmount(() => clearTimeout(debounceTimer));
 
 onMounted(() => searchInput.value?.focus());
 
-const { data: gifs, isLoading, isError } = useGifSearch(debouncedQuery);
+const { data: gifs, isPending, isError } = useGifSearch(debouncedQuery);
 
 // Each GIF goes to the column that is shortest so far, so GIPHY's ranking
 // still reads across the top rather than down the first column.

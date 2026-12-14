@@ -1,7 +1,7 @@
 <template>
   <div>
     <div
-      v-if="isLoading"
+      v-if="isPending"
       class="flex flex-col items-center"
       role="status"
       aria-label="Loading awards"
@@ -79,11 +79,11 @@ const { clubSlug, year } = toRefs(props);
 
 const router = useRouter();
 
-const { data: clubAward, isLoading } = useAwards(clubSlug, year);
+const { data: clubAward, isPending } = useAwards(clubSlug, year);
 const { data: members } = useMembers(clubSlug);
 
 const confirmingDelete = ref(false);
-const { mutate: deleteMutation, isLoading: isDeleting } = useDeleteAwardsYear(
+const { mutate: deleteMutation, isPending: isDeleting } = useDeleteAwardsYear(
   props.clubSlug,
   props.year,
 );

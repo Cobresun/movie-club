@@ -65,7 +65,7 @@ function useProfileRefresh() {
 
   return () => {
     auth.refreshSession().catch(console.error);
-    queryClient.invalidateQueries(["members"]).catch(console.error);
+    queryClient.invalidateQueries({ queryKey: ["members"] }).catch(console.error);
   };
 }
 

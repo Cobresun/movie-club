@@ -80,7 +80,7 @@ export function useCreateClub() {
           settings: DEFAULT_CLUB_SETTINGS,
         },
       ]);
-      queryClient.invalidateQueries(userClubsKey).catch(console.error);
+      queryClient.invalidateQueries({ queryKey: userClubsKey }).catch(console.error);
     },
   });
 }
@@ -103,10 +103,10 @@ export function useClubSlug(): string {
 }
 
 export function useIsInClub(clubSlug: MaybeRef<string>) {
-  const { data: clubs, isLoading } = useUserClubs();
+  const { data: clubs, isPending } = useUserClubs();
   const isUserInClub = computed(() => {
     const slug = unref(clubSlug);
-    return isLoading.value ? false : (clubs.value?.some((club) => club.slug === slug) ?? false);
+    return isPending.value ? false : (clubs.value?.some((club) => club.slug === slug) ?? false);
   });
   return isUserInClub;
 }
@@ -130,7 +130,7 @@ export function useLeaveClub(clubSlug: string) {
       // first, the refetch is what that guard would sit waiting for.
       router
         .push({ name: "Clubs" })
-        .then(() => queryClient.invalidateQueries(userClubsKey))
+        .then(() => queryClient.invalidateQueries({ queryKey: userClubsKey }))
         .catch(console.error);
     },
   });
@@ -159,7 +159,7 @@ export function useJoinClub(inviteToken: string) {
             : [...(current ?? []), joined],
         );
       }
-      queryClient.invalidateQueries(userClubsKey).catch(console.error);
+      queryClient.invalidateQueries({ queryKey: userClubsKey }).catch(console.error);
     },
   });
 }
@@ -187,7 +187,7 @@ export function useRemoveMember(clubSlug: string) {
     mutationFn: (memberId: string) =>
       auth.request.delete(`/api/club/${clubSlug}/members/${memberId}`),
     onMutate: async (memberId) => {
-      await queryClient.cancelQueries(["members", clubSlug]);
+      await queryClient.cancelQueries({ queryKey: ["members", clubSlug] });
       const previous = queryClient.getQueryData<Member[]>(["members", clubSlug]);
       queryClient.setQueryData<Member[]>(["members", clubSlug], (current) =>
         current?.filter((member) => member.id !== memberId),
@@ -200,7 +200,7 @@ export function useRemoveMember(clubSlug: string) {
       }
     },
     onSettled: () => {
-      queryClient.invalidateQueries(["members", clubSlug]).catch(console.error);
+      queryClient.invalidateQueries({ queryKey: ["members", clubSlug] }).catch(console.error);
       queryClient
         .invalidateQueries({
           queryKey: reviewsListKey(clubSlug),
@@ -236,8 +236,8 @@ export function useUpdateClubSettings(clubSlug: string) {
       auth.request.post(`/api/club/${clubSlug}/settings`, newSettings),
     onMutate: async (newSettings: ClubSettingsUpdate) => {
       await Promise.all([
-        queryClient.cancelQueries(clubKey, { exact: true }),
-        queryClient.cancelQueries(userClubsKey),
+        queryClient.cancelQueries({ queryKey: clubKey, exact: true }),
+        queryClient.cancelQueries({ queryKey: userClubsKey }),
       ]);
       const previousClub = queryClient.getQueryData<ClubPreview>(clubKey);
       const previousClubs = queryClient.getQueryData<ClubPreview[]>(userClubsKey);
@@ -258,8 +258,8 @@ export function useUpdateClubSettings(clubSlug: string) {
       }
     },
     onSettled: () => {
-      queryClient.invalidateQueries(clubKey, { exact: true }).catch(console.error);
-      queryClient.invalidateQueries(userClubsKey).catch(console.error);
+      queryClient.invalidateQueries({ queryKey: clubKey, exact: true }).catch(console.error);
+      queryClient.invalidateQueries({ queryKey: userClubsKey }).catch(console.error);
     },
   });
 }
@@ -294,8 +294,8 @@ export function useUpdateClubSlug(clubSlug: string) {
         })
         .then(() =>
           Promise.all([
-            queryClient.invalidateQueries(["club"]),
-            queryClient.invalidateQueries(userClubsKey),
+            queryClient.invalidateQueries({ queryKey: ["club"] }),
+            queryClient.invalidateQueries({ queryKey: userClubsKey }),
           ]),
         )
         .catch(console.error);
@@ -311,8 +311,8 @@ export function useUpdateClubName(clubId: string) {
     mutationFn: (name: string) => auth.request.put(`/api/club/${clubId}/name`, { name }),
     onMutate: async (name) => {
       await Promise.all([
-        queryClient.cancelQueries(["club", clubId], { exact: true }),
-        queryClient.cancelQueries(userClubsKey),
+        queryClient.cancelQueries({ queryKey: ["club", clubId], exact: true }),
+        queryClient.cancelQueries({ queryKey: userClubsKey }),
       ]);
       const previousClub = queryClient.getQueryData<ClubPreview>(["club", clubId]);
       const previousClubs = queryClient.getQueryData<ClubPreview[]>(userClubsKey);
@@ -336,8 +336,8 @@ export function useUpdateClubName(clubId: string) {
       }
     },
     onSettled: () => {
-      queryClient.invalidateQueries(["club", clubId]).catch(console.error);
-      queryClient.invalidateQueries(userClubsKey).catch(console.error);
+      queryClient.invalidateQueries({ queryKey: ["club", clubId] }).catch(console.error);
+      queryClient.invalidateQueries({ queryKey: userClubsKey }).catch(console.error);
     },
   });
 }
