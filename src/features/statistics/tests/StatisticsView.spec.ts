@@ -74,6 +74,18 @@ describe("StatisticsView", () => {
       expect(wrappedOffsetFromScores()).toBeLessThan(0);
       expect(screen.getByText(/Your 2024 Wrapped is out/)).toBeVisible();
     });
+
+    it("announces nothing new in January when the club scored nothing last year", async () => {
+      vi.useFakeTimers({ toFake: ["Date"] });
+      vi.setSystemTime(new Date("2026-01-05T12:00:00.000Z"));
+      server.use(scoredReviews());
+      render(StatisticsView);
+
+      await screen.findByRole("heading", { name: "Scores" });
+      expect(wrappedOffsetFromScores()).toBeGreaterThan(0);
+      expect(screen.queryByText(/Wrapped is out/)).not.toBeInTheDocument();
+      expect(screen.getByRole("link", { name: "2024 Wrapped" })).toBeInTheDocument();
+    });
   });
 
   it("shows the page header while loading", () => {

@@ -3,16 +3,18 @@
     aria-labelledby="wrapped-entry-heading"
     class="mx-auto mt-4 flex w-11/12 flex-col gap-3 rounded-xl p-4 text-left sm:flex-row sm:items-center sm:justify-between"
     :class="
-      featured ? 'bg-linear-to-br from-violet-600 via-fuchsia-800 to-slate-900' : 'bg-lowBackground'
+      isDefined(newYear)
+        ? 'bg-linear-to-br from-violet-600 via-fuchsia-800 to-slate-900'
+        : 'bg-lowBackground'
     "
   >
     <div class="flex items-center gap-3">
-      <mdicon name="creation" :size="featured ? 28 : 22" class="shrink-0" />
+      <mdicon name="creation" :size="isDefined(newYear) ? 28 : 22" class="shrink-0" />
       <div>
         <h2
           id="wrapped-entry-heading"
           class="font-bold"
-          :class="featured ? 'text-lg' : 'text-base'"
+          :class="isDefined(newYear) ? 'text-lg' : 'text-base'"
         >
           Club Wrapped
         </h2>
@@ -36,16 +38,18 @@
 <script setup lang="ts">
 import { computed } from "vue";
 
-const { years, featured = false } = defineProps<{
+import { isDefined } from "../../../../lib/checks/checks.js";
+
+const { newYear } = defineProps<{
   clubSlug: string;
   years: number[];
-  /** Wrapped season: lead the page and announce the newest year. */
-  featured?: boolean;
+  /** The Wrapped that just came out, in Wrapped season: lead with it. */
+  newYear: number | undefined;
 }>();
 
 const description = computed(() =>
-  featured && years.length > 0
-    ? `Your ${years[0]} Wrapped is out: relive the club's year as shareable story cards.`
+  isDefined(newYear)
+    ? `Your ${newYear} Wrapped is out: relive the club's year as shareable story cards.`
     : "Each year's highlights as shareable story cards.",
 );
 </script>
