@@ -2,17 +2,22 @@ import { type UseQueryReturnType, useMutation, useQuery } from "@tanstack/vue-qu
 import { computed, type MaybeRefOrGetter, toValue } from "vue";
 
 import { type DailyGameCtaClickBody, type DailyGameResultBody } from "../../lib/dailyGame";
-import { type DailyGameArchive, type DailyGamePuzzle } from "../../lib/types/dailyGame";
+import {
+  type DailyGameArchive,
+  type DailyGameHistory,
+  type DailyGamePuzzle,
+} from "../../lib/types/dailyGame";
 import { type ClubType } from "../../lib/types/generated/db";
 import { http, type HttpError } from "@/common/http";
+import { useAuthStore } from "@/stores/auth";
 
 /**
  * A day's puzzle for one club type's daily game. The answer for a date never
  * changes once drawn, so the response is kept for the session — and, through
  * the persisted cache, for a player who reopens the page with no connection.
  *
- * `date` is reactive: the router reuses the view between `/reelated` and
- * `/reelated/:date`, so the query has to follow the date it's given.
+ * Both arguments are reactive: the router reuses the view between a mode's
+ * days, and between modes, so the query follows what it's given.
  */
 export function useDailyGamePuzzle(
   clubType: MaybeRefOrGetter<ClubType>,
@@ -62,5 +67,23 @@ export function useDailyGameArchive(
     queryKey: computed(() => ["dailyGame", toValue(clubType), "archive"]),
     queryFn: async () =>
       (await http.get<DailyGameArchive>(`/api/daily-game/${toValue(clubType)}/archive`)).data,
+  });
+}
+
+/**
+ * The signed-in player's finished days, from every device they've played on,
+ * so their streak follows the account. Nothing is asked for while signed out.
+ */
+export function useDailyGameHistory(
+  clubType: MaybeRefOrGetter<ClubType>,
+): UseQueryReturnType<DailyGameHistory, HttpError> {
+  const auth = useAuthStore();
+  return useQuery({
+    queryKey: computed(() => ["user", "dailyGameHistory", toValue(clubType)]),
+    enabled: () => auth.isLoggedIn,
+    // A session assumed from the last visit may turn out to be gone.
+    retry: (failureCount) => auth.isLoggedIn && failureCount < 3,
+    queryFn: async () =>
+      (await http.get<DailyGameHistory>(`/api/daily-game/${toValue(clubType)}/history`)).data,
   });
 }

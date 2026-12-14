@@ -8,7 +8,8 @@ import {
 import { computed, type MaybeRefOrGetter, toValue } from "vue";
 import { useToast } from "vue-toastification";
 
-import { hasValue, isDefined } from "../../lib/checks/checks.js";
+import { ensure, hasValue, isDefined } from "../../lib/checks/checks.js";
+import { type StreamingServicesByExternalId } from "../../lib/streamingServices.js";
 import { type ClubPreview } from "../../lib/types/club";
 import {
   type CastNamesByExternalId,
@@ -47,6 +48,11 @@ const nextWorkKey = (clubSlug: string) => ["nextWork", clubSlug] as const;
 
 // Its own prefix: list mutations that add or remove no work leave it alone.
 const castNamesKey = (clubSlug: string) => ["castNames", clubSlug] as const;
+
+const streamingServicesPrefix = (clubSlug: string) => ["streamingServices", clubSlug] as const;
+
+const streamingServicesKey = (clubSlug: string, region: string | undefined) =>
+  [...streamingServicesPrefix(clubSlug), region] as const;
 
 /**
  * Puts a work at the top of the reviews page (newest first, as the server
@@ -196,6 +202,7 @@ export function useDeleteList(clubSlug: MaybeRefOrGetter<string>) {
         queryClient.invalidateQueries({ queryKey: clubListsKey(toValue(clubSlug)) }),
         queryClient.invalidateQueries({ queryKey: nextWorkKey(toValue(clubSlug)) }),
         queryClient.invalidateQueries({ queryKey: castNamesKey(toValue(clubSlug)) }),
+        queryClient.invalidateQueries({ queryKey: streamingServicesPrefix(toValue(clubSlug)) }),
       ]),
   });
 }
@@ -247,6 +254,30 @@ export function useCastNames(
       (await http.get<CastNamesByExternalId>(`/api/club/${toValue(clubSlug)}/list/cast-names`))
         .data,
     enabled,
+  });
+}
+
+/**
+ * The subscription services every work on the club's lists streams on in
+ * `region`, keyed by external id. `enabled` lets a club type whose works have
+ * no streaming source skip it.
+ */
+export function useStreamingServices(
+  clubSlug: MaybeRefOrGetter<string>,
+  region: MaybeRefOrGetter<string | undefined>,
+  enabled: () => boolean,
+): UseQueryReturnType<StreamingServicesByExternalId, HttpError> {
+  return useQuery({
+    queryKey: computed(() => streamingServicesKey(toValue(clubSlug), toValue(region))),
+    queryFn: async () =>
+      (
+        await http.get<StreamingServicesByExternalId>(
+          `/api/club/${toValue(clubSlug)}/list/streaming-services`,
+          // `enabled` holds the query until there is a region to send.
+          { params: { region: ensure(toValue(region)) } },
+        )
+      ).data,
+    enabled: () => hasValue(toValue(region)) && enabled(),
   });
 }
 
@@ -376,6 +407,7 @@ export function useAddToReviewsList(clubSlug: MaybeRefOrGetter<string>) {
       Promise.all([
         queryClient.invalidateQueries({ queryKey: reviewsListKey(toValue(clubSlug)) }),
         queryClient.invalidateQueries({ queryKey: castNamesKey(toValue(clubSlug)) }),
+        queryClient.invalidateQueries({ queryKey: streamingServicesPrefix(toValue(clubSlug)) }),
       ]),
   });
 }
@@ -398,6 +430,7 @@ export function useDeleteReview(clubSlug: MaybeRefOrGetter<string>) {
         queryClient.invalidateQueries({ queryKey: reviewsListKey(toValue(clubSlug)) }),
         queryClient.invalidateQueries({ queryKey: memberScoresKey }),
         queryClient.invalidateQueries({ queryKey: castNamesKey(toValue(clubSlug)) }),
+        queryClient.invalidateQueries({ queryKey: streamingServicesPrefix(toValue(clubSlug)) }),
       ]);
     },
   });
@@ -456,6 +489,7 @@ export function useAddListItem(
         queryClient.invalidateQueries({ queryKey: recommendationsKey(toValue(clubSlug)) }),
         queryClient.invalidateQueries({ queryKey: nextWorkKey(toValue(clubSlug)) }),
         queryClient.invalidateQueries({ queryKey: castNamesKey(toValue(clubSlug)) }),
+        queryClient.invalidateQueries({ queryKey: streamingServicesPrefix(toValue(clubSlug)) }),
       ]);
     },
   });
@@ -484,6 +518,7 @@ export function useDeleteListItem(
         queryClient.invalidateQueries({ queryKey: clubListsKey(toValue(clubSlug)) }),
         queryClient.invalidateQueries({ queryKey: nextWorkKey(toValue(clubSlug)) }),
         queryClient.invalidateQueries({ queryKey: castNamesKey(toValue(clubSlug)) }),
+        queryClient.invalidateQueries({ queryKey: streamingServicesPrefix(toValue(clubSlug)) }),
       ]);
     },
   });

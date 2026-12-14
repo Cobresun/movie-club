@@ -334,12 +334,21 @@ export function useAddReviewComment(
   const user = useUser();
 
   return useMutation({
-    mutationFn: ({ content, spoiler }: { content: string; spoiler: boolean }) =>
+    mutationFn: ({
+      content,
+      gifId,
+      spoiler,
+    }: {
+      content: string;
+      gifId?: string;
+      spoiler: boolean;
+    }) =>
       auth.request.post(`/api/club/${toValue(clubSlug)}/reviews/${toValue(workId)}/comments`, {
         content,
+        gifId,
         spoiler,
       }),
-    onMutate: async ({ content, spoiler }) => {
+    onMutate: async ({ content, gifId, spoiler }) => {
       const currentUser = user.value;
       if (!isDefined(currentUser)) return;
       await queryClient.cancelQueries({
@@ -356,6 +365,7 @@ export function useAddReviewComment(
             userName: currentUser.name,
             userImage: currentUser.image ?? undefined,
             content,
+            gifId,
             createdDate: new Date().toISOString(),
             spoiler,
           },
@@ -380,20 +390,23 @@ export function useEditReviewComment(
     mutationFn: ({
       commentId,
       content,
+      gifId,
       spoiler,
     }: {
       commentId: string;
       content: string;
+      gifId?: string;
       spoiler?: boolean;
     }) =>
       auth.request.put(
         `/api/club/${toValue(clubSlug)}/reviews/${toValue(workId)}/comments/${commentId}`,
         {
           content,
+          gifId,
           spoiler,
         },
       ),
-    onMutate: async ({ commentId, content, spoiler }) => {
+    onMutate: async ({ commentId, content, gifId, spoiler }) => {
       await queryClient.cancelQueries({
         queryKey: ["comments", toValue(clubSlug), toValue(workId)],
       });
@@ -405,6 +418,7 @@ export function useEditReviewComment(
               ? {
                   ...comment,
                   content,
+                  gifId,
                   spoiler: spoiler ?? comment.spoiler,
                 }
               : comment,

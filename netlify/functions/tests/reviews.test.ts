@@ -11,6 +11,8 @@ import { http, HttpResponse } from "msw";
 import { WorkType } from "../../../lib/types/generated/db";
 import {
   type DetailedReviewListItem,
+  type FunFact,
+  type FunFactsResponse,
   type ReviewScores,
   type SharedReviewResponse,
   type WorkCommentDto,
@@ -397,9 +399,26 @@ describe("comments on a reviewed work", () => {
     expect(comments.body[0].spoiler).toBe(false);
   });
 
+  it("adds a comment that is only a GIF", async () => {
+    const alice = await signIn("alice");
+    const club = await createClub(alice);
+    const work = await addReviewedWork(club, alice, { externalId: null });
+
+    const res = await api.post(`/api/club/${club.slug}/reviews/${work.id}/comments`, {
+      body: { content: "", gifId: "xT9IgG50Fb7Mi0prBC" },
+      as: alice,
+    });
+
+    expect(res.statusCode).toBe(200);
+    const comments = await commentsOn(club, work.id, alice);
+    expect(comments.body[0]).toMatchObject({ content: "", gifId: "xT9IgG50Fb7Mi0prBC" });
+  });
+
   it.each([
     ["empty content", { content: "" }],
+    ["whitespace and no GIF", { content: "   " }],
     ["content over 2000 characters", { content: "x".repeat(2001) }],
+    ["a GIF id that carries a path", { content: "", gifId: "../../evil.gif" }],
     ["no body", undefined],
   ])("returns 400 for %s", async (_label, body) => {
     const alice = await signIn("alice");
@@ -429,6 +448,27 @@ describe("comments on a reviewed work", () => {
     expect(res.statusCode).toBe(200);
     const comments = await commentsOn(club, work.id, alice);
     expect(comments.body[0]).toMatchObject({ content: "Fixed", spoiler: true });
+  });
+
+  it("removes the GIF when an edit leaves it out", async () => {
+    const alice = await signIn("alice");
+    const club = await createClub(alice);
+    const work = await addReviewedWork(club, alice, { externalId: null });
+    await api.post(`/api/club/${club.slug}/reviews/${work.id}/comments`, {
+      body: { content: "Look", gifId: "xT9IgG50Fb7Mi0prBC" },
+      as: alice,
+    });
+    const [added] = (await commentsOn(club, work.id, alice)).body;
+
+    const res = await api.put(`/api/club/${club.slug}/reviews/${work.id}/comments/${added.id}`, {
+      body: { content: "Look" },
+      as: alice,
+    });
+
+    expect(res.statusCode).toBe(200);
+    const [edited] = (await commentsOn(club, work.id, alice)).body;
+    expect(edited.content).toBe("Look");
+    expect(edited.gifId).toBeUndefined();
   });
 
   it("returns 401 when editing someone else's comment", async () => {
@@ -571,6 +611,64 @@ describe("POST /api/club/:clubSlug/reviews/:workId/discussion-questions", () => 
     );
 
     const res = await api.post(`/api/club/${club.slug}/reviews/${work.id}/discussion-questions`, {
+      as: alice,
+    });
+
+    expect(res.statusCode).toBe(500);
+  });
+});
+
+describe("POST /api/club/:clubSlug/reviews/:workId/fun-facts", () => {
+  it("returns the facts Gemini generated for the work", async () => {
+    const alice = await signIn("alice");
+    const club = await createClub(alice);
+    const work = await addReviewedWork(club, alice, {
+      title: "The Lord of the Rings",
+      externalId: "120",
+    });
+    const facts: FunFact[] = [
+      { kind: "trivia", text: "Viggo Mortensen broke two toes kicking a helmet." },
+      { kind: "revealed", text: "Tolkien wrote that the eagles were not a taxi service." },
+    ];
+    server.use(
+      http.post("https://generativelanguage.googleapis.com/*", () =>
+        HttpResponse.json(geminiJsonResponse({ facts })),
+      ),
+    );
+
+    const res = await api.post<FunFactsResponse>(
+      `/api/club/${club.slug}/reviews/${work.id}/fun-facts`,
+      { as: alice },
+    );
+
+    expect(res.statusCode).toBe(200);
+    expect(res.body.facts).toStrictEqual(facts);
+  });
+
+  it("returns 400 for a work that is not in the club", async () => {
+    const alice = await signIn("alice");
+    const club = await createClub(alice);
+
+    const res = await api.post<{ error: string }>(
+      `/api/club/${club.slug}/reviews/999999/fun-facts`,
+      { as: alice },
+    );
+
+    expect(res.statusCode).toBe(400);
+    expect(res.body.error).toBe("Work not found");
+  });
+
+  it("returns 500 when Gemini labels a fact with a kind the schema rejects", async () => {
+    const alice = await signIn("alice");
+    const club = await createClub(alice);
+    const work = await addReviewedWork(club, alice, { externalId: null });
+    server.use(
+      http.post("https://generativelanguage.googleapis.com/*", () =>
+        HttpResponse.json(geminiJsonResponse({ facts: [{ kind: "rumour", text: "Maybe" }] })),
+      ),
+    );
+
+    const res = await api.post(`/api/club/${club.slug}/reviews/${work.id}/fun-facts`, {
       as: alice,
     });
 

@@ -12,6 +12,7 @@ import { http, HttpResponse } from "msw";
 import { SIGNUP_CAMPAIGN_COOKIE, SIGNUP_SOURCE_COOKIE } from "../../../lib/signupSource";
 import {
   type DailyGameArchive,
+  type DailyGameHistory,
   type DailyGamePuzzle,
   type DailyGameWork,
 } from "../../../lib/types/dailyGame";
@@ -20,7 +21,7 @@ import { type AdminDashboard } from "../../../lib/types/metrics";
 import { handler as adminHandler } from "../admin";
 import { handler } from "../daily-game";
 import topUpCatalog from "../scheduled-daily-game-catalog";
-import { tmdbMovie, tmdbPage } from "./fixtures/external";
+import { tmdbMovie, tmdbPage, tmdbTvPage, tmdbTvShow } from "./fixtures/external";
 import { FIXTURE_USERS, signIn, signUpNewUser, type TestSession } from "./helpers/auth";
 import { addWork, createClub, type SeededClub } from "./helpers/factories";
 import { requester } from "./helpers/http";
@@ -126,6 +127,17 @@ describe("GET /api/daily-game/:clubType/:date", () => {
     );
   });
 
+  it("sends a thumbnail of each movie's poster", async () => {
+    await seedCatalog(12);
+
+    const { works: movies } = (await api.get<DailyGamePuzzle>(`/api/daily-game/movie/${TODAY}`))
+      .body;
+
+    expect(movies.find((movie) => movie.id === "105")?.imageUrl).toBe(
+      "https://image.tmdb.org/t/p/w92/poster-105.jpg",
+    );
+  });
+
   it("ranks the answer's closest relative second, and says why", async () => {
     await seedCatalog(12);
 
@@ -182,6 +194,39 @@ describe("GET /api/daily-game/:clubType/:date", () => {
 
     expect(works.flatMap((work) => work.clues.map((clue) => clue.text))).not.toContain(
       "Also stars Background Extra",
+    );
+  });
+
+  it("notes a shared star who goes uncredited", async () => {
+    server.use(
+      http.get(`${TMDB}/movie/:movieId`, ({ params }) => {
+        const base = tmdbMovie(Number(params.movieId));
+        return HttpResponse.json(
+          tmdbMovie(Number(params.movieId), {
+            credits: {
+              crew: base.credits?.crew ?? [],
+              cast: [
+                ...(base.credits?.cast ?? []),
+                {
+                  id: 9999,
+                  name: "Famous Cameo",
+                  character: "Himself (uncredited)",
+                  order: 30,
+                  profile_path: null,
+                  popularity: 20,
+                },
+              ],
+            },
+          }),
+        );
+      }),
+    );
+    await seedCatalog(12);
+
+    const { works } = (await api.get<DailyGamePuzzle>(`/api/daily-game/movie/${TODAY}`)).body;
+
+    expect(works.flatMap((work) => work.clues.map((clue) => clue.text))).toContain(
+      "Also stars Famous Cameo (uncredited in both)",
     );
   });
 
@@ -445,17 +490,102 @@ describe("GET /api/daily-game/:clubType/:date", () => {
   });
 });
 
+/**
+ * Shows come in pairs that share a creator and nothing else the ranking can
+ * tell apart (TMDB's fixture otherwise gives each show its own creator and
+ * lead), so whichever show is drawn as the answer, its twin is the closest guess.
+ */
+function tmdbShowPairs() {
+  server.use(
+    http.get(`${TMDB}/tv/:showId`, ({ params }) => {
+      const id = Number(params.showId);
+      const pair = Math.floor(id / 2);
+      return HttpResponse.json(
+        tmdbTvShow(id, {
+          first_air_date: `${1950 + pair * 7}-01-01`,
+          created_by: [{ id: pair, name: `Creator of pair ${pair}`, profile_path: null }],
+        }),
+      );
+    }),
+  );
+}
+
+/** TMDB's most-rated shows: `count` of them on the first page, ids from `firstId` up. */
+async function seedTvCatalog(count: number, firstId = 100) {
+  server.use(
+    http.get(`${TMDB}/discover/tv`, ({ request }) => {
+      const page = Number(new URL(request.url).searchParams.get("page"));
+      const ids = page === 1 ? range(firstId, count) : [];
+      return HttpResponse.json(tmdbTvPage(ids.map((id) => tmdbTvShow(id))));
+    }),
+  );
+  mostRated(0, 0);
+  await runCatalogTopUp();
+}
+
+describe("the TV game", () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date(`${TODAY}T12:00:00Z`));
+    tmdbShowPairs();
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("ranks TMDB's most-rated shows against one answer, its co-created twin second", async () => {
+    await seedTvCatalog(12);
+
+    const res = await api.get<DailyGamePuzzle>(`/api/daily-game/tv/${TODAY}`);
+
+    expect(res.statusCode).toBe(200);
+    expect(new Set(res.body.works.map((show) => show.id))).toStrictEqual(
+      new Set(range(100, 12).map(String)),
+    );
+    const answer = answerOf(res.body.works);
+    const twinId = String(Number(answer?.id) ^ 1);
+    const twin = res.body.works.find((show) => show.id === twinId);
+    expect(twin?.rank).toBe(2);
+    expect(twin?.clues.map((clue) => clue.text)).toContain(
+      `Same creator: Creator of pair ${Math.floor(Number(twinId) / 2)}`,
+    );
+  });
+
+  it("sends a thumbnail of each show's poster", async () => {
+    await seedTvCatalog(12);
+
+    const { works: shows } = (await api.get<DailyGamePuzzle>(`/api/daily-game/tv/${TODAY}`)).body;
+
+    expect(shows.find((show) => show.id === "105")?.imageUrl).toBe(
+      "https://image.tmdb.org/t/p/w92/show-105.jpg",
+    );
+  });
+
+  it("keeps its shows apart from the movie game's, though TMDB reuses ids across the two", async () => {
+    await seedTvCatalog(12);
+    await seedCatalog(12);
+
+    const shows = (await api.get<DailyGamePuzzle>(`/api/daily-game/tv/${TODAY}`)).body;
+    const movies = (await api.get<DailyGamePuzzle>(`/api/daily-game/movie/${TODAY}`)).body;
+
+    expect(shows.works.map((show) => show.title)).toContain("Show 100");
+    expect(shows.works.map((show) => show.title)).not.toContain("Movie 100");
+    expect(movies.works.map((movie) => movie.title)).not.toContain("Show 100");
+  });
+});
+
+// Results are stamped by the database clock, which fake timers cannot move,
+// so these tests play the real day.
+const today = () => new Date().toISOString().slice(0, 10);
+
+const record = (body: object, date = today(), clubType = "movie", as?: TestSession) =>
+  api.post(`/api/daily-game/${clubType}/${date}/result`, { body, as });
+
+const player = () => crypto.randomUUID();
+
 describe("POST /api/daily-game/:clubType/:date/result", () => {
   const admin = requester(adminHandler);
-
-  // Results are stamped by the database clock, which fake timers cannot move,
-  // so these tests play the real day.
-  const today = () => new Date().toISOString().slice(0, 10);
-
-  const record = (body: object, date = today(), clubType = "movie", as?: TestSession) =>
-    api.post(`/api/daily-game/${clubType}/${date}/result`, { body, as });
-
-  const player = () => crypto.randomUUID();
 
   async function reelatedStats() {
     vi.stubEnv("ADMIN_USER_EMAILS", FIXTURE_USERS.alice.email);
@@ -546,10 +676,37 @@ describe("POST /api/daily-game/:clubType/:date/result", () => {
   });
 });
 
+describe("GET /api/daily-game/:clubType/history", () => {
+  it("gives a signed-in player the days they finished, from whichever browser", async () => {
+    await seedCatalog(12);
+    const puzzle = (await api.get<DailyGamePuzzle>(`/api/daily-game/movie/${today()}`)).body;
+    const answer = answerOf(puzzle.works);
+    const bob = await signIn("bob");
+    await record({ playerId: player(), guesses: [answer?.id], hints: 0 }, today(), "movie", bob);
+    await record({ playerId: player(), guesses: [answer?.id], hints: 0 });
+
+    const res = await api.get<DailyGameHistory>("/api/daily-game/movie/history", { as: bob });
+    const alice = await api.get<DailyGameHistory>("/api/daily-game/movie/history", {
+      as: await signIn("alice"),
+    });
+
+    expect(res.statusCode).toBe(200);
+    expect(res.body).toStrictEqual({
+      clubType: "movie",
+      finishes: [{ date: today(), solved: true }],
+    });
+    expect(alice.body.finishes).toStrictEqual([]);
+  });
+
+  it("is only for a signed-in player", async () => {
+    const res = await api.get("/api/daily-game/movie/history");
+
+    expect(res.statusCode).toBe(401);
+  });
+});
+
 describe("POST /api/daily-game/:clubType/:date/cta-click", () => {
   const admin = requester(adminHandler);
-  const today = () => new Date().toISOString().slice(0, 10);
-  const player = () => crypto.randomUUID();
 
   const finish = (playerId: string, as?: TestSession) =>
     api.post(`/api/daily-game/movie/${today()}/result`, {

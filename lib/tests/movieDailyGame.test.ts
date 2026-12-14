@@ -1,5 +1,5 @@
 import { rankPool } from "../dailyGame";
-import { movieDailyGameRules } from "../movie/dailyGame";
+import { type MovieGameData, movieDailyGameRules } from "../movie/dailyGame";
 import { type MovieDataSummary } from "../types/movie";
 
 const credits = (prefix: string, count: number) =>
@@ -46,7 +46,7 @@ const film = (overrides: Partial<MovieDataSummary> = {}): MovieDataSummary => ({
 const director = (name: string) => ({ name, profilePath: null });
 
 /** Ranks `works` against the first, which is the answer. */
-const rank = (works: Record<string, MovieDataSummary>) =>
+const rank = (works: Record<string, MovieGameData>) =>
   rankPool(
     Object.keys(works)[0] ?? "",
     Object.entries(works).map(([title, data]) => ({ id: title, title, data })),
@@ -174,6 +174,28 @@ describe("movie daily-game clues", () => {
     ]);
   });
 
+  it("says which movie a shared star goes uncredited in", () => {
+    const stars = ["Lead Star", "Cameo Star", "Bit Star"];
+    const ranking = rank({
+      Answer: { ...film({ majorCastNames: stars }), uncreditedCastNames: ["Bit Star"] },
+      Guess: {
+        ...film({ majorCastNames: stars }),
+        uncreditedCastNames: ["Cameo Star", "Bit Star"],
+      },
+      Other: film({ majorCastNames: ["Bit Star"] }),
+    });
+
+    expect(cluesOf(ranking, "Guess")).toStrictEqual([
+      {
+        text: "Also stars Lead Star, Cameo Star (uncredited), Bit Star (uncredited in both)",
+        shared: true,
+      },
+    ]);
+    expect(cluesOf(ranking, "Other")).toStrictEqual([
+      { text: "Also stars Bit Star (uncredited in the answer)", shared: true },
+    ]);
+  });
+
   it("names a shared director as the strongest clue, and a shared decade but not a nearby year", () => {
     const ranking = rank({
       Answer: film({ directors: [director("Ann Director")], release_date: "2000-05-01" }),
@@ -186,7 +208,7 @@ describe("movie daily-game clues", () => {
 
     expect(cluesOf(ranking, "Guess")).toStrictEqual([
       { text: "Same director: Ann Director", shared: true },
-      { text: "Also from the 2000s", shared: true },
+      { text: "Also from the 2000s", shared: true, era: true },
     ]);
     expect(cluesOf(ranking, "Year before")).toStrictEqual([]);
   });
