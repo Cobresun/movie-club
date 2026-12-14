@@ -7,7 +7,6 @@ import {
   type WorkDataSummary,
 } from "../../../../lib/types/lists";
 import { type SimilarWork } from "../../../../lib/types/recommendations";
-import { type BrowsePage, type WorkSearchResult } from "../../../../lib/types/search";
 import { type CastMember } from "../../../../lib/types/tmdb";
 
 /** Coerce a nullable Int8/decimal column (string | null) to number | undefined. */
