@@ -32,11 +32,12 @@ These account for most review comments. Each has come back after being written d
 5. **Leftovers.** Fields nothing reads, unreachable branches and stale comments from the PR's own first design; stray endpoints, lockfile churn, drive-by reformatting.
 6. **Hand-written checks and helpers** where `lib/checks/checks.ts` or an existing helper already does the job.
 
-Where a correction can be checked mechanically, `npm run lint` checks it via the `review/*` rules in `lint/review-plugin.mjs`. There is no baseline: a new rule lands in the same PR as the fixes that bring the whole codebase under it.
+Where a correction can be checked mechanically, `npm run lint` checks it: the `review/*` rules in `lint/review-plugin.mjs`, and `lint/migrations.mjs` for a branch missing `main`'s migrations. There is no baseline: a new rule lands in the same PR as the fixes that bring the whole codebase under it.
 
 ## Pull requests
 
 - To update a PR (review comments, CI), push to that PR's branch. Never open a new one.
+- `Claude Code Review` reviews every push and fails on a finding marked "Blocking:". Fix it, or answer the thread with a reason that holds; the next run reads the replies. `.github/CODEOWNERS` says which paths still need a human.
 - Before asking for review, merge `main`, resolve conflicts and rerun lint and tests. Reviews stop when the diff shows code `main` has already rewritten.
 - Read `git diff --stat origin/main...` for files that don't belong, and `gh pr list` for overlapping work. Don't ship an intermediate step on its own, or tests for code another open PR is rewriting.
 - These files are reviewed like code. When a change makes a sentence here wrong, or a correction arrives a second time, fix the files in the same PR. Grep `.claude/rules/` for the old term: rules are path-scoped, so the stale sentence is often in a file that wasn't loaded.
