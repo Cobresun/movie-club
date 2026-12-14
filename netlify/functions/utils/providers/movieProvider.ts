@@ -1,8 +1,4 @@
-import { sql, type SqlBool } from "kysely";
-import { jsonBuildObject } from "kysely/helpers/postgres";
-
 import { isDefined, hasValue } from "../../../../lib/checks/checks.js";
-import { MAJOR_CAST_SIZE, STAR_POPULARITY } from "../../../../lib/movie/majorCast.js";
 import { WorkType } from "../../../../lib/types/generated/db";
 import {
   type DetailedWorkData,
@@ -12,121 +8,13 @@ import {
 import { type MovieDataSummary } from "../../../../lib/types/movie";
 import { type SimilarWork } from "../../../../lib/types/recommendations";
 import { type CastMember } from "../../../../lib/types/tmdb";
-import { db } from "../database";
-import { collectionFromRow, insertMovieDetails, updateMovieDetails } from "../movieDetailsUpdater";
+import MovieDetailsRepository, {
+  type MovieSummaryRow,
+} from "../../repositories/MovieDetailsRepository";
 import { getTMDBMovieData, getTMDBPosterUrlBuilder, getTMDBRecommendations } from "../tmdb";
 import { funFactsPrompt } from "./funFactsPrompt";
 import { movieDailyGame } from "./movieDailyGame";
 import { type MediaProvider, numOrUndefined, type RefreshResult } from "./types";
-
-/**
- * Builds the `movie_details` + junction aggregates for a set of external IDs,
- * leaving out the cast and the long-form text. Those dominate row size, so
- * keeping them out of this query keeps bulk list/review responses small and
- * avoids shipping megabytes from the database on every list load.
- *
- * A movie cached without an overview is treated as not cached at all.
- */
-function summaryQuery(externalIds: string[]) {
-  return db
-    .with("genres_agg", (qb) =>
-      qb
-        .selectFrom("movie_genres")
-        .select(["external_id", db.fn.agg<string[]>("array_agg", ["genre_name"]).as("genres")])
-        .groupBy("external_id"),
-    )
-    .with("companies_agg", (qb) =>
-      qb
-        .selectFrom("movie_production_companies")
-        .select([
-          "external_id",
-          db.fn.agg<string[]>("array_agg", ["company_name"]).as("production_companies"),
-        ])
-        .groupBy("external_id"),
-    )
-    .with("countries_agg", (qb) =>
-      qb
-        .selectFrom("movie_production_countries")
-        .select([
-          "external_id",
-          db.fn.agg<string[]>("array_agg", ["country_name"]).as("production_countries"),
-        ])
-        .groupBy("external_id"),
-    )
-    .with("directors_agg", (qb) =>
-      qb
-        .selectFrom("movie_directors")
-        .select((eb) => [
-          "external_id",
-          eb.fn
-            .jsonAgg(
-              jsonBuildObject({
-                name: eb.ref("director_name"),
-                profilePath: eb.ref("profile_path"),
-              }),
-            )
-            .as("directors"),
-        ])
-        .groupBy("external_id"),
-    )
-    .with("cast_names_agg", (qb) =>
-      qb
-        .selectFrom("movie_actors")
-        .select((eb) => [
-          "external_id",
-          // Major cast only (top-billed OR a popularity star), filtered in the
-          // DB so the payload still ships names only — see lib/movie/majorCast.
-          eb.fn
-            .agg<string[]>("array_agg", ["actor_name"])
-            .orderBy("cast_order")
-            .filterWhere((fb) =>
-              // cast_order (Int8) and popularity (Numeric) select as strings, so
-              // Kysely rejects a numeric operand outright. Keep the column names
-              // type-checked via fb.ref and bind the numeric thresholds as params.
-              fb.or([
-                sql<SqlBool>`${fb.ref("cast_order")} < ${MAJOR_CAST_SIZE}`,
-                sql<SqlBool>`${fb.ref("popularity")} >= ${STAR_POPULARITY}`,
-              ]),
-            )
-            .as("major_cast_names"),
-        ])
-        .groupBy("external_id"),
-    )
-    .selectFrom("movie_details")
-    .where("movie_details.external_id", "in", externalIds)
-    .where("movie_details.overview", "is not", null)
-    .where("movie_details.overview", "!=", "")
-    .leftJoin("genres_agg", "genres_agg.external_id", "movie_details.external_id")
-    .leftJoin("companies_agg", "companies_agg.external_id", "movie_details.external_id")
-    .leftJoin("countries_agg", "countries_agg.external_id", "movie_details.external_id")
-    .leftJoin("directors_agg", "directors_agg.external_id", "movie_details.external_id")
-    .leftJoin("cast_names_agg", "cast_names_agg.external_id", "movie_details.external_id")
-    .select([
-      "movie_details.external_id",
-      "movie_details.tmdb_score",
-      "movie_details.runtime",
-      "movie_details.budget",
-      "movie_details.revenue",
-      "movie_details.release_date",
-      "movie_details.adult",
-      "movie_details.backdrop_path",
-      "movie_details.imdb_id",
-      "movie_details.original_language",
-      "movie_details.original_title",
-      "movie_details.popularity",
-      "movie_details.poster_path",
-      "movie_details.status",
-      "movie_details.collection_id",
-      "movie_details.collection_name",
-      "genres_agg.genres",
-      "companies_agg.production_companies",
-      "countries_agg.production_countries",
-      "directors_agg.directors",
-      "cast_names_agg.major_cast_names",
-    ]);
-}
-
-type MovieSummaryRow = Awaited<ReturnType<ReturnType<typeof summaryQuery>["execute"]>>[number];
 
 /** Enough candidates per seed for its pull to reach past what the club already has. */
 const SIMILAR_PER_SEED = 20;
@@ -160,9 +48,9 @@ async function similarMovies(
 }
 
 /**
- * Maps a raw `movie_details` aggregate row to the public {@link MovieDataSummary}
- * shape: nullable Int8/decimal columns become `number | undefined`, dates become
- * ISO strings, and aggregate arrays default to `[]`. Exported for unit testing.
+ * Maps a cached movie row to the public {@link MovieDataSummary} shape:
+ * nullable Int8/decimal columns become `number | undefined`, dates become ISO
+ * strings, and aggregate arrays default to `[]`. Exported for unit testing.
  */
 export function toMovieDataSummary(row: MovieSummaryRow): MovieDataSummary {
   return {
@@ -175,7 +63,7 @@ export function toMovieDataSummary(row: MovieSummaryRow): MovieDataSummary {
     adult: row.adult ?? undefined,
     backdrop_path: row.backdrop_path ?? undefined,
     budget: numOrUndefined(row.budget),
-    collection: collectionFromRow(row),
+    collection: row.collection,
     imdb_id: row.imdb_id ?? undefined,
     original_language: row.original_language ?? undefined,
     original_title: row.original_title ?? undefined,
@@ -198,15 +86,10 @@ class MovieProvider implements MediaProvider {
     // Details are immutable enough that a cached row means the TMDB round
     // trip can be skipped entirely — the scheduled refresh keeps rows fresh.
     // This makes re-adding a known movie (the common case) a single query.
-    const cached = await db
-      .selectFrom("movie_details")
-      .select("external_id")
-      .where("external_id", "=", externalId)
-      .executeTakeFirst();
-    if (isDefined(cached)) return;
+    if (await MovieDetailsRepository.exists(externalId)) return;
 
     const { data } = await getTMDBMovieData(Number.parseInt(externalId, 10));
-    await insertMovieDetails(externalId, data, db);
+    await MovieDetailsRepository.insert(externalId, data);
   }
 
   async getExternalData(externalIds: string[]): Promise<Map<string, DetailedWorkData>> {
@@ -214,9 +97,7 @@ class MovieProvider implements MediaProvider {
     if (externalIds.length === 0) return map;
 
     const [rows, casts] = await Promise.all([
-      summaryQuery(externalIds)
-        .select(["movie_details.homepage", "movie_details.overview", "movie_details.tagline"])
-        .execute(),
+      MovieDetailsRepository.getDetails(externalIds),
       this.getCast(externalIds),
     ]);
     for (const row of rows) {
@@ -235,7 +116,7 @@ class MovieProvider implements MediaProvider {
     const map = new Map<string, WorkDataSummary>();
     if (externalIds.length === 0) return map;
 
-    const rows = await summaryQuery(externalIds).execute();
+    const rows = await MovieDetailsRepository.getSummaries(externalIds);
     for (const row of rows) {
       map.set(row.external_id, toMovieDataSummary(row));
     }
@@ -246,13 +127,7 @@ class MovieProvider implements MediaProvider {
     const map = new Map<string, CastMember[]>();
     if (externalIds.length === 0) return map;
 
-    const rows = await db
-      .selectFrom("movie_actors")
-      .where("external_id", "in", externalIds)
-      .select(["external_id", "actor_name", "character_name", "profile_path"])
-      .orderBy("external_id")
-      .orderBy("cast_order")
-      .execute();
+    const rows = await MovieDetailsRepository.getCast(externalIds);
     for (const row of rows) {
       const cast = map.get(row.external_id) ?? [];
       cast.push({
@@ -266,22 +141,8 @@ class MovieProvider implements MediaProvider {
   }
 
   async getCastNames(externalIds: string[]): Promise<Map<string, string[]>> {
-    const map = new Map<string, string[]>();
-    if (externalIds.length === 0) return map;
-
-    const rows = await db
-      .selectFrom("movie_actors")
-      .where("external_id", "in", externalIds)
-      .select((eb) => [
-        "external_id",
-        eb.fn.agg<string[]>("array_agg", ["actor_name"]).orderBy("cast_order").as("cast_names"),
-      ])
-      .groupBy("external_id")
-      .execute();
-    for (const row of rows) {
-      map.set(row.external_id, row.cast_names.filter(Boolean));
-    }
-    return map;
+    const names = await MovieDetailsRepository.getCastNames(externalIds);
+    return new Map([...names].map(([externalId, cast]) => [externalId, cast.filter(Boolean)]));
   }
 
   resolveChild(): Promise<ListInsertDto | undefined> {
@@ -316,12 +177,8 @@ If you do not recognize this film or cannot confirm it is a real movie, return 0
   /** The title with its release year, so the model can tell remakes apart. */
   private async promptLabel(work: { title: string; externalId: string | null }): Promise<string> {
     if (!hasValue(work.externalId)) return work.title;
-    const details = await db
-      .selectFrom("movie_details")
-      .where("external_id", "=", work.externalId)
-      .select("release_date")
-      .executeTakeFirst();
-    const releaseYear = details?.release_date?.getFullYear().toString();
+    const releaseDate = await MovieDetailsRepository.getReleaseDate(work.externalId);
+    const releaseYear = releaseDate?.getFullYear().toString();
     return hasValue(releaseYear) ? `${work.title} (${releaseYear})` : work.title;
   }
 
@@ -344,19 +201,14 @@ If you do not recognize this film or cannot confirm it is a real movie, return 0
   }
 
   async refreshStaleDetails(limit: number): Promise<RefreshResult> {
-    const stale = await db
-      .selectFrom("movie_details")
-      .select("external_id")
-      .orderBy("updated_date", "asc")
-      .limit(limit)
-      .execute();
+    const stale = await MovieDetailsRepository.getStalest(limit);
 
     const result: RefreshResult = { processed: 0, updated: 0, errors: [] };
-    for (const { external_id } of stale) {
+    for (const external_id of stale) {
       result.processed++;
       try {
         const { data } = await getTMDBMovieData(Number.parseInt(external_id, 10));
-        await db.transaction().execute((trx) => updateMovieDetails(external_id, data, trx));
+        await MovieDetailsRepository.replace(external_id, data);
         result.updated++;
       } catch (error) {
         result.errors.push({
