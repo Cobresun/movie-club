@@ -42,7 +42,11 @@ import { clubTypeStats } from "@/common/clubType";
 
 const ALL_TIME = "all";
 
-const { workData, clubType, currentUserId = "" } = defineProps<{
+const {
+  workData,
+  clubType,
+  currentUserId = "",
+} = defineProps<{
   workData: WorkStatsData[];
   clubType: ClubType;
   currentUserId?: string;

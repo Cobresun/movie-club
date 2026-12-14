@@ -1,5 +1,5 @@
-import { screen } from "@testing-library/vue";
 import userEvent from "@testing-library/user-event";
+import { screen } from "@testing-library/vue";
 
 import { ClubType } from "../../../../lib/types/generated/db";
 import StatsWidget from "../components/StatsWidget.vue";
