@@ -245,6 +245,13 @@ export class Router<T extends Request = Request> {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any -- type checking is done on setting up chain
     // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the rest-param implementation cannot match the overloaded ChainMethod interface without a cast
     this.use = ((path: string, ...items: UseItem<any, unknown>[]) => {
+      // routeTable() lists only what get/post/put/delete and mounted routers
+      // declare, so a bare callback here would answer requests unlisted.
+      if (!(items.at(-1) instanceof Router)) {
+        throw new Error(
+          `use("${path}") must end in a Router; use get/post/put/delete for a handler`,
+        );
+      }
       const callbacks = this.toCallbacks(items);
       this.subRoutes.push({
         path: this.getPath(path),

@@ -30,6 +30,8 @@
 
 # Tier 3: sessions, the database connection, email and the LLM
 /netlify/functions/auth.ts             @cole-adams @brian-norman
+/netlify/functions/account-delete.ts   @cole-adams @brian-norman
+/netlify/functions/utils/authHandler.ts @cole-adams @brian-norman
 /netlify/functions/utils/auth.ts       @cole-adams @brian-norman
 /netlify/functions/utils/authOptions.ts @cole-adams @brian-norman
 /netlify/functions/utils/session.ts    @cole-adams @brian-norman
@@ -43,6 +45,7 @@
 /netlify/functions/tests/publicRoutes.ts @cole-adams @brian-norman
 /netlify/functions/tests/authorization.test.ts @cole-adams @brian-norman
 /netlify/functions/tests/setup/        @cole-adams @brian-norman
+/netlify/functions/tests/setup.ts      @cole-adams @brian-norman
 /netlify/functions/tests/helpers/      @cole-adams @brian-norman
 /lint/                       @cole-adams @brian-norman
 
@@ -58,3 +61,9 @@
 
 # Tier 3: CODEOWNERS and the CI workflows
 /.github/                    @cole-adams @brian-norman
+
+# Tier 3: agent config. Hooks and settings run shell commands in every session;
+# CLAUDE.md and the rules are the reviewer agent's rubric, so weakening them
+# would loosen the tier 2 gate.
+/.claude/                    @cole-adams @brian-norman
+/CLAUDE.md                   @cole-adams @brian-norman

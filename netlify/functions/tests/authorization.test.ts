@@ -11,7 +11,7 @@ import path from "node:path";
 
 import { isRecord } from "../../../lib/checks/checks";
 import { type RouteEntry, Router } from "../utils/router";
-import { signIn, type TestSession } from "./helpers/auth";
+import { FIXTURE_USERS, signIn, type TestSession } from "./helpers/auth";
 import { createAwardsYear, createClub, type SeededClub } from "./helpers/factories";
 import { makeEvent, send } from "./helpers/http";
 import { PUBLIC_ROUTES, ROUTERLESS_FUNCTIONS } from "./publicRoutes";
@@ -82,6 +82,20 @@ async function routesNotRejecting(
     .map(({ key, status }) => `${key} → ${status}`);
 }
 
+/**
+ * A v1 function exports `handler`; a v2 function exports `default` and answers
+ * HTTP unless it is a scheduled function. Only `scheduled-*.ts` files count as
+ * scheduled, so CODEOWNERS can name them by that pattern.
+ */
+function answersHttp(file: string, module: unknown): module is Record<string, unknown> {
+  if (!isRecord(module)) return false;
+  const scheduled =
+    path.basename(file).startsWith("scheduled-") &&
+    isRecord(module.config) &&
+    typeof module.config.schedule === "string";
+  return "handler" in module || ("default" in module && !scheduled);
+}
+
 async function clubWithAwards() {
   const alice = await signIn("alice");
   const club = await createClub(alice);
@@ -90,9 +104,13 @@ async function clubWithAwards() {
 }
 
 describe("route authorization", () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
   it("covers every function that answers HTTP", () => {
     const uncovered = functionModules
-      .filter(({ module }) => isRecord(module) && "handler" in module && !("router" in module))
+      .filter(({ file, module }) => answersHttp(file, module) && !("router" in module))
       .map(({ file }) => file)
       .filter((file) => !(file in ROUTERLESS_FUNCTIONS));
 
@@ -117,5 +135,15 @@ describe("route authorization", () => {
     const clubRoutes = guardedRoutes.filter((route) => route.path.urlParams.includes("clubSlug"));
 
     expect(await routesNotRejecting(clubRoutes, club, bob)).toStrictEqual([]);
+  });
+
+  it("rejects a signed-in non-admin on every admin route", async () => {
+    vi.stubEnv("ADMIN_USER_EMAILS", FIXTURE_USERS.alice.email);
+    const club = await clubWithAwards();
+    const bob = await signIn("bob");
+    const adminRoutes = guardedRoutes.filter((route) => route.path.path.startsWith("/api/admin/"));
+
+    expect(adminRoutes).not.toStrictEqual([]);
+    expect(await routesNotRejecting(adminRoutes, club, bob)).toStrictEqual([]);
   });
 });

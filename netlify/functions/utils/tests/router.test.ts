@@ -343,4 +343,12 @@ describe("Router — routeTable()", () => {
       "POST /api/join",
     ]);
   });
+
+  it("refuses a use() chain that does not end in a router", () => {
+    const parent = new Router("/api");
+
+    expect(() => parent.use("/items", (_req, res) => res({ statusCode: 200 }))).toThrow(
+      'use("/items") must end in a Router',
+    );
+  });
 });
