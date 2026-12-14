@@ -28,16 +28,19 @@ import DropClubLegacyId from "./schema/20260720_DropClubLegacyId.js";
 import AddActorPopularity from "./schema/20260721_AddActorPopularity.js";
 import AddObservability from "./schema/20260729_AddObservability.js";
 import RekeyAwardsCaseInsensitiveNames from "./schema/20261019_RekeyAwardsCaseInsensitiveNames.js";
+import AddCommentGif from "./schema/AddCommentGif.js";
 import AddDailyGame from "./schema/AddDailyGame.js";
 import AddDailyGameCtaClick from "./schema/AddDailyGameCtaClick.js";
 import AddDailyGameResult from "./schema/AddDailyGameResult.js";
 import AddMovieCollection from "./schema/AddMovieCollection.js";
 import AddPersonalClubs from "./schema/AddPersonalClubs.js";
+import AddStreamingServices from "./schema/AddStreamingServices.js";
 import AddTvClubType from "./schema/AddTvClubType.js";
 import AddTvDetails from "./schema/AddTvDetails.js";
 import AddTvWorkType from "./schema/AddTvWorkType.js";
 import AddUserSignupSource from "./schema/AddUserSignupSource.js";
 import AddWorkParent from "./schema/AddWorkParent.js";
+import IndexDailyGameResultsByUser from "./schema/IndexDailyGameResultsByUser.js";
 import IndexMovieCastLookups from "./schema/IndexMovieCastLookups.js";
 import IndexReviewAndCommentLookups from "./schema/IndexReviewAndCommentLookups.js";
 import RekeyCredentialAccountIds from "./schema/RekeyCredentialAccountIds.js";
@@ -105,5 +108,8 @@ export const orderedMigrations: NamedMigration[] = [
   IndexMovieCastLookups,
   AddMovieCollection,
   AddDailyGameCtaClick,
+  AddStreamingServices,
+  IndexDailyGameResultsByUser,
+  AddCommentGif,
   AddPersonalClubs,
 ];

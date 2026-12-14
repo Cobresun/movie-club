@@ -11,7 +11,11 @@ import {
   type TMDBMovieData,
   type TMDBPageResponse,
 } from "../../../lib/types/movie";
-import { type TMDBTvSeasonData, type TMDBTvShowData } from "../../../lib/types/tv";
+import {
+  type TMDBTvPageResponse,
+  type TMDBTvSeasonData,
+  type TMDBTvShowData,
+} from "../../../lib/types/tv";
 
 async function makeTMDBApiCall<T>(path: string, params?: Record<string, string>) {
   const tmdbApiKey = process.env.TMDB_API_KEY;
@@ -41,17 +45,17 @@ async function getTMDBConfig() {
 
 export async function getTMDBMovieData(movieId: number): Promise<AxiosResponse<TMDBMovieData>> {
   return makeTMDBApiCall<TMDBMovieData>(`/movie/${movieId}`, {
-    append_to_response: "credits",
+    append_to_response: "credits,watch/providers",
   });
 }
 
 /**
- * A show and its season list, plus the recurring cast. One call covers
+ * A show and its season list, plus the recurring cast and where it streams. One call covers
  * everything cached at show level; episodes come from {@link getTMDBTvSeason}.
  */
 export async function getTMDBTvShowData(showId: number): Promise<AxiosResponse<TMDBTvShowData>> {
   return makeTMDBApiCall<TMDBTvShowData>(`/tv/${showId}`, {
-    append_to_response: "aggregate_credits",
+    append_to_response: "aggregate_credits,watch/providers",
   });
 }
 
@@ -90,10 +94,22 @@ export async function getTMDBMostRated(page: number): Promise<TMDBPageResponse> 
   return data;
 }
 
-/** Turns a TMDB `poster_path` into a w154 poster URL. */
-export async function getTMDBPosterUrlBuilder(): Promise<(posterPath: string) => string> {
+/** One page of every show on TMDB, most rated first: {@link getTMDBMostRated} for TV. */
+export async function getTMDBTvMostRated(page: number): Promise<TMDBTvPageResponse> {
+  const { data } = await makeTMDBApiCall<TMDBTvPageResponse>("/discover/tv", {
+    sort_by: "vote_count.desc",
+    include_adult: "false",
+    page: String(page),
+  });
+  return data;
+}
+
+/** Turns a TMDB `poster_path` into a poster URL, w154 unless a smaller `size` will do. */
+export async function getTMDBPosterUrlBuilder(
+  size: "w92" | "w154" = "w154",
+): Promise<(posterPath: string) => string> {
   const configuration = await getTMDBConfig();
-  return (posterPath) => `${configuration.data.images.secure_base_url}w154${posterPath}`;
+  return (posterPath) => `${configuration.data.images.secure_base_url}${size}${posterPath}`;
 }
 
 export async function getDetailedMovie<T extends BaseMovie>(

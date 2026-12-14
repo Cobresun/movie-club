@@ -1,8 +1,12 @@
 import { z } from "zod";
 
 import { hasValue, isDefined } from "../../../lib/checks/checks.js";
+import { addCommentSchema, updateCommentSchema } from "../../../lib/comments.js";
 import {
   type DiscussionQuestionsResponse,
+  FUN_FACT_KINDS,
+  funFactSchema,
+  type FunFactsResponse,
   type ReviewScores,
   type SharedReviewResponse,
   type WorkCommentDto,
@@ -17,6 +21,7 @@ import SharedReviewService from "../services/SharedReviewService";
 import { generateJson } from "../utils/gemini";
 import { parseBody } from "../utils/parseBody";
 import { getProvider } from "../utils/providers";
+import { MAX_FUN_FACTS } from "../utils/providers/funFactsPrompt";
 import { requireParam } from "../utils/requireParam";
 import { badRequest, notFound, ok, unauthorized } from "../utils/responses";
 import { buildReviewScores } from "../utils/reviewScores";
@@ -136,11 +141,6 @@ router.delete(`/:reviewId`, secured, async ({ clubId, userId, params }, res) => 
 
 // Comment endpoints
 
-const addCommentSchema = z.object({
-  content: z.string().min(1).max(2000),
-  spoiler: z.boolean().optional().default(false),
-});
-
 router.get("/:workId/comments", secured, async ({ clubId, params }, res) => {
   const workId = requireParam(params, "workId", res);
   if (isRouterResponse(workId)) return workId;
@@ -154,13 +154,15 @@ router.post("/:workId/comments", secured, async ({ clubId, userId, params, event
   const body = parseBody(event, addCommentSchema, res);
   if (isRouterResponse(body)) return body;
 
-  await WorkCommentRepository.insert(workId, clubId, userId, body.content, body.spoiler);
+  await WorkCommentRepository.insert(
+    workId,
+    clubId,
+    userId,
+    body.content,
+    body.gifId,
+    body.spoiler,
+  );
   return res(ok());
-});
-
-const updateCommentSchema = z.object({
-  content: z.string().min(1).max(2000),
-  spoiler: z.boolean().optional(),
 });
 
 router.put("/:workId/comments/:commentId", secured, async ({ userId, params, event }, res) => {
@@ -179,7 +181,13 @@ router.put("/:workId/comments/:commentId", secured, async ({ userId, params, eve
     return res(unauthorized("You can only edit your own comments"));
   }
 
-  await WorkCommentRepository.updateContent(commentId, userId, body.content, body.spoiler);
+  await WorkCommentRepository.updateContent(
+    commentId,
+    userId,
+    body.content,
+    body.gifId,
+    body.spoiler,
+  );
   return res(ok());
 });
 
@@ -234,9 +242,51 @@ router.post("/:workId/discussion-questions", secured, async ({ clubId, params },
       },
       required: ["questions"],
     },
-    temperature: 0.9,
   });
   return res(ok<DiscussionQuestionsResponse>({ questions }));
+});
+
+const funFactsSchema = z.object({
+  facts: z.array(funFactSchema).max(MAX_FUN_FACTS),
+});
+
+router.post("/:workId/fun-facts", secured, async ({ clubId, params }, res) => {
+  const workId = requireParam(params, "workId", res);
+  if (isRouterResponse(workId)) return workId;
+
+  const work = await WorkRepository.getById(clubId, workId);
+  if (!work) {
+    return res(badRequest("Work not found"));
+  }
+
+  const prompt = await getProvider(work.type).getFunFactsPrompt({
+    title: work.title,
+    externalId: work.external_id,
+  });
+
+  const { facts } = await generateJson({
+    prompt,
+    schema: funFactsSchema,
+    responseSchema: {
+      type: "object",
+      properties: {
+        facts: {
+          type: "array",
+          items: {
+            type: "object",
+            properties: {
+              kind: { type: "string", enum: [...FUN_FACT_KINDS] },
+              text: { type: "string" },
+            },
+            required: ["kind", "text"],
+          },
+          maxItems: MAX_FUN_FACTS,
+        },
+      },
+      required: ["facts"],
+    },
+  });
+  return res(ok<FunFactsResponse>({ facts }));
 });
 
 // Lightweight per-work scores endpoint. Returns only the `scores` map (one entry

@@ -1,4 +1,4 @@
-import "@testing-library/jest-dom";
+import "@testing-library/jest-dom/vitest";
 import PiniaStoreHelper from "./PiniaStoreHelper.test.vue";
 import { render, setViewport } from "./utils";
 import { isString } from "@/../lib/checks/checks";

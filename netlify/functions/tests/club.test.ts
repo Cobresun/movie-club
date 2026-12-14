@@ -6,7 +6,7 @@
  * TMDB is faked, and that at the network level (MSW).
  */
 
-import { type ClubPreview, type Member } from "../../../lib/types/club";
+import { type ClubPreview, DEFAULT_CLUB_SETTINGS, type Member } from "../../../lib/types/club";
 import { ClubType, WorkType } from "../../../lib/types/generated/db";
 import { type ClubListSummary, type NextWorkResponse } from "../../../lib/types/lists";
 import { type DetailedMovieData } from "../../../lib/types/movie";
@@ -33,7 +33,7 @@ describe("GET /api/club/:clubSlug", () => {
       type: ClubType.MOVIE,
       personal: false,
       reviewsListId: club.reviewsListId,
-      settings: { features: { awards: false } },
+      settings: DEFAULT_CLUB_SETTINGS,
     });
   });
 
@@ -133,9 +133,7 @@ describe("POST /api/club", () => {
     });
 
     const club = await api.get<ClubPreview>(`/api/club/${res.body.slug}`);
-    expect(club.body.settings).toStrictEqual({
-      features: { awards: false },
-    });
+    expect(club.body.settings).toStrictEqual(DEFAULT_CLUB_SETTINGS);
   });
 
   it("adds the listed members, making the first one an admin", async () => {

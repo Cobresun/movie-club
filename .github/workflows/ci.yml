@@ -1,9 +1,8 @@
 name: CI
 
-# Runs the repository quality gates (type-check, lint, test) that used to live
-# inside the Netlify build command. Moving them here keeps them off Netlify's
-# 300-min/month build budget — this is a public repo, so Actions minutes are
-# free. Netlify now only migrates the DB and builds the site.
+# Runs the repository quality gates (type-check, lint, test). Migrating the DB
+# and building the site is deploy.yml's job; both run in Actions, where this
+# public repo's minutes are free, rather than on Netlify's build budget.
 on:
   pull_request:
   push:
@@ -19,6 +18,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          # `npm run lint` compares the PR's migrations with origin/main's
+          # (lint/migrations.mjs)
+          fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -27,6 +30,10 @@ jobs:
       - run: npm run format:check
       - run: npm run type-check
       - run: npm run lint
+        env:
+          # The checkout is the PR merged with main, which always has main's
+          # migrations; the deploy preview builds the PR's own commit.
+          LINT_HEAD_REF: ${{ github.event.pull_request.head.sha }}
       # The `integration` Vitest project starts a CockroachDB container with
       # testcontainers, so this step needs a Docker daemon. GitHub-hosted
       # `ubuntu-latest` runners ship one; a self-hosted runner would need it

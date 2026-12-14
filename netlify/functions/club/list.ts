@@ -1,6 +1,10 @@
 import { z } from "zod";
 
 import { hasValue, isDefined } from "../../../lib/checks/checks.js";
+import {
+  type StreamingServicesByExternalId,
+  streamingRegionSchema,
+} from "../../../lib/streamingServices.js";
 import { WorkListSystemType } from "../../../lib/types/generated/db.js";
 import {
   type CastNamesByExternalId,
@@ -32,6 +36,7 @@ import { badRequest, internalServerError, ok } from "../utils/responses";
 import { buildReviewScores } from "../utils/reviewScores";
 import { isRouterResponse, Router } from "../utils/router";
 import { secured } from "../utils/session";
+import { getStreamingServicesForWorks } from "../utils/streamingServices";
 import { type ClubRequest, type ListRequest, validListId } from "../utils/validation";
 import { BadRequest } from "@/common/errorCodes";
 
@@ -126,6 +131,20 @@ router.get("/cast-names", async ({ clubId }, res) => {
     works.map((work) => ({ externalId: work.external_id, type: work.type })),
   );
   return res(ok<CastNamesByExternalId>(Object.fromEntries(castNames)));
+});
+
+// What the streaming filter offers, read from the details cache: one request
+// for the club rather than a TMDB lookup per work from every viewer.
+router.get("/streaming-services", async ({ clubId, event }, res) => {
+  const region = streamingRegionSchema.safeParse(event.queryStringParameters?.region);
+  if (!region.success) return res(badRequest("region must be a two-letter country code"));
+
+  const works = await ListRepository.getClubWorks(clubId);
+  const services = await getStreamingServicesForWorks(
+    works.map((work) => ({ externalId: work.external_id, type: work.type })),
+    region.data,
+  );
+  return res(ok<StreamingServicesByExternalId>(Object.fromEntries(services)));
 });
 
 router.get("/:listId", validListId, async ({ listId }, res) => {
@@ -244,7 +263,15 @@ router.post(
         await ReviewRepository.setScore(listId, work.id, userId, item.score, addedDate);
       }
       if (hasValue(item.note)) {
-        await WorkCommentRepository.insert(work.id, clubId, userId, item.note, false, addedDate);
+        await WorkCommentRepository.insert(
+          work.id,
+          clubId,
+          userId,
+          item.note,
+          undefined,
+          false,
+          addedDate,
+        );
       }
       results.push("added");
     }

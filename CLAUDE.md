@@ -18,7 +18,7 @@ Movie Club: a Vue 3 app for movie, book and TV clubs, and one-person diaries —
 ## Fully local stack
 
 - `npm run local:up` starts a single-node CockroachDB in Docker, migrates it from scratch, starts `scripts/local/mailbox.ts` (a Resend stand-in on `:8025`, via `RESEND_BASE_URL`) and writes a `.env` if there is none; it never overwrites yours. Then `netlify dev`, then `npm run local:seed`, which signs up `dev@movie.club` / `movie-club-local` and a second member through the real verification flow and creates one club per type. Both are safe to re-run.
-- The database starts empty. TMDB / Google Books need real `TMDB_API_KEY` / `GOOGLE_BOOKS_API_KEY` in the shell; title search runs in the browser and reads `VITE_TMDB_API_KEY` / `VITE_GOOGLE_BOOKS_API_KEY`, which `local:up` copies into the `.env` it manages, so re-run it after a key changes. Google OAuth does not work locally.
+- The database starts empty. TMDB / Google Books need real `TMDB_API_KEY` / `GOOGLE_BOOKS_API_KEY` in the shell; title search runs in the browser and reads `VITE_TMDB_API_KEY` / `VITE_GOOGLE_BOOKS_API_KEY`, which `local:up` copies into the `.env` it manages, so re-run it after a key changes. Comment GIF search is the same: `GIPHY_API_KEY` in the shell becomes `VITE_GIPHY_API_KEY`. Google OAuth does not work locally.
 - Cloud sessions: images come from `mirror.gcr.io` (set `TESTCONTAINERS_HUB_IMAGE_NAME_PREFIX=mirror.gcr.io/` for `npm test`), `local:up` starts `dockerd` if needed, and `netlify dev` needs `--internal-disable-edge-functions` (drops only `/share/...` link previews). Google Books answers cloud egress with a geolocation 403, so book search does not work there.
 
 ## What review sends back
@@ -32,11 +32,12 @@ These account for most review comments. Each has come back after being written d
 5. **Leftovers.** Fields nothing reads, unreachable branches and stale comments from the PR's own first design; stray endpoints, lockfile churn, drive-by reformatting.
 6. **Hand-written checks and helpers** where `lib/checks/checks.ts` or an existing helper already does the job.
 
-Where a correction can be checked mechanically, `npm run lint` checks it via the `review/*` rules in `lint/review-plugin.mjs`. There is no baseline: a new rule lands in the same PR as the fixes that bring the whole codebase under it.
+Where a correction can be checked mechanically, `npm run lint` checks it: the `review/*` rules in `lint/review-plugin.mjs`, and `lint/migrations.mjs` for a branch missing `main`'s migrations. There is no baseline: a new rule lands in the same PR as the fixes that bring the whole codebase under it.
 
 ## Pull requests
 
 - To update a PR (review comments, CI), push to that PR's branch. Never open a new one.
+- `Claude Code Review` reviews every push and fails on a finding marked "Blocking:". Fix it, or answer the thread with a reason that holds; the next run reads the replies. `.github/CODEOWNERS` says which paths still need a human.
 - Before asking for review, merge `main`, resolve conflicts and rerun lint and tests. Reviews stop when the diff shows code `main` has already rewritten.
 - Read `git diff --stat origin/main...` for files that don't belong, and `gh pr list` for overlapping work. Don't ship an intermediate step on its own, or tests for code another open PR is rewriting.
 - These files are reviewed like code. When a change makes a sentence here wrong, or a correction arrives a second time, fix the files in the same PR. Grep `.claude/rules/` for the old term: rules are path-scoped, so the stale sentence is often in a file that wasn't loaded.
