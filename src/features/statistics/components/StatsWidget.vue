@@ -1,90 +1,97 @@
 <template>
-  <div class="mx-auto flex w-11/12 gap-3 pt-4">
-    <div
-      class="bg-lowBackground flex flex-1 flex-col items-center rounded-xl border border-slate-700 py-5"
-    >
-      <mdicon :name="countIcon" class="text-primary mb-2" :size="20" />
-      <p ref="worksEl" class="text-3xl font-bold text-white tabular-nums">{{ shownWorks }}</p>
-      <p class="text-xs tracking-wide text-slate-400">{{ countLabel }}</p>
+  <section class="mx-auto w-11/12 pt-4" :aria-label="`${stats.pluralNoun} ${periodLabel}`">
+    <SegmentedToggle
+      v-if="years.length > 0"
+      v-model="period"
+      :options="periodOptions"
+      class="mb-3"
+    />
+    <div class="flex gap-3">
+      <StatTile
+        :value="works.length"
+        :label="`${stats.countLabel} ${periodLabel}`"
+        :icon-name="stats.countIcon"
+      >
+        <p v-if="isDefined(yourCount)" class="mt-1 text-xs text-slate-300">
+          you rated {{ yourCount }}
+        </p>
+      </StatTile>
+      <StatTile
+        v-if="isDefined(secondary) && (!secondary.hideWhenZero || secondaryTotal > 0)"
+        :value="secondaryTotal"
+        :label="`${secondary.label(secondaryTotal)} ${periodLabel}`"
+        :icon-name="secondary.icon"
+        :format="secondary.format"
+      />
     </div>
-    <div
-      v-if="isMovieClub"
-      class="bg-lowBackground flex flex-1 flex-col items-center rounded-xl border border-slate-700 py-5"
-    >
-      <mdicon name="clock-outline" class="text-primary mb-2" :size="20" />
-      <p ref="timeEl" class="text-3xl font-bold text-white tabular-nums">{{ formattedTime }}</p>
-      <p class="text-xs tracking-wide text-slate-400">
-        watch time<template v-if="totalDays > 0">
-          ({{ totalDays }} {{ totalDays === 1 ? "day" : "days" }})</template
-        >
-      </p>
-    </div>
-    <div
-      v-if="isBookClub && totalPages > 0"
-      class="bg-lowBackground flex flex-1 flex-col items-center rounded-xl border border-slate-700 py-5"
-    >
-      <mdicon name="file-document-outline" class="text-primary mb-2" :size="20" />
-      <p ref="pagesEl" class="text-3xl font-bold text-white tabular-nums">{{ formattedPages }}</p>
-      <p class="text-xs tracking-wide text-slate-400">pages read</p>
-    </div>
-  </div>
+    <p v-if="isDefined(comparison)" class="mt-2 text-sm text-slate-400">{{ comparison }}</p>
+  </section>
 </template>
 
 <script setup lang="ts">
 import { computed, ref } from "vue";
 
-import { isDefined } from "../../../../lib/checks/checks.js";
-import { ClubType } from "../../../../lib/types/generated/db";
-import { isBookStats, isMovieStats, type WorkStatsData } from "../types";
+import { hasValue, isDefined } from "../../../../lib/checks/checks.js";
+import { type ClubType } from "../../../../lib/types/generated/db";
+import { reviewYear, worksInYear } from "../../wrapped/wrapped";
+import { SECONDARY_TOTALS } from "../statTotals";
+import { type WorkStatsData } from "../types";
+import SegmentedToggle from "./SegmentedToggle.vue";
+import StatTile from "./StatTile.vue";
 import { clubTypeStats } from "@/common/clubType";
-import { useCountUp } from "@/common/composables/useCountUp";
 
-const { workData, clubType } = defineProps<{
+const ALL_TIME = "all";
+
+const { workData, clubType, currentUserId = "" } = defineProps<{
   workData: WorkStatsData[];
   clubType: ClubType;
+  currentUserId?: string;
 }>();
 
-const isMovieClub = computed(() => clubType === ClubType.MOVIE);
-const isBookClub = computed(() => clubType === ClubType.BOOK);
-
 const stats = computed(() => clubTypeStats(clubType));
+const secondary = computed(() => SECONDARY_TOTALS[clubType]);
 
-const totalWorks = computed(() => workData.length);
-
-const countLabel = computed(() => stats.value.countLabel);
-
-const countIcon = computed(() => stats.value.countIcon);
-
-const totalRuntimeMinutes = computed(() =>
-  workData.filter(isMovieStats).reduce((sum, movie) => {
-    const runtime = Number(movie.externalData.runtime);
-    return sum + (isNaN(runtime) ? 0 : runtime);
-  }, 0),
+/** Every year the club reviewed something in, newest first. */
+const years = computed(() =>
+  [...new Set(workData.map(reviewYear).filter(isDefined))].sort((a, b) => b - a),
 );
 
-const totalHours = computed(() => Math.floor(totalRuntimeMinutes.value / 60));
+// Opens on the latest year: "how many did we watch this year" is the question
+// the page is most often opened to answer.
+const period = ref(String(years.value[0] ?? ALL_TIME));
 
-const worksEl = ref<HTMLElement | null>(null);
-const timeEl = ref<HTMLElement | null>(null);
-const pagesEl = ref<HTMLElement | null>(null);
+const periodOptions = computed(() => [
+  ...years.value.map((year) => ({ value: String(year), label: String(year) })),
+  { value: ALL_TIME, label: "All time" },
+]);
 
-const shownWorks = useCountUp(totalWorks, worksEl);
-const shownMinutes = useCountUp(totalRuntimeMinutes, timeEl);
+const selectedYear = computed(() => (period.value === ALL_TIME ? undefined : Number(period.value)));
 
-const formattedTime = computed(
-  () => `${Math.floor(shownMinutes.value / 60)}h ${shownMinutes.value % 60}m`,
+const periodLabel = computed(() =>
+  isDefined(selectedYear.value) ? `in ${selectedYear.value}` : "all time",
 );
 
-const totalDays = computed(() => (totalHours.value > 24 ? Math.round(totalHours.value / 24) : 0));
-
-const totalPages = computed(() =>
-  workData.filter(isBookStats).reduce((sum, book) => {
-    const pages = book.externalData?.numberOfPages;
-    return sum + (isDefined(pages) && !isNaN(pages) ? pages : 0);
-  }, 0),
+const works = computed(() =>
+  isDefined(selectedYear.value) ? worksInYear(workData, selectedYear.value) : workData,
 );
 
-const shownPages = useCountUp(totalPages, pagesEl);
+const secondaryTotal = computed(() => secondary.value?.sum(works.value) ?? 0);
 
-const formattedPages = computed(() => shownPages.value.toLocaleString());
+const yourCount = computed(() => {
+  if (!hasValue(currentUserId)) return undefined;
+  const scoredByYou = (work: WorkStatsData) => isDefined(work.userScores[currentUserId]);
+  // A viewer who never scored anything here isn't a member taking part.
+  if (!workData.some(scoredByYou)) return undefined;
+  return works.value.filter(scoredByYou).length;
+});
+
+const comparison = computed(() => {
+  const year = selectedYear.value;
+  if (!isDefined(year)) return undefined;
+  const previous = worksInYear(workData, year - 1).length;
+  if (previous === 0) return undefined;
+  const diff = works.value.length - previous;
+  if (diff === 0) return `Same as ${year - 1} (${previous})`;
+  return `${Math.abs(diff)} ${diff > 0 ? "more" : "fewer"} than ${year - 1} (${previous})`;
+});
 </script>
