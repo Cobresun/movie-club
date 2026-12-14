@@ -1,4 +1,4 @@
-/// <reference types="vitest" />
+/// <reference types="vitest/config" />
 
 import tailwindcss from "@tailwindcss/vite";
 import vue from "@vitejs/plugin-vue";
@@ -72,13 +72,16 @@ export default defineConfig({
   },
   test: {
     globals: true,
-    // Both inherited by the projects below via `extends: true`.
+    // Both inherited by the inline projects below, which extend the root config
+    // by default.
     restoreMocks: true,
     // Test-runner only; does not affect the app. Keeps date assertions
     // agreeing between a developer's machine and CI, which runs UTC.
     env: { TZ: "UTC" },
+    // Root-only: a project cannot set it. Gives the integration globalSetup
+    // time to stop its CockroachDB container.
+    teardownTimeout: 60_000,
     coverage: {
-      all: true,
       provider: "istanbul",
       reporter: ["text", "json", "html"],
       // Regression guards set just below the levels achieved by the test
@@ -105,7 +108,6 @@ export default defineConfig({
     },
     projects: [
       {
-        extends: true,
         test: {
           name: "client",
           globals: true,
@@ -118,7 +120,6 @@ export default defineConfig({
         // Pure units with no DOM and no database. The previous `root: "src/"`
         // made everything outside src/ invisible to the runner, so no backend
         // test could exist at all.
-        extends: true,
         test: {
           name: "server",
           globals: true,
@@ -133,7 +134,6 @@ export default defineConfig({
         },
       },
       {
-        extends: true,
         test: {
           // Handler-level tests that run against a real CockroachDB started by
           // globalSetup (see netlify/functions/tests/setup/). Requires Docker.
@@ -151,7 +151,6 @@ export default defineConfig({
           // slower than a unit test.
           testTimeout: 20_000,
           hookTimeout: 120_000,
-          teardownTimeout: 60_000,
           // Service credentials the backend reads at import time. Every one of
           // these hosts is intercepted by MSW, so the values only need to exist
           // — except BETTER_AUTH_SECRET, which really does sign the session

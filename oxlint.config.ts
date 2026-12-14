@@ -50,7 +50,7 @@ export default defineConfig({
     "import/no-unassigned-import": [
       "error",
       {
-        allow: ["**/*.css", "@testing-library/jest-dom", "./env", "@tanstack/vue-table"],
+        allow: ["**/*.css", "@testing-library/jest-dom/vitest", "./env", "@tanstack/vue-table"],
       },
     ],
 
