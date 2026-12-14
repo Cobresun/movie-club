@@ -15,11 +15,11 @@ Kysely with the CockroachDB dialect; see the `kysely` skill for syntax. The sche
 - A `work_list` is user-defined (`system_type IS NULL`) or a system list (`'reviews'`, at most one per club by a partial unique index).
 - An episode is a child work of its show (`work.parent_work_id`). Only the show is on a list; deleting it cascades to its episodes and their reviews.
 - A show and each episode carry their own reviews. A show score is never written to its episodes. A season is never a work: it is each member's episode average, computed in the client (`reviewTree.ts`).
-- A TV `external_id` is an address: `"95396"` is a show, `"95396:1:4"` an episode. `tv_season_details` is keyed by a season address (`"95396:1"`) that no work carries. Parse addresses with `parseTvAddress` only inside the TV provider; everywhere else `external_id` is an opaque string.
+- A TV `external_id` is an address: `"95396"` is a show, `"95396:1:4"` an episode. `tv_season_details` is keyed by a season address (`"95396:1"`) that no work carries. Parse addresses with `parseTvAddress` only inside the TV provider, and build them with `formatTvAddress` only there and in `TvDetailsRepository`; everywhere else `external_id` is an opaque string.
 
 ## Every query is typed Kysely
 
-Raw `sql` is unchecked against the schema and fails in production instead of at `type-check`. This applies to repositories, providers, scheduled functions and migrations, and to an existing raw query you are editing.
+Raw `sql` is unchecked against the schema and fails in production instead of at `type-check`. This applies to repositories and migrations, and to an existing raw query you are editing.
 
 - In a migration, `db.$extendTables<{…}>()` gives the `Kysely<unknown>` handle types for the tables it touches, backfills included.
 - Use the typed `eb.case()` builder and expression helpers before `sql`.
@@ -27,9 +27,9 @@ Raw `sql` is unchecked against the schema and fails in production instead of at 
   - DDL the builder can't express: `ALTER TYPE … ADD VALUE`, `DROP INDEX … CASCADE`, `CREATE`/`DROP DATABASE`.
   - A `CASE` over a caller-supplied id list (`ListRepository.reorderLists`, `reorderList`).
   - A scalar expression with no builder function, as a typed fragment (`sql<number>` for `COALESCE(MAX(position), 0) + 1`).
-- Write many rows in one statement: `insertInto(…).values(rows.map(…))` with `onConflict` for an upsert (`utils/tvDetailsUpdater.ts`), never a query per row.
+- Write many rows in one statement: `insertInto(…).values(rows.map(…))` with `onConflict` for an upsert (`TvDetailsRepository.upsertSeason`), never a query per row.
 - Use `selectAll("table")` after a join. Bare `selectAll()` lets joined columns silently shadow base-table columns of the same name; `review/select-all-after-join` flags it.
-- Declare a small interface for a row a provider or repository hands onward, rather than exporting the inferred join type.
+- Declare a small interface for a row a repository hands onward, rather than exporting the inferred join type.
 
 ## Migrations
 

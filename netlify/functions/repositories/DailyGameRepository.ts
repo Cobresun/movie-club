@@ -19,6 +19,15 @@ class DailyGameRepository {
     return new Set(rows.map((row) => row.external_id));
   }
 
+  /** Every work in the catalog of `type`. */
+  async getCatalog(type: WorkType): Promise<{ external_id: string; title: string }[]> {
+    return db
+      .selectFrom("daily_game_catalog")
+      .select(["external_id", "title"])
+      .where("work_type", "=", type)
+      .execute();
+  }
+
   /** When the catalog of `type` last grew, or undefined while it is empty. */
   async getLastCatalogAddition(type: WorkType): Promise<Date | undefined> {
     const row = await db
