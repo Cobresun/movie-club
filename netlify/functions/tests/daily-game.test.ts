@@ -676,32 +676,102 @@ describe("POST /api/daily-game/:clubType/:date/result", () => {
   });
 });
 
-describe("GET /api/daily-game/:clubType/history", () => {
-  it("gives a signed-in player the days they finished, from whichever browser", async () => {
+describe("/api/daily-game/:clubType/history", () => {
+  const YESTERDAY = "2026-10-21";
+
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    tmdbPairs();
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  /** Yesterday's and today's puzzles, each as a player sees it. */
+  async function twoDays() {
+    vi.setSystemTime(new Date(`${YESTERDAY}T12:00:00Z`));
     await seedCatalog(12);
-    const puzzle = (await api.get<DailyGamePuzzle>(`/api/daily-game/movie/${today()}`)).body;
-    const answer = answerOf(puzzle.works);
+    const previous = (await api.get<DailyGamePuzzle>(`/api/daily-game/movie/${YESTERDAY}`)).body;
+    vi.setSystemTime(new Date(`${TODAY}T12:00:00Z`));
+    const current = (await api.get<DailyGamePuzzle>(`/api/daily-game/movie/${TODAY}`)).body;
+    const ids = (puzzle: DailyGamePuzzle) => ({
+      answer: answerOf(puzzle.works)?.id ?? "",
+      misses: puzzle.works.filter((work) => work.rank > 1).map((work) => work.id),
+    });
+    return { yesterday: ids(previous), today: ids(current) };
+  }
+
+  const save = (as: TestSession, finishes: object[]) =>
+    api.put<DailyGameHistory>("/api/daily-game/movie/history", { body: { finishes }, as });
+
+  const history = async (as: TestSession) =>
+    (await api.get<DailyGameHistory>("/api/daily-game/movie/history", { as })).body.finishes;
+
+  it("keeps the days a signed-in player finished, archive days included, solved only by the answer", async () => {
+    const days = await twoDays();
     const bob = await signIn("bob");
-    await record({ playerId: player(), guesses: [answer?.id], hints: 0 }, today(), "movie", bob);
-    await record({ playerId: player(), guesses: [answer?.id], hints: 0 });
 
-    const res = await api.get<DailyGameHistory>("/api/daily-game/movie/history", { as: bob });
-    const alice = await api.get<DailyGameHistory>("/api/daily-game/movie/history", {
-      as: await signIn("alice"),
-    });
+    const res = await save(bob, [
+      {
+        date: YESTERDAY,
+        guesses: [days.yesterday.misses[0], days.yesterday.answer],
+        hints: 1,
+        onTheDay: false,
+      },
+      { date: TODAY, guesses: days.today.misses.slice(0, 3), hints: 0, onTheDay: true },
+      { date: "2026-10-01", guesses: [days.today.answer], hints: 0, onTheDay: true },
+    ]);
 
+    const kept = [
+      { date: YESTERDAY, solved: true, guesses: 2, hints: 1, solvedOnTheDay: false },
+      { date: TODAY, solved: false, guesses: 3, hints: 0, solvedOnTheDay: false },
+    ];
     expect(res.statusCode).toBe(200);
-    expect(res.body).toStrictEqual({
-      clubType: "movie",
-      finishes: [{ date: today(), solved: true }],
+    expect(res.body).toStrictEqual({ clubType: "movie", finishes: kept });
+    expect(await history(bob)).toStrictEqual(kept);
+    expect(await history(await signIn("alice"))).toStrictEqual([]);
+  });
+
+  it("keeps a day's better game, and its streak, however often it is saved", async () => {
+    const days = await twoDays();
+    const bob = await signIn("bob");
+    const game = (guesses: string[], onTheDay: boolean) => ({
+      date: TODAY,
+      guesses,
+      hints: 0,
+      onTheDay,
     });
-    expect(alice.body.finishes).toStrictEqual([]);
+
+    await save(bob, [game([...days.today.misses.slice(0, 2), days.today.answer], true)]);
+    await save(bob, [game([days.today.answer], false)]);
+    await save(bob, [game(days.today.misses.slice(0, 1), true)]);
+
+    expect(await history(bob)).toStrictEqual([
+      { date: TODAY, solved: true, guesses: 1, hints: 0, solvedOnTheDay: true },
+    ]);
+  });
+
+  it("counts a hint against a game as much as a guess", async () => {
+    const days = await twoDays();
+    const bob = await signIn("bob");
+
+    await save(bob, [
+      { date: TODAY, guesses: [days.today.misses[0], days.today.answer], hints: 0, onTheDay: true },
+    ]);
+    await save(bob, [{ date: TODAY, guesses: [days.today.answer], hints: 4, onTheDay: true }]);
+
+    expect(await history(bob)).toStrictEqual([
+      { date: TODAY, solved: true, guesses: 2, hints: 0, solvedOnTheDay: true },
+    ]);
   });
 
   it("is only for a signed-in player", async () => {
-    const res = await api.get("/api/daily-game/movie/history");
+    const read = await api.get("/api/daily-game/movie/history");
+    const write = await api.put("/api/daily-game/movie/history", { body: { finishes: [] } });
 
-    expect(res.statusCode).toBe(401);
+    expect(read.statusCode).toBe(401);
+    expect(write.statusCode).toBe(401);
   });
 });
 

@@ -5,10 +5,11 @@ import { useRouter } from "vue-router";
 import DailyGameView from "../views/DailyGameView.vue";
 import {
   type DailyGameArchive,
-  type DailyGameHistory,
+  type DailyGameFinish,
   type DailyGamePuzzle,
 } from "@/../lib/types/dailyGame";
 import { ClubType } from "@/../lib/types/generated/db";
+import { dailyGameHistoryApi } from "@/mocks/dailyGame";
 import { dailyGamePuzzle, dailyGameTvPuzzle } from "@/mocks/data/dailyGame";
 import { server } from "@/mocks/server";
 import { logIn, render } from "@/tests/utils";
@@ -26,14 +27,26 @@ function servePuzzles(days: Record<string, number>) {
   );
 }
 
-/** What the signed-in player finished on their other devices. */
-function serveHistory(finishes: DailyGameHistory["finishes"]) {
-  server.use(
-    http.get("/api/daily-game/movie/history", () =>
-      HttpResponse.json<DailyGameHistory>({ clubType: ClubType.MOVIE, finishes }),
-    ),
-  );
+/** The signed-in player's account, holding what they finished on their other devices. */
+function serveHistory(finishes: DailyGameFinish[] = []) {
+  server.use(...dailyGameHistoryApi(finishes));
 }
+
+const solvedOn = (date: string, guesses = 3): DailyGameFinish => ({
+  date,
+  solved: true,
+  guesses,
+  hints: 0,
+  solvedOnTheDay: true,
+});
+
+const gaveUpOn = (date: string): DailyGameFinish => ({
+  date,
+  solved: false,
+  guesses: 4,
+  hints: 0,
+  solvedOnTheDay: false,
+});
 
 const renderGame = async (date?: string) => {
   const rendered = render(DailyGameView, { props: { clubType: ClubType.MOVIE, date } });
@@ -502,10 +515,7 @@ describe("DailyGameView", () => {
   });
 
   it("carries a signed-in player's streak over from their other devices", async () => {
-    serveHistory([
-      { date: "2026-10-20", solved: true },
-      { date: "2026-10-21", solved: true },
-    ]);
+    serveHistory([solvedOn("2026-10-20"), solvedOn("2026-10-21")]);
     const { user, pinia } = await renderGame();
     logIn(pinia);
 
@@ -521,14 +531,93 @@ describe("DailyGameView", () => {
   });
 
   it("doesn't ask a player to solve today's puzzle again after solving it on another device", async () => {
-    serveHistory([
-      { date: "2026-10-21", solved: true },
-      { date: "2026-10-22", solved: true },
-    ]);
+    serveHistory([solvedOn("2026-10-21"), solvedOn("2026-10-22")]);
     const { pinia } = await renderGame();
     logIn(pinia);
 
     expect(await screen.findByText("2 days in a row, today's included.")).toBeInTheDocument();
+  });
+
+  describe("with an account", () => {
+    beforeEach(() => {
+      servePuzzles({ "2026-10-20": 5, "2026-10-21": 6, "2026-10-22": 7 });
+      serveHistory();
+    });
+
+    const renderSignedIn = async (date?: string) => {
+      const rendered = await renderGame(date);
+      logIn(rendered.pinia);
+      return rendered;
+    };
+
+    /** A device the player hasn't played on, which only knows what their account holds. */
+    const switchDevice = (rendered: { unmount: () => void }) => {
+      rendered.unmount();
+      localStorage.clear();
+    };
+
+    it("keeps every finished game with the account, catch-ups included", async () => {
+      const catchUp = await renderSignedIn("2026-10-21");
+      await guess(catchUp.user, "Collateral");
+      await guess(catchUp.user, "Heat");
+      catchUp.unmount();
+      const today = await renderSignedIn();
+      await guess(today.user, "Heat");
+      switchDevice(today);
+
+      const { user } = await renderSignedIn("2026-10-20");
+      await giveUp(user);
+
+      expect(statValue("Played")).toBe("3");
+      expect(statValue("Solved")).toBe("67%");
+      expect(statValue("Avg guesses")).toBe("1.5");
+      expect(statValue("Streak")).toBe("1");
+    });
+
+    it("adds the games a player finished before signing in", async () => {
+      serveHistory([solvedOn("2026-10-21")]);
+      const signedOut = await renderGame();
+      await guess(signedOut.user, "Heat");
+      signedOut.unmount();
+      const signedIn = await renderSignedIn();
+      await vi.waitFor(() => expect(statValue("Played")).toBe("2"));
+      switchDevice(signedIn);
+
+      await renderSignedIn();
+
+      expect(await screen.findByText("2 days in a row, today's included.")).toBeInTheDocument();
+    });
+
+    it("keeps a day's better game when it is played again", async () => {
+      serveHistory([solvedOn("2026-10-21", 5)]);
+      const replay = await renderSignedIn("2026-10-21");
+      await guess(replay.user, "Heat");
+      switchDevice(replay);
+
+      const { user } = await renderSignedIn("2026-10-20");
+      await giveUp(user);
+
+      expect(statValue("Played")).toBe("2");
+      expect(statValue("Avg guesses")).toBe("1");
+      // Solved on the day the first time, so the replay from the archive doesn't cost the streak.
+      expect(statValue("Streak")).toBe("1");
+    });
+
+    it("doesn't let a worse game of a day replace the account's", async () => {
+      serveHistory([solvedOn("2026-10-21", 1)]);
+      const replay = await renderSignedIn("2026-10-21");
+      await guess(replay.user, "Collateral");
+      await guess(replay.user, "The Insider");
+      await guess(replay.user, "Heat");
+
+      expect(statValue("Avg guesses")).toBe("1");
+      switchDevice(replay);
+
+      const { user } = await renderSignedIn("2026-10-20");
+      await giveUp(user);
+
+      expect(statValue("Avg guesses")).toBe("1");
+    });
   });
 
   it("keeps the best streak after the streak breaks", async () => {
@@ -727,7 +816,7 @@ describe("DailyGameView", () => {
 
     it("doesn't count a catch-up towards the streak when that day was given up on another device", async () => {
       servePuzzles({ "2026-10-21": 6, "2026-10-22": 7 });
-      serveHistory([{ date: "2026-10-21", solved: false }]);
+      serveHistory([gaveUpOn("2026-10-21")]);
       const { user, pinia } = await renderGame("2026-10-21");
       logIn(pinia);
 
@@ -771,7 +860,7 @@ describe("DailyGameView", () => {
       });
 
       it("skips a past puzzle the signed-in player finished on another device", async () => {
-        serveHistory([{ date: "2026-10-21", solved: false }]);
+        serveHistory([gaveUpOn("2026-10-21")]);
         const { user, pinia } = await renderGame();
         logIn(pinia);
 

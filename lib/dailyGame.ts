@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 import { hasElements, isDefined, isTrue } from "./checks/checks.js";
-import { type DailyGameWork } from "./types/dailyGame";
+import { type DailyGameFinish, type DailyGameWork } from "./types/dailyGame";
 
 export interface PoolWork<T> {
   id: string;
@@ -255,3 +255,57 @@ export type DailyGameResultBody = z.infer<typeof dailyGameResultBodySchema>;
  */
 export const dailyGameCtaClickBodySchema = dailyGameResultBodySchema.pick({ playerId: true });
 export type DailyGameCtaClickBody = z.infer<typeof dailyGameCtaClickBodySchema>;
+
+/**
+ * Whether `a` is a better game than `b`: a solve beats a give-up, then fewer
+ * entries win, guesses and hints together so a hint never comes cheaper than
+ * a guess, then fewer hints.
+ */
+function scoresHigher(a: DailyGameFinish, b: DailyGameFinish): boolean {
+  if (a.solved !== b.solved) return a.solved;
+  const entries = (finish: DailyGameFinish) => finish.guesses + finish.hints;
+  if (entries(a) !== entries(b)) return entries(a) < entries(b);
+  return a.hints < b.hints;
+}
+
+/**
+ * One day played twice, on two devices or once more from the archive: the
+ * better game stands, and the day counts for a streak if either was solved on
+ * the day.
+ */
+export function mergeFinishes(a: DailyGameFinish, b: DailyGameFinish): DailyGameFinish {
+  const best = scoresHigher(b, a) ? b : a;
+  return { ...best, solvedOnTheDay: a.solvedOnTheDay || b.solvedOnTheDay };
+}
+
+/** Whether `next` changes what the account holds for its day, `current`. */
+export function improvesOn(next: DailyGameFinish, current: DailyGameFinish | undefined): boolean {
+  if (!isDefined(current)) return true;
+  return scoresHigher(next, current) || (next.solvedOnTheDay && !current.solvedOnTheDay);
+}
+
+/**
+ * How many days one `PUT /api/daily-game/:clubType/history` takes; the client
+ * sends a longer history in batches.
+ */
+export const MAX_HISTORY_DAYS = 100;
+
+/**
+ * `PUT /api/daily-game/:clubType/history` — days the signed-in player
+ * finished on this device. As with a result, whether a day was solved is
+ * worked out from its guesses against that day's answer.
+ */
+export const dailyGameHistoryBodySchema = z.object({
+  finishes: z
+    .array(
+      z.object({
+        date: puzzleDateSchema,
+        guesses: dailyGameResultBodySchema.shape.guesses,
+        hints: dailyGameResultBodySchema.shape.hints,
+        /** Played on the puzzle's own day, rather than from the archive. */
+        onTheDay: z.boolean(),
+      }),
+    )
+    .max(MAX_HISTORY_DAYS),
+});
+export type DailyGameHistoryBody = z.infer<typeof dailyGameHistoryBodySchema>;
