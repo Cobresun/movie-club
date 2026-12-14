@@ -7,7 +7,7 @@ Movie Club: a Vue 3 app for movie, book and TV clubs — reviews, lists, awards.
 - Run the app with `netlify dev`, not `npm run dev`; the functions backend doesn't exist otherwise.
 - Sign in locally as `cobresunofficial@gmail.com`. The dev `.env` contents are in the Cobresun Notion.
 - `GEMINI_API_KEY` and `ADMIN_USER_EMAILS` are set only in the Netlify console, not in local `.env`. `ADMIN_USER_EMAILS` (comma-separated) is the entire authorization for `/api/admin/*` and fails closed: unset hides `/admin` from everyone.
-- Lint and format are oxlint and oxfmt. Hooks format each file you edit and run `type-check` and oxlint on changed files when a turn ends. Run `npm run lint` and `npm test` yourself before pushing.
+- Lint and format are oxlint and oxfmt. Hooks format each file you edit and, when a turn ends, run `type-check`, oxlint and the unit tests related to changed files (`vitest related`, stopped after ~95 s). Run `npm run lint` and `npm test` yourself before pushing.
 - `npm test` needs Docker running (the integration project starts CockroachDB). `npm run test:unit` skips it.
 
 ## Database
@@ -34,10 +34,20 @@ These account for most review comments. Each has come back after being written d
 
 Where a correction can be checked mechanically, `npm run lint` checks it: the `review/*` rules in `lint/review-plugin.mjs`, and `lint/migrations.mjs` for a branch missing `main`'s migrations. There is no baseline: a new rule lands in the same PR as the fixes that bring the whole codebase under it.
 
+## Definition of done
+
+A change is done, and ready for review, when:
+
+- `npm run lint`, `npm run type-check` and `npm test` pass on the branch with `main` merged in.
+- Anything a user can see has been seen working in the real app, on the local stack, with screenshots (and a recording for interaction, motion or a flow) in the PR. The `verify` skill (`.claude/skills/verify/`) does this.
+- The PR's Verified section (`.github/pull_request_template.md`) lists the commands run, their results and that proof, or says why there is no visible change.
+
+CI's required `checks` job gates the same commands, plus the coverage thresholds in `vite.config.ts` over unit and integration tests together.
+
 ## Pull requests
 
 - To update a PR (review comments, CI), push to that PR's branch. Never open a new one.
 - `Claude Code Review` reviews every push and fails on a finding marked "Blocking:". Fix it, or answer the thread with a reason that holds; the next run reads the replies. `.github/CODEOWNERS` says which paths still need a human.
-- Before asking for review, merge `main`, resolve conflicts and rerun lint and tests. Reviews stop when the diff shows code `main` has already rewritten.
+- Before asking for review, merge `main` and resolve conflicts (see Definition of done). Reviews stop when the diff shows code `main` has already rewritten.
 - Read `git diff --stat origin/main...` for files that don't belong, and `gh pr list` for overlapping work. Don't ship an intermediate step on its own, or tests for code another open PR is rewriting.
 - These files are reviewed like code. When a change makes a sentence here wrong, or a correction arrives a second time, fix the files in the same PR. Grep `.claude/rules/` for the old term: rules are path-scoped, so the stale sentence is often in a file that wasn't loaded.
