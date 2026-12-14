@@ -1,6 +1,10 @@
 import { createAsyncStoragePersister } from "@tanstack/query-async-storage-persister";
 import { persistQueryClient } from "@tanstack/query-persist-client-core";
-import { VueQueryPlugin, type VueQueryPluginOptions } from "@tanstack/vue-query";
+import {
+  defaultShouldDehydrateQuery,
+  VueQueryPlugin,
+  type VueQueryPluginOptions,
+} from "@tanstack/vue-query";
 import { del, get, set } from "idb-keyval";
 import mdiVue from "mdi-vue/v3";
 import { createPinia } from "pinia";
@@ -77,6 +81,10 @@ const vueQueryOptions: VueQueryPluginOptions = {
       buster: __BUILD_ID__,
       dehydrateOptions: {
         shouldDehydrateQuery: (query) => {
+          // A pending query is dehydrated with its in-flight promise, which
+          // the IndexedDB persister serialises to `{}`. Restoring that throws,
+          // and the persister then deletes the whole cache.
+          if (!defaultShouldDehydrateQuery(query)) return false;
           const [scope, name] = query.queryKey;
           // Site-wide metrics are not this browser's data to keep, and a
           // persisted copy would outlive the session that was authorised to
@@ -86,7 +94,7 @@ const vueQueryOptions: VueQueryPluginOptions = {
           // what lets a cold load find its way to a club (and the route guard
           // confirm membership of it) from disk, before any request has come
           // back; see `isAssumedSignedIn` in stores/auth.ts.
-          if (scope === "user") return name === "clubs" && isDefined(query.state.data);
+          if (scope === "user") return name === "clubs";
           return true;
         },
       },

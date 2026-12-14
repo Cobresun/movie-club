@@ -16,10 +16,10 @@ description: TanStack Query (Vue Query) v5 patterns for data fetching, caching, 
 Configured in `src/main.ts`. Key defaults:
 
 - `refetchOnWindowFocus: false`
-- `gcTime`: 1 week (v4 called it `cacheTime`). It must be at least the persister's `maxAge`, or restored queries are garbage-collected straight away
+- `gcTime`: 1 week. It must be at least the persister's `maxAge`, or restored queries are garbage-collected straight away
 - `refetchOnMount`: custom — always refetches an invalidated query, otherwise counts fetches per query hash in an in-memory map and stops refetching after the first couple of mounts
 - **Persistence:** IndexedDB (`idb-keyval` behind `createAsyncStoragePersister`), 1-week maxAge. Deliberately **not** localStorage: no ~5MB quota to silently blow past on a large club's cached lists, and no synchronous main-thread serialization
-- **User queries excluded from persistence:** `shouldDehydrateQuery` filters out `queryKey[0] === "user"`. The auth store instead starts `["user", "clubs"]` alongside the session check on a browser whose last session was signed in, so a cold load pays for one round trip rather than two back to back
+- **What is persisted:** `shouldDehydrateQuery` keeps only successful queries (`defaultShouldDehydrateQuery`), drops `["admin", …]`, and of `["user", …]` keeps only `["user", "clubs"]`. A pending query would be dehydrated with its in-flight promise, which serializes to `{}` and makes the next restore throw and wipe the cache. The auth store also starts `["user", "clubs"]` alongside the session check on a browser whose last session was signed in, so a cold load pays for one round trip rather than two back to back
 
 The persister and that in-memory map are one mechanism: the map is empty on every page load, so a hard refresh paints instantly from IndexedDB and then revalidates in the background, while navigation within the session stays quiet. A fixed `staleTime` can't express that — it can't distinguish a remount from a reload.
 
@@ -180,15 +180,14 @@ return useMutation({
 
 ## Common Gotchas
 
-1. **v5, not v4:** most examples online are still v4. In this project:
-   - Filters are objects: `invalidateQueries({ queryKey })`, `cancelQueries({ queryKey, exact: true })`. The array form no longer type-checks.
-   - `gcTime`, not `cacheTime`.
-   - `isPending` (`status === "pending"`) means "no data yet". `isLoading` now means `isPending && isFetching`, so it stays `false` for a disabled query or while the persisted cache is restoring. Use `isPending` for skeletons. Mutations have `isPending`, not `isLoading`.
+1. **API shape:**
+   - Filters are objects: `invalidateQueries({ queryKey })`, `cancelQueries({ queryKey, exact: true })`.
+   - `isPending` (`status === "pending"`) means "no data yet". `isLoading` means `isPending && isFetching`, so it stays `false` for a disabled query or while the persisted cache is restoring. Use `isPending` for skeletons. Mutations have `isPending`, not `isLoading`.
    - `useQuery` has no `onSuccess`/`onError`/`onSettled`. React to data with a `computed` or `watch`. Mutations keep all three.
-   - `placeholderData: keepPreviousData` (imported from `@tanstack/vue-query`), read with `isPlaceholderData`. There is no `keepPreviousData: true` or `isPreviousData`.
+   - `placeholderData: keepPreviousData` (imported from `@tanstack/vue-query`), read with `isPlaceholderData`.
    - `useInfiniteQuery` needs `initialPageParam`; `pageParam` has no default and is typed from it.
    - The default error type is `Error`.
    - `queryClient.isRestoring` is typed optional. Narrow it with `isDefined` before reading it.
-2. **User queries never persisted:** `queryKey[0] === "user"` is excluded from dehydration, so auth-dependent data never survives a reload
+2. **Only the clubs list of the user's queries is persisted:** every other `["user", …]` query is excluded from dehydration, so it never survives a reload
 3. **Refetch suppression:** custom `refetchOnMount` counts fetches per query hash and goes quiet after the first couple of mounts, so a component that mounts repeatedly in one session will _not_ refetch. Invalidate explicitly after a mutation rather than expecting a remount to refresh anything
 4. **Reactive keys:** Pass `Ref` values directly in queryKey arrays — Vue Query unwraps them automatically
