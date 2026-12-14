@@ -31,6 +31,12 @@ vi.mock("vue-router", () => ({
   useRouter: vi.fn(() => router),
 }));
 
+// `App` registers with the ScrollRestoration plugin, which src/main.ts installs
+// with the real router.
+vi.mock("vue-router/experimental", () => ({
+  useScrollRestoration: vi.fn(() => ({ scroll: vi.fn() })),
+}));
+
 // jsdom doesn't implement scrollIntoView, which Wrapped's year picker calls to
 // keep the current year in view, nor pointer capture, which the Wrapped story
 // takes while a card is dragged.
