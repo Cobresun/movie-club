@@ -18,6 +18,12 @@ export function ok(data?: unknown): HandlerResponse {
   };
 }
 
+/** Lets Netlify's CDN answer repeat requests: only for a response identical for every caller. */
+export const cdnCached = (response: HandlerResponse, cacheControl: string): HandlerResponse => ({
+  ...response,
+  headers: { ...response.headers, "Netlify-CDN-Cache-Control": cacheControl },
+});
+
 export const svg = (body: string, cacheControl?: string) => ({
   statusCode: 200,
   headers: {
