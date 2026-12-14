@@ -17,7 +17,7 @@ export function scrollRestorationOptions(router: Router): ScrollRestorationPlugi
     router,
     setupListeners: () => undefined,
     capture: () => null,
-    restore: (_entry, to) => {
+    restore: (_entry, { to }) => {
       if (to.path === shownPath) return;
       shownPath = to.path;
       window.scrollTo({ top: 0, left: 0 });
