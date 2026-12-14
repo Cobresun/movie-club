@@ -9,7 +9,7 @@ import {
 import { type SimilarWork } from "../../../../lib/types/recommendations";
 import { type CastMember } from "../../../../lib/types/tmdb";
 import { db } from "../database";
-import { browseDeezerAlbums, getDeezerAlbum, searchDeezerAlbums } from "./deezer";
+import { getDeezerAlbum } from "./deezer";
 import { type MediaProvider, numOrUndefined, type RefreshResult } from "./types";
 
 /** Parsed Deezer metadata for one album, ready to persist. */
@@ -113,7 +113,6 @@ class AlbumProvider implements MediaProvider {
   readonly type = WorkType.ALBUM;
   readonly dailyGame = undefined;
   readonly defaultListTitle = "Listening List";
-  readonly catalogSearch = { search: searchDeezerAlbums, browse: browseDeezerAlbums };
 
   async fetchAndCacheDetails(externalId: string): Promise<void> {
     const cached = await db

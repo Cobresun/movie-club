@@ -3,7 +3,7 @@ import { existsSync, readFileSync } from "fs";
 import { Kysely } from "kysely";
 import path from "path";
 import { Pool } from "pg";
-import z from "zod";
+import { z } from "zod";
 
 import { type DB } from "../../../lib/types/generated/db";
 

@@ -130,13 +130,32 @@ export interface WorkCommentDto {
   userId: string;
   userName: string;
   userImage?: string;
+  /** Empty when the comment is only a GIF. */
   content: string;
+  gifId?: string;
   createdDate: string;
   spoiler: boolean;
 }
 
 export interface DiscussionQuestionsResponse {
   questions: string[];
+}
+
+/**
+ * `trivia` is about the work's making and reception; `revealed` is what its
+ * creators or later material have disclosed about its story and characters.
+ */
+export const FUN_FACT_KINDS = ["trivia", "revealed"] as const;
+
+export const funFactSchema = z.object({
+  kind: z.enum(FUN_FACT_KINDS),
+  text: z.string().min(1),
+});
+
+export type FunFact = z.infer<typeof funFactSchema>;
+
+export interface FunFactsResponse {
+  facts: FunFact[];
 }
 
 export const listInsertDtoSchema = z.object({

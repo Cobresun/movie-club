@@ -89,6 +89,16 @@ export interface ClubTypeConfig {
    * payload already carries the names, or whose works have no cast.
    */
   readonly withCastNames?: <T extends DetailedWorkListItem>(work: T, castNames: string[]) => T;
+  /**
+   * Attach the subscription services a work streams on in the viewer's
+   * country, loaded apart from the bulk list payload, where this club type's
+   * streaming filter reads them. Left out by a club type whose works have no
+   * streaming source.
+   */
+  readonly withStreamingServices?: <T extends DetailedWorkListItem>(
+    work: T,
+    streamingServices: string[],
+  ) => T;
   /** Search the club type's external source for works to add. */
   readonly search: (query: string, signal?: AbortSignal) => Promise<WorkSearchResult[]>;
   /** Tabs the add modal offers for browsing without a search; the first is the default. */
@@ -157,10 +167,18 @@ export interface LandingPreviewWork {
   readonly scores: Readonly<Partial<Record<LandingPreviewMember, number>>>;
 }
 
-/** Copy for one club type's daily guessing game. */
+/**
+ * One mode of the daily guessing game: the same game played with one club
+ * type's media, with its own puzzle each day.
+ */
 export interface DailyGameConfig {
-  /** The game's name, shown as its title and in shared results. */
+  /** The mode's full name, shown as its title and in shared results ("Reelated TV"). */
   readonly name: string;
+  /** The mode on its own, as the switch between modes labels it ("TV"). */
+  readonly mode: string;
+  /** One work the game is played with ("movie", "show"), which for TV is
+   * not what the club scores. */
+  readonly noun: string;
   /** Where the game is played, e.g. `/reelated`. */
   readonly path: string;
   /** What the game is, in the words someone would search for, e.g. "The daily movie guessing game". */
@@ -183,6 +201,8 @@ export interface DailyGameConfig {
 export interface DailyGamePreview {
   /** How many works the sample puzzle ranks, which sets each guess's temperature. */
   readonly poolSize: number;
+  /** The sample answer's year, which the guesses' year chips point to. */
+  readonly answerYear: number;
   /** Closest first. */
   readonly guesses: readonly DailyGameWork[];
 }

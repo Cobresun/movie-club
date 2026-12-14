@@ -21,10 +21,10 @@ Kysely with the CockroachDB dialect; see the `kysely` skill for syntax. The sche
 
 Raw `sql` is unchecked against the schema and fails in production instead of at `type-check`. This applies to repositories, providers, scheduled functions and migrations, and to an existing raw query you are editing.
 
-- In a migration, `db.withTables<{…}>()` gives the `Kysely<unknown>` handle types for the tables it touches, backfills included.
+- In a migration, `db.$extendTables<{…}>()` gives the `Kysely<unknown>` handle types for the tables it touches, backfills included.
 - Use the typed `eb.case()` builder and expression helpers before `sql`.
 - Raw `sql` is acceptable only for:
-  - DDL the builder can't express: `ALTER TYPE … ADD VALUE`, `ADD COLUMN IF NOT EXISTS`, `DROP INDEX … CASCADE`, `CREATE`/`DROP DATABASE`.
+  - DDL the builder can't express: `ALTER TYPE … ADD VALUE`, `DROP INDEX … CASCADE`, `CREATE`/`DROP DATABASE`.
   - A `CASE` over a caller-supplied id list (`ListRepository.reorderLists`, `reorderList`).
   - A scalar expression with no builder function, as a typed fragment (`sql<number>` for `COALESCE(MAX(position), 0) + 1`).
 - Write many rows in one statement: `insertInto(…).values(rows.map(…))` with `onConflict` for an upsert (`utils/tvDetailsUpdater.ts`), never a query per row.
@@ -50,10 +50,11 @@ Raw `sql` is unchecked against the schema and fails in production instead of at 
 - **Backfill only data production holds.** An unshipped feature has rows only in throwaway databases; change the schema and skip the backfill.
 - **Previews migrate forward from a fresh copy**, never up → down → up. `down()` rarely inverts `up()` exactly, so a reused preview drifts from production.
 - Shared `dev` migrates itself on each production deploy. Running `migrate:dev` against it is a fallback for when that hook failed.
+- **A branch missing a migration that is on `main` can't deploy a preview.** `dev` has already run it, and Kysely refuses a database that has run a migration the checkout lacks ("corrupted migrations"). CI's tests can't see this, since they migrate a fresh database from the PR merged with `main`; `npm run lint` flags it. Merge `main`.
 
 ## CockroachDB gotchas
 
-- **No transactional DDL.** A migration that fails midway leaves enums and columns behind. Make `up()` idempotent or drop the orphans by hand.
+- **No transactional DDL.** A migration that fails midway leaves enums and columns behind. Make `up()` idempotent (`addColumn(…, (col) => col.ifNotExists())`) or drop the orphans by hand.
 - `up()` and `down()` already run in a transaction. Don't open another.
 - `ALTER TABLE DROP CONSTRAINT` can't drop a UNIQUE. Use `DROP INDEX <name> CASCADE`.
 - An enum can't be dropped while a column references it. Drop the column first.

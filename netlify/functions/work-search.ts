@@ -8,7 +8,7 @@ import {
   WORK_SEARCH_QUERY_MAX_LENGTH,
   type WorkSearchResult,
 } from "../../lib/types/search";
-import { getProvider } from "./utils/providers";
+import { catalogSearches } from "./utils/catalogSearch";
 import { badRequest, notFound, ok } from "./utils/responses";
 import { Router } from "./utils/router";
 import { loggedIn } from "./utils/session";
@@ -28,10 +28,6 @@ const searchQuerySchema = z.object({
 });
 const browseQuerySchema = z.object({ page: z.coerce.number().int().min(1).max(50).default(1) });
 
-function catalogSearchFor(workType: WorkType) {
-  return getProvider(workType).catalogSearch;
-}
-
 // Public: the response is the same for every caller and the CDN answers
 // repeats, so a session check would guard nothing.
 router.get("/:workType/browse/:tab", async ({ params, event }, res) => {
@@ -40,7 +36,7 @@ router.get("/:workType/browse/:tab", async ({ params, event }, res) => {
   const parsedQuery = browseQuerySchema.safeParse(event.queryStringParameters ?? {});
   if (!parsedQuery.success) return res(badRequest("Expected a page number from 1 to 50"));
 
-  const catalogSearch = catalogSearchFor(parsedParams.data.workType);
+  const catalogSearch = catalogSearches[parsedParams.data.workType];
   if (!isDefined(catalogSearch)) return res(notFound("This work type is not searched here"));
 
   const page = await catalogSearch.browse(parsedParams.data.tab, parsedQuery.data.page);
@@ -60,7 +56,7 @@ router.get("/:workType", loggedIn, async ({ params, event }, res) => {
   const parsedQuery = searchQuerySchema.safeParse(event.queryStringParameters ?? {});
   if (!parsedQuery.success) return res(badRequest("Expected a search query"));
 
-  const catalogSearch = catalogSearchFor(parsedParams.data.workType);
+  const catalogSearch = catalogSearches[parsedParams.data.workType];
   if (!isDefined(catalogSearch)) return res(notFound("This work type is not searched here"));
 
   return res(ok<WorkSearchResult[]>(await catalogSearch.search(parsedQuery.data.q)));
@@ -69,4 +65,4 @@ router.get("/:workType", loggedIn, async ({ params, event }, res) => {
 const handler: Handler = async (event: HandlerEvent, context: HandlerContext) =>
   router.route({ event, context, params: {} });
 
-export { handler };
+export { handler, router };

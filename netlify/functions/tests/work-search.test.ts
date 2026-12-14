@@ -1,7 +1,7 @@
 /**
  * Integration tests for `netlify/functions/work-search.ts`: search and browse
  * for media whose source the browser cannot call itself, through the
- * provider's `catalogSearch`.
+ * work type's entry in `utils/catalogSearch.ts`.
  */
 import { http, HttpResponse } from "msw";
 

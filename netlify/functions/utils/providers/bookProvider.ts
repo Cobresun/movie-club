@@ -17,6 +17,7 @@ import {
 import { type SimilarWork } from "../../../../lib/types/recommendations";
 import { type CastMember } from "../../../../lib/types/tmdb";
 import { db } from "../database";
+import { funFactsPrompt } from "./funFactsPrompt";
 import { getGoogleBooksVolume } from "./googleBooks";
 import { type MediaProvider, numOrUndefined, type RefreshResult } from "./types";
 
@@ -186,32 +187,48 @@ class BookProvider implements MediaProvider {
   }
 
   async getDiscussionPrompt(work: { title: string; externalId: string | null }): Promise<string> {
-    let authors: string[] = [];
-    let firstPublishYear: string | undefined;
-    if (hasValue(work.externalId)) {
-      const details = await db
-        .selectFrom("book_details")
-        .where("external_id", "=", work.externalId)
-        .select("first_publish_year")
-        .executeTakeFirst();
-      firstPublishYear = details?.first_publish_year ?? undefined;
-
-      const authorRows = await db
-        .selectFrom("book_authors")
-        .where("external_id", "=", work.externalId)
-        .select("author_name")
-        .execute();
-      authors = authorRows.map((row) => row.author_name);
-    }
-    const byline = hasElements(authors) ? ` by ${authors.join(" and ")}` : "";
-    const yearSuffix = hasValue(firstPublishYear) ? ` (${firstPublishYear})` : "";
-    return `Generate 3 to 5 discussion prompts for a book club discussing "${work.title}"${byline}${yearSuffix}. Every prompt must be specific to THIS book — naming its actual characters, plot points, themes, or passages — never a generic question that could apply to any book.
+    const label = await this.promptLabel(work);
+    return `Generate 3 to 5 discussion prompts for a book club discussing ${label}. Every prompt must be specific to THIS book — naming its actual characters, plot points, themes, or passages — never a generic question that could apply to any book.
 
 Order the prompts by depth: the first should be casual and easy to answer — a low-stakes entry point. Each subsequent prompt should be more thought-provoking than the last, with the final one being substantial — a real book-club-worthy question.
 
 Whenever the book supports it, frame prompts as debates: questions with defensible answers on more than one side, designed to spark disagreement among friends rather than consensus. Keep each prompt succinct — one clear, concise question with no preamble.
 
 If you do not recognize this book or cannot confirm it is a real book, return 0 questions.`;
+  }
+
+  async getFunFactsPrompt(work: { title: string; externalId: string | null }): Promise<string> {
+    return funFactsPrompt({
+      label: await this.promptLabel(work),
+      unit: "book",
+      club: "book club",
+      finished: "read",
+      spoilers: "Spoilers for this book are fine: everyone has read it.",
+      trivia:
+        "how the book was written, published and received — the author's inspirations and drafts, real people or places behind it, publication history, adaptations and awards.",
+      revealed:
+        "what the author has disclosed since about its story and characters, in interviews, essays, letters, afterwords or later books — what the ending meant, a character's backstory or fate, cut material, or an ambiguity they settled.",
+    });
+  }
+
+  /** The quoted title with its authors and first publication year. */
+  private async promptLabel(work: { title: string; externalId: string | null }): Promise<string> {
+    if (!hasValue(work.externalId)) return `"${work.title}"`;
+    const details = await db
+      .selectFrom("book_details")
+      .where("external_id", "=", work.externalId)
+      .select("first_publish_year")
+      .executeTakeFirst();
+    const authorRows = await db
+      .selectFrom("book_authors")
+      .where("external_id", "=", work.externalId)
+      .select("author_name")
+      .execute();
+    const authors = authorRows.map((row) => row.author_name);
+    const byline = hasElements(authors) ? ` by ${authors.join(" and ")}` : "";
+    const firstPublishYear = details?.first_publish_year;
+    const yearSuffix = hasValue(firstPublishYear) ? ` (${firstPublishYear})` : "";
+    return `"${work.title}"${byline}${yearSuffix}`;
   }
 
   // Google Books has no similar-volumes endpoint to draw candidates from.

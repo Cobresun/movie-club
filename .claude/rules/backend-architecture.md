@@ -18,6 +18,7 @@ A handler is middleware, a Zod body schema, a repository call and a helper from 
 
 ## Authorization
 
+- **Routes are default-deny.** `tests/authorization.test.ts` walks every router's `routeTable()` and requires each route to answer 401 to an anonymous caller, and each route under `:clubSlug` to answer 401 to a signed-in non-member. A route meant to be open goes in `tests/publicRoutes.ts` with its reason; that file is code-owned, so opening a route needs a human. A new function built on the router exports `router` next to `handler`.
 - **Check ownership on every mutation of a user-owned row** (comment edit, score delete) and return `unauthorized(…)`. `secured` proves club membership, not that the row is the caller's.
 - **Repository methods on club-scoped rows take `clubId` and filter on it.** Scope the query itself; don't resolve an id in one layer and trust the next to have checked.
 - **The acting user comes from the session** (`sessionUserId` in `utils/session.ts`, or `secured`), never from the body, including on endpoints anonymous callers can also use.
@@ -29,8 +30,9 @@ The backend half of the registry rule in `code-quality.md`: adding a club type s
 
 - Repositories, route handlers and shared utilities never branch on club or work type, import a provider-specific type, or parse a provider's address format. `utils/gemini.ts` is an LLM interface; prompts belong to the provider.
 - Reach a provider from the work: `getProvider(work.type)`. `providerForClub(clubType)` is only for cases with no work to ask (a new club's default list, a club type's daily game).
-- A per-type constant is a field on `MediaProvider` (`defaultListTitle`). A per-type feature is an optional interface on it (`dailyGame`, `catalogSearch`).
-- Search runs in the browser where the source allows it (TMDB, Google Books). A source that sends no CORS headers (Deezer) is searched through `work-search.ts`, which serves any provider's `catalogSearch`.
+- A per-type constant is a field on `MediaProvider` (`defaultListTitle`). A per-type feature is an optional interface on it (`dailyGame`).
+- A lookup only some types have, serving one endpoint, stays off `MediaProvider`: it is a `Partial<Record<WorkType, …>>` in its own module (`utils/streamingServices.ts`, `utils/catalogSearch.ts`), so the generic interface doesn't grow a method per feature.
+- Search runs in the browser where the source allows it (TMDB, Google Books). A source that sends no CORS headers (Deezer) is searched through `work-search.ts`, which serves the work types in `utils/catalogSearch.ts`.
 - Names that every club type passes through are media-agnostic: "work", not "movie".
 - Stale-metadata refresh is per provider (`refreshStaleDetails`), swept by `scheduled-work-refresh.ts`. It is deliberately not a repository.
 
@@ -56,12 +58,14 @@ The data model is in `database.md`.
 ## Daily game
 
 - One handler and one pair of tables keyed by `work_type` serve every club type. What varies is the provider's `dailyGame`.
-- **The ranking is not Score Assist's scorer** (`lib/dailyGame.ts`, `lib/movie/dailyGame.ts`). A guess ranks only by the clues it is shown, so the chips always explain the order: first by what it shares, then by the genres it has that the answer lacks, so a miss never sinks a guess below one that shares nothing. Don't fold in a signal (a Jaccard ratio, an unshown field) that has no clue. A tie goes to the work released nearer the answer.
-- Any catalogued work can be guessed, but only what the provider's `answerCandidates` returns can be the answer. For movies that is TMDB's 1000 most-rated, read fresh at draw time so a movie that slips down the rankings stops being drawn.
-- **Netlify runs scheduled functions only on the production deploy**, never on previews or `netlify dev`, so the endpoint seeds a too-small catalog itself.
+- **The ranking is not Score Assist's scorer** (`lib/dailyGame.ts`, and each type's rules in `lib/movie/dailyGame.ts`, `lib/tv/dailyGame.ts`). Clue helpers both types use live in `lib/dailyGame.ts`. A guess ranks only by the clues it is shown, so the chips always explain the order: first by what it shares, then by the genres it has that the answer lacks, so a miss never sinks a guess below one that shares nothing. Don't fold in a signal (a Jaccard ratio, an unshown field) that has no clue. A tie goes to the work released nearer the answer.
+- The board shows the era clue (`DailyGameClue.era`, the shared decade, or premiere decade for TV) as a year chip whose arrow points to the answer's year. The arrow is worked out in the client and never ranks; only the era clue under it does.
+- Any catalogued work can be guessed, but only what the provider's `answerCandidates` returns can be the answer. For movies that is TMDB's 1000 most-rated, for TV its 500 most-rated shows with a creator, each read fresh at draw time so a work that slips down the rankings stops being drawn.
+- **Netlify runs scheduled functions only on the production deploy**, never on previews or `netlify dev`, so the endpoint seeds a too-small catalog itself, with only 20 works. `npm run daily-game:fill <club type>` fills a catalog to full against `.env`'s database: shared `dev` for previews, or production when a new game launches, instead of waiting on the hourly job.
 - Only a date that is somebody's today draws an answer or records a result. An earlier date serves its recorded answer or a 404. The archive listing never includes answers.
 - The server decides whether the posted guesses solved the puzzle. Results are one per player per day, keyed by a browser id plus the session's user id when signed in.
 - A click on the finished game's call to start a club is recorded like a result: today's puzzle only, once per browser id per day. Signups are credited to a game by the provider's `dailyGame.tag`, which must match the `utm_source` the client builds from the game's path.
+- A signed-in player's streak follows the account: `GET /:clubType/history` returns their recorded results, and the client merges them with the days stored on the device. Every recorded result is a finish on the day, because results are only taken on a puzzle's own day. The endpoint is per account, so it is never CDN-cached, and the client drops it with the rest of the `["user", …]` queries on sign-out.
 
 ## External calls and aggregates
 
@@ -72,7 +76,7 @@ The data model is in `database.md`.
 
 ## Auth
 
-`utils/auth.ts` is the BetterAuth config behind `/api/auth/*`; see the `better-auth-best-practices` skill. Every other function checks sessions through `utils/session.ts` (`sessionUserId`, `loggedIn`, `secured`, `siteAdmin`), a second instance without hashing, OAuth, email or signup hooks, so their cold starts don't load them. What both must agree on to read each other's cookies (base URL, database, session and cookie cache, ID strategy) lives in `utils/authOptions.ts`.
+`utils/auth.ts` is the BetterAuth config behind `/api/auth/*`; see the `better-auth-best-practices` skill. `/api/auth/delete-user` alone is redirected to `account-delete.ts`, a copy of that config with account deletion enabled, whose hook removes the avatar without loading Cloudinary into `auth`. Enable a BetterAuth endpoint with a heavy hook the same way, never in `auth.ts`. Every other function checks sessions through `utils/session.ts` (`sessionUserId`, `loggedIn`, `secured`, `siteAdmin`), a second instance without hashing, OAuth, email or signup hooks, so their cold starts don't load them. What both must agree on to read each other's cookies (base URL, database, session and cookie cache, ID strategy) lives in `utils/authOptions.ts`.
 
 - **Set-Cookie:** `Headers.forEach` folds repeated `Set-Cookie` values into one malformed header. Use `getSetCookie()` and return them through `multiValueHeaders`.
 - **Only the auth endpoint renews sessions.** `loggedIn` reads with `disableRefresh`, because `getSession` called from a handler has nowhere to send a Set-Cookie.

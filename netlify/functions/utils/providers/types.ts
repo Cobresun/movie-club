@@ -72,17 +72,6 @@ export interface DailyGame {
 }
 
 /**
- * Search and browse for works to add, served by the `work-search` function for
- * media whose source a browser cannot call directly (it sends no CORS
- * headers). Media the client searches itself have none.
- */
-export interface CatalogSearch {
-  search: (query: string) => Promise<WorkSearchResult[]>;
-  /** One page of a browse tab (pages count from 1), or undefined for a tab the source lacks. */
-  browse: (tab: string, page: number) => Promise<BrowsePage | undefined>;
-}
-
-/**
  * A MediaProvider owns everything specific to one kind of work: where its
  * metadata comes from (TMDB, Google Books, …) and how that cached metadata is
  * read back as the unified {@link DetailedWorkData} shape.
@@ -149,6 +138,13 @@ export interface MediaProvider {
   getDiscussionPrompt: (work: { title: string; externalId: string | null }) => Promise<string>;
 
   /**
+   * Build the LLM prompt asking for trivia and creator-revealed story details
+   * about one work, from the same server-resolved data as
+   * {@link getDiscussionPrompt}.
+   */
+  getFunFactsPrompt: (work: { title: string; externalId: string | null }) => Promise<string>;
+
+  /**
    * The child of `parent` that `childExternalId` names — a TV episode of its
    * show — as the work to upsert under it, or undefined when there is no such
    * child (media without children, a season, an episode the source does not
@@ -176,7 +172,4 @@ export interface MediaProvider {
 
   /** This media's daily guessing game, or undefined when it has none. */
   readonly dailyGame: DailyGame | undefined;
-
-  /** Search and browse through the backend, for media whose source needs it. */
-  readonly catalogSearch?: CatalogSearch;
 }
