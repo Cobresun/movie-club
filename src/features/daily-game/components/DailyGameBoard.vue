@@ -324,9 +324,10 @@ watch(game.finished, (finished) => {
 
 // A signed-in player's finished days go to their account: days played here
 // before signing in once the account's history arrives, then each game as it
-// ends. Each is sent once a visit, so a day the account won't take isn't sent
-// again on every change.
-const { mutate: saveHistory } = useSaveDailyGameHistory(puzzle.clubType);
+// ends. A browser is taken to belong to one player, so whoever signs in gets
+// its days. Each is sent once a visit, so a day the account won't take isn't
+// sent again on every change.
+const { mutate: saveHistory } = useSaveDailyGameHistory(() => puzzle.clubType);
 const sentFinishes = new Set<string>();
 watch(
   game.unsavedFinishes,
