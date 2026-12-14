@@ -3,6 +3,7 @@ import {
   computeClosestMatches,
   computeHotTakes,
   computePicks,
+  isWrappedSeason,
   isYearReleased,
   worksInYear,
   wrappedYears,
@@ -50,6 +51,15 @@ describe("isYearReleased", () => {
     expect(isYearReleased(2026, newYearsEve)).toBe(false);
     expect(isYearReleased(2026, newYearsDay)).toBe(true);
     expect(isYearReleased(2027, newYearsDay)).toBe(false);
+  });
+});
+
+describe("isWrappedSeason", () => {
+  it("runs from January 1 through January 14 (UTC)", () => {
+    expect(isWrappedSeason(new Date("2026-12-31T23:59:59.000Z"))).toBe(false);
+    expect(isWrappedSeason(new Date("2027-01-01T00:00:00.000Z"))).toBe(true);
+    expect(isWrappedSeason(new Date("2027-01-14T23:59:59.000Z"))).toBe(true);
+    expect(isWrappedSeason(new Date("2027-01-15T00:00:00.000Z"))).toBe(false);
   });
 });
 
