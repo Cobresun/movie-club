@@ -1,5 +1,5 @@
 import userEvent from "@testing-library/user-event";
-import { screen } from "@testing-library/vue";
+import { screen, within } from "@testing-library/vue";
 
 import { ClubType } from "../../../../lib/types/generated/db";
 import StatsWidget from "../components/StatsWidget.vue";
@@ -11,12 +11,14 @@ const movies = (...runtimes: number[]) =>
     makeMovie({ id: String(index), externalData: makeExternalMovie({ runtime }) }),
   );
 
+const row = (name: string) => within(screen.getByRole("group", { name }));
+
 describe("StatsWidget", () => {
   it("counts the works with the movie club's label and icon", () => {
     render(StatsWidget, { props: { workData: movies(90, 120), clubType: ClubType.MOVIE } });
 
-    expect(screen.getByText("2")).toBeInTheDocument();
-    expect(screen.getByText("movies watched in 2024")).toBeInTheDocument();
+    expect(row("Movies in 2024").getByText("2")).toBeInTheDocument();
+    expect(row("Movies in 2024").getByText("movies watched in 2024")).toBeInTheDocument();
   });
 
   it("counts the works with the book club's label", () => {
@@ -24,14 +26,14 @@ describe("StatsWidget", () => {
       props: { workData: [makeBook({ id: "a" }), makeBook({ id: "b" })], clubType: ClubType.BOOK },
     });
 
-    expect(screen.getByText("2")).toBeInTheDocument();
-    expect(screen.getByText("books read in 2024")).toBeInTheDocument();
+    expect(row("Books in 2024").getByText("2")).toBeInTheDocument();
+    expect(row("Books in 2024").getByText("books read in 2024")).toBeInTheDocument();
   });
 
   it("sums runtimes into hours and minutes for a movie club", () => {
     render(StatsWidget, { props: { workData: movies(90, 45), clubType: ClubType.MOVIE } });
 
-    expect(screen.getByText("2h 15m")).toBeInTheDocument();
+    expect(row("Movies in 2024").getByText("2h 15m")).toBeInTheDocument();
   });
 
   it("omits the day count until the club passes 24 hours of watch time", () => {
@@ -47,8 +49,8 @@ describe("StatsWidget", () => {
       props: { workData: movies(...Array<number>(30).fill(120)), clubType: ClubType.MOVIE },
     });
 
-    expect(screen.getByText("60h 0m")).toBeInTheDocument();
-    expect(screen.getByText(/\(3 days\)/)).toBeInTheDocument();
+    expect(row("Movies in 2024").getByText("60h 0m")).toBeInTheDocument();
+    expect(row("Movies in 2024").getByText(/\(3 days\)/)).toBeInTheDocument();
   });
 
   it("singularizes a one-day watch time", () => {
@@ -57,7 +59,7 @@ describe("StatsWidget", () => {
       props: { workData: movies(...Array<number>(13).fill(120)), clubType: ClubType.MOVIE },
     });
 
-    expect(screen.getByText(/\(1 day\)/)).toBeInTheDocument();
+    expect(row("Movies in 2024").getByText(/\(1 day\)/)).toBeInTheDocument();
   });
 
   it("treats a movie with no runtime as zero rather than NaN", () => {
@@ -71,7 +73,7 @@ describe("StatsWidget", () => {
       },
     });
 
-    expect(screen.getByText("1h 40m")).toBeInTheDocument();
+    expect(row("Movies in 2024").getByText("1h 40m")).toBeInTheDocument();
   });
 
   it("shows no watch-time tile for a book club", () => {
@@ -91,8 +93,8 @@ describe("StatsWidget", () => {
       },
     });
 
-    expect(screen.getByText("1,250")).toBeInTheDocument();
-    expect(screen.getByText("pages read in 2024")).toBeInTheDocument();
+    expect(row("Books in 2024").getByText("1,250")).toBeInTheDocument();
+    expect(row("Books in 2024").getByText("pages read in 2024")).toBeInTheDocument();
   });
 
   it("hides the pages tile when no book carries a page count", () => {
@@ -103,7 +105,7 @@ describe("StatsWidget", () => {
     expect(screen.queryByText(/pages read/)).not.toBeInTheDocument();
   });
 
-  it("opens on the latest year and switches between years and all time", async () => {
+  it("shows the selected year beside the all-time totals", async () => {
     const user = userEvent.setup();
     render(StatsWidget, {
       props: {
@@ -117,21 +119,28 @@ describe("StatsWidget", () => {
     });
 
     expect(screen.getByRole("tab", { name: "2026", selected: true })).toBeInTheDocument();
-    expect(screen.getByText("movies watched in 2026")).toBeInTheDocument();
-    expect(screen.getByText("1 fewer than 2025 (2)")).toBeInTheDocument();
+    expect(row("Movies in 2026").getByText("1")).toBeInTheDocument();
+    expect(row("Movies in 2026").getByText("1 fewer than 2025 (2)")).toBeInTheDocument();
+    expect(row("Movies all time").getByText("3")).toBeInTheDocument();
+    expect(row("Movies all time").getByText("6h 0m")).toBeInTheDocument();
+    expect(row("Movies all time").getByText("watch time all time")).toBeInTheDocument();
 
     await user.click(screen.getByRole("tab", { name: "2025" }));
-    expect(screen.getByText("movies watched in 2025")).toBeInTheDocument();
-    expect(screen.getByText("2")).toBeInTheDocument();
-    expect(screen.getByText("4h 0m")).toBeInTheDocument();
 
-    await user.click(screen.getByRole("tab", { name: "All time" }));
-    expect(screen.getByText("movies watched all time")).toBeInTheDocument();
-    expect(screen.getByText("3")).toBeInTheDocument();
-    expect(screen.queryByText(/than 2025/)).not.toBeInTheDocument();
+    expect(row("Movies in 2025").getByText("2")).toBeInTheDocument();
+    expect(row("Movies in 2025").getByText("4h 0m")).toBeInTheDocument();
+    expect(row("Movies all time").getByText("3")).toBeInTheDocument();
   });
 
-  it("tells a member how many of the year's works they rated", () => {
+  it("offers no year picker when the club has reviewed in only one year", () => {
+    render(StatsWidget, { props: { workData: movies(90), clubType: ClubType.MOVIE } });
+
+    expect(screen.queryByRole("tab")).not.toBeInTheDocument();
+    expect(screen.getByText("movies watched in 2024")).toBeInTheDocument();
+    expect(screen.getByText("movies watched all time")).toBeInTheDocument();
+  });
+
+  it("tells a member how many works they rated, for the year and all time", () => {
     render(StatsWidget, {
       props: {
         workData: [
@@ -144,7 +153,8 @@ describe("StatsWidget", () => {
       },
     });
 
-    expect(screen.getByText("you rated 1")).toBeInTheDocument();
+    expect(row("Movies in 2024").getByText("you rated 1")).toBeInTheDocument();
+    expect(row("Movies all time").getByText("you rated 2")).toBeInTheDocument();
   });
 
   it("says nothing about the viewer when they rated nothing in the club", () => {
@@ -158,7 +168,8 @@ describe("StatsWidget", () => {
   it("reports zero works for an empty club", () => {
     render(StatsWidget, { props: { workData: [], clubType: ClubType.MOVIE } });
 
-    expect(screen.getByText("0")).toBeInTheDocument();
-    expect(screen.getByText("0h 0m")).toBeInTheDocument();
+    expect(row("Movies all time").getByText("0")).toBeInTheDocument();
+    expect(row("Movies all time").getByText("0h 0m")).toBeInTheDocument();
+    expect(screen.queryByRole("tab")).not.toBeInTheDocument();
   });
 });

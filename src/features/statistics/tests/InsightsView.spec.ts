@@ -77,7 +77,7 @@ describe("InsightsView", () => {
       props: { workData: movieData, members, histogramData, clubType: ClubType.MOVIE },
     });
 
-    expect(screen.getByText(/^movies watched/)).toBeInTheDocument();
+    expect(screen.getByText("movies watched all time")).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Club Records" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Scores" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Club Activity" })).toBeInTheDocument();
@@ -105,7 +105,7 @@ describe("InsightsView", () => {
       props: { workData: bookData, members, histogramData, clubType: ClubType.BOOK },
     });
 
-    expect(screen.getByText(/^books read/)).toBeInTheDocument();
+    expect(screen.getByText("books read all time")).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Subjects" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Most Read Authors" })).toBeInTheDocument();
   });
@@ -156,7 +156,7 @@ describe("InsightsView", () => {
       props: { workData: [], members, histogramData, clubType: ClubType.MOVIE },
     });
 
-    expect(screen.getByText(/^movies watched/)).toBeInTheDocument();
+    expect(screen.getByText("movies watched all time")).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Scores" })).toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: /Club Records/ })).not.toBeInTheDocument();
   });
