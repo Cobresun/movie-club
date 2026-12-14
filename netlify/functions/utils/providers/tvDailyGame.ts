@@ -3,8 +3,8 @@ import { type PoolWork, rankPool } from "../../../../lib/dailyGame.js";
 import { tvDailyGameRules } from "../../../../lib/tv/dailyGame.js";
 import { WorkType } from "../../../../lib/types/generated/db";
 import { type TvDataSummary } from "../../../../lib/types/tv";
+import DailyGameRepository from "../../repositories/DailyGameRepository";
 import { topWorkIds } from "../dailyGame";
-import { db } from "../database";
 import { getTMDBPosterUrlBuilder, getTMDBTvMostRated } from "../tmdb";
 import { type DailyGame, type MediaProvider } from "./types";
 
@@ -18,11 +18,7 @@ async function loadShows(
   getSummaries: MediaProvider["getExternalDataSummary"],
   thumbnail: (posterPath: string) => string,
 ): Promise<PoolWork<TvDataSummary>[]> {
-  const works = await db
-    .selectFrom("daily_game_catalog")
-    .select(["external_id", "title"])
-    .where("work_type", "=", WorkType.TV)
-    .execute();
+  const works = await DailyGameRepository.getCatalog(WorkType.TV);
   const details = await getSummaries(works.map((work) => work.external_id));
   return works.flatMap(({ external_id, title }) => {
     const data = details.get(external_id);

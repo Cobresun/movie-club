@@ -159,6 +159,32 @@ export default defineConfig({
       },
     },
     {
+      // Only repositories query the database (backend-architecture.md).
+      // authOptions hands BetterAuth the dialect; it runs no queries itself.
+      files: ["netlify/functions/**/*.ts"],
+      excludeFiles: [
+        "netlify/functions/repositories/**",
+        "netlify/functions/utils/database.ts",
+        "netlify/functions/utils/authOptions.ts",
+        "netlify/functions/tests/**",
+        "**/*.test.ts",
+      ],
+      rules: {
+        "no-restricted-imports": [
+          "error",
+          {
+            patterns: [
+              {
+                group: ["**/database", "**/database.js", "kysely", "kysely/*"],
+                message:
+                  "Only repositories query the database. Add a method to the repository that owns the table (netlify/functions/repositories/) and call it.",
+              },
+            ],
+          },
+        ],
+      },
+    },
+    {
       // Handler tests arrange and assert through endpoints (testing.md). The
       // cleanup job's test is the documented exception; auth.test.ts seeds the
       // pre-migration account rows the app can no longer produce, then runs the migration.

@@ -132,6 +132,10 @@ class ClubRepository {
     );
   }
 
+  async addMember(clubId: string, userId: string, role: "admin" | "member") {
+    await db.insertInto("club_member").values({ club_id: clubId, user_id: userId, role }).execute();
+  }
+
   async joinClubWithInvite(token: string, userId: string): Promise<JoinClubResult> {
     // Query invite using the provided token
     const invite = await db
