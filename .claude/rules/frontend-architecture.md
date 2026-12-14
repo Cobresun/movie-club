@@ -16,7 +16,7 @@ Before writing a component, open the one next to it and do what it does.
 - **Dropdowns, listboxes and menus use `@headlessui/vue`** (`ClubSwitcher.vue`, `AddedByListbox.vue`), which supplies focus handling, Escape, outside-click and ARIA roles.
 - **Icons are `<mdicon>`**, not characters like `▶` or `×`. Only icons registered in `src/icons.ts` exist; an unregistered name silently renders an alert triangle. `icons.test.ts` scans literal names in templates only, so register computed names and default props by hand.
 - **Tailwind utilities, not inline or arbitrary CSS.**
-- **Charts go through `VChart`**, which closes the tooltip on scroll.
+- **Charts go through `VChart`**, which registers the AG Charts modules they use and closes the tooltip on scroll. A chart needing another series or axis type adds its module there.
 - **Poster grids are `grid grid-cols-auto justify-items-center gap-4`.** Don't invent a breakpoint set.
 - **Teleport overlays out of animated content.** A `transform` (`animate-fade-up`) becomes the containing block for `position: fixed` descendants, so a modal inside it covers that element instead of the screen. Wrap it in `<Teleport to="body">`.
 - **Template above script** in every SFC. Older files that open with `<script>` are not the convention.

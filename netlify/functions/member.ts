@@ -64,4 +64,4 @@ router.put("/name", loggedIn, async (req, res) => {
 const handler: Handler = (event: HandlerEvent, context: HandlerContext) =>
   router.route({ event, context, params: {} });
 
-export { handler };
+export { handler, router };
