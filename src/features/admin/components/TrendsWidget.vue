@@ -43,16 +43,10 @@ import {
   MetricsRange,
   SnapshotHistoryPoint,
 } from "../../../../lib/types/metrics";
-import { formatBucket, integerTickStep, pluralize, thinLabels } from "../formatMetrics";
+import { adminChartFrame, categoryAxis, countAxis } from "../chartAxes";
+import { formatBucket, pluralize } from "../formatMetrics";
 import { rangeWithin } from "../ranges";
-import {
-  axisLabelFontSize,
-  baseChartOptions,
-  baseChartPadding,
-  baseLegendOptions,
-  CHART_SURFACE,
-  MEMBER_SERIES_COLORS,
-} from "@/common/chartPalette";
+import { baseLegendOptions, CHART_SURFACE, MEMBER_SERIES_COLORS } from "@/common/chartPalette";
 import VChart from "@/common/components/VChart.vue";
 import WidgetShell from "@/common/components/WidgetShell.vue";
 import { useIsDesktop } from "@/common/composables/useIsDesktop";
@@ -62,9 +56,6 @@ const VIEW_OPTIONS = [
   { value: "activity", label: "Activity" },
   { value: "actives", label: "Monthly actives" },
 ] as const;
-
-const LABEL_TARGET_COMPACT = 5;
-const LABEL_TARGET_WIDE = 10;
 
 const props = defineProps<{
   range: MetricsRange;
@@ -96,38 +87,7 @@ const hasActivity = computed(
 // Identity slots in fixed order, so a series keeps its colour across both views.
 const [reviewsColor, commentsColor, listAddsColor] = MEMBER_SERIES_COLORS;
 
-// Extra right padding so the last date label, which is always drawn, isn't
-// clipped by the chart's edge.
-const chartFrame = computed(() => ({
-  ...baseChartOptions(compact.value),
-  padding: { ...baseChartPadding(compact.value), right: compact.value ? 20 : 24 },
-}));
-
-function categoryAxis(count: number, format: (value: string) => string) {
-  const showLabel = thinLabels(count, compact.value ? LABEL_TARGET_COMPACT : LABEL_TARGET_WIDE);
-  return {
-    type: "category" as const,
-    position: "bottom" as const,
-    label: {
-      fontSize: axisLabelFontSize(compact.value),
-      // Every category keeps its tick; the thinned ones just carry no text.
-      // ag-charts draws all categories on a category axis, so the formatter
-      // is the only lever.
-      formatter: ({ value, index }: { value: string; index: number }) =>
-        showLabel(index) ? format(value) : "",
-    },
-  };
-}
-
-function countAxis(max: number) {
-  return {
-    type: "number" as const,
-    position: "left" as const,
-    // Whole events only — see integerTickStep.
-    interval: { step: integerTickStep(max) },
-    label: { fontSize: axisLabelFontSize(compact.value) },
-  };
-}
+const chartFrame = computed(() => adminChartFrame(compact.value));
 
 // Stacked on one axis: the three kinds are the same unit (something a person
 // did), so the bar's height reads as total activity and the segments as its mix.
@@ -159,8 +119,12 @@ const activityOptions = computed<AgCartesianChartOptions>(() => {
     ],
     legend: baseLegendOptions(compact.value),
     axes: {
-      x: categoryAxis(props.buckets.length, (value) => formatBucket(value, props.unit)),
-      y: countAxis(stackMax),
+      x: categoryAxis(
+        props.buckets.length,
+        (value) => formatBucket(value, props.unit),
+        compact.value,
+      ),
+      y: countAxis(stackMax, compact.value),
     },
   };
 });
@@ -199,8 +163,8 @@ const activesOptions = computed<AgCartesianChartOptions>(() => {
     ],
     legend: baseLegendOptions(compact.value),
     axes: {
-      x: categoryAxis(actives.value.length, (value) => formatBucket(value, "day")),
-      y: countAxis(max),
+      x: categoryAxis(actives.value.length, (value) => formatBucket(value, "day"), compact.value),
+      y: countAxis(max, compact.value),
     },
   };
 });

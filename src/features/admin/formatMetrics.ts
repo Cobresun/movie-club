@@ -1,3 +1,4 @@
+import { isDefined } from "../../../lib/checks/checks.js";
 import { type BucketUnit, type PeriodCount, type Rate } from "../../../lib/types/metrics";
 
 const numberFormatter = new Intl.NumberFormat("en-US");
@@ -15,6 +16,12 @@ export function percentOf(value: number, total: number): number {
 /** A {@link Rate} as a whole percentage, or null when there is no denominator to take one of. */
 export function ratePercent(rate: Rate): number | null {
   return rate.denominator === 0 ? null : percentOf(rate.numerator, rate.denominator);
+}
+
+/** A {@link Rate} as `"62%"`, or an em dash when there is no denominator. */
+export function formatRatePercent(rate: Rate): string {
+  const percent = ratePercent(rate);
+  return isDefined(percent) ? `${percent}%` : "—";
 }
 
 /** A rate's raw parts, e.g. `"5 of 8"` — the context a bare percentage hides. */
