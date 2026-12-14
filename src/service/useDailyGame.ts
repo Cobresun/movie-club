@@ -1,7 +1,18 @@
-import { type UseQueryReturnType, useMutation, useQuery } from "@tanstack/vue-query";
+import {
+  type UseQueryReturnType,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/vue-query";
 import { computed, type MaybeRefOrGetter, toValue } from "vue";
 
-import { type DailyGameCtaClickBody, type DailyGameResultBody } from "../../lib/dailyGame";
+import { isDefined } from "../../lib/checks/checks.js";
+import {
+  type DailyGameCtaClickBody,
+  type DailyGameHistoryBody,
+  type DailyGameResultBody,
+  MAX_HISTORY_DAYS,
+} from "../../lib/dailyGame";
 import {
   type DailyGameArchive,
   type DailyGameHistory,
@@ -67,20 +78,45 @@ export function useDailyGameArchive(
   });
 }
 
+const historyKey = (clubType: ClubType) => ["user", "dailyGameHistory", clubType];
+
 /**
  * The signed-in player's finished days, from every device they've played on,
- * so their streak follows the account. Nothing is asked for while signed out.
+ * so their stats follow the account. Nothing is asked for while signed out.
  */
 export function useDailyGameHistory(
-  clubType: ClubType,
+  clubType: MaybeRefOrGetter<ClubType>,
 ): UseQueryReturnType<DailyGameHistory, HttpError> {
   const auth = useAuthStore();
   return useQuery({
-    queryKey: ["user", "dailyGameHistory", clubType],
+    queryKey: computed(() => historyKey(toValue(clubType))),
     enabled: computed(() => auth.isLoggedIn),
     // A session assumed from the last visit may turn out to be gone.
     retry: (failureCount) => auth.isLoggedIn && failureCount < 3,
     queryFn: async () =>
-      (await http.get<DailyGameHistory>(`/api/daily-game/${clubType}/history`)).data,
+      (await http.get<DailyGameHistory>(`/api/daily-game/${toValue(clubType)}/history`)).data,
+  });
+}
+
+/**
+ * Saves days the signed-in player finished on this device to their account,
+ * in batches the endpoint takes, and keeps the history the account then holds.
+ */
+export function useSaveDailyGameHistory(clubType: ClubType) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (finishes: DailyGameHistoryBody["finishes"]) => {
+      let saved: DailyGameHistory | undefined;
+      for (let start = 0; start < finishes.length; start += MAX_HISTORY_DAYS) {
+        const batch = finishes.slice(start, start + MAX_HISTORY_DAYS);
+        const body: DailyGameHistoryBody = { finishes: batch };
+        saved = (await http.put<DailyGameHistory>(`/api/daily-game/${clubType}/history`, body))
+          .data;
+      }
+      return saved;
+    },
+    onSuccess: (saved) => {
+      if (isDefined(saved)) queryClient.setQueryData(historyKey(clubType), saved);
+    },
   });
 }

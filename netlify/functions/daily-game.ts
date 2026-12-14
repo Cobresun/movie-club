@@ -9,6 +9,7 @@ import { z } from "zod";
 import { hasElements, isDefined } from "../../lib/checks/checks.js";
 import {
   dailyGameCtaClickBodySchema,
+  dailyGameHistoryBodySchema,
   dailyGameResultBodySchema,
   isSomebodysToday,
   latestPuzzleDate,
@@ -92,8 +93,8 @@ router.get("/:clubType/archive", async ({ params }, res) => {
   return res(cdnCached(ok<DailyGameArchive>({ clubType, puzzles }), ARCHIVE_CACHE_CONTROL));
 });
 
-// The signed-in player's own finishes, so a streak built on one device
-// carries to another. Never CDN-cached: it differs per account.
+// The signed-in player's own finishes, so their stats carry from one device
+// to another. Never CDN-cached: it differs per account.
 router.get("/:clubType/history", loggedIn, async ({ params, userId }, res) => {
   const parsed = clubTypeSchema.safeParse(params);
   if (!parsed.success) return res(badRequest("Expected a club type"));
@@ -104,6 +105,46 @@ router.get("/:clubType/history", loggedIn, async ({ params, userId }, res) => {
 
   const finishes = await DailyGameRepository.getFinishes(provider.type, userId);
   return res(ok<DailyGameHistory>({ clubType, finishes }));
+});
+
+// Saves days the signed-in player finished on this device, archive days
+// and ones played before signing in included. A day the account already
+// holds keeps the better game. Whether a day was solved is worked out here,
+// as for a result; a day with no puzzle is left out.
+router.put("/:clubType/history", loggedIn, async ({ params, event, userId }, res) => {
+  const parsed = clubTypeSchema.safeParse(params);
+  if (!parsed.success) return res(badRequest("Expected a club type"));
+  const { clubType } = parsed.data;
+
+  const body = parseBody(event, dailyGameHistoryBodySchema, res);
+  if (isRouterResponse(body)) return body;
+
+  const provider = providerForClub(clubType);
+  if (!isDefined(provider.dailyGame)) return res(notFound("This club type has no daily game"));
+
+  const answers = await DailyGameRepository.getAnswers(
+    provider.type,
+    body.finishes.map((finish) => finish.date),
+  );
+  const finishes = body.finishes.flatMap((finish) => {
+    const answerId = answers.get(finish.date);
+    if (!isDefined(answerId)) return [];
+    const guesses = new Set(finish.guesses);
+    const solved = guesses.has(answerId);
+    return [
+      {
+        date: finish.date,
+        solved,
+        guesses: guesses.size,
+        hints: finish.hints,
+        solvedOnTheDay: solved && finish.onTheDay,
+      },
+    ];
+  });
+  await DailyGameRepository.saveFinishes(provider.type, userId, finishes);
+
+  const saved = await DailyGameRepository.getFinishes(provider.type, userId);
+  return res(ok<DailyGameHistory>({ clubType, finishes: saved }));
 });
 
 // Public: the game is for anyone who lands on it, signed in or not. The
