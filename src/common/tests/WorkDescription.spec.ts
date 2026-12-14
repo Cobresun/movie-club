@@ -6,14 +6,12 @@ import { render } from "@/tests/utils";
 /**
  * The component decides whether to offer "Read more" by comparing the
  * paragraph's scroll height to its client height. jsdom does no layout and
- * reports 0 for both, so the two heights are stubbed to stand in for text that
- * does or doesn't overflow the two-line clamp.
+ * reports 0 for both, so the two heights are stubbed to stand in for text of a
+ * given number of lines under the two-line clamp (20px per line).
  */
-const stubOverflow = (overflows: boolean) => {
+const stubLines = (lines: number) => {
   vi.spyOn(HTMLParagraphElement.prototype, "clientHeight", "get").mockReturnValue(40);
-  vi.spyOn(HTMLParagraphElement.prototype, "scrollHeight", "get").mockReturnValue(
-    overflows ? 120 : 40,
-  );
+  vi.spyOn(HTMLParagraphElement.prototype, "scrollHeight", "get").mockReturnValue(lines * 20);
 };
 
 describe("WorkDescription", () => {
@@ -32,7 +30,7 @@ describe("WorkDescription", () => {
   });
 
   it("does not offer Read more when the overview fits the clamp", async () => {
-    stubOverflow(false);
+    stubLines(2);
 
     render(WorkDescription, { props: { overview: "Short text." } });
 
@@ -40,8 +38,17 @@ describe("WorkDescription", () => {
     expect(screen.queryByRole("button", { name: /read more/i })).not.toBeInTheDocument();
   });
 
+  it("does not offer Read more when it would hide only one line", async () => {
+    stubLines(3);
+
+    render(WorkDescription, { props: { overview: "Three lines of text." } });
+
+    await expect(screen.findByText("Three lines of text.")).resolves.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /read more/i })).not.toBeInTheDocument();
+  });
+
   it("expands and collapses an overview that overflows the clamp", async () => {
-    stubOverflow(true);
+    stubLines(4);
 
     const rendered = render(WorkDescription, {
       props: { overview: "Long text that overflows." },
