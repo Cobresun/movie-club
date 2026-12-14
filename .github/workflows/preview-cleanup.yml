@@ -62,3 +62,46 @@ jobs:
           CI: "true"
           PR_NUMBER: ${{ github.event.pull_request.number }}
         run: npx tsx scripts/db-cleanup.ts --pattern "^pr_${PR_NUMBER}\$" --force
+
+  # Deletes the PR's proof screenshots and recordings from the orphan pr-assets
+  # branch (.claude/skills/verify/publish.sh), then squashes the branch to one
+  # commit so the files leave its history and stop reaching new clones. The
+  # PR's own images break after this; the PR is closed, and the code is the
+  # record. The Main ruleset covers only main, so the force push is allowed.
+  remove-proof-assets:
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          REPO: ${{ github.repository }}
+        run: |
+          git init -q assets && cd assets
+          git remote add origin "https://x-access-token:${GH_TOKEN}@github.com/${REPO}.git"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          # A publish can land between the fetch and the push; the lease then
+          # fails and the loop starts over from the new tip.
+          for attempt in 1 2 3; do
+            if ! git fetch -q origin pr-assets; then
+              echo "No pr-assets branch."
+              exit 0
+            fi
+            tip=$(git rev-parse FETCH_HEAD)
+            git checkout -q --detach FETCH_HEAD
+            if [ ! -d "$PR_NUMBER" ]; then
+              echo "No proof for #$PR_NUMBER."
+              exit 0
+            fi
+            git rm -rq "$PR_NUMBER"
+            squashed=$(git commit-tree "$(git write-tree)" -m "Proof for open PRs (#$PR_NUMBER removed)")
+            if git push -q --force-with-lease="pr-assets:$tip" origin "$squashed:refs/heads/pr-assets"; then
+              exit 0
+            fi
+            sleep $((attempt * 5))
+          done
+          exit 1

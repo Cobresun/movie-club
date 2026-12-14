@@ -37,6 +37,8 @@ netlify/functions/utils/auth-config.json
 # Test coverage
 coverage
 src/coverage
+# Vitest blob reports, merged for coverage in CI
+.vitest-reports
 
 # Playwright CLI skill snapshots
 .playwright-cli/
