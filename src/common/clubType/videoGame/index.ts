@@ -1,24 +1,24 @@
 import { clubScoreFilter, decadePresets, reviewedInFilter } from "../filterOptions";
 import { type BrowseTab, type ClubTypeConfig } from "../types";
-import { asGame, gameReleaseYear } from "./data";
-import { gameDisplay } from "./display";
-import { gameLandingPreview } from "./landingPreview";
+import { asVideoGame, videoGameReleaseYear } from "./data";
+import { videoGameDisplay } from "./display";
+import { videoGameLandingPreview } from "./landingPreview";
 import { browseGames, searchGames } from "./search";
-import { makeGameSimilarity } from "./similarity";
-import { type GameBrowseTab } from "@/../lib/types/game";
+import { makeVideoGameSimilarity } from "./similarity";
 import { ClubType, WorkType } from "@/../lib/types/generated/db";
+import { type VideoGameBrowseTab } from "@/../lib/types/videoGame";
 
-const BROWSE_TAB_LABELS: Record<GameBrowseTab, string> = {
+const BROWSE_TAB_LABELS: Record<VideoGameBrowseTab, string> = {
   popular: "Popular",
   recent: "Recently released",
   upcoming: "Upcoming",
 };
 
-const browseTab = (key: GameBrowseTab): BrowseTab => ({ key, label: BROWSE_TAB_LABELS[key] });
+const browseTab = (key: VideoGameBrowseTab): BrowseTab => ({ key, label: BROWSE_TAB_LABELS[key] });
 
-export const gameClubConfig: ClubTypeConfig = {
-  clubType: ClubType.GAME,
-  workType: WorkType.GAME,
+export const videoGameClubConfig: ClubTypeConfig = {
+  clubType: ClubType.VIDEO_GAME,
+  workType: WorkType.VIDEO_GAME,
   icon: "controller-classic-outline",
   label: "Video game club",
   pluralLabel: "Video games",
@@ -32,7 +32,7 @@ export const gameClubConfig: ClubTypeConfig = {
       key: "genre",
       label: "Genre",
       icon: "tag-outline",
-      values: (work) => asGame(work.externalData)?.genres ?? [],
+      values: (work) => asVideoGame(work.externalData)?.genres ?? [],
       searchPlaceholder: "Find a genre",
       order: "popular",
     },
@@ -41,7 +41,7 @@ export const gameClubConfig: ClubTypeConfig = {
       key: "platform",
       label: "Platform",
       icon: "devices",
-      values: (work) => asGame(work.externalData)?.platforms ?? [],
+      values: (work) => asVideoGame(work.externalData)?.platforms ?? [],
       searchPlaceholder: "Find a platform",
       order: "popular",
     },
@@ -51,7 +51,7 @@ export const gameClubConfig: ClubTypeConfig = {
       key: "release_year",
       label: "Release year",
       icon: "calendar-range",
-      value: (work) => gameReleaseYear(asGame(work.externalData)),
+      value: (work) => videoGameReleaseYear(asVideoGame(work.externalData)),
       step: 1,
       bucket: 5,
       format: String,
@@ -62,7 +62,7 @@ export const gameClubConfig: ClubTypeConfig = {
       key: "critic_rating",
       label: "Critic rating",
       icon: "newspaper-variant-outline",
-      value: (work) => asGame(work.externalData)?.criticRating,
+      value: (work) => asVideoGame(work.externalData)?.criticRating,
       step: 1,
       bucket: 10,
       format: (rating) => `${rating}/100`,
@@ -77,7 +77,7 @@ export const gameClubConfig: ClubTypeConfig = {
       key: "developer",
       label: "Developer",
       icon: "hammer-wrench",
-      values: (work) => asGame(work.externalData)?.developers ?? [],
+      values: (work) => asVideoGame(work.externalData)?.developers ?? [],
       searchPlaceholder: "Find a developer",
       order: "popular",
     },
@@ -86,7 +86,7 @@ export const gameClubConfig: ClubTypeConfig = {
       key: "publisher",
       label: "Publisher",
       icon: "domain",
-      values: (work) => asGame(work.externalData)?.publishers ?? [],
+      values: (work) => asVideoGame(work.externalData)?.publishers ?? [],
       searchPlaceholder: "Find a publisher",
       order: "popular",
     },
@@ -107,9 +107,9 @@ export const gameClubConfig: ClubTypeConfig = {
   invite: {
     shareText: "Join my club and score the games we play together.",
   },
-  display: gameDisplay,
+  display: videoGameDisplay,
   isScoredUnit: () => true,
-  makeSimilarity: makeGameSimilarity,
+  makeSimilarity: makeVideoGameSimilarity,
   dailyGame: undefined,
-  landingPreview: gameLandingPreview,
+  landingPreview: videoGameLandingPreview,
 };

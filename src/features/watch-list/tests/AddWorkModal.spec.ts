@@ -4,7 +4,7 @@ import { http, HttpResponse } from "msw";
 import { type ClubPreview } from "../../../../lib/types/club";
 import { type WorkRecommendation } from "../../../../lib/types/recommendations";
 import AddWorkModal from "../components/AddWorkModal.vue";
-import { gameClub } from "@/mocks/data/games";
+import { gameClub } from "@/mocks/data/videoGames";
 import { mockIntersectionObserver } from "@/mocks/IntersectionObserver";
 import { server } from "@/mocks/server";
 import { render } from "@/tests/utils";

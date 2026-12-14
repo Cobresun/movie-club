@@ -248,7 +248,6 @@ const onMoveSelect = async (value: string | null) => {
 const movieData = computed(() => asMovie(props.movie.externalData));
 const bookData = computed(() => asBook(props.movie.externalData));
 const tvData = computed(() => asTv(props.movie.externalData));
-const facts = computed(() => workFacts(props.movie.externalData));
 
 // Bulk list payloads carry only summary metadata; fetch the full cast and the
 // overview on demand when this drawer opens (skipped for optimistic temp rows).
@@ -271,4 +270,5 @@ const displayYear = computed(() => workSubtitle(props.movie.externalData));
 const metaLine = computed(() => workMetaLine(props.movie.externalData));
 
 const overview = computed(() => workOverview(workDetails.value ?? props.movie.externalData));
+const facts = computed(() => workFacts(workDetails.value ?? props.movie.externalData));
 </script>

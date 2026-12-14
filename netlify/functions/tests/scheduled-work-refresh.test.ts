@@ -159,8 +159,8 @@ describe("scheduled work refresh", () => {
 
   it("refreshes game details and replaces their genres", async () => {
     const alice = await signIn("alice");
-    const club = await createClub(alice, { type: ClubType.GAME });
-    await addWork(club, alice, { type: WorkType.GAME, externalId: "7346" });
+    const club = await createClub(alice, { type: ClubType.VIDEO_GAME });
+    await addWork(club, alice, { type: WorkType.VIDEO_GAME, externalId: "7346" });
 
     server.use(
       http.post(`${IGDB}/games`, () =>
@@ -176,18 +176,18 @@ describe("scheduled work refresh", () => {
       updated: 1,
     });
     await expect(metadataOf(club)).resolves.toMatchObject([
-      { kind: "game", title: "Fresh Game", genres: ["Puzzle"] },
+      { kind: "videoGame", title: "Fresh Game", genres: ["Puzzle"] },
     ]);
   });
 
   it("reports games IGDB no longer lists, keeps them, and moves the next batch past them", async () => {
     const alice = await signIn("alice");
-    const club = await createClub(alice, { type: ClubType.GAME });
+    const club = await createClub(alice, { type: ClubType.VIDEO_GAME });
     // A full batch of games that drop out of IGDB, cached before one that stays.
     for (let id = 1001; id < 1001 + BATCH_SIZE; id++) {
-      await addWork(club, alice, { type: WorkType.GAME, externalId: String(id) });
+      await addWork(club, alice, { type: WorkType.VIDEO_GAME, externalId: String(id) });
     }
-    await addWork(club, alice, { type: WorkType.GAME, externalId: "7346" });
+    await addWork(club, alice, { type: WorkType.VIDEO_GAME, externalId: "7346" });
     server.use(
       http.post(`${IGDB}/games`, async ({ request }) =>
         HttpResponse.json(
@@ -201,7 +201,7 @@ describe("scheduled work refresh", () => {
 
     expect(first).toMatchObject({ processed: BATCH_SIZE, updated: 0, skipped: BATCH_SIZE });
     expect(first.errors[0]).toStrictEqual({
-      type: "game",
+      type: "video_game",
       externalId: "1001",
       error: "IGDB no longer lists this game",
     });
@@ -213,14 +213,14 @@ describe("scheduled work refresh", () => {
 
   it("reports an IGDB failure by its endpoint and status", async () => {
     const alice = await signIn("alice");
-    const club = await createClub(alice, { type: ClubType.GAME });
-    await addWork(club, alice, { type: WorkType.GAME, externalId: "7346" });
+    const club = await createClub(alice, { type: ClubType.VIDEO_GAME });
+    await addWork(club, alice, { type: WorkType.VIDEO_GAME, externalId: "7346" });
     server.use(http.post(`${IGDB}/games`, () => new HttpResponse(null, { status: 500 })));
 
     const body = parseJson<RefreshBody>(await (await run()).text());
 
     expect(body.errors).toStrictEqual([
-      { type: "game", externalId: "7346", error: "IGDB /games query failed with HTTP 500" },
+      { type: "video_game", externalId: "7346", error: "IGDB /games query failed with HTTP 500" },
     ]);
   });
 

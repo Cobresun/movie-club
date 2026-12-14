@@ -40,6 +40,6 @@ const gallery: ReviewLayout = {
 export const REVIEW_LAYOUTS: Record<ClubType, ReviewLayout> = {
   [ClubType.MOVIE]: gallery,
   [ClubType.BOOK]: gallery,
-  [ClubType.GAME]: gallery,
+  [ClubType.VIDEO_GAME]: gallery,
   [ClubType.TV]: { component: ShowListView, skeleton: ShowListSkeleton, select: wholeShows },
 };

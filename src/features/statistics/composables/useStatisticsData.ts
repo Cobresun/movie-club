@@ -6,8 +6,8 @@ import { type DetailedReviewListItem } from "../../../../lib/types/lists";
 import { createHistogramData } from "../scoring";
 import { type HistogramData, type WorkStatsBase, type WorkStatsData } from "../types";
 import { isScoredUnit } from "@/common/clubType";
-import { asGame } from "@/common/clubType/game/data";
 import { asTv } from "@/common/clubType/tv/data";
+import { asVideoGame } from "@/common/clubType/videoGame/data";
 import { asBook, formatCardDate, isMovieData } from "@/common/workDisplay";
 import { useMembers, useClubSlug } from "@/service/useClub";
 import { useReviewsList } from "@/service/useList";
@@ -74,10 +74,10 @@ const WORK_STATS_BUILDERS: Record<
     type: WorkType.TV,
     externalData: asTv(review.externalData),
   }),
-  [WorkType.GAME]: (base, review) => ({
+  [WorkType.VIDEO_GAME]: (base, review) => ({
     ...base,
-    type: WorkType.GAME,
-    externalData: asGame(review.externalData),
+    type: WorkType.VIDEO_GAME,
+    externalData: asVideoGame(review.externalData),
   }),
   [WorkType.MOVIE]: (base, review) => {
     // Movie stats read external metadata; skip works without it.

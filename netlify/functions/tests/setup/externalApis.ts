@@ -145,7 +145,12 @@ export const server = setupServer(
     ) {
       return HttpResponse.json({ message: "Authorization Failure" }, { status: 401 });
     }
-    return HttpResponse.json(igdbGamesAnswer(await request.text()));
+    const query = await request.text();
+    // Apicalypse can't parse a quoted string broken across lines.
+    if (/"[^"]*[\r\n][^"]*"/u.test(query)) {
+      return HttpResponse.json([{ title: "Syntax Error", status: 400 }], { status: 400 });
+    }
+    return HttpResponse.json(igdbGamesAnswer(query));
   }),
 
   http.post(GEMINI, () =>

@@ -1,8 +1,8 @@
 import { type DetailedBookData } from "../../../lib/types/book";
-import { type GameDataSummary } from "../../../lib/types/game";
 import { WorkType } from "../../../lib/types/generated/db";
 import { type MovieDataSummary } from "../../../lib/types/movie";
 import { type TvDataSummary } from "../../../lib/types/tv";
+import { type VideoGameDataSummary } from "../../../lib/types/videoGame";
 
 /**
  * Score and review metadata shared by every reviewed work, regardless of
@@ -47,9 +47,9 @@ export interface TvData extends WorkStatsBase {
 }
 
 export interface GameData extends WorkStatsBase {
-  type: WorkType.GAME;
+  type: WorkType.VIDEO_GAME;
   // Like a book, a game counts on its scores alone.
-  externalData?: GameDataSummary;
+  externalData?: VideoGameDataSummary;
 }
 
 export type WorkStatsData = MovieData | BookData | TvData | GameData;

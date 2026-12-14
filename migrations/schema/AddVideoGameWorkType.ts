@@ -1,7 +1,7 @@
 import { type Kysely, sql } from "kysely";
 
 /**
- * Adds the `game` value to the existing `work_type` enum so a `work` row can
+ * Adds the `video_game` value to the existing `work_type` enum so a `work` row can
  * represent a video game.
  *
  * This is intentionally the ONLY statement in the migration: CockroachDB does
@@ -9,7 +9,7 @@ import { type Kysely, sql } from "kysely";
  * changes in the same transaction (and Kysely wraps each migration in one).
  */
 async function up(db: Kysely<unknown>) {
-  await sql`ALTER TYPE "work_type" ADD VALUE IF NOT EXISTS 'game'`.execute(db);
+  await sql`ALTER TYPE "work_type" ADD VALUE IF NOT EXISTS 'video_game'`.execute(db);
 }
 
 async function down() {
@@ -17,4 +17,4 @@ async function down() {
   // `up()` is idempotent via `IF NOT EXISTS`, so re-running forward is safe.
 }
 
-export default { name: "AddGameWorkType", up, down };
+export default { name: "AddVideoGameWorkType", up, down };

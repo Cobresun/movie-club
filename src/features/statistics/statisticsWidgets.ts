@@ -205,7 +205,7 @@ export const STAT_WIDGETS: Record<ClubType, StatWidgetDef[]> = {
     memberOutliersWidget,
     clubConsensusWidget,
   ],
-  [ClubType.GAME]: [
+  [ClubType.VIDEO_GAME]: [
     statsWidget,
     clubRecordsWidget,
     scoreChartsWidget,

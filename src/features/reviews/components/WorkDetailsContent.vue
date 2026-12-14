@@ -508,7 +508,7 @@ const metaLine = computed(() => workMetaLine(props.work.externalData));
 
 const overview = computed(() => workOverview(workDetails.value ?? props.work.externalData));
 
-const facts = computed(() => workFacts(props.work.externalData));
+const facts = computed(() => workFacts(workDetails.value ?? props.work.externalData));
 
 // TMDB publishes ratings with three decimals (7.783); one is plenty here.
 const tmdbScore = computed(() =>

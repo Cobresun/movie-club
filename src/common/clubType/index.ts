@@ -1,5 +1,4 @@
 import { bookClubConfig } from "./book";
-import { gameClubConfig } from "./game";
 import { movieClubConfig } from "./movie";
 import { tvClubConfig } from "./tv";
 import {
@@ -11,6 +10,7 @@ import {
   type WorkFact,
   type WorkSimilarityScorer,
 } from "./types";
+import { videoGameClubConfig } from "./videoGame";
 import { hasValue, isDefined } from "@/../lib/checks/checks";
 import { ClubType, WorkType } from "@/../lib/types/generated/db";
 import { type DetailedWorkData, type WorkDataSummary } from "@/../lib/types/lists";
@@ -21,7 +21,7 @@ export { DAILY_GAME_NAME } from "./dailyGame";
 
 /**
  * Everything that varies by a club's media type, one entry per type. Each type
- * lives in its own folder (`movie/`, `book/`, `tv/`, `game/`); to add another club type, add the
+ * lives in its own folder (`movie/`, `book/`, `tv/`, `videoGame/`); to add another club type, add the
  * enum value (migration + codegen), a sibling folder exporting its
  * `ClubTypeConfig`, and register it here — copy, icons, search, and filters all
  * flow from this registry rather than scattered `if (clubType === ...)` branches.
@@ -30,7 +30,7 @@ export const CLUB_TYPE_CONFIG: Record<ClubType, ClubTypeConfig> = {
   [ClubType.MOVIE]: movieClubConfig,
   [ClubType.BOOK]: bookClubConfig,
   [ClubType.TV]: tvClubConfig,
-  [ClubType.GAME]: gameClubConfig,
+  [ClubType.VIDEO_GAME]: videoGameClubConfig,
 };
 
 export function clubTypeConfig(type: ClubType): ClubTypeConfig {
@@ -117,14 +117,14 @@ const CLUB_TYPE_BY_KIND: Record<WorkDataSummary["kind"], ClubType> = {
   movie: ClubType.MOVIE,
   book: ClubType.BOOK,
   tv: ClubType.TV,
-  game: ClubType.GAME,
+  videoGame: ClubType.VIDEO_GAME,
 };
 
 const CLUB_TYPE_BY_WORK_TYPE: Record<WorkType, ClubType> = {
   [WorkType.MOVIE]: ClubType.MOVIE,
   [WorkType.BOOK]: ClubType.BOOK,
   [WorkType.TV]: ClubType.TV,
-  [WorkType.GAME]: ClubType.GAME,
+  [WorkType.VIDEO_GAME]: ClubType.VIDEO_GAME,
 };
 
 function workDisplay(data: WorkDataSummary | undefined): WorkDisplay | undefined {

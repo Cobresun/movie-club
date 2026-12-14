@@ -4,7 +4,7 @@ import eldenRingSvg from "@/assets/images/landing/elden-ring.svg";
 import hadesIiSvg from "@/assets/images/landing/hades-ii.svg";
 import outerWildsSvg from "@/assets/images/landing/outer-wilds.svg";
 
-export const gameLandingPreview: LandingPreview = {
+export const videoGameLandingPreview: LandingPreview = {
   clubName: "Save Point",
   landscape: false,
   works: [

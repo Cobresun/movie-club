@@ -2,7 +2,7 @@ import { hasElements, hasValue, isDefined } from "../../../lib/checks/checks.js"
 import { WorkType } from "../../../lib/types/generated/db";
 import { type DetailedReviewListItem } from "../../../lib/types/lists";
 import { CLUB_TYPE_CONFIG, isScoredUnit } from "@/common/clubType";
-import { asGame, gameReleaseYear } from "@/common/clubType/game/data";
+import { asVideoGame, videoGameReleaseYear } from "@/common/clubType/videoGame/data";
 import { utcYear } from "@/common/dates";
 import { asBook, asMovie, formatRuntime } from "@/common/workDisplay";
 
@@ -329,12 +329,12 @@ const authorRecord: FactGenerator = (ctx) => {
 };
 
 const developerRecord: FactGenerator = (ctx) => {
-  const game = asGame(ctx.target.externalData);
+  const game = asVideoGame(ctx.target.externalData);
   if (!isDefined(game)) return undefined;
   return personRecord(
     ctx,
     game.developers,
-    (work) => asGame(work.externalData)?.developers ?? [],
+    (work) => asVideoGame(work.externalData)?.developers ?? [],
     (count, name) => ({
       high: `Your club's highest-rated of ${count} games from ${name}.`,
       low: `Your club's lowest-rated of ${count} games from ${name}.`,
@@ -419,9 +419,9 @@ const oldestBook: FactGenerator = (ctx) => {
 
 const oldestGame: FactGenerator = (ctx) => {
   if (ctx.works.length < MIN_WORKS_FOR_ALL_TIME_RECORD) return undefined;
-  const year = gameReleaseYear(asGame(ctx.target.externalData));
+  const year = videoGameReleaseYear(asVideoGame(ctx.target.externalData));
   if (!isDefined(year)) return undefined;
-  const others = otherValues(ctx, (work) => gameReleaseYear(asGame(work.externalData)));
+  const others = otherValues(ctx, (work) => videoGameReleaseYear(asVideoGame(work.externalData)));
   if (!hasElements(others) || year >= Math.min(...others)) return undefined;
   return fact(
     "timeTravel",
@@ -501,7 +501,7 @@ const tmdbDeviation: FactGenerator = (ctx) => {
 const CRITIC_DEVIATION_THRESHOLD = 2.5;
 
 const criticDeviation: FactGenerator = (ctx) => {
-  const criticRating = asGame(ctx.target.externalData)?.criticRating;
+  const criticRating = asVideoGame(ctx.target.externalData)?.criticRating;
   if (!isDefined(criticRating)) return undefined;
   const deviation = ctx.targetAverage - criticRating / 10;
   if (Math.abs(deviation) < CRITIC_DEVIATION_THRESHOLD) return undefined;
@@ -546,7 +546,7 @@ const FACT_GENERATORS: Record<WorkType, FactGenerator[]> = {
   // The media-agnostic generators only: the movie and book ones read metadata
   // an episode does not carry.
   [WorkType.TV]: [allTimeRecord, clubMilestone, divisiveRecord, yearRecord],
-  [WorkType.GAME]: [
+  [WorkType.VIDEO_GAME]: [
     allTimeRecord,
     clubMilestone,
     divisiveRecord,

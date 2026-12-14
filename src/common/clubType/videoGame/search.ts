@@ -1,8 +1,8 @@
 import { type BrowsePage, type WorkSearchResult } from "../types";
-import { type GameBrowsePage, type GameSearchResult } from "@/../lib/types/game";
+import { type VideoGameBrowsePage, type VideoGameSearchResult } from "@/../lib/types/videoGame";
 import { http } from "@/common/http";
 
-function gameToResult({ coverUrl, ...game }: GameSearchResult): WorkSearchResult {
+function gameToResult({ coverUrl, ...game }: VideoGameSearchResult): WorkSearchResult {
   return { ...game, imageUrl: coverUrl };
 }
 
@@ -12,7 +12,7 @@ export async function searchGames(
   query: string,
   signal?: AbortSignal,
 ): Promise<WorkSearchResult[]> {
-  const { data } = await http.get<GameSearchResult[]>("/api/game/search", {
+  const { data } = await http.get<VideoGameSearchResult[]>("/api/video-game/search", {
     signal,
     params: { q: query },
   });
@@ -24,6 +24,8 @@ export async function browseGames(
   page: number,
   signal?: AbortSignal,
 ): Promise<BrowsePage> {
-  const { data } = await http.get<GameBrowsePage>(`/api/game/browse/${tab}/${page}`, { signal });
+  const { data } = await http.get<VideoGameBrowsePage>(`/api/video-game/browse/${tab}/${page}`, {
+    signal,
+  });
   return { results: data.results.map(gameToResult), nextPage: data.nextPage };
 }
