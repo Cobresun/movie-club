@@ -8,6 +8,7 @@ import {
 
 import { isDefined } from "../../../lib/checks/checks.js";
 import { puzzleNumber } from "../../../lib/dailyGame.js";
+import { quantile } from "../../../lib/quantile.js";
 import {
   type DB,
   type Json,
@@ -23,6 +24,7 @@ import {
   type ClubStatus,
   clubRowSchema,
   type DailyGameFunnel,
+  type DailyGameGuessCount,
   type DailyGamePuzzleStats,
   type DailyGameStats,
   type FeedEvent,
@@ -98,9 +100,29 @@ function asDay(date: string): Date {
   return new Date(`${date}T00:00:00Z`);
 }
 
-/** Postgres `avg()` is `numeric`, which node-postgres hands back as a string. */
-function toAverage(value: string | number | null | undefined): number | null {
-  return isDefined(value) ? Number(value) : null;
+/** Finished games of one puzzle day that ended the same way after as many own guesses. */
+interface DailyGameTally {
+  date: string;
+  solved: boolean;
+  guesses: number;
+  games: number;
+  /** Of those games, how many took at least one hint. */
+  hinted: number;
+}
+
+const sumGames = (tallies: readonly DailyGameTally[]) =>
+  tallies.reduce((sum, tally) => sum + tally.games, 0);
+
+/** Tallies across every puzzle day, one entry per number of own guesses, fewest first. */
+function guessCounts(tallies: readonly DailyGameTally[]): DailyGameGuessCount[] {
+  const byGuesses = new Map<number, DailyGameGuessCount>();
+  for (const tally of tallies) {
+    const count = byGuesses.get(tally.guesses) ?? { guesses: tally.guesses, solved: 0, gaveUp: 0 };
+    if (tally.solved) count.solved += tally.games;
+    else count.gaveUp += tally.games;
+    byGuesses.set(tally.guesses, count);
+  }
+  return [...byGuesses.values()].toSorted((a, b) => a.guesses - b.guesses);
 }
 
 /** Aggregates over a union can come back as a string rather than a Date. */
@@ -1065,13 +1087,7 @@ class MetricsRepository {
       .where("puzzle_date", "<=", asDay(through));
 
     const [totals, players] = await Promise.all([
-      results
-        .select((eb) => [
-          eb.fn.countAll<string>().as("games"),
-          eb.fn.countAll<string>().filterWhere("solved", "=", true).as("solved"),
-          eb.fn.avg<string>("guesses").filterWhere("solved", "=", true).as("average_guesses"),
-        ])
-        .executeTakeFirstOrThrow(),
+      results.select((eb) => eb.fn.countAll<string>().as("games")).executeTakeFirstOrThrow(),
       db
         .selectFrom(
           results
@@ -1095,10 +1111,42 @@ class MetricsRepository {
     return {
       players: toCount(players.players),
       games: toCount(totals.games),
-      solved: toCount(totals.solved),
-      averageGuesses: toAverage(totals.average_guesses),
       returning: toCount(players.returning),
     };
+  }
+
+  /**
+   * Finished games of one daily game's puzzles dated after `after` and up to
+   * `through`, tallied by puzzle day, whether they were solved, and own
+   * guesses: few enough rows to take every difficulty measure from in memory.
+   */
+  private async tallyDailyGameResults(
+    type: WorkType,
+    after: string,
+    through: string,
+  ): Promise<DailyGameTally[]> {
+    const rows = await db
+      .selectFrom("daily_game_result")
+      .where("work_type", "=", type)
+      .where("puzzle_date", ">", asDay(after))
+      .where("puzzle_date", "<=", asDay(through))
+      .groupBy(["puzzle_date", "solved", "guesses"])
+      .select((eb) => [
+        eb.cast<string>("puzzle_date", "text").as("date"),
+        "solved",
+        "guesses",
+        eb.fn.countAll<string>().as("games"),
+        eb.fn.countAll<string>().filterWhere("hints", ">", "0").as("hinted"),
+      ])
+      .execute();
+
+    return rows.map((row) => ({
+      date: row.date,
+      solved: row.solved,
+      guesses: toCount(row.guesses),
+      games: toCount(row.games),
+      hinted: toCount(row.hinted),
+    }));
   }
 
   /**
@@ -1111,6 +1159,7 @@ class MetricsRepository {
     after: string,
     today: string,
     tomorrow: string,
+    tallies: readonly DailyGameTally[],
   ): Promise<DailyGamePuzzleStats[]> {
     const [first, rows] = await Promise.all([
       db
@@ -1125,40 +1174,35 @@ class MetricsRepository {
             .onRef("catalog.work_type", "=", "puzzle.work_type")
             .onRef("catalog.external_id", "=", "puzzle.external_id"),
         )
-        .leftJoin("daily_game_result as result", (join) =>
-          join
-            .onRef("result.work_type", "=", "puzzle.work_type")
-            .onRef("result.puzzle_date", "=", "puzzle.puzzle_date"),
-        )
         .where("puzzle.work_type", "=", type)
         .where("puzzle.puzzle_date", ">", asDay(after))
         .where("puzzle.puzzle_date", "<=", asDay(tomorrow))
-        .groupBy(["puzzle.puzzle_date", "catalog.title"])
-        .select((eb) => [
-          eb.cast<string>("puzzle.puzzle_date", "text").as("date"),
-          "catalog.title",
-          eb.fn.count<string>("result.player_id").as("players"),
-          eb.fn.countAll<string>().filterWhere("result.solved", "=", true).as("solved"),
-          eb.fn
-            .avg<string>("result.guesses")
-            .filterWhere("result.solved", "=", true)
-            .as("average_guesses"),
-        ])
+        .select((eb) => [eb.cast<string>("puzzle.puzzle_date", "text").as("date"), "catalog.title"])
         .orderBy("puzzle.puzzle_date", "desc")
         .execute(),
     ]);
 
     const firstDate = first?.date ?? today;
-    return rows
-      .filter((row) => row.date <= today || toCount(row.players) > 0)
-      .map((row) => ({
-        date: row.date,
-        puzzle: puzzleNumber(firstDate, row.date),
-        answer: row.title,
-        players: toCount(row.players),
-        solved: toCount(row.solved),
-        averageGuesses: toAverage(row.average_guesses),
-      }));
+    return rows.flatMap((row) => {
+      const day = tallies.filter((tally) => tally.date === row.date);
+      const players = sumGames(day);
+      if (row.date > today && players === 0) return [];
+      const solves = day.filter((tally) => tally.solved);
+      return [
+        {
+          date: row.date,
+          puzzle: puzzleNumber(firstDate, row.date),
+          answer: row.title,
+          players,
+          solved: sumGames(solves),
+          medianGuesses: quantile(
+            solves.map((tally) => ({ value: tally.guesses, count: tally.games })),
+            0.5,
+          ),
+          hinted: day.reduce((sum, tally) => sum + tally.hinted, 0),
+        },
+      ];
+    });
   }
 
   /**
@@ -1239,20 +1283,28 @@ class MetricsRepository {
 
     return Promise.all(
       tagged.map(async ({ type, tag }) => {
-        const [current, previous, puzzles, funnel] = await Promise.all([
+        const [current, previous, tallies, funnel] = await Promise.all([
           this.countDailyGames(type, after, tomorrow),
           window.previousSince === undefined
             ? undefined
             : this.countDailyGames(type, toIsoDate(window.previousSince), after),
-          this.getDailyGamePuzzles(type, after, today, tomorrow),
+          this.tallyDailyGameResults(type, after, tomorrow),
           this.getDailyGameFunnel(type, tag, after, tomorrow, window.since),
         ]);
+        const puzzles = await this.getDailyGamePuzzles(type, after, today, tomorrow, tallies);
         return {
           workType: type,
           players: { current: current.players, previous: previous?.players ?? null },
           games: { current: current.games, previous: previous?.games ?? null },
-          solves: { numerator: current.solved, denominator: current.games },
-          averageGuesses: current.averageGuesses,
+          solves: {
+            numerator: sumGames(tallies.filter((tally) => tally.solved)),
+            denominator: current.games,
+          },
+          hinted: {
+            numerator: tallies.reduce((sum, tally) => sum + tally.hinted, 0),
+            denominator: current.games,
+          },
+          guesses: guessCounts(tallies),
           returning: { numerator: current.returning, denominator: current.players },
           puzzles,
           funnel,

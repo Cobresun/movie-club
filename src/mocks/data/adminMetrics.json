@@ -453,7 +453,15 @@
       "players": { "current": 48, "previous": 20 },
       "games": { "current": 130, "previous": 44 },
       "solves": { "numerator": 104, "denominator": 130 },
-      "averageGuesses": 7.4,
+      "hinted": { "numerator": 31, "denominator": 130 },
+      "guesses": [
+        { "guesses": 2, "solved": 10, "gaveUp": 2 },
+        { "guesses": 4, "solved": 24, "gaveUp": 3 },
+        { "guesses": 6, "solved": 30, "gaveUp": 5 },
+        { "guesses": 9, "solved": 26, "gaveUp": 8 },
+        { "guesses": 14, "solved": 10, "gaveUp": 6 },
+        { "guesses": 30, "solved": 4, "gaveUp": 2 }
+      ],
       "returning": { "numerator": 27, "denominator": 48 },
       "funnel": {
         "clicked": { "numerator": 9, "denominator": 31 },
@@ -468,7 +476,8 @@
           "answer": "Heat",
           "players": 9,
           "solved": 8,
-          "averageGuesses": 5.25
+          "medianGuesses": 5,
+          "hinted": 2
         },
         {
           "date": "2026-09-25",
@@ -476,7 +485,8 @@
           "answer": "Paddington 2",
           "players": 14,
           "solved": 10,
-          "averageGuesses": 9.1
+          "medianGuesses": 9,
+          "hinted": 6
         },
         {
           "date": "2026-09-24",
@@ -484,7 +494,45 @@
           "answer": null,
           "players": 0,
           "solved": 0,
-          "averageGuesses": null
+          "hinted": 0
+        }
+      ]
+    },
+    {
+      "workType": "tv",
+      "players": { "current": 12, "previous": 0 },
+      "games": { "current": 20, "previous": 0 },
+      "solves": { "numerator": 9, "denominator": 20 },
+      "hinted": { "numerator": 14, "denominator": 20 },
+      "guesses": [
+        { "guesses": 8, "solved": 4, "gaveUp": 2 },
+        { "guesses": 15, "solved": 5, "gaveUp": 9 }
+      ],
+      "returning": { "numerator": 5, "denominator": 12 },
+      "funnel": {
+        "clicked": { "numerator": 1, "denominator": 10 },
+        "signedUp": { "numerator": 2, "denominator": 1 },
+        "activated": { "numerator": 0, "denominator": 2 },
+        "shareSignups": 0
+      },
+      "puzzles": [
+        {
+          "date": "2026-09-26",
+          "puzzle": 3,
+          "answer": "Severance",
+          "players": 11,
+          "solved": 4,
+          "medianGuesses": 15,
+          "hinted": 8
+        },
+        {
+          "date": "2026-09-25",
+          "puzzle": 2,
+          "answer": "The Bear",
+          "players": 9,
+          "solved": 5,
+          "medianGuesses": 8,
+          "hinted": 6
         }
       ]
     }

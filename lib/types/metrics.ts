@@ -276,8 +276,10 @@ export const dailyGamePuzzleStatsSchema = z.object({
   /** Players who finished it, solved or not. */
   players: z.number(),
   solved: z.number(),
-  /** Own guesses (hints not counted) per solve; null when nobody solved it. */
-  averageGuesses: z.number().nullable(),
+  /** Own guesses (hints not counted) of the middle solve; absent when nobody solved it. */
+  medianGuesses: z.number().optional(),
+  /** Players who took at least one hint. */
+  hinted: z.number(),
 });
 export type DailyGamePuzzleStats = z.infer<typeof dailyGamePuzzleStatsSchema>;
 
@@ -297,6 +299,14 @@ export const dailyGameFunnelSchema = z.object({
 });
 export type DailyGameFunnel = z.infer<typeof dailyGameFunnelSchema>;
 
+/** How many finished games took one number of own guesses, by how they ended. */
+export const dailyGameGuessCountSchema = z.object({
+  guesses: z.number(),
+  solved: z.number(),
+  gaveUp: z.number(),
+});
+export type DailyGameGuessCount = z.infer<typeof dailyGameGuessCountSchema>;
+
 /**
  * One daily game, counted from finished puzzles of the range's puzzle days.
  * Players need no account, so a "player" is their account when signed in and
@@ -310,8 +320,10 @@ export const dailyGameStatsSchema = z.object({
   games: periodCountSchema,
   /** Finished games, and how many of them were solved rather than given up. */
   solves: rateSchema,
-  /** Own guesses per solve over the range; null when nothing was solved. */
-  averageGuesses: z.number().nullable(),
+  /** Finished games, and how many of them took at least one hint. */
+  hinted: rateSchema,
+  /** The range's finished games by their own guesses (hints not counted), fewest first. */
+  guesses: z.array(dailyGameGuessCountSchema),
   /** Players in the range, and how many finished more than one of its puzzles. */
   returning: rateSchema,
   /** The range's puzzles, newest first. */
