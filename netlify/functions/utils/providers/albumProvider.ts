@@ -10,6 +10,7 @@ import { type SimilarWork } from "../../../../lib/types/recommendations";
 import { type CastMember } from "../../../../lib/types/tmdb";
 import { db } from "../database";
 import { getDeezerAlbum } from "./deezer";
+import { funFactsPrompt } from "./funFactsPrompt";
 import { type MediaProvider, numOrUndefined, type RefreshResult } from "./types";
 
 /** Parsed Deezer metadata for one album, ready to persist. */
@@ -185,33 +186,48 @@ class AlbumProvider implements MediaProvider {
   }
 
   async getDiscussionPrompt(work: { title: string; externalId: string | null }): Promise<string> {
-    let artists: string[] = [];
-    let year: string | undefined;
-    if (hasValue(work.externalId)) {
-      const details = await db
-        .selectFrom("album_details")
-        .where("external_id", "=", work.externalId)
-        .select("release_year")
-        .executeTakeFirst();
-      year = details?.release_year ?? undefined;
-
-      const credits = await db
-        .selectFrom("album_artists")
-        .where("external_id", "=", work.externalId)
-        .orderBy("artist_order")
-        .select("artist_name")
-        .execute();
-      artists = credits.map((row) => row.artist_name);
-    }
-    const byline = hasElements(artists) ? ` by ${artists.join(" and ")}` : "";
-    const yearSuffix = hasValue(year) ? ` (${year})` : "";
-    return `Generate 3 to 5 discussion prompts for a music club discussing the album "${work.title}"${byline}${yearSuffix}. Every prompt must be specific to THIS album — naming its actual songs, lyrics, sounds, production choices, or place in the artist's career — never a generic question that could apply to any album.
+    const label = await this.promptLabel(work);
+    return `Generate 3 to 5 discussion prompts for a music club discussing the album ${label}. Every prompt must be specific to THIS album — naming its actual songs, lyrics, sounds, production choices, or place in the artist's career — never a generic question that could apply to any album.
 
 Order the prompts by depth: the first should be casual and easy to answer — a low-stakes entry point. Each subsequent prompt should be more thought-provoking than the last, with the final one being substantial — a real listening-club-worthy question.
 
 Whenever the album supports it, frame prompts as debates: questions with defensible answers on more than one side, designed to spark disagreement among friends rather than consensus. Keep each prompt succinct — one clear, concise question with no preamble.
 
 If you do not recognize this album or cannot confirm it is a real album, return 0 questions.`;
+  }
+
+  async getFunFactsPrompt(work: { title: string; externalId: string | null }): Promise<string> {
+    return funFactsPrompt({
+      label: await this.promptLabel(work),
+      unit: "album",
+      club: "music club",
+      finished: "listened to",
+      spoilers: "Everyone has heard the whole album, so any track is fair game.",
+      trivia:
+        "how the album was written, recorded and received — the sessions, studios and producers, samples and guest players, songs cut or reworked, its release, chart run and awards.",
+      revealed:
+        "what the artist has disclosed since about its songs, in interviews, liner notes, documentaries or later work — what a lyric is about, who a song was written for, or a meaning they settled.",
+    });
+  }
+
+  /** The quoted title with its artists and release year. */
+  private async promptLabel(work: { title: string; externalId: string | null }): Promise<string> {
+    if (!hasValue(work.externalId)) return `"${work.title}"`;
+    const details = await db
+      .selectFrom("album_details")
+      .where("external_id", "=", work.externalId)
+      .select("release_year")
+      .executeTakeFirst();
+    const credits = await db
+      .selectFrom("album_artists")
+      .where("external_id", "=", work.externalId)
+      .orderBy("artist_order")
+      .select("artist_name")
+      .execute();
+    const artists = credits.map((row) => row.artist_name);
+    const byline = hasElements(artists) ? ` by ${artists.join(" and ")}` : "";
+    const year = details?.release_year;
+    return `"${work.title}"${byline}${hasValue(year) ? ` (${year})` : ""}`;
   }
 
   // Deezer's related-artists signal is per artist, not per album.
