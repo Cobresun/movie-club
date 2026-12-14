@@ -57,6 +57,8 @@ jobs:
         uses: anthropics/claude-code-action@v1
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          # Allow claude[bot] pushes (e.g. from @claude review responses or rebases) to trigger a fresh review.
+          allowed_bots: 'claude[bot]'
           prompt: |
             You are reviewing pull request #${{ github.event.pull_request.number }} in ${{ github.repository }}. You did not write it. Review the whole diff, not only the latest push.
 
