@@ -8,11 +8,10 @@ import {
 import { del, get, set } from "idb-keyval";
 import mdiVue from "mdi-vue/v3";
 import { createPinia } from "pinia";
-import { createApp, reactive, TransitionGroup } from "vue";
+import { createApp, TransitionGroup } from "vue";
 import { ScrollRestoration } from "vue-router/experimental";
 import Toast from "vue-toastification";
 
-import { isDefined } from "../lib/checks/checks.js";
 import LazyLoad from "./directives/LazyLoad";
 import Reveal from "./directives/Reveal";
 import { icons } from "./icons";
@@ -29,37 +28,21 @@ import VModal from "@/common/components/VModal.vue";
 import VSelect from "@/common/components/VSelect.vue";
 import VSwitch from "@/common/components/VSwitch.vue";
 import VTextField from "@/common/components/VTextField.vue";
+import { refetchOnMount } from "@/common/pageSession";
 import { recordLandingSource } from "@/common/recordLandingSource";
 
 import "./assets/styles/tailwind.css";
 import "vue-toastification/dist/index.css";
 
-// Tracks how many times each query has fetched during *this* page session.
-// It lives in memory and is empty on every load, which is the whole point:
-// combined with the persister below it gives stale-while-revalidate on a hard
-// refresh. The persister rehydrates cached data (instant paint), the empty map
-// forces a background revalidate on the first mount(s), and repeat navigation
-// within the session stays quiet. A fixed staleTime can't do this — it can't
-// tell "remounted during the session" from "reloaded the page" — so collaborative
-// data (scores, lists, awards, comments) would otherwise go stale across refreshes.
-const fetchedMap = reactive(new Map<string, number>());
-
 const vueQueryOptions: VueQueryPluginOptions = {
   queryClientConfig: {
     defaultOptions: {
       queries: {
+        // useRevalidateOnReturn refetches when the page comes back into view;
+        // this would also fire on every window focus, and without starting a
+        // new page session.
         refetchOnWindowFocus: false,
-        refetchOnMount: (query) => {
-          if (query.state.isInvalidated) {
-            return true;
-          }
-          const refetchTimes = fetchedMap.get(query.queryHash);
-          if (isDefined(refetchTimes) && refetchTimes > 1) {
-            return false;
-          }
-          fetchedMap.set(query.queryHash, (refetchTimes ?? 0) + 1);
-          return true;
-        },
+        refetchOnMount,
         gcTime: 1000 * 60 * 60 * 24 * 7, // One week,
       },
     },
