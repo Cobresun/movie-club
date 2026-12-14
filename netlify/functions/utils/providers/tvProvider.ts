@@ -19,97 +19,11 @@ import {
   tvLevel,
   type TvSeasonSummary,
 } from "../../../../lib/types/tv";
-import { db } from "../database";
+import TvDetailsRepository, { type TvShowRow } from "../../repositories/TvDetailsRepository";
 import { getTMDBTvSeason, getTMDBTvShowData } from "../tmdb";
-import { upsertTvSeasonDetails, upsertTvShowDetails } from "../tvDetailsUpdater";
 import { funFactsPrompt } from "./funFactsPrompt";
 import { makeTvDailyGame } from "./tvDailyGame";
 import { type MediaProvider, numOrUndefined, type RefreshResult } from "./types";
-
-/** TMDB's season 0 holds specials, which the show's season list leaves out. */
-const SPECIALS_SEASON = "0";
-
-/**
- * Show-level metadata plus its junction aggregates. Seasons and episodes read
- * from this too — genres, creators, networks and cast belong to the series,
- * not to any one episode of it.
- */
-function showQuery(showIds: string[]) {
-  return db
-    .with("genres_agg", (qb) =>
-      qb
-        .selectFrom("tv_show_genres")
-        .select(["external_id", db.fn.agg<string[]>("array_agg", ["genre_name"]).as("genres")])
-        .groupBy("external_id"),
-    )
-    .with("creators_agg", (qb) =>
-      qb
-        .selectFrom("tv_show_creators")
-        .select((eb) => [
-          "external_id",
-          eb.fn.agg<string[]>("array_agg", ["creator_name"]).as("creators"),
-        ])
-        .groupBy("external_id"),
-    )
-    .with("networks_agg", (qb) =>
-      qb
-        .selectFrom("tv_show_networks")
-        .select((eb) => [
-          "external_id",
-          eb.fn.agg<string[]>("array_agg", ["network_name"]).as("networks"),
-        ])
-        .groupBy("external_id"),
-    )
-    .with("cast_names_agg", (qb) =>
-      qb
-        .selectFrom("tv_show_cast")
-        .select((eb) => [
-          "external_id",
-          eb.fn.agg<string[]>("array_agg", ["actor_name"]).orderBy("cast_order").as("cast_names"),
-        ])
-        .groupBy("external_id"),
-    )
-    .selectFrom("tv_show_details")
-    .where("tv_show_details.external_id", "in", showIds)
-    .leftJoin("genres_agg", "genres_agg.external_id", "tv_show_details.external_id")
-    .leftJoin("creators_agg", "creators_agg.external_id", "tv_show_details.external_id")
-    .leftJoin("networks_agg", "networks_agg.external_id", "tv_show_details.external_id")
-    .leftJoin("cast_names_agg", "cast_names_agg.external_id", "tv_show_details.external_id")
-    .select([
-      "tv_show_details.external_id",
-      "tv_show_details.name",
-      "tv_show_details.overview",
-      "tv_show_details.poster_path",
-      "tv_show_details.backdrop_path",
-      "tv_show_details.first_air_date",
-      "tv_show_details.status",
-      "tv_show_details.original_language",
-      "tv_show_details.number_of_seasons",
-      "tv_show_details.tmdb_score",
-      "genres_agg.genres",
-      "creators_agg.creators",
-      "networks_agg.networks",
-      "cast_names_agg.cast_names",
-    ]);
-}
-
-/** One row of {@link showQuery}. */
-interface ShowRow {
-  external_id: string;
-  name: string | null;
-  overview: string | null;
-  poster_path: string | null;
-  backdrop_path: string | null;
-  first_air_date: Date | null;
-  status: string | null;
-  original_language: string | null;
-  number_of_seasons: string | null;
-  tmdb_score: string | null;
-  genres: string[] | null;
-  creators: string[] | null;
-  networks: string[] | null;
-  cast_names: string[] | null;
-}
 
 interface ShowContext {
   showTitle: string;
@@ -117,10 +31,10 @@ interface ShowContext {
   creators: string[];
   networks: string[];
   castNames: string[];
-  row: ShowRow;
+  row: TvShowRow;
 }
 
-function showContext(row: ShowRow): ShowContext {
+function showContext(row: TvShowRow): ShowContext {
   return {
     showTitle: row.name ?? "Untitled",
     genres: row.genres?.filter(hasValue) ?? [],
@@ -268,30 +182,9 @@ class TvProvider implements MediaProvider {
     const wantsShow = [...addresses.values()].some((address) => tvLevel(address) === "show");
 
     const [showRows, showSeasonRows, episodeRows] = await Promise.all([
-      showQuery(showIds).execute(),
-      !wantsShow
-        ? []
-        : db
-            .selectFrom("tv_season_details")
-            .where("show_external_id", "in", showIds)
-            .where("season_number", "!=", SPECIALS_SEASON)
-            .select([
-              "show_external_id",
-              "season_number",
-              "name",
-              "episode_count",
-              "poster_path",
-              "air_date",
-            ])
-            .orderBy("season_number")
-            .execute(),
-      episodeIds.length === 0
-        ? []
-        : db
-            .selectFrom("tv_episode_details")
-            .where("external_id", "in", episodeIds)
-            .selectAll()
-            .execute(),
+      TvDetailsRepository.getShows(showIds),
+      wantsShow ? TvDetailsRepository.getSeasonListings(showIds) : [],
+      TvDetailsRepository.getEpisodes(episodeIds),
     ]);
 
     const contexts = new Map<string, ShowContext>();
@@ -356,13 +249,7 @@ class TvProvider implements MediaProvider {
     if (addresses.size === 0) return map;
 
     const showIds = [...new Set([...addresses.values()].map((address) => address.showId))];
-    const rows = await db
-      .selectFrom("tv_show_cast")
-      .where("external_id", "in", showIds)
-      .select(["external_id", "actor_name", "character_name", "profile_path"])
-      .orderBy("external_id")
-      .orderBy("cast_order")
-      .execute();
+    const rows = await TvDetailsRepository.getCast(showIds);
 
     const byShow = new Map<string, CastMember[]>();
     for (const row of rows) {
@@ -405,7 +292,7 @@ class TvProvider implements MediaProvider {
     if (!isDefined(seasonNumber)) return undefined;
     // Only a season the show lists is fetched: TMDB 404s any other, and an
     // empty answer would otherwise leave a phantom season in the show's list.
-    if (!isDefined(await this.seasonRow({ showId, seasonNumber }))) return undefined;
+    if (!(await this.seasonListed({ showId, seasonNumber }))) return undefined;
 
     // The season may never have been opened, so its episodes are not cached
     // yet — scoring one of them is exactly the moment they have to exist.
@@ -426,62 +313,32 @@ class TvProvider implements MediaProvider {
     };
   }
 
-  /** The show's own listing of a season, re-read once if a newly announced
-   * season is missing from a listing older than {@link MISS_REFETCH_AFTER_MS}. */
-  private async seasonRow(address: TvAddress) {
-    const read = () =>
-      db
-        .selectFrom("tv_season_details")
-        .where("external_id", "=", formatTvAddress(address))
-        .select(["name", "season_number", "poster_path"])
-        .executeTakeFirst();
-
-    const row = await read();
-    if (isDefined(row) || !(await this.isShowStale(address.showId))) return row;
+  /** Whether the show lists the season, re-reading the show once if a newly
+   * announced season is missing from a listing older than
+   * {@link MISS_REFETCH_AFTER_MS}. */
+  private async seasonListed(address: TvAddress): Promise<boolean> {
+    const seasonId = formatTvAddress(address);
+    if (await TvDetailsRepository.seasonListed(seasonId)) return true;
+    if (!(await this.isShowStale(address.showId))) return false;
     await this.cacheShow(address.showId, { force: true });
-    return read();
+    return TvDetailsRepository.seasonListed(seasonId);
   }
 
-  private episodeRow(address: TvAddress) {
-    return db
-      .selectFrom("tv_episode_details")
-      .where("external_id", "=", formatTvAddress(address))
-      .select(["name", "season_number", "episode_number", "still_path"])
-      .executeTakeFirst();
+  private async episodeRow(address: TvAddress) {
+    const [row] = await TvDetailsRepository.getEpisodes([formatTvAddress(address)]);
+    return row;
   }
 
   private async isShowStale(showId: string): Promise<boolean> {
-    const row = await db
-      .selectFrom("tv_show_details")
-      .where("external_id", "=", showId)
-      .select("updated_date")
-      .executeTakeFirst();
-    return !isDefined(row) || isOlderThanRefetchWindow(row.updated_date);
+    const updatedDate = await TvDetailsRepository.getShowUpdatedDate(showId);
+    return !isDefined(updatedDate) || isOlderThanRefetchWindow(updatedDate);
   }
 
   private async isSeasonStale(showId: string, seasonNumber: number): Promise<boolean> {
-    const cachedDate = await this.seasonCachedDate(showId, seasonNumber);
+    const cachedDate = await TvDetailsRepository.getSeasonCachedDate(
+      formatTvAddress({ showId, seasonNumber }),
+    );
     return !isDefined(cachedDate) || isOlderThanRefetchWindow(cachedDate);
-  }
-
-  /** When the season's episodes were last cached, if ever. A season TMDB lists
-   * with no episodes yet (announced, not aired) stores none, so its own row
-   * stands in until the show's listing gives it some. */
-  private async seasonCachedDate(showId: string, seasonNumber: number) {
-    const row = await db
-      .selectFrom("tv_season_details as season")
-      .leftJoin("tv_episode_details as episode", "episode.season_external_id", "season.external_id")
-      .where("season.external_id", "=", formatTvAddress({ showId, seasonNumber }))
-      .groupBy(["season.episode_count", "season.updated_date"])
-      .select((eb) => [
-        "season.episode_count",
-        "season.updated_date",
-        eb.fn.max("episode.updated_date").as("episodes_updated_date"),
-      ])
-      .executeTakeFirst();
-    if (!isDefined(row)) return undefined;
-    if (isDefined(row.episodes_updated_date)) return row.episodes_updated_date;
-    return Number(row.episode_count) === 0 ? row.updated_date : undefined;
   }
 
   async getDiscussionPrompt(work: { title: string; externalId: string | null }): Promise<string> {
@@ -534,28 +391,18 @@ If you do not recognize this series or cannot confirm it is real, return 0 quest
    * larger denominator rather than silently staying at 9/9.
    */
   async refreshStaleDetails(limit: number): Promise<RefreshResult> {
-    const stale = await db
-      .selectFrom("tv_show_details")
-      .select("external_id")
-      .orderBy("updated_date", "asc")
-      .limit(limit)
-      .execute();
+    const stale = await TvDetailsRepository.getStalestShows(limit);
 
     const result: RefreshResult = { processed: 0, updated: 0, errors: [] };
-    for (const { external_id } of stale) {
+    for (const external_id of stale) {
       result.processed++;
       try {
         const { data } = await getTMDBTvShowData(Number.parseInt(external_id, 10));
-        await db.transaction().execute((trx) => upsertTvShowDetails(external_id, data, trx));
+        await TvDetailsRepository.upsertShow(external_id, data);
 
-        const cachedSeasons = await db
-          .selectFrom("tv_episode_details")
-          .where("show_external_id", "=", external_id)
-          .select("season_number")
-          .distinct()
-          .execute();
-        for (const { season_number } of cachedSeasons) {
-          await this.cacheSeason(external_id, Number(season_number), { force: true });
+        const cachedSeasons = await TvDetailsRepository.getCachedSeasonNumbers(external_id);
+        for (const seasonNumber of cachedSeasons) {
+          await this.cacheSeason(external_id, seasonNumber, { force: true });
         }
         result.updated++;
       } catch (error) {
@@ -569,17 +416,10 @@ If you do not recognize this series or cannot confirm it is real, return 0 quest
   }
 
   private async cacheShow(showId: string, options?: { force: boolean }): Promise<void> {
-    if (options?.force !== true) {
-      const cached = await db
-        .selectFrom("tv_show_details")
-        .select("external_id")
-        .where("external_id", "=", showId)
-        .executeTakeFirst();
-      if (isDefined(cached)) return;
-    }
+    if (options?.force !== true && (await TvDetailsRepository.showExists(showId))) return;
 
     const { data } = await getTMDBTvShowData(Number.parseInt(showId, 10));
-    await db.transaction().execute((trx) => upsertTvShowDetails(showId, data, trx));
+    await TvDetailsRepository.upsertShow(showId, data);
   }
 
   /** Whether the season's episodes are cached once this returns: false when
@@ -589,13 +429,17 @@ If you do not recognize this series or cannot confirm it is real, return 0 quest
     seasonNumber: number,
     options?: { force: boolean },
   ): Promise<boolean> {
-    if (options?.force !== true && isDefined(await this.seasonCachedDate(showId, seasonNumber))) {
+    const seasonId = formatTvAddress({ showId, seasonNumber });
+    if (
+      options?.force !== true &&
+      isDefined(await TvDetailsRepository.getSeasonCachedDate(seasonId))
+    ) {
       return true;
     }
 
     try {
       const { data } = await getTMDBTvSeason(Number.parseInt(showId, 10), seasonNumber);
-      await db.transaction().execute((trx) => upsertTvSeasonDetails(showId, data, trx));
+      await TvDetailsRepository.upsertSeason(showId, data);
       return true;
     } catch (error) {
       if (isAxiosError(error) && error.response?.status === 404) return false;

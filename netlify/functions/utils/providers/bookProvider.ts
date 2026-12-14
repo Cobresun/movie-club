@@ -1,6 +1,4 @@
-import { sql } from "kysely";
-
-import { hasElements, isDefined, hasValue } from "../../../../lib/checks/checks.js";
+import { hasElements, hasValue } from "../../../../lib/checks/checks.js";
 import {
   bestCoverUrl,
   parsePublishedYear,
@@ -16,28 +14,10 @@ import {
 } from "../../../../lib/types/lists";
 import { type SimilarWork } from "../../../../lib/types/recommendations";
 import { type CastMember } from "../../../../lib/types/tmdb";
-import { db } from "../database";
+import BookDetailsRepository, { type BookData } from "../../repositories/BookDetailsRepository";
 import { funFactsPrompt } from "./funFactsPrompt";
 import { getGoogleBooksVolume } from "./googleBooks";
 import { type MediaProvider, numOrUndefined, type RefreshResult } from "./types";
-
-/**
- * Matches legacy OpenLibrary work keys (e.g. "OL45804W") that the
- * books-to-Google data migration could not re-match. Google Books volume ids
- * never fit this shape, so it cleanly separates migrated from unmigrated rows.
- */
-export const OPEN_LIBRARY_ID_PATTERN = "^OL[0-9]+[WM]$";
-
-/** Parsed Google Books metadata for one work, ready to persist. */
-interface BookData {
-  title: string | undefined;
-  description: string | undefined;
-  firstPublishYear: number | undefined;
-  numberOfPages: number | undefined;
-  coverUrl: string | undefined;
-  authorNames: string[];
-  subjects: string[];
-}
 
 /**
  * Fetch and normalize Google Books metadata for a work. Shared by the on-add
@@ -63,36 +43,6 @@ export async function fetchBookData(externalId: string): Promise<BookData> {
   };
 }
 
-function detailsQuery(externalIds: string[]) {
-  return db
-    .with("authors_agg", (qb) =>
-      qb
-        .selectFrom("book_authors")
-        .select(["external_id", db.fn.agg<string[]>("array_agg", ["author_name"]).as("authors")])
-        .groupBy("external_id"),
-    )
-    .with("subjects_agg", (qb) =>
-      qb
-        .selectFrom("book_subjects")
-        .select(["external_id", db.fn.agg<string[]>("array_agg", ["subject"]).as("subjects")])
-        .groupBy("external_id"),
-    )
-    .selectFrom("book_details")
-    .where("book_details.external_id", "in", externalIds)
-    .leftJoin("authors_agg", "authors_agg.external_id", "book_details.external_id")
-    .leftJoin("subjects_agg", "subjects_agg.external_id", "book_details.external_id")
-    .select([
-      "book_details.external_id",
-      "book_details.title",
-      "book_details.description",
-      "book_details.first_publish_year",
-      "book_details.number_of_pages",
-      "book_details.cover_url",
-      "authors_agg.authors",
-      "subjects_agg.subjects",
-    ]);
-}
-
 class BookProvider implements MediaProvider {
   readonly type = WorkType.BOOK;
   readonly dailyGame = undefined;
@@ -101,60 +51,15 @@ class BookProvider implements MediaProvider {
   async fetchAndCacheDetails(externalId: string): Promise<void> {
     // Skip the Google Books round trip when details are already cached — the
     // scheduled refresh keeps them fresh (mirrors the movie provider).
-    const cached = await db
-      .selectFrom("book_details")
-      .select("external_id")
-      .where("external_id", "=", externalId)
-      .executeTakeFirst();
-    if (isDefined(cached)) return;
-
-    const data = await fetchBookData(externalId);
-
-    await db
-      .insertInto("book_details")
-      .values({
-        external_id: externalId,
-        title: data.title ?? null,
-        description: data.description ?? null,
-        first_publish_year: data.firstPublishYear ?? null,
-        number_of_pages: data.numberOfPages ?? null,
-        cover_url: data.coverUrl ?? null,
-      })
-      .onConflict((oc) => oc.column("external_id").doNothing())
-      .execute();
-
-    if (data.authorNames.length > 0) {
-      await db
-        .insertInto("book_authors")
-        .values(
-          data.authorNames.map((name) => ({
-            external_id: externalId,
-            author_name: name,
-          })),
-        )
-        .onConflict((oc) => oc.columns(["external_id", "author_name"]).doNothing())
-        .execute();
-    }
-
-    if (data.subjects.length > 0) {
-      await db
-        .insertInto("book_subjects")
-        .values(
-          data.subjects.map((subject) => ({
-            external_id: externalId,
-            subject,
-          })),
-        )
-        .onConflict((oc) => oc.columns(["external_id", "subject"]).doNothing())
-        .execute();
-    }
+    if (await BookDetailsRepository.exists(externalId)) return;
+    await BookDetailsRepository.insert(externalId, await fetchBookData(externalId));
   }
 
   async getExternalData(externalIds: string[]): Promise<Map<string, DetailedWorkData>> {
     const map = new Map<string, DetailedWorkData>();
     if (externalIds.length === 0) return map;
 
-    const rows = await detailsQuery(externalIds).execute();
+    const rows = await BookDetailsRepository.getDetails(externalIds);
     for (const row of rows) {
       const data: DetailedBookData = {
         kind: "book",
@@ -214,19 +119,11 @@ If you do not recognize this book or cannot confirm it is a real book, return 0 
   /** The quoted title with its authors and first publication year. */
   private async promptLabel(work: { title: string; externalId: string | null }): Promise<string> {
     if (!hasValue(work.externalId)) return `"${work.title}"`;
-    const details = await db
-      .selectFrom("book_details")
-      .where("external_id", "=", work.externalId)
-      .select("first_publish_year")
-      .executeTakeFirst();
-    const authorRows = await db
-      .selectFrom("book_authors")
-      .where("external_id", "=", work.externalId)
-      .select("author_name")
-      .execute();
-    const authors = authorRows.map((row) => row.author_name);
+    const [firstPublishYear, authors] = await Promise.all([
+      BookDetailsRepository.getFirstPublishYear(work.externalId),
+      BookDetailsRepository.getAuthorNames(work.externalId),
+    ]);
     const byline = hasElements(authors) ? ` by ${authors.join(" and ")}` : "";
-    const firstPublishYear = details?.first_publish_year;
     const yearSuffix = hasValue(firstPublishYear) ? ` (${firstPublishYear})` : "";
     return `"${work.title}"${byline}${yearSuffix}`;
   }
@@ -237,62 +134,13 @@ If you do not recognize this book or cannot confirm it is a real book, return 0 
   }
 
   async refreshStaleDetails(limit: number): Promise<RefreshResult> {
-    // Skip legacy OpenLibrary ids (data-migration misses): they would 404
-    // against Google Books and eat the daily batch forever.
-    const stale = await db
-      .selectFrom("book_details")
-      .select("external_id")
-      .where(sql<boolean>`external_id !~ ${OPEN_LIBRARY_ID_PATTERN}`)
-      .orderBy("updated_date", "asc")
-      .limit(limit)
-      .execute();
+    const stale = await BookDetailsRepository.getStalest(limit);
 
     const result: RefreshResult = { processed: 0, updated: 0, errors: [] };
-    for (const { external_id } of stale) {
+    for (const external_id of stale) {
       result.processed++;
       try {
-        const data = await fetchBookData(external_id);
-        await db.transaction().execute(async (trx) => {
-          await trx
-            .updateTable("book_details")
-            .set({
-              title: data.title ?? null,
-              description: data.description ?? null,
-              first_publish_year: data.firstPublishYear ?? null,
-              number_of_pages: data.numberOfPages ?? null,
-              cover_url: data.coverUrl ?? null,
-              updated_date: new Date(),
-            })
-            .where("external_id", "=", external_id)
-            .execute();
-
-          // Replace junction rows so removed authors/subjects don't linger.
-          await trx.deleteFrom("book_authors").where("external_id", "=", external_id).execute();
-          if (data.authorNames.length > 0) {
-            await trx
-              .insertInto("book_authors")
-              .values(
-                data.authorNames.map((name) => ({
-                  external_id,
-                  author_name: name,
-                })),
-              )
-              .execute();
-          }
-
-          await trx.deleteFrom("book_subjects").where("external_id", "=", external_id).execute();
-          if (data.subjects.length > 0) {
-            await trx
-              .insertInto("book_subjects")
-              .values(
-                data.subjects.map((subject) => ({
-                  external_id,
-                  subject,
-                })),
-              )
-              .execute();
-          }
-        });
+        await BookDetailsRepository.replace(external_id, await fetchBookData(external_id));
         result.updated++;
       } catch (error) {
         result.errors.push({
