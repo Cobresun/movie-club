@@ -34,7 +34,7 @@ const MANUAL_OVERRIDES: Record<string, Record<string, string>> = {
   },
 };
 
-// Minimal shapes of the tables this migration touches, for db.withTables().
+// Minimal shapes of the tables this migration touches, for db.$extendTables().
 // The generated DB types describe the current schema, not the schema as of
 // this migration, so they can't be used here. Int8 columns come back as
 // strings from pg, so club_id/year are typed as string.

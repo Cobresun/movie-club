@@ -3,7 +3,7 @@
  * own profile: their clubs and display name. The avatar routes are tested in
  * `member-avatar.test.ts`.
  */
-import { type ClubPreview, type Member } from "../../../lib/types/club";
+import { type ClubPreview, DEFAULT_CLUB_SETTINGS, type Member } from "../../../lib/types/club";
 import { ClubType, WorkType } from "../../../lib/types/generated/db";
 import { type MemberScoredWork } from "../../../lib/types/lists";
 import { handler as clubHandler } from "../club/index";
@@ -45,7 +45,7 @@ describe("GET /api/member/clubs", () => {
       slug: movies.slug,
       type: ClubType.MOVIE,
       reviewsListId: movies.reviewsListId,
-      settings: { features: { awards: false } },
+      settings: DEFAULT_CLUB_SETTINGS,
     });
     expect(res.body.map((club) => club.clubName).sort()).toStrictEqual(["Books", "Movie Night"]);
   });

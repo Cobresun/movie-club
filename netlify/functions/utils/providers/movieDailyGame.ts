@@ -1,6 +1,10 @@
 import { hasValue, isDefined } from "../../../../lib/checks/checks.js";
 import { type PoolWork, rankPool } from "../../../../lib/dailyGame.js";
-import { type MovieGameData, movieDailyGameRules } from "../../../../lib/movie/dailyGame.js";
+import {
+  isUncreditedRole,
+  type MovieGameData,
+  movieDailyGameRules,
+} from "../../../../lib/movie/dailyGame.js";
 import { MAJOR_CAST_SIZE, STAR_POPULARITY } from "../../../../lib/movie/majorCast.js";
 import { WorkType } from "../../../../lib/types/generated/db";
 import { topWorkIds } from "../dailyGame";
@@ -33,7 +37,7 @@ type PooledMovie = PoolWork<MovieGameData> & { posterPath: string | null };
  * an overview has no cached details worth ranking and is left out, as it is
  * from every list.
  */
-async function loadMovies(): Promise<PooledMovie[]> {
+async function loadMovies(thumbnail: (posterPath: string) => string): Promise<PooledMovie[]> {
   const [details, directors, cast, companies, genres] = await Promise.all([
     db
       .selectFrom("movie_details")
@@ -62,7 +66,7 @@ async function loadMovies(): Promise<PooledMovie[]> {
       .execute(),
     db
       .selectFrom("movie_actors")
-      .select(["external_id", "actor_name as tag"])
+      .select(["external_id", "actor_name as tag", "character_name"])
       .where("external_id", "in", catalogued())
       // cast_order (Int8) and popularity (Numeric) select as strings, so the
       // thresholds are bound as strings too.
@@ -89,6 +93,9 @@ async function loadMovies(): Promise<PooledMovie[]> {
 
   const directorsById = tagsByMovie(directors);
   const castById = tagsByMovie(cast);
+  const uncreditedById = tagsByMovie(
+    cast.filter((actor) => isUncreditedRole(actor.character_name ?? undefined)),
+  );
   const companiesById = tagsByMovie(companies);
   const genresById = tagsByMovie(genres);
 
@@ -96,9 +103,11 @@ async function loadMovies(): Promise<PooledMovie[]> {
     id: row.external_id,
     title: row.title,
     posterPath: row.poster_path,
+    imageUrl: hasValue(row.poster_path) ? thumbnail(row.poster_path) : undefined,
     data: {
       directors: (directorsById.get(row.external_id) ?? []).map((name) => ({ name })),
       majorCastNames: castById.get(row.external_id) ?? [],
+      uncreditedCastNames: uncreditedById.get(row.external_id) ?? [],
       production_companies: companiesById.get(row.external_id) ?? [],
       genres: genresById.get(row.external_id) ?? [],
       release_date: row.release_date?.toISOString(),
@@ -121,7 +130,8 @@ export const movieDailyGame: DailyGame = {
   catalogPages: 150,
   catalogPage,
   loadPool: async () => {
-    const movies = await loadMovies();
+    // The board shows posters a few dozen pixels wide.
+    const movies = await loadMovies(await getTMDBPosterUrlBuilder("w92"));
     return {
       size: movies.length,
       rank: (answerId) => rankPool(answerId, movies, movieDailyGameRules),

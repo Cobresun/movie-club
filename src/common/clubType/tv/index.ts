@@ -1,10 +1,18 @@
-import { clubScoreFilter, decadePresets, reviewedInFilter } from "../filterOptions";
+import { DAILY_GAME_NAME } from "../dailyGame";
+import {
+  clubScoreFilter,
+  decadePresets,
+  reviewedInFilter,
+  streamingFilter,
+} from "../filterOptions";
 import { type ClubTypeConfig } from "../types";
-import { asTv, tvAirYear } from "./data";
+import { asTv } from "./data";
 import { tvDisplay } from "./display";
 import { tvLandingPreview } from "./landingPreview";
 import { browseTvShows, searchTvShows } from "./search";
 import { makeTvSimilarity } from "./similarity";
+import { isDefined } from "@/../lib/checks/checks";
+import { tvAirYear } from "@/../lib/tv/airYear";
 import { ClubType, WorkType } from "@/../lib/types/generated/db";
 import { parseTvAddress } from "@/../lib/types/tv";
 import { formatRuntime } from "@/common/workDisplay";
@@ -110,8 +118,13 @@ export const tvClubConfig: ClubTypeConfig = {
       searchPlaceholder: "Find a network",
       order: "popular",
     },
+    streamingFilter((work) => asTv(work.externalData)?.streamingServices ?? []),
     reviewedInFilter,
   ],
+  withStreamingServices: (work, streamingServices) => {
+    const tv = asTv(work.externalData);
+    return isDefined(tv) ? { ...work, externalData: { ...tv, streamingServices } } : work;
+  },
   search: searchTvShows,
   browseTabs: [
     { key: "popular", label: "Popular" },
@@ -139,6 +152,68 @@ export const tvClubConfig: ClubTypeConfig = {
   display: tvDisplay,
   isScoredUnit: (data) => asTv(data)?.level === "episode",
   makeSimilarity: makeTvSimilarity,
-  dailyGame: undefined,
+  dailyGame: {
+    name: `${DAILY_GAME_NAME} TV`,
+    mode: "TV",
+    noun: "show",
+    path: "/reelated/tv",
+    headline: "The daily TV show guessing game",
+    description:
+      "Guess the mystery TV show of the day. Every guess shows how related it is through shared creators, cast, networks and genres. Free, no account needed.",
+    tagline: "One mystery show a day. Every guess tells you how related it is. No account needed.",
+    similarityRule:
+      "Rank comes from the clues shown: a shared creator counts most, then stars, network, genre, language and decade.",
+    clubPitch: {
+      heading: "Your friends have opinions about shows too",
+      body: "Reelated is made by Movie Club, where friends score the shows they watch together and see whose taste lines up. Start a club and invite them with one link.",
+    },
+    preview: {
+      poolSize: 2000,
+      answerYear: 2015,
+      guesses: [
+        {
+          id: "1396",
+          title: "Breaking Bad",
+          year: 2008,
+          rank: 2,
+          clues: [
+            { text: "Same creator: Vince Gilligan", shared: true },
+            { text: "Also stars Bob Odenkirk", shared: true },
+            { text: "Also on AMC", shared: true },
+            { text: "Crime", shared: true },
+            { text: "Drama", shared: true },
+          ],
+        },
+        {
+          id: "60622",
+          title: "Fargo",
+          year: 2014,
+          rank: 41,
+          clues: [
+            { text: "Crime", shared: true },
+            { text: "Drama", shared: true },
+            { text: "Also premiered in the 2010s", shared: true, era: true },
+          ],
+        },
+        {
+          id: "1398",
+          title: "The Sopranos",
+          year: 1999,
+          rank: 187,
+          clues: [
+            { text: "Crime", shared: true },
+            { text: "Drama", shared: true },
+          ],
+        },
+        {
+          id: "1668",
+          title: "Friends",
+          year: 1994,
+          rank: 1874,
+          clues: [{ text: "Not Comedy", shared: false }],
+        },
+      ],
+    },
+  },
   landingPreview: tvLandingPreview,
 };

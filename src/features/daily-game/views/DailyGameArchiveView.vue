@@ -6,10 +6,11 @@
       description="This club type doesn't have a daily game yet."
     />
     <template v-else>
+      <DailyGameModes :current="clubType" :to="(mode) => archivePath(mode)" />
       <header class="text-center">
         <h1 class="text-3xl font-bold sm:text-4xl">{{ dailyGame.name }} archive</h1>
         <p class="mt-2 text-white/70">
-          Missed a day? Every past {{ noun }} is still here to guess.
+          Missed a day? Every past {{ dailyGame.noun }} is still here to guess.
         </p>
         <nav aria-label="Other puzzles" class="mt-3 flex justify-center text-sm">
           <router-link
@@ -35,9 +36,25 @@
         title="No puzzles yet"
         :description="`The first ${dailyGame.name} hasn't been played yet.`"
       />
-      <div v-else class="mx-auto flex w-full max-w-md flex-col gap-6">
-        <section v-for="month in months" :key="month.key" :aria-labelledby="`month-${month.key}`">
-          <h2 :id="`month-${month.key}`" class="mb-2 text-lg font-bold">{{ month.label }}</h2>
+      <div v-else-if="isDefined(month)" class="mx-auto w-full max-w-sm">
+        <section :aria-labelledby="`month-${month.key}`">
+          <div class="mb-2 flex items-center justify-between gap-2">
+            <v-btn
+              :disabled="!isDefined(older)"
+              aria-label="Previous month"
+              @click="shownKey = older?.key"
+            >
+              <mdicon name="chevron-left" :size="20" />
+            </v-btn>
+            <h2 :id="`month-${month.key}`" class="text-lg font-bold">{{ month.label }}</h2>
+            <v-btn
+              :disabled="!isDefined(newer)"
+              aria-label="Next month"
+              @click="shownKey = newer?.key"
+            >
+              <mdicon name="chevron-right" :size="20" />
+            </v-btn>
+          </div>
           <div class="grid grid-cols-7 gap-1 text-center text-xs text-white/50" aria-hidden="true">
             <span v-for="weekday in WEEKDAYS" :key="weekday">{{ weekday }}</span>
           </div>
@@ -76,13 +93,14 @@
 </template>
 
 <script setup lang="ts">
-import { computed } from "vue";
+import { computed, ref } from "vue";
 
 import { hasElements, isDefined } from "@/../lib/checks/checks";
 import { type ClubType } from "@/../lib/types/generated/db";
 import { clubTypeConfig } from "@/common/clubType";
 import { usePageTitle } from "@/common/composables/usePageTitle";
-import { calendarMonths, puzzlePath } from "@/features/daily-game/archive";
+import { archivePath, calendarMonths, puzzlePath } from "@/features/daily-game/archive";
+import DailyGameModes from "@/features/daily-game/components/DailyGameModes.vue";
 import { formatPuzzleDate } from "@/features/daily-game/game";
 import { archivePageHead } from "@/features/daily-game/seo";
 import { useClock } from "@/features/daily-game/useClock";
@@ -95,9 +113,11 @@ const { clubType, selected = undefined } = defineProps<{
   selected?: string;
 }>();
 
-const { noun, dailyGame } = clubTypeConfig(clubType);
+const dailyGame = computed(() => clubTypeConfig(clubType).dailyGame);
 
-usePageTitle(() => (isDefined(dailyGame) ? archivePageHead(dailyGame).title : undefined));
+usePageTitle(() =>
+  isDefined(dailyGame.value) ? archivePageHead(dailyGame.value).title : undefined,
+);
 
 const PROGRESS: Record<DayProgress, { label: string; icon: string }> = {
   solved: { label: "Solved", icon: "check" },
@@ -109,9 +129,9 @@ const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
 const { today } = useClock();
 const highlighted = computed(() => selected ?? today.value);
-const progress = dailyGameProgress(clubType);
+const progress = computed(() => dailyGameProgress(clubType));
 
-const { data, isLoading, isError } = useDailyGameArchive(clubType);
+const { data, isLoading, isError } = useDailyGameArchive(() => clubType);
 
 // The server lists up to the furthest-ahead day anywhere; a day still to come
 // for this player is not theirs to play yet.
@@ -119,7 +139,7 @@ const puzzles = computed(() =>
   (data.value?.puzzles ?? [])
     .filter((entry) => entry.date <= today.value)
     .map((entry) => {
-      const played = progress.get(entry.date);
+      const played = progress.value.get(entry.date);
       const status = isDefined(played) ? PROGRESS[played] : undefined;
       const label = [
         `#${entry.puzzle}`,
@@ -132,4 +152,20 @@ const puzzles = computed(() =>
 );
 
 const months = computed(() => calendarMonths(puzzles.value));
+
+/** The month picked with the arrows; until then, the highlighted puzzle's month. */
+const shownKey = ref<string>();
+const monthIndex = computed(() => {
+  const key = shownKey.value ?? highlighted.value.slice(0, 7);
+  return Math.max(
+    0,
+    months.value.findIndex((month) => month.key === key),
+  );
+});
+const month = computed(() => months.value.at(monthIndex.value));
+// Months run newest first.
+const older = computed(() => months.value.at(monthIndex.value + 1));
+const newer = computed(() =>
+  monthIndex.value > 0 ? months.value.at(monthIndex.value - 1) : undefined,
+);
 </script>
