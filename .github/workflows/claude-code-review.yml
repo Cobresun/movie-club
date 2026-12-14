@@ -38,7 +38,7 @@ jobs:
           PR: ${{ github.event.pull_request.number }}
         run: |
           gated=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR/files?per_page=100" --paginate \
-            --jq '.[].filename' | grep -E '^(netlify/|lib/|src/common/|src/directives/)' || true)
+            --jq '.[] | .filename, (.previous_filename // empty)' | grep -E '^(netlify/|lib/|src/common/|src/directives/)' || true)
           if [ -n "$gated" ]; then
             echo "::error::The reviewer agent cannot run on this PR, and it changes:"
             echo "$gated"
