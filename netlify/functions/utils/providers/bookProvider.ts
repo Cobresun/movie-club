@@ -17,6 +17,7 @@ import {
 import { type SimilarWork } from "../../../../lib/types/recommendations";
 import { type CastMember } from "../../../../lib/types/tmdb";
 import { db } from "../database";
+import { discussionPrompt } from "./discussionPrompt";
 import { funFactsPrompt } from "./funFactsPrompt";
 import { getGoogleBooksVolume } from "./googleBooks";
 import { type MediaProvider, numOrUndefined, type RefreshResult } from "./types";
@@ -187,14 +188,12 @@ class BookProvider implements MediaProvider {
   }
 
   async getDiscussionPrompt(work: { title: string; externalId: string | null }): Promise<string> {
-    const label = await this.promptLabel(work);
-    return `Generate 3 to 5 discussion prompts for a book club discussing ${label}. Every prompt must be specific to THIS book — naming its actual characters, plot points, themes, or passages — never a generic question that could apply to any book.
-
-Order the prompts by depth: the first should be casual and easy to answer — a low-stakes entry point. Each subsequent prompt should be more thought-provoking than the last, with the final one being substantial — a real book-club-worthy question.
-
-Whenever the book supports it, frame prompts as debates: questions with defensible answers on more than one side, designed to spark disagreement among friends rather than consensus. Keep each prompt succinct — one clear, concise question with no preamble.
-
-If you do not recognize this book or cannot confirm it is a real book, return 0 questions.`;
+    return discussionPrompt({
+      label: await this.promptLabel(work),
+      unit: "book",
+      club: "book club",
+      finished: "read",
+    });
   }
 
   async getFunFactsPrompt(work: { title: string; externalId: string | null }): Promise<string> {
