@@ -290,6 +290,7 @@ import {
   recordDailyGameCtaClick,
   useDailyGameHistory,
   useRecordDailyGameResult,
+  useSaveDailyGameHistory,
 } from "@/service/useDailyGame";
 
 const { puzzle, dailyGame, today } = defineProps<{
@@ -320,6 +321,24 @@ watch(game.finished, (finished) => {
     hints: game.hintCount.value,
   });
 });
+
+// A signed-in player's finished days go to their account: days played here
+// before signing in once the account's history arrives, then each game as it
+// ends. A browser is taken to belong to one player, so whoever signs in gets
+// its days. Each is sent once a visit, so a day the account won't take isn't
+// sent again on every change.
+const { mutate: saveHistory } = useSaveDailyGameHistory(() => puzzle.clubType);
+const sentFinishes = new Set<string>();
+watch(
+  game.unsavedFinishes,
+  (finishes) => {
+    const unsent = finishes.filter((finish) => !sentFinishes.has(JSON.stringify(finish)));
+    if (!hasElements(unsent)) return;
+    unsent.forEach((finish) => sentFinishes.add(JSON.stringify(finish)));
+    saveHistory(unsent);
+  },
+  { immediate: true },
+);
 
 // Counted against the same days as results, so archive plays aren't sent.
 const recordStart = () => {

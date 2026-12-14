@@ -31,6 +31,7 @@ const DOMAIN_TABLES = [
   "awards_temp",
   "club",
   "daily_game_cta_click",
+  "daily_game_history",
   "daily_game_result",
   "daily_game_puzzle",
   "daily_game_catalog",
