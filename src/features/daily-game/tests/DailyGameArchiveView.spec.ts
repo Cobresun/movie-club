@@ -5,9 +5,10 @@ import DailyGameArchiveView from "../views/DailyGameArchiveView.vue";
 import DailyGameView from "../views/DailyGameView.vue";
 import { type DailyGameArchive, type DailyGamePuzzle } from "@/../lib/types/dailyGame";
 import { ClubType } from "@/../lib/types/generated/db";
+import { dailyGameHistoryApi } from "@/mocks/dailyGame";
 import { dailyGamePuzzle } from "@/mocks/data/dailyGame";
 import { server } from "@/mocks/server";
-import { render } from "@/tests/utils";
+import { logIn, render } from "@/tests/utils";
 
 /** The archive as the server lists it: up to tomorrow in UTC, newest first. */
 const ARCHIVE: DailyGameArchive = {
@@ -157,6 +158,24 @@ describe("DailyGameArchiveView", () => {
     expect(puzzleLinks()).toStrictEqual([
       puzzleLink("#1, October 20, 2026, Solved"),
       puzzleLink("#2, October 21, 2026, In progress"),
+      puzzleLink("#3, October 22, 2026, Today"),
+    ]);
+  });
+
+  it("shows the puzzles a signed-in player finished on another device", async () => {
+    server.use(
+      ...dailyGameHistoryApi([
+        { date: "2026-10-20", solved: false, guesses: 6, hints: 1, solvedOnTheDay: false },
+        { date: "2026-10-21", solved: true, guesses: 2, hints: 0, solvedOnTheDay: true },
+      ]),
+    );
+    const { pinia } = render(DailyGameArchiveView, { props: { clubType: ClubType.MOVIE } });
+    logIn(pinia);
+
+    expect(await screen.findByRole("link", { name: /^#2, .*, Solved$/ })).toBeInTheDocument();
+    expect(puzzleLinks()).toStrictEqual([
+      puzzleLink("#1, October 20, 2026, Gave up"),
+      puzzleLink("#2, October 21, 2026, Solved"),
       puzzleLink("#3, October 22, 2026, Today"),
     ]);
   });

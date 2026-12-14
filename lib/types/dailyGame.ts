@@ -57,15 +57,24 @@ export interface DailyGameArchive {
   puzzles: DailyGameArchiveEntry[];
 }
 
-/** A day a signed-in player finished that day's puzzle, on any device. */
+/**
+ * A day whose puzzle a signed-in player finished, on any device, as their
+ * best game of it.
+ */
 export interface DailyGameFinish {
   date: string;
   solved: boolean;
+  /** The player's own guesses, hints left out. */
+  guesses: number;
+  hints: number;
+  /** Solved on the puzzle's own day, rather than from the archive, so it counts for a streak. */
+  solvedOnTheDay: boolean;
 }
 
 /**
  * `GET /api/daily-game/:clubType/history` — every puzzle the signed-in player
- * finished on its own day, oldest first, so their streak follows the account.
+ * finished, oldest first, so their stats follow the account.
+ * `PUT` answers the same, after saving the days it was sent.
  */
 export interface DailyGameHistory {
   clubType: ClubType;
