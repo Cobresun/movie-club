@@ -5,6 +5,7 @@ import { del, get, set } from "idb-keyval";
 import mdiVue from "mdi-vue/v3";
 import { createPinia } from "pinia";
 import { createApp, reactive, TransitionGroup } from "vue";
+import { ScrollRestoration } from "vue-router/experimental";
 import Toast from "vue-toastification";
 
 import { isDefined } from "../lib/checks/checks.js";
@@ -12,6 +13,7 @@ import LazyLoad from "./directives/LazyLoad";
 import Reveal from "./directives/Reveal";
 import { icons } from "./icons";
 import router from "./router";
+import { scrollRestorationOptions } from "./router/scrollRestoration";
 import App from "@/App.vue";
 import EmptyState from "@/common/components/EmptyState.vue";
 import Loading from "@/common/components/LoadingSpinner.vue";
@@ -123,5 +125,7 @@ createApp(App)
   })
   .use(VueQueryPlugin, vueQueryOptions)
   .use(createPinia())
+  // Must be installed before the router.
+  .use(ScrollRestoration, scrollRestorationOptions(router))
   .use(router)
   .mount("#app");
