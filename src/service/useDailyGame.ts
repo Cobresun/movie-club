@@ -102,21 +102,21 @@ export function useDailyGameHistory(
  * Saves days the signed-in player finished on this device to their account,
  * in batches the endpoint takes, and keeps the history the account then holds.
  */
-export function useSaveDailyGameHistory(clubType: ClubType) {
+export function useSaveDailyGameHistory(clubType: MaybeRefOrGetter<ClubType>) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: async (finishes: DailyGameHistoryBody["finishes"]) => {
+      const type = toValue(clubType);
       let saved: DailyGameHistory | undefined;
       for (let start = 0; start < finishes.length; start += MAX_HISTORY_DAYS) {
         const batch = finishes.slice(start, start + MAX_HISTORY_DAYS);
         const body: DailyGameHistoryBody = { finishes: batch };
-        saved = (await http.put<DailyGameHistory>(`/api/daily-game/${clubType}/history`, body))
-          .data;
+        saved = (await http.put<DailyGameHistory>(`/api/daily-game/${type}/history`, body)).data;
       }
       return saved;
     },
     onSuccess: (saved) => {
-      if (isDefined(saved)) queryClient.setQueryData(historyKey(clubType), saved);
+      if (isDefined(saved)) queryClient.setQueryData(historyKey(saved.clubType), saved);
     },
   });
 }

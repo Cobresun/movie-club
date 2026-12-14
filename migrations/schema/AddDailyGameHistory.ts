@@ -7,10 +7,10 @@ import { type Kysely, sql } from "kysely";
  * day for the site's stats, a day is kept here whenever it was played,
  * archive days included, and a better game replaces a worse one.
  *
- * Backfilled from the results recorded so far. A result recorded while
- * signed out belongs to the account that signed in on the same browser,
- * unless more than one account did. Where a day was finished twice, the
- * better game stands, as it does from now on.
+ * Backfilled from the results recorded so far. A browser is taken to belong
+ * to one account, as the client's sync does, so a result recorded while
+ * signed out goes to the account that signed in on the same browser. Where a
+ * day was finished twice, the better game stands, as it does from now on.
  */
 
 // Minimal shapes of the tables this migration touches, for db.$extendTables().
@@ -56,8 +56,7 @@ async function up(db: Kysely<unknown>) {
     .selectFrom("daily_game_result")
     .select((eb) => ["player_id", eb.fn.min("user_id").as("user_id")])
     .where("user_id", "is not", null)
-    .groupBy("player_id")
-    .having((eb) => eb.fn.count("user_id").distinct(), "=", 1);
+    .groupBy("player_id");
 
   // Results are only taken on a puzzle's own day, so every solve among them
   // was on the day. A best game is a solve, then fewer entries, then fewer hints.
