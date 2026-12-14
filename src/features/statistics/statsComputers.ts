@@ -24,7 +24,7 @@ import {
   type TmdbDeviationEntry,
   type WorkStatsData,
 } from "./types";
-import { asGame } from "@/common/clubType/game/data";
+import { asVideoGame } from "@/common/clubType/videoGame/data";
 import { asBook } from "@/common/workDisplay";
 
 const MIN_GENRE_COUNT = 2;
@@ -89,11 +89,11 @@ export const bookSubjects = (work: WorkStatsData): readonly string[] =>
 export const bookAuthors = (work: WorkStatsData): readonly string[] =>
   asBook(work.externalData)?.authors ?? [];
 export const gameGenres = (work: WorkStatsData): readonly string[] =>
-  asGame(work.externalData)?.genres ?? [];
+  asVideoGame(work.externalData)?.genres ?? [];
 export const gamePlatforms = (work: WorkStatsData): readonly string[] =>
-  asGame(work.externalData)?.platforms ?? [];
+  asVideoGame(work.externalData)?.platforms ?? [];
 export const gameDevelopers = (work: WorkStatsData): readonly string[] =>
-  asGame(work.externalData)?.developers ?? [];
+  asVideoGame(work.externalData)?.developers ?? [];
 
 // Tags like book subjects are noisier and higher-cardinality than movie genres
 // (a book can carry a dozen), so require a couple of works before a tag counts

@@ -1,7 +1,11 @@
 import { type Handler, type HandlerContext, type HandlerEvent } from "@netlify/functions";
 import { z } from "zod";
 
-import { GAME_BROWSE_TABS, type GameBrowsePage, type GameSearchResult } from "../../lib/types/game";
+import {
+  VIDEO_GAME_BROWSE_TABS,
+  type VideoGameBrowsePage,
+  type VideoGameSearchResult,
+} from "../../lib/types/videoGame";
 import { browseIgdbGames, MAX_BROWSE_PAGE, searchIgdbGames } from "./utils/providers/igdb";
 import { badRequest, cdnCached, ok } from "./utils/responses";
 import { Router } from "./utils/router";
@@ -12,7 +16,7 @@ import { loggedIn } from "./utils/session";
  * the client secret, so unlike TMDB and Google Books the browser can't call it
  * itself.
  */
-const router = new Router("/api/game");
+const router = new Router("/api/video-game");
 
 /**
  * A tab reads the same for everyone, and its "recent" and "upcoming" windows
@@ -28,11 +32,11 @@ const searchQuerySchema = z.object({ q: z.string().trim().min(1).max(200) });
 router.get("/search", loggedIn, async ({ event }, res) => {
   const parsed = searchQuerySchema.safeParse(event.queryStringParameters ?? {});
   if (!parsed.success) return res(badRequest("Expected a search query in q"));
-  return res(ok<GameSearchResult[]>(await searchIgdbGames(parsed.data.q)));
+  return res(ok<VideoGameSearchResult[]>(await searchIgdbGames(parsed.data.q)));
 });
 
 const browseParamsSchema = z.object({
-  tab: z.enum(GAME_BROWSE_TABS),
+  tab: z.enum(VIDEO_GAME_BROWSE_TABS),
   page: z.coerce.number().int().positive().max(MAX_BROWSE_PAGE),
 });
 
@@ -43,12 +47,12 @@ router.get("/browse/:tab/:page", async ({ params }, res) => {
   if (!parsed.success) {
     return res(
       badRequest(
-        `Expected a tab (${GAME_BROWSE_TABS.join(", ")}) and a page from 1 to ${MAX_BROWSE_PAGE}`,
+        `Expected a tab (${VIDEO_GAME_BROWSE_TABS.join(", ")}) and a page from 1 to ${MAX_BROWSE_PAGE}`,
       ),
     );
   }
   const page = await browseIgdbGames(parsed.data.tab, parsed.data.page);
-  return res(cdnCached(ok<GameBrowsePage>(page), BROWSE_CACHE_CONTROL));
+  return res(cdnCached(ok<VideoGameBrowsePage>(page), BROWSE_CACHE_CONTROL));
 });
 
 const handler: Handler = async (event: HandlerEvent, context: HandlerContext) =>

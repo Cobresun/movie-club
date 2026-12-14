@@ -6,7 +6,7 @@ import { WorkType } from "../../../../lib/types/generated/db";
 import { type DetailedWorkListItem } from "../../../../lib/types/lists";
 import ListItemDetailsContent from "../components/ListItemDetailsContent.vue";
 import club from "@/mocks/data/club";
-import { gameClub, gameReviews } from "@/mocks/data/games";
+import { gameClub, gameReviews } from "@/mocks/data/videoGames";
 import { mockIntersectionObserver } from "@/mocks/IntersectionObserver";
 import { server } from "@/mocks/server";
 import { render } from "@/tests/utils";

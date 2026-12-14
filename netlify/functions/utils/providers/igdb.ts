@@ -3,10 +3,10 @@ import { z } from "zod";
 
 import { hasElements, hasValue, isDefined } from "../../../../lib/checks/checks.js";
 import {
-  type GameBrowsePage,
-  type GameBrowseTab,
-  type GameSearchResult,
-} from "../../../../lib/types/game";
+  type VideoGameBrowsePage,
+  type VideoGameBrowseTab,
+  type VideoGameSearchResult,
+} from "../../../../lib/types/videoGame";
 
 /**
  * IGDB (Twitch's game database), reached only from the server: it sends no
@@ -85,22 +85,33 @@ async function accessToken(clientId: string, clientSecret: string): Promise<stri
   return cachedToken.value;
 }
 
-/** POST an Apicalypse query to IGDB's games endpoint and parse the rows it returns. */
+async function postGamesQuery(query: string, clientId: string, token: string): Promise<unknown> {
+  const response = await axios.post<unknown>(`${IGDB_URL}/games`, query, {
+    headers: {
+      "Client-ID": clientId,
+      Authorization: `Bearer ${token}`,
+      "Content-Type": "text/plain",
+    },
+  });
+  return response.data;
+}
+
+/**
+ * POST an Apicalypse query to IGDB's games endpoint and parse the rows it
+ * returns. Twitch can revoke a token before it expires, so a 401 drops the
+ * cached token and the query is tried once more with a new one.
+ */
 async function queryGames<T>(query: string, schema: z.ZodType<T>): Promise<T[]> {
   const { clientId, clientSecret } = credentials();
   const token = await accessToken(clientId, clientSecret);
-  const data = await axios
-    .post<unknown>(`${IGDB_URL}/games`, query, {
-      headers: {
-        "Client-ID": clientId,
-        Authorization: `Bearer ${token}`,
-        "Content-Type": "text/plain",
-      },
+  const data = await postGamesQuery(query, clientId, token)
+    .catch(async (error: unknown) => {
+      if (!isAxiosError(error) || error.response?.status !== 401) throw error;
+      // A concurrent caller may already have replaced it.
+      if (cachedToken?.value === token) cachedToken = undefined;
+      return postGamesQuery(query, clientId, await accessToken(clientId, clientSecret));
     })
-    .then((response) => response.data)
     .catch((error: unknown) => {
-      // A revoked token would otherwise be reused until it expires.
-      if (isAxiosError(error) && error.response?.status === 401) cachedToken = undefined;
       throw requestFailure("IGDB /games query", error);
     });
   return z.array(schema).parse(data);
@@ -138,7 +149,15 @@ const gameDetailsSchema = z.object({
   genres: z.array(namedSchema).optional(),
   platforms: z.array(platformSchema).optional(),
   involved_companies: z
-    .array(z.object({ company: namedSchema, developer: z.boolean(), publisher: z.boolean() }))
+    .array(
+      // IGDB omits a false flag, and a company it can't expand comes back
+      // without one, which must not fail the rest of a refresh batch.
+      z.object({
+        company: namedSchema.optional(),
+        developer: z.boolean().default(false),
+        publisher: z.boolean().default(false),
+      }),
+    )
     .optional(),
 });
 export type IgdbGame = z.infer<typeof gameDetailsSchema>;
@@ -223,7 +242,7 @@ function platformsLabel(platforms: IgdbGameSummary["platforms"]): string | undef
   return hidden > 0 ? `${shown} +${hidden}` : shown;
 }
 
-export function toGameSearchResult(game: IgdbGameSummary): GameSearchResult {
+export function toVideoGameSearchResult(game: IgdbGameSummary): VideoGameSearchResult {
   const subtitle = [releaseYear(game.first_release_date), platformsLabel(game.platforms)]
     .filter(isDefined)
     .join(" · ");
@@ -263,19 +282,19 @@ function rankSearchResults(query: string, games: readonly IgdbGameSummary[]): Ig
     .map(({ game }) => game);
 }
 
-/** A quote or backslash would end or escape the quoted search text, so they go. */
+/** A quote, backslash or line break would end, escape or break the quoted search text, so they go. */
 function searchText(query: string): string {
-  return query.replaceAll(/["\\]/gu, " ").trim();
+  return query.replaceAll(/["\\\r\n]/gu, " ").trim();
 }
 
-export async function searchIgdbGames(query: string): Promise<GameSearchResult[]> {
+export async function searchIgdbGames(query: string): Promise<VideoGameSearchResult[]> {
   const text = searchText(query);
   if (!hasValue(text)) return [];
   const games = await queryGames(
     `search "${text}"; fields ${SUMMARY_FIELDS.join(",")}; where ${CATALOG_FILTER}; limit ${SEARCH_CANDIDATES};`,
     gameSummarySchema,
   );
-  return rankSearchResults(text, games).map(toGameSearchResult);
+  return rankSearchResults(text, games).map(toVideoGameSearchResult);
 }
 
 const DAY_SECONDS = 24 * 60 * 60;
@@ -290,17 +309,18 @@ const MIN_HYPES = 10;
 const MIN_RECENT_RATINGS = 5;
 
 /** The filter and order of each browse tab, as of `now` (unix seconds). */
-const BROWSE_QUERIES: Record<GameBrowseTab, (now: number) => { where: string; sort: string }> = {
-  popular: () => ({ where: "total_rating_count != null", sort: "total_rating_count desc" }),
-  recent: (now) => ({
-    where: `first_release_date >= ${now - RECENT_DAYS * DAY_SECONDS} & first_release_date <= ${now} & (total_rating_count >= ${MIN_RECENT_RATINGS} | hypes >= ${MIN_HYPES})`,
-    sort: "first_release_date desc",
-  }),
-  upcoming: (now) => ({
-    where: `first_release_date > ${now} & hypes >= ${MIN_HYPES}`,
-    sort: "first_release_date asc",
-  }),
-};
+const BROWSE_QUERIES: Record<VideoGameBrowseTab, (now: number) => { where: string; sort: string }> =
+  {
+    popular: () => ({ where: "total_rating_count != null", sort: "total_rating_count desc" }),
+    recent: (now) => ({
+      where: `first_release_date >= ${now - RECENT_DAYS * DAY_SECONDS} & first_release_date <= ${now} & (total_rating_count >= ${MIN_RECENT_RATINGS} | hypes >= ${MIN_HYPES})`,
+      sort: "first_release_date desc",
+    }),
+    upcoming: (now) => ({
+      where: `first_release_date > ${now} & hypes >= ${MIN_HYPES}`,
+      sort: "first_release_date asc",
+    }),
+  };
 
 const BROWSE_PAGE_SIZE = 20;
 
@@ -316,14 +336,17 @@ export const MAX_BROWSE_PAGE = 25;
  * One game past the page is asked for, so its presence says whether there is a
  * next page.
  */
-export async function browseIgdbGames(tab: GameBrowseTab, page: number): Promise<GameBrowsePage> {
+export async function browseIgdbGames(
+  tab: VideoGameBrowseTab,
+  page: number,
+): Promise<VideoGameBrowsePage> {
   const { where, sort } = BROWSE_QUERIES[tab](Math.floor(Date.now() / 1000));
   const games = await queryGames(
     `fields ${SUMMARY_FIELDS.join(",")}; where ${CATALOG_FILTER} & ${where}; sort ${sort}; limit ${BROWSE_PAGE_SIZE + 1}; offset ${(page - 1) * BROWSE_PAGE_SIZE};`,
     gameSummarySchema,
   );
   return {
-    results: games.slice(0, BROWSE_PAGE_SIZE).map(toGameSearchResult),
+    results: games.slice(0, BROWSE_PAGE_SIZE).map(toVideoGameSearchResult),
     ...(games.length > BROWSE_PAGE_SIZE && page < MAX_BROWSE_PAGE ? { nextPage: page + 1 } : {}),
   };
 }

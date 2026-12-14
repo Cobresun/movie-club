@@ -4,8 +4,8 @@
  * components can narrow on `externalData.kind`. A game's `work.external_id` is
  * its IGDB game id.
  */
-export interface DetailedGameData {
-  kind: "game";
+export interface DetailedVideoGameData {
+  kind: "videoGame";
   title: string;
   /** IGDB's summary of the game. Long-form, so the bulk summary omits it. */
   summary?: string;
@@ -19,16 +19,16 @@ export interface DetailedGameData {
   criticRating?: number;
 }
 
-/** The bulk-payload variant of {@link DetailedGameData}: no long-form text. */
-export type GameDataSummary = Omit<DetailedGameData, "summary">;
+/** The bulk-payload variant of {@link DetailedVideoGameData}: no long-form text. */
+export type VideoGameDataSummary = Omit<DetailedVideoGameData, "summary">;
 
 /**
  * One game offered by the add modal's search or browse
- * (`GET /api/game/search?q=`, `GET /api/game/browse/:tab/:page`). IGDB can
+ * (`GET /api/video-game/search?q=`, `GET /api/video-game/browse/:tab/:page`). IGDB can
  * only be reached server-side, so unlike TMDB and Google Books the client
  * searches through these endpoints.
  */
-export interface GameSearchResult {
+export interface VideoGameSearchResult {
   /** IGDB game id. */
   externalId: string;
   title: string;
@@ -37,12 +37,12 @@ export interface GameSearchResult {
   coverUrl?: string;
 }
 
-/** The tabs `GET /api/game/browse/:tab/:page` serves. */
-export const GAME_BROWSE_TABS = ["popular", "recent", "upcoming"] as const;
-export type GameBrowseTab = (typeof GAME_BROWSE_TABS)[number];
+/** The tabs `GET /api/video-game/browse/:tab/:page` serves. */
+export const VIDEO_GAME_BROWSE_TABS = ["popular", "recent", "upcoming"] as const;
+export type VideoGameBrowseTab = (typeof VIDEO_GAME_BROWSE_TABS)[number];
 
 /** One page of a browse tab; `nextPage` is absent on the last one. */
-export interface GameBrowsePage {
-  results: GameSearchResult[];
+export interface VideoGameBrowsePage {
+  results: VideoGameSearchResult[];
   nextPage?: number;
 }

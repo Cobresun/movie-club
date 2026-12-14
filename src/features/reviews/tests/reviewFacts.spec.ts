@@ -1,7 +1,6 @@
 import { isDefined } from "../../../../lib/checks/checks";
 import { isMajorCastMember } from "../../../../lib/movie/majorCast";
 import { type DetailedBookData } from "../../../../lib/types/book";
-import { type GameDataSummary } from "../../../../lib/types/game";
 import { WorkType } from "../../../../lib/types/generated/db";
 import {
   type DetailedReviewListItem,
@@ -9,6 +8,7 @@ import {
   type Review,
 } from "../../../../lib/types/lists";
 import { type DetailedMovieData } from "../../../../lib/types/movie";
+import { type VideoGameDataSummary } from "../../../../lib/types/videoGame";
 import { computeReviewFact } from "../reviewFacts";
 
 const MEMBER_A = "member-a";
@@ -581,16 +581,16 @@ describe("computeReviewFact in a video game club", () => {
     id: string,
     date: string,
     score: number,
-    game: Partial<GameDataSummary> = {},
+    game: Partial<VideoGameDataSummary> = {},
   ): DetailedReviewListItem {
     return work(
       id,
       date,
       { [MEMBER_A]: score, [MEMBER_B]: score },
       {
-        type: WorkType.GAME,
+        type: WorkType.VIDEO_GAME,
         externalData: {
-          kind: "game",
+          kind: "videoGame",
           title: `Work ${id}`,
           genres: [],
           platforms: [],

@@ -1,15 +1,15 @@
 import { type ClubPreview } from "../../../lib/types/club";
-import {
-  type DetailedGameData,
-  type GameBrowsePage,
-  type GameDataSummary,
-  type GameSearchResult,
-} from "../../../lib/types/game";
 import { ClubType, WorkType } from "../../../lib/types/generated/db";
 import { type DetailedReviewListItem } from "../../../lib/types/lists";
+import {
+  type DetailedVideoGameData,
+  type VideoGameBrowsePage,
+  type VideoGameDataSummary,
+  type VideoGameSearchResult,
+} from "../../../lib/types/videoGame";
 import club from "./club";
 
-export const gameClub: ClubPreview = { ...club, clubName: "Save Point", type: ClubType.GAME };
+export const gameClub: ClubPreview = { ...club, clubName: "Save Point", type: ClubType.VIDEO_GAME };
 
 const COVER_BASE = "https://images.igdb.com/igdb/image/upload/t_cover_big";
 
@@ -18,13 +18,13 @@ function gameReview(
   createdDate: string,
   scores: Record<string, number>,
   coverImageId: string,
-  game: Omit<GameDataSummary, "kind">,
+  game: Omit<VideoGameDataSummary, "kind">,
 ): DetailedReviewListItem {
   const values = Object.values(scores);
   const average = values.reduce((sum, score) => sum + score, 0) / values.length;
   return {
     id,
-    type: WorkType.GAME,
+    type: WorkType.VIDEO_GAME,
     title: game.title,
     createdDate,
     externalId: id,
@@ -38,7 +38,7 @@ function gameReview(
       ),
       average: { id: "average", created_date: createdDate, score: average },
     },
-    externalData: { kind: "game", ...game },
+    externalData: { kind: "videoGame", ...game },
   };
 }
 
@@ -83,8 +83,8 @@ export const gameReviews: DetailedReviewListItem[] = [
 ];
 
 /** Elden Ring as the per-work details endpoint returns it, summary included. */
-export const eldenRingDetails: DetailedGameData = {
-  kind: "game",
+export const eldenRingDetails: DetailedVideoGameData = {
+  kind: "videoGame",
   title: "Elden Ring",
   summary: "Rise, Tarnished, and be guided by grace to brandish the power of the Elden Ring.",
   releaseDate: "2022-02-25",
@@ -95,8 +95,8 @@ export const eldenRingDetails: DetailedGameData = {
   criticRating: 95,
 };
 
-/** What `GET /api/game/search` answers for any query. */
-export const gameSearchResults: GameSearchResult[] = [
+/** What `GET /api/video-game/search` answers for any query. */
+export const videoGameSearchResults: VideoGameSearchResult[] = [
   {
     externalId: "119388",
     title: "The Legend of Zelda: Tears of the Kingdom",
@@ -107,7 +107,7 @@ export const gameSearchResults: GameSearchResult[] = [
 ];
 
 /** One page of a browse tab, with a title naming the tab so a switch shows. */
-export function gameBrowsePage(tab: string, page: number): GameBrowsePage {
+export function videoGameBrowsePage(tab: string, page: number): VideoGameBrowsePage {
   return {
     results: [
       {

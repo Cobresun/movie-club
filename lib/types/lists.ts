@@ -1,7 +1,6 @@
 import { z } from "zod";
 
 import { type DetailedBookData } from "./book";
-import { type DetailedGameData, type GameDataSummary } from "./game";
 import { type WorkListSystemType, WorkType } from "./generated/db";
 import {
   type DetailedMovieData,
@@ -9,6 +8,7 @@ import {
   type MovieDataWithCastNames,
 } from "./movie";
 import { type DetailedTvData, type TvDataSummary } from "./tv";
+import { type DetailedVideoGameData, type VideoGameDataSummary } from "./videoGame";
 
 /**
  * Discriminated union of all media metadata shapes. Discriminate on `.kind`
@@ -19,7 +19,7 @@ export type DetailedWorkData =
   | DetailedMovieData
   | DetailedBookData
   | DetailedTvData
-  | DetailedGameData;
+  | DetailedVideoGameData;
 
 /**
  * The bulk-payload variant of {@link DetailedWorkData}: a movie leaves out its
@@ -33,7 +33,7 @@ export type WorkDataSummary =
   | MovieDataWithCastNames
   | DetailedBookData
   | TvDataSummary
-  | GameDataSummary;
+  | VideoGameDataSummary;
 
 /** One entry in a club's list collection (`GET /api/club/:clubSlug/list`). */
 export interface ClubListSummary {

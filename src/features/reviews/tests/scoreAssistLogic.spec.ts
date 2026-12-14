@@ -1,5 +1,4 @@
 import { type DetailedBookData } from "../../../../lib/types/book";
-import { type GameDataSummary } from "../../../../lib/types/game";
 import { WorkType } from "../../../../lib/types/generated/db";
 import {
   type DetailedReviewListItem,
@@ -7,6 +6,7 @@ import {
   type MemberScoredWork,
 } from "../../../../lib/types/lists";
 import { type DetailedMovieData } from "../../../../lib/types/movie";
+import { type VideoGameDataSummary } from "../../../../lib/types/videoGame";
 import {
   answerComparison,
   buildCandidatePool,
@@ -579,8 +579,8 @@ describe("workSimilarity", () => {
   });
 
   it("weighs a shared game developer above a shared genre, and a genre above a platform", () => {
-    const game = (overrides: Partial<GameDataSummary>): GameDataSummary => ({
-      kind: "game",
+    const game = (overrides: Partial<VideoGameDataSummary>): VideoGameDataSummary => ({
+      kind: "videoGame",
       title: "A Game",
       genres: [],
       platforms: [],
@@ -594,12 +594,20 @@ describe("workSimilarity", () => {
       platforms: ["PlayStation 5"],
     });
     const sharedDeveloper = workSimilarity(
-      WorkType.GAME,
+      WorkType.VIDEO_GAME,
       t,
       game({ developers: ["fromsoftware"] }),
     );
-    const sharedGenre = workSimilarity(WorkType.GAME, t, game({ genres: ["Role-playing (RPG)"] }));
-    const sharedPlatform = workSimilarity(WorkType.GAME, t, game({ platforms: ["PlayStation 5"] }));
+    const sharedGenre = workSimilarity(
+      WorkType.VIDEO_GAME,
+      t,
+      game({ genres: ["Role-playing (RPG)"] }),
+    );
+    const sharedPlatform = workSimilarity(
+      WorkType.VIDEO_GAME,
+      t,
+      game({ platforms: ["PlayStation 5"] }),
+    );
     expect(sharedDeveloper).toBeGreaterThan(sharedGenre);
     expect(sharedGenre).toBeGreaterThan(sharedPlatform);
     expect(sharedPlatform).toBeGreaterThan(0);

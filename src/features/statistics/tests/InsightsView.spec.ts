@@ -149,7 +149,7 @@ describe("InsightsView", () => {
 
   it("renders the video game club's widget set", () => {
     render(InsightsView, {
-      props: { workData: gameData, members, histogramData, clubType: ClubType.GAME },
+      props: { workData: gameData, members, histogramData, clubType: ClubType.VIDEO_GAME },
     });
 
     expect(screen.getByText("games played")).toBeInTheDocument();

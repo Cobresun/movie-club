@@ -388,7 +388,7 @@ const WRAPPED_DECKS: Record<ClubType, WrappedCardDef[]> = {
     closestMatches,
   ],
   [ClubType.TV]: [intro, topPicks, bottomPicks, mostDivisive, hotTakes, tasteTwins, closestMatches],
-  [ClubType.GAME]: [
+  [ClubType.VIDEO_GAME]: [
     intro,
     topPickTriviaCard,
     topPicks,

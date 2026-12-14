@@ -1,28 +1,28 @@
 import { type WorkDisplay, type WorkFact } from "../types";
-import { asGame, gameReleaseYear } from "./data";
+import { asVideoGame, videoGameReleaseYear } from "./data";
 import { hasElements, hasValue, isDefined } from "@/../lib/checks/checks";
 import { formatDate } from "@/common/workDisplay";
 
 const listFormat = new Intl.ListFormat("en", { type: "conjunction" });
 
-export const gameDisplay: WorkDisplay = {
+export const videoGameDisplay: WorkDisplay = {
   subtitle: (data) => {
-    const year = gameReleaseYear(asGame(data));
+    const year = videoGameReleaseYear(asVideoGame(data));
     return isDefined(year) ? String(year) : undefined;
   },
   metaLine: (data) => {
-    const game = asGame(data);
+    const game = asVideoGame(data);
     if (!isDefined(game)) return undefined;
     const parts = [listFormat.format(game.developers), game.genres.join(", ")].filter(hasValue);
     return hasElements(parts) ? parts.join(" · ") : undefined;
   },
   // Only the full shape carries the summary.
   overview: (data) => {
-    const game = asGame(data);
+    const game = asVideoGame(data);
     return isDefined(game) && "summary" in game ? game.summary : undefined;
   },
   facts: (data) => {
-    const game = asGame(data);
+    const game = asVideoGame(data);
     if (!isDefined(game)) return [];
     const facts: WorkFact[] = [];
     if (hasValue(game.releaseDate)) {

@@ -7,9 +7,9 @@ import type { ColumnType } from "kysely";
 
 export enum ClubType {
   BOOK = "book",
-  GAME = "game",
   MOVIE = "movie",
   TV = "tv",
+  VIDEO_GAME = "video_game",
 }
 
 export enum SignupSource {
@@ -25,9 +25,9 @@ export enum WorkListSystemType {
 
 export enum WorkType {
   BOOK = "book",
-  GAME = "game",
   MOVIE = "movie",
   TV = "tv",
+  VIDEO_GAME = "video_game",
 }
 
 export type Generated<T> = T extends ColumnType<infer S, infer I, infer U>
@@ -155,40 +155,6 @@ export interface DailyGameResult {
   solved: boolean;
   user_id: Int8 | null;
   work_type: WorkType;
-}
-
-export interface GameDetails {
-  critic_rating: Numeric | null;
-  external_id: string;
-  first_release_date: Timestamp | null;
-  id: Generated<Int8>;
-  summary: string | null;
-  title: string | null;
-  updated_date: Generated<Timestamp>;
-}
-
-export interface GameDevelopers {
-  company_name: string;
-  external_id: string;
-  rowid: Generated<Int8>;
-}
-
-export interface GameGenres {
-  external_id: string;
-  genre_name: string;
-  rowid: Generated<Int8>;
-}
-
-export interface GamePlatforms {
-  external_id: string;
-  platform_name: string;
-  rowid: Generated<Int8>;
-}
-
-export interface GamePublishers {
-  company_name: string;
-  external_id: string;
-  rowid: Generated<Int8>;
 }
 
 export interface MetricSnapshot {
@@ -392,6 +358,40 @@ export interface Verification {
   value: string;
 }
 
+export interface VideoGameDetails {
+  critic_rating: Numeric | null;
+  external_id: string;
+  first_release_date: Timestamp | null;
+  id: Generated<Int8>;
+  summary: string | null;
+  title: string | null;
+  updated_date: Generated<Timestamp>;
+}
+
+export interface VideoGameDevelopers {
+  company_name: string;
+  external_id: string;
+  rowid: Generated<Int8>;
+}
+
+export interface VideoGameGenres {
+  external_id: string;
+  genre_name: string;
+  rowid: Generated<Int8>;
+}
+
+export interface VideoGamePlatforms {
+  external_id: string;
+  platform_name: string;
+  rowid: Generated<Int8>;
+}
+
+export interface VideoGamePublishers {
+  company_name: string;
+  external_id: string;
+  rowid: Generated<Int8>;
+}
+
 export interface Work {
   club_id: Int8;
   external_id: string | null;
@@ -443,11 +443,6 @@ export interface DB {
   daily_game_cta_click: DailyGameCtaClick;
   daily_game_puzzle: DailyGamePuzzle;
   daily_game_result: DailyGameResult;
-  game_details: GameDetails;
-  game_developers: GameDevelopers;
-  game_genres: GameGenres;
-  game_platforms: GamePlatforms;
-  game_publishers: GamePublishers;
   metric_snapshot: MetricSnapshot;
   movie_actors: MovieActors;
   movie_details: MovieDetails;
@@ -467,6 +462,11 @@ export interface DB {
   tv_show_networks: TvShowNetworks;
   user: User;
   verification: Verification;
+  video_game_details: VideoGameDetails;
+  video_game_developers: VideoGameDevelopers;
+  video_game_genres: VideoGameGenres;
+  video_game_platforms: VideoGamePlatforms;
+  video_game_publishers: VideoGamePublishers;
   work: Work;
   work_comment: WorkComment;
   work_list: WorkList;

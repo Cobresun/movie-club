@@ -4,7 +4,7 @@ import { http, HttpResponse } from "msw";
 import { type ClubPreview } from "../../../../lib/types/club";
 import { type DetailedReviewListItem, type DetailedWorkData } from "../../../../lib/types/lists";
 import ReviewView from "../views/ReviewView.vue";
-import { eldenRingDetails, gameClub, gameReviews } from "@/mocks/data/games";
+import { eldenRingDetails, gameClub, gameReviews } from "@/mocks/data/videoGames";
 import { mockIntersectionObserver } from "@/mocks/IntersectionObserver";
 import { server } from "@/mocks/server";
 import { render } from "@/tests/utils";
