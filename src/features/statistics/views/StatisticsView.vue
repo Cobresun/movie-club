@@ -24,12 +24,27 @@
     </div>
 
     <div v-else-if="clubType !== undefined">
-      <WrappedEntryCard :club-slug="clubSlug" :years="wrappedYears(workData)" class="mb-6" />
+      <!-- Wrapped leads the page for the first two weeks of January when
+           last year's has just come out, and follows the statistics otherwise. -->
+      <WrappedEntryCard
+        v-if="isDefined(newYear)"
+        :club-slug="clubSlug"
+        :years="wrappedYears(workData)"
+        :new-year="newYear"
+        class="mb-6"
+      />
       <InsightsView
         :work-data="workData"
         :members="members"
         :histogram-data="histogramData"
         :club-type="clubType"
+      />
+      <WrappedEntryCard
+        v-if="!isDefined(newYear)"
+        :club-slug="clubSlug"
+        :years="wrappedYears(workData)"
+        :new-year="newYear"
+        class="mb-6"
       />
     </div>
   </div>
@@ -41,7 +56,7 @@ import { useRouter } from "vue-router";
 
 import { isDefined } from "../../../../lib/checks/checks.js";
 import WrappedEntryCard from "../../wrapped/components/WrappedEntryCard.vue";
-import { wrappedYears } from "../../wrapped/wrapped";
+import { newWrappedYear, wrappedYears } from "../../wrapped/wrapped";
 import { useStatisticsData } from "../composables/useStatisticsData";
 import InsightsView from "./InsightsView.vue";
 import { clubTypeConfig, clubTypeStats } from "@/common/clubType";
@@ -62,6 +77,8 @@ const isLoading = computed(() => loading.value || !isDefined(club.value));
 const workNoun = computed(() =>
   isDefined(clubType.value) ? clubTypeConfig(clubType.value).noun : "movie",
 );
+
+const newYear = computed(() => newWrappedYear(workData.value));
 
 const router = useRouter();
 
