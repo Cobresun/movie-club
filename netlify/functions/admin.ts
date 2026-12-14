@@ -42,4 +42,4 @@ router.get("/metrics/history", siteAdmin, async ({ event }, res) => {
 
 const handler: Handler = async (event, context) => router.route({ event, context, params: {} });
 
-export { handler };
+export { handler, router };

@@ -15,7 +15,11 @@
  *    (decade averages, activity, score spread) use {@link CLUB_SERIES_COLOR},
  *    the brand primary.
  */
-import { type AgCartesianChartOptions, type AgChartLegendOptions } from "ag-charts-community";
+import {
+  type AgCartesianChartOptions,
+  type AgChartLegendOptions,
+  type PaddingOptions,
+} from "ag-charts-community";
 
 /** Fixed-order categorical slots for member series. Never reordered. */
 export const MEMBER_SERIES_COLORS = [
@@ -55,10 +59,18 @@ export function baseChartOptions(compact: boolean): AgCartesianChartOptions {
     theme: "ag-default-dark",
     background: { visible: false },
     height: compact ? 260 : 330,
-    padding: compact
-      ? { top: 8, right: 8, bottom: 0, left: 0 }
-      : { top: 16, right: 16, bottom: 8, left: 8 },
+    padding: baseChartPadding(compact),
+    // Each series' tooltip renderer describes one member's datum; ag-charts
+    // would otherwise merge every series at the hovered x into one tooltip.
+    tooltip: { mode: "single" },
   };
+}
+
+/** The padding {@link baseChartOptions} applies, for charts that extend one side. */
+export function baseChartPadding(compact: boolean): PaddingOptions {
+  return compact
+    ? { top: 8, right: 8, bottom: 0, left: 0 }
+    : { top: 16, right: 16, bottom: 8, left: 8 };
 }
 
 /** Compact bottom legend that doesn't eat the plot on small screens. */
@@ -67,8 +79,10 @@ export function baseLegendOptions(compact: boolean): AgChartLegendOptions {
     position: "bottom",
     item: {
       marker: { shape: "circle", size: compact ? 10 : 12 },
-      paddingX: compact ? 12 : 16,
-      paddingY: compact ? 4 : 8,
+      // ag-charts spaces items by left + right and top + bottom combined.
+      padding: compact
+        ? { left: 6, right: 6, top: 2, bottom: 2 }
+        : { left: 8, right: 8, top: 4, bottom: 4 },
       label: { fontSize: compact ? 11 : 12 },
     },
   };

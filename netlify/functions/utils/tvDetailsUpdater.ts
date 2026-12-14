@@ -1,6 +1,7 @@
 import { type Kysely, type Transaction } from "kysely";
 
 import { hasValue } from "../../../lib/checks/checks.js";
+import { streamingServicesByRegion } from "../../../lib/streamingServices.js";
 import { type DB } from "../../../lib/types/generated/db";
 import { formatTvAddress, type TMDBTvSeasonData, type TMDBTvShowData } from "../../../lib/types/tv";
 
@@ -28,6 +29,7 @@ export async function upsertTvShowDetails(showId: string, data: TMDBTvShowData, 
     number_of_episodes: data.number_of_episodes,
     original_language: data.original_language,
     tmdb_score: data.vote_average,
+    streaming_services: streamingServicesByRegion(data["watch/providers"]),
   };
 
   await dbOrTrx

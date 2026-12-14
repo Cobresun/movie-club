@@ -137,7 +137,7 @@
         :club-type="puzzle.clubType"
         :daily-game="dailyGame"
         :today="today"
-        :current="puzzle.date"
+        :finished-on="game.finishedOn"
       />
       <p v-if="!game.fromArchive" role="timer" class="text-sm text-white/60">
         Next {{ noun }} in
@@ -235,6 +235,10 @@
             </li>
             <li>{{ dailyGame.similarityRule }} Nothing you can't see counts.</li>
             <li>
+              Each guess's year chip points to when the answer came out, later or earlier, and
+              whether it's from the same decade. Only a shared decade counts towards the rank.
+            </li>
+            <li>
               Stuck? A hint reveals a {{ noun }} halfway between your best guess and the answer.
               Your progress is saved on this device, so you can come back to it.
             </li>
@@ -282,7 +286,11 @@ import { formatPuzzleDate, sharedGameUrl } from "@/features/daily-game/game";
 import { playerId } from "@/features/daily-game/playerId";
 import { untilMidnight, useClock } from "@/features/daily-game/useClock";
 import { type RankedGuess, useDailyGame } from "@/features/daily-game/useDailyGame";
-import { recordDailyGameCtaClick, useRecordDailyGameResult } from "@/service/useDailyGame";
+import {
+  recordDailyGameCtaClick,
+  useDailyGameHistory,
+  useRecordDailyGameResult,
+} from "@/service/useDailyGame";
 
 const { puzzle, dailyGame, today } = defineProps<{
   puzzle: DailyGamePuzzle;
@@ -292,7 +300,8 @@ const { puzzle, dailyGame, today } = defineProps<{
 }>();
 
 const { noun } = dailyGame;
-const game = useDailyGame(puzzle, dailyGame.name, today);
+const { data: history } = useDailyGameHistory(puzzle.clubType);
+const game = useDailyGame(puzzle, dailyGame.name, today, () => history.value?.finishes);
 const puzzleDate = formatPuzzleDate(puzzle.date);
 const failedHeading = game.fromArchive ? "Better luck next time" : "Better luck tomorrow";
 const { shareText } = useShare();
@@ -428,10 +437,12 @@ const stats = computed(() => {
   ];
 });
 
-const streakLine = computed(
-  () =>
-    `${plural(game.stats.value.streak, "day", "days")} in a row. Solve today's to keep it going.`,
-);
+// A player who finished today on another device has it in the count already.
+const streakLine = computed(() => {
+  const { streak, finishedToday } = game.stats.value;
+  const run = `${plural(streak, "day", "days")} in a row`;
+  return finishedToday ? `${run}, today's included.` : `${run}. Solve today's to keep it going.`;
+});
 
 const shareLabel = computed(() => (copied.value ? "Result copied" : "Share result"));
 

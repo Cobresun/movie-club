@@ -1,11 +1,17 @@
 import { DAILY_GAME_NAME } from "../dailyGame";
-import { clubScoreFilter, decadePresets, reviewedInFilter } from "../filterOptions";
+import {
+  clubScoreFilter,
+  decadePresets,
+  reviewedInFilter,
+  streamingFilter,
+} from "../filterOptions";
 import { type ClubTypeConfig } from "../types";
 import { asTv } from "./data";
 import { tvDisplay } from "./display";
 import { tvLandingPreview } from "./landingPreview";
 import { browseTvShows, searchTvShows } from "./search";
 import { makeTvSimilarity } from "./similarity";
+import { isDefined } from "@/../lib/checks/checks";
 import { tvAirYear } from "@/../lib/tv/airYear";
 import { ClubType, WorkType } from "@/../lib/types/generated/db";
 import { parseTvAddress } from "@/../lib/types/tv";
@@ -112,8 +118,13 @@ export const tvClubConfig: ClubTypeConfig = {
       searchPlaceholder: "Find a network",
       order: "popular",
     },
+    streamingFilter((work) => asTv(work.externalData)?.streamingServices ?? []),
     reviewedInFilter,
   ],
+  withStreamingServices: (work, streamingServices) => {
+    const tv = asTv(work.externalData);
+    return isDefined(tv) ? { ...work, externalData: { ...tv, streamingServices } } : work;
+  },
   search: searchTvShows,
   browseTabs: [
     { key: "popular", label: "Popular" },
@@ -148,7 +159,7 @@ export const tvClubConfig: ClubTypeConfig = {
     path: "/reelated/tv",
     headline: "The daily TV show guessing game",
     description:
-      "Guess the mystery TV show of the day. Every guess shows how related it is through shared creators, cast, networks and era. Free, no account needed.",
+      "Guess the mystery TV show of the day. Every guess shows how related it is through shared creators, cast, networks and genres. Free, no account needed.",
     tagline: "One mystery show a day. Every guess tells you how related it is. No account needed.",
     similarityRule:
       "A guess ranks by its clues: a shared creator counts most, then shared stars from the main cast, then a shared network, genre, language or the decade it premiered in, the rarer the more. Between guesses that share as much, each genre the guess has that the answer doesn't counts against it. When two guesses still tie, the one that premiered nearer the answer ranks higher.",
@@ -158,6 +169,7 @@ export const tvClubConfig: ClubTypeConfig = {
     },
     preview: {
       poolSize: 2000,
+      answerYear: 2015,
       guesses: [
         {
           id: "1396",
@@ -180,7 +192,7 @@ export const tvClubConfig: ClubTypeConfig = {
           clues: [
             { text: "Crime", shared: true },
             { text: "Drama", shared: true },
-            { text: "Also premiered in the 2010s", shared: true },
+            { text: "Also premiered in the 2010s", shared: true, era: true },
           ],
         },
         {

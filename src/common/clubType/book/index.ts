@@ -110,6 +110,7 @@ export const bookClubConfig: ClubTypeConfig = {
     },
     preview: {
       poolSize: 580,
+      answerYear: 2008,
       guesses: [
         {
           id: "catching-fire",
@@ -122,7 +123,7 @@ export const bookClubConfig: ClubTypeConfig = {
             { text: "Dystopian", shared: true },
             { text: "Young adult", shared: true },
             { text: "Science fiction", shared: true },
-            { text: "Also published in the 2000s", shared: true },
+            { text: "Also published in the 2000s", shared: true, era: true },
           ],
         },
         {

@@ -55,7 +55,7 @@ export function makeBookClues(pool: readonly BookGameData[]) {
       decades(answer),
       decadePoints,
       (decade) => `Also published in the ${decade}s`,
-    ),
+    ).map((clue) => ({ ...clue, era: true })),
     // Each genre the guess has and the answer doesn't, so a guess with genres
     // to spare ranks below an exact match that shares as much.
     ...groupedClue(

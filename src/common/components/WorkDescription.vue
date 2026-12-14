@@ -5,7 +5,7 @@
       ref="descriptionRef"
       class="duration-slow ease-standard text-sm text-gray-300 transition-all"
       :class="{
-        'line-clamp-2': !isDescriptionExpanded,
+        'line-clamp-2': isClamped,
       }"
     >
       {{ overview }}
@@ -23,28 +23,39 @@
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted, nextTick } from "vue";
+import { computed, ref, onMounted, nextTick } from "vue";
 
 defineProps<{
   overview: string;
 }>();
 
-// Description expansion state
+// Must match the line-clamp class in the template.
+const CLAMPED_LINES = 2;
+
 const isDescriptionExpanded = ref(false);
+const isMeasured = ref(false);
 const shouldShowReadMore = ref(false);
 const descriptionRef = ref<HTMLParagraphElement | null>(null);
 
-// Check if description text exceeds 2 lines by comparing scroll vs client height
+// Clamped while measuring, then only if truncating is worth a "Read more" line.
+const isClamped = computed(
+  () => !isDescriptionExpanded.value && (!isMeasured.value || shouldShowReadMore.value),
+);
+
+// The "Read more" button takes a line of its own, so truncating only saves
+// space when it hides at least two lines. Hiding one would show the same
+// height of content with less of the text.
 const checkDescriptionHeight = async () => {
   await nextTick();
 
-  if (!descriptionRef.value) {
-    shouldShowReadMore.value = false;
-    return;
+  const element = descriptionRef.value;
+  if (element && element.clientHeight > 0) {
+    const lineHeight = element.clientHeight / CLAMPED_LINES;
+    const hiddenLines = (element.scrollHeight - element.clientHeight) / lineHeight;
+    shouldShowReadMore.value = hiddenLines > 1.5;
   }
 
-  // Compare scrollHeight to clientHeight to detect overflow
-  shouldShowReadMore.value = descriptionRef.value.scrollHeight > descriptionRef.value.clientHeight;
+  isMeasured.value = true;
 };
 
 onMounted(() => {

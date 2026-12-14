@@ -36,9 +36,25 @@
         title="No puzzles yet"
         :description="`The first ${dailyGame.name} hasn't been played yet.`"
       />
-      <div v-else class="mx-auto flex w-full max-w-md flex-col gap-6">
-        <section v-for="month in months" :key="month.key" :aria-labelledby="`month-${month.key}`">
-          <h2 :id="`month-${month.key}`" class="mb-2 text-lg font-bold">{{ month.label }}</h2>
+      <div v-else-if="isDefined(month)" class="mx-auto w-full max-w-sm">
+        <section :aria-labelledby="`month-${month.key}`">
+          <div class="mb-2 flex items-center justify-between gap-2">
+            <v-btn
+              :disabled="!isDefined(older)"
+              aria-label="Previous month"
+              @click="shownKey = older?.key"
+            >
+              <mdicon name="chevron-left" :size="20" />
+            </v-btn>
+            <h2 :id="`month-${month.key}`" class="text-lg font-bold">{{ month.label }}</h2>
+            <v-btn
+              :disabled="!isDefined(newer)"
+              aria-label="Next month"
+              @click="shownKey = newer?.key"
+            >
+              <mdicon name="chevron-right" :size="20" />
+            </v-btn>
+          </div>
           <div class="grid grid-cols-7 gap-1 text-center text-xs text-white/50" aria-hidden="true">
             <span v-for="weekday in WEEKDAYS" :key="weekday">{{ weekday }}</span>
           </div>
@@ -77,7 +93,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed } from "vue";
+import { computed, ref } from "vue";
 
 import { hasElements, isDefined } from "@/../lib/checks/checks";
 import { type ClubType } from "@/../lib/types/generated/db";
@@ -136,4 +152,20 @@ const puzzles = computed(() =>
 );
 
 const months = computed(() => calendarMonths(puzzles.value));
+
+/** The month picked with the arrows; until then, the highlighted puzzle's month. */
+const shownKey = ref<string>();
+const monthIndex = computed(() => {
+  const key = shownKey.value ?? highlighted.value.slice(0, 7);
+  return Math.max(
+    0,
+    months.value.findIndex((month) => month.key === key),
+  );
+});
+const month = computed(() => months.value.at(monthIndex.value));
+// Months run newest first.
+const older = computed(() => months.value.at(monthIndex.value + 1));
+const newer = computed(() =>
+  monthIndex.value > 0 ? months.value.at(monthIndex.value - 1) : undefined,
+);
 </script>

@@ -1,5 +1,10 @@
 import { DAILY_GAME_NAME } from "../dailyGame";
-import { clubScoreFilter, decadePresets, reviewedInFilter } from "../filterOptions";
+import {
+  clubScoreFilter,
+  decadePresets,
+  reviewedInFilter,
+  streamingFilter,
+} from "../filterOptions";
 import { type ClubTypeConfig } from "../types";
 import { movieDisplay } from "./display";
 import { movieLandingPreview } from "./landingPreview";
@@ -92,11 +97,16 @@ export const movieClubConfig: ClubTypeConfig = {
       searchPlaceholder: "Find a studio",
       order: "popular",
     },
+    streamingFilter((work) => asMovie(work.externalData)?.streamingServices ?? []),
     reviewedInFilter,
   ],
   withCastNames: (work, castNames) => {
     const movie = asMovie(work.externalData);
     return isDefined(movie) ? { ...work, externalData: { ...movie, castNames } } : work;
+  },
+  withStreamingServices: (work, streamingServices) => {
+    const movie = asMovie(work.externalData);
+    return isDefined(movie) ? { ...work, externalData: { ...movie, streamingServices } } : work;
   },
   search: searchMovies,
   browseTabs: [
@@ -138,6 +148,7 @@ export const movieClubConfig: ClubTypeConfig = {
     },
     preview: {
       poolSize: 3000,
+      answerYear: 2017,
       guesses: [
         {
           id: "329865",
@@ -148,7 +159,7 @@ export const movieClubConfig: ClubTypeConfig = {
             { text: "Same director: Denis Villeneuve", shared: true },
             { text: "Drama", shared: true },
             { text: "Science Fiction", shared: true },
-            { text: "Also from the 2010s", shared: true },
+            { text: "Also from the 2010s", shared: true, era: true },
             { text: "Not Mystery", shared: false },
           ],
         },
@@ -159,7 +170,7 @@ export const movieClubConfig: ClubTypeConfig = {
           rank: 8,
           clues: [
             { text: "Same director: Denis Villeneuve", shared: true },
-            { text: "Also from the 2010s", shared: true },
+            { text: "Also from the 2010s", shared: true, era: true },
             { text: "Not Action, Crime, Thriller", shared: false },
           ],
         },
@@ -171,7 +182,7 @@ export const movieClubConfig: ClubTypeConfig = {
           clues: [
             { text: "Science Fiction", shared: true },
             { text: "Drama", shared: true },
-            { text: "Also from the 2010s", shared: true },
+            { text: "Also from the 2010s", shared: true, era: true },
             { text: "Not Romance", shared: false },
           ],
         },

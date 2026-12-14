@@ -45,7 +45,7 @@ describe("book daily-game clues", () => {
     expect(cluesOf(ranking, "Sequel")).toStrictEqual([
       { text: "Same series: The Hunger Games", shared: true },
       { text: "Same author: Suzanne Collins", shared: true },
-      { text: "Also published in the 2000s", shared: true },
+      { text: "Also published in the 2000s", shared: true, era: true },
     ]);
   });
 
