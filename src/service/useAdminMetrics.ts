@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/vue-query";
-import { computed, type MaybeRef, unref } from "vue";
+import { computed, type MaybeRefOrGetter, toValue } from "vue";
 
 import {
   type AdminDashboard,
@@ -16,8 +16,8 @@ import { http } from "@/common/http";
  * frame on screen while a new one loads, rather than dropping the whole page
  * back to a spinner on every tap.
  */
-export function useAdminMetrics(range: MaybeRef<MetricsRange>) {
-  const selected = computed(() => unref(range));
+export function useAdminMetrics(range: MaybeRefOrGetter<MetricsRange>) {
+  const selected = computed(() => toValue(range));
 
   return useQuery<AdminDashboard>({
     queryKey: ["admin", "metrics", selected],
@@ -35,8 +35,8 @@ export function useAdminMetrics(range: MaybeRef<MetricsRange>) {
 }
 
 /** The daily snapshots over the same range, for the monthly-actives trend. */
-export function useAdminMetricsHistory(range: MaybeRef<MetricsRange>) {
-  const selected = computed(() => unref(range));
+export function useAdminMetricsHistory(range: MaybeRefOrGetter<MetricsRange>) {
+  const selected = computed(() => toValue(range));
 
   return useQuery<SnapshotHistoryPoint[]>({
     queryKey: ["admin", "metrics", "history", selected],

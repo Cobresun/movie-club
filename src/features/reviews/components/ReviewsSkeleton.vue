@@ -1,8 +1,3 @@
-<script setup lang="ts">
-import SkeletonBlock from "@/common/components/SkeletonBlock.vue";
-import WorkGridSkeleton from "@/common/components/WorkGridSkeleton.vue";
-</script>
-
 <template>
   <!-- Mirrors ReviewView: search/filter bar, the sort pills GalleryView renders,
        then the gallery itself (score avatars under each poster). -->
@@ -20,3 +15,8 @@ import WorkGridSkeleton from "@/common/components/WorkGridSkeleton.vue";
     </div>
   </div>
 </template>
+
+<script setup lang="ts">
+import SkeletonBlock from "@/common/components/SkeletonBlock.vue";
+import WorkGridSkeleton from "@/common/components/WorkGridSkeleton.vue";
+</script>
