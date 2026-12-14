@@ -1,30 +1,34 @@
 <template>
-  <section class="mx-auto w-11/12 pt-4" :aria-label="`${stats.pluralNoun} ${periodLabel}`">
-    <SegmentedToggle
-      v-if="years.length > 0"
-      v-model="period"
-      :options="periodOptions"
-      class="mb-3"
-    />
-    <div class="flex gap-3">
-      <StatTile
-        :value="works.length"
-        :label="`${stats.countLabel} ${periodLabel}`"
-        :icon-name="stats.countIcon"
-      >
-        <p v-if="isDefined(yourCount)" class="mt-1 text-xs text-slate-300">
-          you rated {{ yourCount }}
-        </p>
-      </StatTile>
-      <StatTile
-        v-if="isDefined(secondary) && (!secondary.hideWhenZero || secondaryTotal > 0)"
-        :value="secondaryTotal"
-        :label="`${secondary.label(secondaryTotal)} ${periodLabel}`"
-        :icon-name="secondary.icon"
-        :format="secondary.format"
-      />
+  <section class="mx-auto w-11/12 space-y-3 pt-4" :aria-label="stats.pluralNoun">
+    <SegmentedToggle v-if="years.length > 1" v-model="selectedYear" :options="yearOptions" />
+    <div
+      v-for="row in rows"
+      :key="row.key"
+      role="group"
+      :aria-label="`${stats.pluralNoun} ${row.label}`"
+    >
+      <div class="flex gap-3">
+        <StatTile
+          :value="row.works.length"
+          :label="`${stats.countLabel} ${row.label}`"
+          :icon-name="stats.countIcon"
+        >
+          <p v-if="isDefined(row.yourCount)" class="mt-1 text-xs text-slate-300">
+            you rated {{ row.yourCount }}
+          </p>
+        </StatTile>
+        <StatTile
+          v-if="isDefined(secondary) && (!secondary.hideWhenZero || row.secondaryTotal > 0)"
+          :value="row.secondaryTotal"
+          :label="`${secondary.label(row.secondaryTotal)} ${row.label}`"
+          :icon-name="secondary.icon"
+          :format="secondary.format"
+        />
+      </div>
+      <p v-if="isDefined(row.comparison)" class="mt-2 text-sm text-slate-400">
+        {{ row.comparison }}
+      </p>
     </div>
-    <p v-if="isDefined(comparison)" class="mt-2 text-sm text-slate-400">{{ comparison }}</p>
   </section>
 </template>
 
@@ -39,8 +43,6 @@ import { type WorkStatsData } from "../types";
 import SegmentedToggle from "./SegmentedToggle.vue";
 import StatTile from "./StatTile.vue";
 import { clubTypeStats } from "@/common/clubType";
-
-const ALL_TIME = "all";
 
 const {
   workData,
@@ -62,40 +64,38 @@ const years = computed(() =>
 
 // Opens on the latest year: "how many did we watch this year" is the question
 // the page is most often opened to answer.
-const period = ref(String(years.value[0] ?? ALL_TIME));
+const selectedYear = ref(String(years.value[0] ?? ""));
 
-const periodOptions = computed(() => [
-  ...years.value.map((year) => ({ value: String(year), label: String(year) })),
-  { value: ALL_TIME, label: "All time" },
-]);
-
-const selectedYear = computed(() => (period.value === ALL_TIME ? undefined : Number(period.value)));
-
-const periodLabel = computed(() =>
-  isDefined(selectedYear.value) ? `in ${selectedYear.value}` : "all time",
+const yearOptions = computed(() =>
+  years.value.map((year) => ({ value: String(year), label: String(year) })),
 );
 
-const works = computed(() =>
-  isDefined(selectedYear.value) ? worksInYear(workData, selectedYear.value) : workData,
-);
+const scoredByYou = (work: WorkStatsData) => isDefined(work.userScores[currentUserId]);
 
-const secondaryTotal = computed(() => secondary.value?.sum(works.value) ?? 0);
+// A viewer who never scored anything here isn't a member taking part.
+const showYourCount = computed(() => hasValue(currentUserId) && workData.some(scoredByYou));
 
-const yourCount = computed(() => {
-  if (!hasValue(currentUserId)) return undefined;
-  const scoredByYou = (work: WorkStatsData) => isDefined(work.userScores[currentUserId]);
-  // A viewer who never scored anything here isn't a member taking part.
-  if (!workData.some(scoredByYou)) return undefined;
-  return works.value.filter(scoredByYou).length;
-});
-
-const comparison = computed(() => {
-  const year = selectedYear.value;
-  if (!isDefined(year)) return undefined;
+const comparison = (year: number, count: number) => {
   const previous = worksInYear(workData, year - 1).length;
   if (previous === 0) return undefined;
-  const diff = works.value.length - previous;
+  const diff = count - previous;
   if (diff === 0) return `Same as ${year - 1} (${previous})`;
   return `${Math.abs(diff)} ${diff > 0 ? "more" : "fewer"} than ${year - 1} (${previous})`;
+};
+
+const row = (key: string, label: string, works: WorkStatsData[], year?: number) => ({
+  key,
+  label,
+  works,
+  secondaryTotal: secondary.value?.sum(works) ?? 0,
+  yourCount: showYourCount.value ? works.filter(scoredByYou).length : undefined,
+  comparison: isDefined(year) ? comparison(year, works.length) : undefined,
+});
+
+const rows = computed(() => {
+  const allTime = row("all", "all time", workData);
+  if (!hasValue(selectedYear.value)) return [allTime];
+  const year = Number(selectedYear.value);
+  return [row("year", `in ${year}`, worksInYear(workData, year), year), allTime];
 });
 </script>

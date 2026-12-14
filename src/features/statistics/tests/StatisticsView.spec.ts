@@ -27,7 +27,7 @@ describe("StatisticsView", () => {
     server.use(scoredReviews());
     render(StatisticsView);
 
-    await expect(screen.findByText(/^movies watched/)).resolves.toBeInTheDocument();
+    await expect(screen.findByText("movies watched all time")).resolves.toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Scores" })).toBeInTheDocument();
   });
 
