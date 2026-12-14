@@ -1,20 +1,20 @@
 <template>
-  <div v-if="isDefined(mode)" class="px-4 pt-3">
+  <div v-if="isDefined(mode)" class="px-4 pt-2">
     <section
       aria-labelledby="install-app-heading"
-      class="bg-lowBackground flex items-center gap-3 rounded-xl p-3"
+      class="bg-lowBackground flex items-center gap-2.5 rounded-xl py-1 pr-1 pl-2.5"
     >
-      <img src="/apple-touch-icon.png" alt="" class="h-10 w-10 shrink-0 rounded-lg" />
-      <div class="min-w-0 grow">
-        <h2 id="install-app-heading" class="text-sm font-semibold">
-          Add Movie Club to your home screen
+      <img src="/apple-touch-icon.png" alt="" class="h-8 w-8 shrink-0 rounded-md" />
+      <div class="min-w-0 grow leading-tight">
+        <h2 id="install-app-heading" class="truncate text-sm font-semibold">
+          Get the Movie Club app
         </h2>
-        <p v-if="mode === 'ios'" class="text-xs text-white/70">
+        <p v-if="mode === 'ios'" class="truncate text-xs text-white/70">
           Tap
-          <mdicon name="export-variant" :size="14" class="inline-block align-text-bottom" />
-          Share, then Add to Home Screen.
+          <mdicon name="export-variant" :size="13" class="inline-block align-text-bottom" />
+          then Add to Home Screen
         </p>
-        <p v-else class="text-xs text-white/70">Open it like any other app, one tap away.</p>
+        <p v-else class="truncate text-xs text-white/70">One tap from your home screen</p>
       </div>
       <v-btn v-if="mode === 'prompt'" class="min-h-[44px] shrink-0" @click="installApp">
         Install
@@ -24,7 +24,7 @@
         aria-label="Dismiss"
         @click="dismiss"
       >
-        <mdicon name="close" :size="20" />
+        <mdicon name="close" :size="18" />
       </button>
     </section>
   </div>
