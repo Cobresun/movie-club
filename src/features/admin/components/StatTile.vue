@@ -14,7 +14,7 @@
 <script setup lang="ts">
 import { hasValue } from "../../../../lib/checks/checks.js";
 
-/** A figure that is neither a period count nor a rate, such as an average. */
+/** A figure with no period comparison, such as an average or a rate set beside one. */
 defineProps<{
   label: string;
   value: string;

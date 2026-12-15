@@ -247,6 +247,21 @@ describe("AdminDashboardView", () => {
     expect(bands.getAllByRole("listitem").at(-1)).toHaveTextContent("Gave up: 26 games, 20%");
   });
 
+  it("gives one number for the middle half when every solve took the same", async () => {
+    const [movies, ...rest] = adminMetrics.dailyGames;
+    server.use(
+      http.get("/api/admin/metrics", () =>
+        HttpResponse.json({
+          ...adminMetrics,
+          dailyGames: [{ ...movies, guesses: [{ guesses: 5, solved: 4, gaveUp: 0 }] }, ...rest],
+        }),
+      ),
+    );
+    render(AdminDashboardView);
+
+    expect(await screen.findByText("Middle half took 5")).toBeInTheDocument();
+  });
+
   it("rates each puzzle's difficulty, and can put the hardest first", async () => {
     const { user } = render(AdminDashboardView);
 
