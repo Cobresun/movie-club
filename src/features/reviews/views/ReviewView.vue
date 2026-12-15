@@ -23,6 +23,7 @@
       <component :is="reviewLayout?.skeleton ?? ReviewsSkeleton" />
     </template>
     <div v-else-if="isDefined(club)">
+      <WrappedSeasonBanner v-if="wrappedSeason" :club-slug="clubSlug" />
       <UpNextCard :club-slug="clubSlug" @started="openStartedReview" />
       <!-- Search Filter Bar -->
       <search-filter-bar
@@ -97,6 +98,8 @@ import SearchFilterBar from "@/common/components/SearchFilterBar.vue";
 import { useIdleAfter } from "@/common/composables/useIdleAfter";
 import ImportHistoryModal from "@/features/import/components/ImportHistoryModal.vue";
 import AddReviewPrompt from "@/features/reviews/components/AddReviewPrompt.vue";
+import WrappedSeasonBanner from "@/features/wrapped/components/WrappedSeasonBanner.vue";
+import { isWrappedSeason } from "@/features/wrapped/wrapped";
 import { useClub, useMembers, useReviewsListId } from "@/service/useClub";
 import { useDeleteReview, useReviewsList } from "@/service/useList";
 import { useMemberScores, useUser } from "@/service/useUser";
@@ -114,6 +117,9 @@ const { isLoading: loadingMembers, data: membersResponse } = useMembers(clubSlug
 const loading = computed(
   () => loadingReviews.value || loadingMembers.value || !isDefined(club.value),
 );
+
+// Last year's Wrapped is promoted here for the first two weeks of January.
+const wrappedSeason = isWrappedSeason();
 
 const modalOpen = ref(false);
 const openPrompt = () => {

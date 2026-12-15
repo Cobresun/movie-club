@@ -20,10 +20,31 @@ export function isYearReleased(year: number, now = new Date()): boolean {
   return year < now.getUTCFullYear();
 }
 
+/** How many days into January a newly released Wrapped is promoted for. */
+const WRAPPED_SEASON_DAYS = 14;
+
+/**
+ * Whether `now` is in Wrapped season: the first two weeks of January (UTC),
+ * right after last year's Wrapped comes out.
+ */
+export function isWrappedSeason(now = new Date()): boolean {
+  return now.getUTCMonth() === 0 && now.getUTCDate() <= WRAPPED_SEASON_DAYS;
+}
+
 /** Every year the club reviewed something in whose Wrapped is out, newest first. */
 export function wrappedYears(workData: WorkStatsData[], now = new Date()): number[] {
   const years = new Set(workData.map(reviewYear).filter(isDefined));
   return [...years].filter((year) => isYearReleased(year, now)).sort((a, b) => b - a);
+}
+
+/**
+ * The Wrapped to announce: last year's, during Wrapped season, if the club
+ * scored something then. A club whose newest Wrapped is older has nothing new.
+ */
+export function newWrappedYear(workData: WorkStatsData[], now = new Date()): number | undefined {
+  if (!isWrappedSeason(now)) return undefined;
+  const lastYear = now.getUTCFullYear() - 1;
+  return wrappedYears(workData, now).includes(lastYear) ? lastYear : undefined;
 }
 
 export function worksInYear<T extends WorkStatsData>(workData: T[], year: number): T[] {

@@ -3,6 +3,8 @@ import {
   computeClosestMatches,
   computeHotTakes,
   computePicks,
+  isWrappedSeason,
+  newWrappedYear,
   isYearReleased,
   worksInYear,
   wrappedYears,
@@ -50,6 +52,34 @@ describe("isYearReleased", () => {
     expect(isYearReleased(2026, newYearsEve)).toBe(false);
     expect(isYearReleased(2026, newYearsDay)).toBe(true);
     expect(isYearReleased(2027, newYearsDay)).toBe(false);
+  });
+});
+
+describe("isWrappedSeason", () => {
+  it("runs from January 1 through January 14 (UTC)", () => {
+    expect(isWrappedSeason(new Date("2026-12-31T23:59:59.000Z"))).toBe(false);
+    expect(isWrappedSeason(new Date("2027-01-01T00:00:00.000Z"))).toBe(true);
+    expect(isWrappedSeason(new Date("2027-01-14T23:59:59.000Z"))).toBe(true);
+    expect(isWrappedSeason(new Date("2027-01-15T00:00:00.000Z"))).toBe(false);
+  });
+});
+
+describe("newWrappedYear", () => {
+  const works = [
+    makeMovie({ id: "1", createdDate: "2024-06-01T00:00:00.000Z" }),
+    makeMovie({ id: "2", createdDate: "2025-06-01T00:00:00.000Z" }),
+  ];
+
+  it("is last year's Wrapped during Wrapped season", () => {
+    expect(newWrappedYear(works, new Date("2026-01-05T00:00:00.000Z"))).toBe(2025);
+  });
+
+  it("is nothing outside Wrapped season", () => {
+    expect(newWrappedYear(works, new Date("2026-01-15T00:00:00.000Z"))).toBeUndefined();
+  });
+
+  it("is nothing when the club's newest Wrapped is older than last year", () => {
+    expect(newWrappedYear(works, new Date("2027-01-05T00:00:00.000Z"))).toBeUndefined();
   });
 });
 
