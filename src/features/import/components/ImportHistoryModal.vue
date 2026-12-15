@@ -86,16 +86,17 @@
           Your reviews come along as notes on the {{ nouns }} they're about.
         </p>
 
-        <details v-if="hasElements(phase.matches.unmatched)" class="text-sm text-white/60">
-          <summary class="cursor-pointer">
-            {{ countLabel(phase.matches.unmatched.length, noun) }} we couldn't find
-          </summary>
-          <ul class="mt-2 flex flex-col gap-1 pl-4">
-            <li v-for="entry in phase.matches.unmatched" :key="`${entry.title}-${entry.year}`">
-              {{ entry.title }}<template v-if="isDefined(entry.year)"> ({{ entry.year }})</template>
-            </li>
-          </ul>
-        </details>
+        <ImportEntryList
+          v-for="group in phase.matches.otherKinds"
+          :key="group.kind"
+          :summary="`${countLabel(group.entries.length, group.kind)}, which a ${diaryNoun} doesn't hold`"
+          :entries="group.entries"
+        />
+        <ImportEntryList
+          v-if="hasElements(phase.matches.unmatched)"
+          :summary="`${countLabel(phase.matches.unmatched.length, noun)} we couldn't find`"
+          :entries="phase.matches.unmatched"
+        />
 
         <v-btn class="min-h-[44px]" :disabled="!hasElements(items)" @click="runImport()">
           Import {{ countLabel(items.length, noun) }}
@@ -134,6 +135,7 @@ import { computed, onBeforeUnmount, ref } from "vue";
 import { type ClubPreview } from "../../../../lib/types/club";
 import { type ImportItem, MAX_IMPORT_BATCH } from "../../../../lib/types/lists";
 import { matchHistory, type MatchedHistory, toImportItem } from "../matchHistory";
+import ImportEntryList from "./ImportEntryList.vue";
 import { hasElements, hasValue, isDefined } from "@/../lib/checks/checks";
 import { chunk } from "@/common/chunk";
 import {

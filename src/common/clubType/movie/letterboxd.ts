@@ -5,14 +5,15 @@ import {
   type ImportedEntry,
   type ImportedHistory,
   ImportFileError,
+  type ImportMatch,
   type ImportSource,
-  type WorkSearchResult,
 } from "../types";
 import { movieToResult } from "./search";
 import { hasElements, hasValue, isDefined } from "@/../lib/checks/checks";
 import { releaseYear } from "@/../lib/movie/releaseYear";
 import { MAX_IMPORT_NOTE_LENGTH } from "@/../lib/types/lists";
-import { type TMDBMovieData, type TMDBPageResponse } from "@/../lib/types/movie";
+import { type TMDBMovieData } from "@/../lib/types/movie";
+import { type TMDBTvSearchResult } from "@/../lib/types/tv";
 import { parseCsvRecords } from "@/common/csv";
 import { http } from "@/common/http";
 
@@ -224,12 +225,13 @@ function bestMatch(
   );
 }
 
-async function searchTmdb(
+async function searchTmdb<T>(
+  kind: "movie" | "tv",
   query: string,
   filter: Record<string, string>,
   signal?: AbortSignal,
-): Promise<TMDBMovieData[]> {
-  const { data } = await http.get<TMDBPageResponse>("https://api.themoviedb.org/3/search/movie", {
+): Promise<T[]> {
+  const { data } = await http.get<{ results: T[] }>(`https://api.themoviedb.org/3/search/${kind}`, {
     params: {
       api_key: import.meta.env.VITE_TMDB_API_KEY,
       query,
@@ -252,12 +254,13 @@ interface TmdbSearch {
  * The TMDB film a Letterboxd entry names. Letterboxd's year is the film's
  * first release, which is TMDB's primary release year; a film TMDB dates by a
  * later release is found by any of its release dates, such as a festival
- * screening, and then by title alone.
+ * screening, and then by title alone. Letterboxd also lists specials and
+ * miniseries that TMDB has only as TV shows, which a movie club can't hold.
  */
 async function matchLetterboxdFilm(
   entry: ImportedEntry,
   signal?: AbortSignal,
-): Promise<WorkSearchResult | undefined> {
+): Promise<ImportMatch | undefined> {
   const { year } = entry;
   const searches: TmdbSearch[] = isDefined(year)
     ? [
@@ -267,11 +270,12 @@ async function matchLetterboxdFilm(
       ]
     : [{ filter: {} }];
   for (const search of searches) {
-    const results = await searchTmdb(entry.title, search.filter, signal);
+    const results = await searchTmdb<TMDBMovieData>("movie", entry.title, search.filter, signal);
     const match = bestMatch(results, entry.title, search.year);
-    if (isDefined(match)) return movieToResult(match);
+    if (isDefined(match)) return { work: movieToResult(match) };
   }
-  return undefined;
+  const shows = await searchTmdb<TMDBTvSearchResult>("tv", entry.title, {}, signal);
+  return hasElements(shows) ? { otherKind: "TV show" } : undefined;
 }
 
 export const letterboxdImport: ImportSource = {

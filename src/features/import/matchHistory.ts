@@ -4,6 +4,7 @@ import { type ImportItem } from "../../../lib/types/lists";
 import {
   type ImportedEntry,
   type ImportedHistory,
+  type ImportMatch,
   type ImportSource,
   type WorkSearchResult,
 } from "@/common/clubType";
@@ -16,10 +17,19 @@ export interface MatchedEntry {
   work: WorkSearchResult;
 }
 
+/** Entries the source knows as a kind of work this club type doesn't hold. */
+export interface OtherKindEntries {
+  /** The kind, as the source names one of them ("TV show"). */
+  kind: string;
+  entries: ImportedEntry[];
+}
+
 export interface MatchedHistory {
   finished: MatchedEntry[];
   wanted: MatchedEntry[];
-  /** Entries the source has no work for, or could not be asked about. */
+  /** Entries of other kinds, one group per kind, in the order the first of each came. */
+  otherKinds: OtherKindEntries[];
+  /** Entries the source has nothing for, or could not be asked about. */
   unmatched: ImportedEntry[];
 }
 
@@ -34,7 +44,7 @@ export async function matchHistory(
   signal: AbortSignal,
 ): Promise<MatchedHistory> {
   const entries = [...history.finished, ...history.wanted];
-  const works: (WorkSearchResult | undefined)[] = Array.from({ length: entries.length });
+  const matches: (ImportMatch | undefined)[] = Array.from({ length: entries.length });
   let next = 0;
   let done = 0;
 
@@ -42,7 +52,7 @@ export async function matchHistory(
     while (next < entries.length) {
       const index = next++;
       try {
-        works[index] = await source.match(entries[index], signal);
+        matches[index] = await source.match(entries[index], signal);
       } catch (error) {
         if (signal.aborted) throw error;
         console.error(`Could not look up "${entries[index].title}":`, error);
@@ -54,13 +64,25 @@ export async function matchHistory(
 
   const matched = (offset: number, count: number) =>
     entries.slice(offset, offset + count).flatMap((entry, index) => {
-      const work = works[offset + index];
-      return isDefined(work) ? [{ entry, work }] : [];
+      const match = matches[offset + index];
+      return isDefined(match) && "work" in match ? [{ entry, work: match.work }] : [];
     });
+
+  const otherKinds = new Map<string, ImportedEntry[]>();
+  const unmatched: ImportedEntry[] = [];
+  entries.forEach((entry, index) => {
+    const match = matches[index];
+    if (!isDefined(match)) unmatched.push(entry);
+    else if ("otherKind" in match) {
+      otherKinds.set(match.otherKind, [...(otherKinds.get(match.otherKind) ?? []), entry]);
+    }
+  });
+
   return {
     finished: matched(0, history.finished.length),
     wanted: matched(history.finished.length, history.wanted.length),
-    unmatched: entries.filter((_, index) => !isDefined(works[index])),
+    otherKinds: [...otherKinds].map(([kind, kindEntries]) => ({ kind, entries: kindEntries })),
+    unmatched,
   };
 }
 
