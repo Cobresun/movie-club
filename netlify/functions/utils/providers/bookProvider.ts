@@ -17,6 +17,7 @@ import {
 import { type SimilarWork } from "../../../../lib/types/recommendations";
 import { type CastMember } from "../../../../lib/types/tmdb";
 import { db } from "../database";
+import { bookDailyGame } from "./bookDailyGame";
 import { funFactsPrompt } from "./funFactsPrompt";
 import { getGoogleBooksVolume } from "./googleBooks";
 import { type MediaProvider, numOrUndefined, type RefreshResult } from "./types";
@@ -95,7 +96,7 @@ function detailsQuery(externalIds: string[]) {
 
 class BookProvider implements MediaProvider {
   readonly type = WorkType.BOOK;
-  readonly dailyGame = undefined;
+  readonly dailyGame = bookDailyGame;
   readonly defaultListTitle = "Reading List";
 
   async fetchAndCacheDetails(externalId: string): Promise<void> {
