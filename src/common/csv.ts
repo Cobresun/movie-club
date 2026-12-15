@@ -1,4 +1,4 @@
-import { hasValue } from "@/../lib/checks/checks";
+import { hasValue, isDefined } from "@/../lib/checks/checks";
 
 /**
  * Rows of an RFC 4180 CSV file, each keyed by the header row's names. A quoted
@@ -8,7 +8,7 @@ import { hasValue } from "@/../lib/checks/checks";
  */
 export function parseCsvRecords(text: string): Record<string, string>[] {
   const [header, ...rows] = parseCsv(text);
-  if (header === undefined) return [];
+  if (!isDefined(header)) return [];
   return rows.map((row) =>
     Object.fromEntries(header.map((name, index) => [name.trim(), row[index] ?? ""])),
   );

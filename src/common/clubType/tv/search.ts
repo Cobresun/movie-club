@@ -2,6 +2,7 @@ import { type BrowsePage, type WorkSearchResult } from "../types";
 import { hasValue } from "@/../lib/checks/checks";
 import { type TMDBTvPageResponse, type TMDBTvSearchResult } from "@/../lib/types/tv";
 import { http } from "@/common/http";
+import { searchTmdb } from "@/common/tmdbSearch";
 
 const TMDB_KEY = import.meta.env.VITE_TMDB_API_KEY;
 const TMDB_IMAGE_BASE = "https://image.tmdb.org/t/p/w154";
@@ -24,11 +25,8 @@ export async function searchTvShows(
   query: string,
   signal?: AbortSignal,
 ): Promise<WorkSearchResult[]> {
-  const { data } = await http.get<TMDBTvPageResponse>(
-    `https://api.themoviedb.org/3/search/tv?api_key=${TMDB_KEY}&query=${encodeURIComponent(query)}&language=en-US&include_adult=false`,
-    { signal },
-  );
-  return data.results.map(showToResult);
+  const shows = await searchTmdb("tv", query, {}, signal);
+  return shows.map(showToResult);
 }
 
 /** A page of one of TMDB's TV collections (popular, on the air, …). */

@@ -1,6 +1,7 @@
 import { type BrowsePage, type WorkSearchResult } from "../types";
 import { type TMDBMovieData, type TMDBPageResponse } from "@/../lib/types/movie";
 import { http } from "@/common/http";
+import { searchTmdb } from "@/common/tmdbSearch";
 
 const TMDB_KEY = import.meta.env.VITE_TMDB_API_KEY;
 const TMDB_IMAGE_BASE = "https://image.tmdb.org/t/p/w154";
@@ -18,11 +19,8 @@ export async function searchMovies(
   query: string,
   signal?: AbortSignal,
 ): Promise<WorkSearchResult[]> {
-  const { data } = await http.get<TMDBPageResponse>(
-    `https://api.themoviedb.org/3/search/movie?api_key=${TMDB_KEY}&query=${encodeURIComponent(query)}&language=en-US&include_adult=false`,
-    { signal },
-  );
-  return data.results.map(movieToResult);
+  const movies = await searchTmdb("movie", query, {}, signal);
+  return movies.map(movieToResult);
 }
 
 /** A page of one of TMDB's movie collections (popular, now playing, …). */
