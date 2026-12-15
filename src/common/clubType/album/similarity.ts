@@ -1,5 +1,6 @@
 import { type WorkSimilarityScorer } from "../types";
 import { asAlbum } from "./data";
+import { isDefined } from "@/../lib/checks/checks";
 import {
   buildIdf,
   ERA_HALF_LIFE_YEARS,
@@ -30,7 +31,7 @@ export const makeAlbumSimilarity = (
   return (target, candidate) => {
     const a = asAlbum(target);
     const b = asAlbum(candidate);
-    if (a === undefined || b === undefined) return 0;
+    if (!isDefined(a) || !isDefined(b)) return 0;
     const weighted =
       ALBUM_FIELD_WEIGHTS.artist * weightedJaccard(a.artists, b.artists, artistIdf) +
       ALBUM_FIELD_WEIGHTS.genre * weightedJaccard(a.genres, b.genres, genreIdf) +
