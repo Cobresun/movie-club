@@ -45,4 +45,5 @@ export const SECONDARY_TOTALS: Record<ClubType, SecondaryTotal | undefined> = {
   [ClubType.BOOK]: pagesRead,
   [ClubType.TV]: undefined,
   [ClubType.VIDEO_GAME]: undefined,
+  [ClubType.ALBUM]: undefined,
 };

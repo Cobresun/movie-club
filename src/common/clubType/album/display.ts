@@ -10,7 +10,7 @@ export const albumDisplay: WorkDisplay = {
   },
   metaLine: (data) => {
     const album = asAlbum(data);
-    if (album === undefined) return undefined;
+    if (!isDefined(album)) return undefined;
     const parts: string[] = [];
     if (hasElements(album.artists)) parts.push(new Intl.ListFormat("en").format(album.artists));
     if (isDefined(album.trackCount) && album.trackCount > 0) {
