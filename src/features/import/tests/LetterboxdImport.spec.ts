@@ -11,7 +11,7 @@ import { logIn, render } from "@/tests/utils";
 
 mockIntersectionObserver();
 
-/** What a Letterboxd export holds for someone who has logged four films. */
+/** What a Letterboxd export holds for someone who has logged four films and a TV special. */
 const EXPORT = {
   "watched.csv": [
     "Date,Name,Year,Letterboxd URI",
@@ -19,6 +19,7 @@ const EXPORT = {
     "2024-03-05,Alien,1979,https://boxd.it/b",
     "2024-04-01,Arrival,2016,https://boxd.it/c",
     "2024-04-02,A Film Nobody Made,2003,https://boxd.it/d",
+    "2024-04-03,Middleditch & Schwartz,2020,https://boxd.it/h",
   ].join("\n"),
   "ratings.csv": [
     "Date,Name,Year,Letterboxd URI,Rating",
@@ -69,10 +70,23 @@ const tmdbResults = (films: typeof TMDB_FILMS) => {
   return HttpResponse.json({ page: 1, results, total_pages: 1, total_results: results.length });
 };
 
-const tmdbSearch = http.get("https://api.themoviedb.org/3/search/movie", ({ request }) => {
-  const query = new URL(request.url).searchParams.get("query");
-  return tmdbResults(TMDB_FILMS.filter((film) => film.title === query));
-});
+/** TMDB has the special only as a TV show. */
+const TMDB_SHOWS = [{ id: 98567, name: "Middleditch & Schwartz", first_air_date: "2020-04-21" }];
+
+const tmdbSearch = [
+  http.get("https://api.themoviedb.org/3/search/movie", ({ request }) => {
+    const query = new URL(request.url).searchParams.get("query");
+    return tmdbResults(TMDB_FILMS.filter((film) => film.title === query));
+  }),
+  http.get("https://api.themoviedb.org/3/search/tv", ({ request }) => {
+    const query = new URL(request.url).searchParams.get("query");
+    const results = TMDB_SHOWS.filter((show) => show.name === query).map((show) => ({
+      ...show,
+      poster_path: `/${show.id}.jpg`,
+    }));
+    return HttpResponse.json({ page: 1, results, total_pages: 1, total_results: results.length });
+  }),
+];
 
 const openImport = async () => {
   const rendered = render(ReviewView, { props: { clubSlug: "test-club" } });
@@ -87,7 +101,7 @@ const chooseExport = async (user: Awaited<ReturnType<typeof openImport>>["user"]
 
 describe("Importing a Letterboxd export into a diary", () => {
   beforeEach(() => {
-    server.use(...diaryApi(), tmdbSearch);
+    server.use(...diaryApi(), ...tmdbSearch);
   });
 
   it("offers the import where an empty diary starts", async () => {
@@ -119,6 +133,9 @@ describe("Importing a Letterboxd export into a diary", () => {
 
     await user.click(screen.getByText("1 movie we couldn't find"));
     expect(screen.getByText("A Film Nobody Made (2003)")).toBeVisible();
+    expect(screen.queryByText("Middleditch & Schwartz (2020)")).not.toBeVisible();
+    await user.click(screen.getByText("1 TV show, which a movie diary doesn't hold"));
+    expect(screen.getByText("Middleditch & Schwartz (2020)")).toBeVisible();
     expect(screen.getByText("Your movie diary is empty")).toBeInTheDocument();
   });
 

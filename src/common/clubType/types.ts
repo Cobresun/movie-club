@@ -190,12 +190,15 @@ export interface ImportSource {
    * {@link ImportFileError} when they hold none of it.
    */
   readonly read: (files: readonly File[]) => Promise<ImportedHistory>;
-  /** The work in this club type's source an entry names, if one can be found. */
-  readonly match: (
-    entry: ImportedEntry,
-    signal?: AbortSignal,
-  ) => Promise<WorkSearchResult | undefined>;
+  /** What an entry names in this club type's source, if anything can be found. */
+  readonly match: (entry: ImportedEntry, signal?: AbortSignal) => Promise<ImportMatch | undefined>;
 }
+
+/**
+ * The work an imported entry names, or the kind of work the source knows it
+ * as when that is one this club type doesn't hold ("TV show").
+ */
+export type ImportMatch = { readonly work: WorkSearchResult } | { readonly otherKind: string };
 
 export interface ImportedHistory {
   /** Works the member finished, oldest first. */
