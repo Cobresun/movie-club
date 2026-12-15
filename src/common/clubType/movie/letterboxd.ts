@@ -199,23 +199,27 @@ const normalizedTitle = (title: string) =>
     .replace(/[^\p{L}\p{N}]/gu, "");
 
 /**
- * The search result that is this film: within a year of its year (release
- * dates differ by country), its title before any other's, then TMDB's order,
- * which puts the best-known film first.
+ * The search result that is this film: within a year of `year`, when one is
+ * given (release dates differ by country), its title before any other's, then
+ * TMDB's order, which puts the best-known film first.
  */
-function bestMatch(results: TMDBMovieData[], entry: ImportedEntry): TMDBMovieData | undefined {
-  const { year } = entry;
+function bestMatch(
+  results: TMDBMovieData[],
+  title: string,
+  year: number | undefined,
+): TMDBMovieData | undefined {
   const candidates = isDefined(year)
     ? results.filter((movie) => {
         const released = releaseYear(movie);
         return isDefined(released) && Math.abs(released - year) <= 1;
       })
     : results;
-  const title = normalizedTitle(entry.title);
+  const normalized = normalizedTitle(title);
   return (
     candidates.find(
       (movie) =>
-        normalizedTitle(movie.title) === title || normalizedTitle(movie.original_title) === title,
+        normalizedTitle(movie.title) === normalized ||
+        normalizedTitle(movie.original_title) === normalized,
     ) ?? candidates.at(0)
   );
 }
@@ -238,20 +242,33 @@ async function searchTmdb(
   return data.results;
 }
 
+interface TmdbSearch {
+  filter: Record<string, string>;
+  /** Only results released within a year of this, for a search `filter` leaves open. */
+  year?: number;
+}
+
 /**
  * The TMDB film a Letterboxd entry names. Letterboxd's year is the film's
- * first release, which is TMDB's primary release year; a film TMDB dates
- * differently is found by any of its release years, and then by title alone.
+ * first release, which is TMDB's primary release year; a film TMDB dates by a
+ * later release is found by any of its release dates, such as a festival
+ * screening, and then by title alone.
  */
 async function matchLetterboxdFilm(
   entry: ImportedEntry,
   signal?: AbortSignal,
 ): Promise<WorkSearchResult | undefined> {
-  const filters: Record<string, string>[] = isDefined(entry.year)
-    ? [{ primary_release_year: String(entry.year) }, { year: String(entry.year) }, {}]
-    : [{}];
-  for (const filter of filters) {
-    const match = bestMatch(await searchTmdb(entry.title, filter, signal), entry);
+  const { year } = entry;
+  const searches: TmdbSearch[] = isDefined(year)
+    ? [
+        { filter: { primary_release_year: String(year) } },
+        { filter: { year: String(year) } },
+        { filter: {}, year },
+      ]
+    : [{ filter: {} }];
+  for (const search of searches) {
+    const results = await searchTmdb(entry.title, search.filter, signal);
+    const match = bestMatch(results, entry.title, search.year);
     if (isDefined(match)) return movieToResult(match);
   }
   return undefined;
