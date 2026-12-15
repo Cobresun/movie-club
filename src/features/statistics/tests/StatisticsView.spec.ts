@@ -27,16 +27,65 @@ describe("StatisticsView", () => {
     server.use(scoredReviews());
     render(StatisticsView);
 
-    await expect(screen.findByText("movies watched")).resolves.toBeInTheDocument();
+    await expect(screen.findByText("movies watched all time")).resolves.toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Scores" })).toBeInTheDocument();
   });
 
-  it("links to the club's Wrapped for each year it reviewed in", async () => {
-    server.use(scoredReviews());
-    render(StatisticsView);
+  describe("Club Wrapped", () => {
+    afterEach(() => {
+      vi.useRealTimers();
+    });
 
-    expect(await screen.findByRole("heading", { name: "Club Wrapped" })).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "2024 Wrapped" })).toBeInTheDocument();
+    /** Where the Wrapped card sits relative to the first statistics widget. */
+    const wrappedOffsetFromScores = () => {
+      const headings = screen.getAllByRole("heading");
+      return (
+        headings.indexOf(screen.getByRole("heading", { name: "Club Wrapped" })) -
+        headings.indexOf(screen.getByRole("heading", { name: "Scores" }))
+      );
+    };
+
+    it("links to the club's Wrapped for each year it reviewed in", async () => {
+      server.use(scoredReviews());
+      render(StatisticsView);
+
+      expect(await screen.findByRole("heading", { name: "Club Wrapped" })).toBeInTheDocument();
+      expect(screen.getByRole("link", { name: "2024 Wrapped" })).toBeInTheDocument();
+    });
+
+    it("sits below the statistics for most of the year", async () => {
+      vi.useFakeTimers({ toFake: ["Date"] });
+      vi.setSystemTime(new Date("2025-03-01T12:00:00.000Z"));
+      server.use(scoredReviews());
+      render(StatisticsView);
+
+      await screen.findByRole("heading", { name: "Scores" });
+      expect(wrappedOffsetFromScores()).toBeGreaterThan(0);
+      expect(screen.getByText("Each year's highlights as shareable story cards.")).toBeVisible();
+    });
+
+    it("leads the page and announces the new year's Wrapped in early January", async () => {
+      vi.useFakeTimers({ toFake: ["Date"] });
+      vi.setSystemTime(new Date("2025-01-05T12:00:00.000Z"));
+      server.use(scoredReviews());
+      render(StatisticsView);
+
+      await screen.findByRole("heading", { name: "Scores" });
+      expect(wrappedOffsetFromScores()).toBeLessThan(0);
+      expect(screen.getByText(/Your 2024 Wrapped is out/)).toBeVisible();
+    });
+
+    it("announces nothing new in January when the club scored nothing last year", async () => {
+      vi.useFakeTimers({ toFake: ["Date"] });
+      vi.setSystemTime(new Date("2026-01-05T12:00:00.000Z"));
+      server.use(scoredReviews());
+      render(StatisticsView);
+
+      await screen.findByRole("heading", { name: "Scores" });
+      expect(wrappedOffsetFromScores()).toBeGreaterThan(0);
+      expect(screen.queryByText(/Wrapped is out/)).not.toBeInTheDocument();
+      expect(screen.getByRole("link", { name: "2024 Wrapped" })).toBeInTheDocument();
+    });
   });
 
   it("shows the page header while loading", () => {

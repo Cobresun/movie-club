@@ -60,7 +60,11 @@ const hasMoreThan =
 const statsWidget: StatWidgetDef = {
   key: "stats",
   component: StatsWidget,
-  props: (ctx) => ({ workData: ctx.workData, clubType: ctx.clubType }),
+  props: (ctx) => ({
+    workData: ctx.workData,
+    clubType: ctx.clubType,
+    currentUserId: ctx.currentUserId,
+  }),
 };
 const clubRecordsWidget: StatWidgetDef = {
   key: "club-records",
