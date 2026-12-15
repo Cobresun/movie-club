@@ -8,6 +8,7 @@ import {
 import { type ClubTypeConfig } from "../types";
 import { movieDisplay } from "./display";
 import { movieLandingPreview } from "./landingPreview";
+import { letterboxdImport } from "./letterboxd";
 import { browseMovies, searchMovies } from "./search";
 import { makeMovieSimilarity } from "./similarity";
 import { isDefined } from "@/../lib/checks/checks";
@@ -20,6 +21,7 @@ export const movieClubConfig: ClubTypeConfig = {
   workType: WorkType.MOVIE,
   icon: "movie-open-outline",
   label: "Movie club",
+  diaryLabel: "Movie diary",
   pluralLabel: "Movies",
   noun: "movie",
   finishedVerb: "watched",
@@ -197,4 +199,5 @@ export const movieClubConfig: ClubTypeConfig = {
     },
   },
   landingPreview: movieLandingPreview,
+  importSource: letterboxdImport,
 };
