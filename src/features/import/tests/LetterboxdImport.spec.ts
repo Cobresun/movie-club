@@ -59,15 +59,19 @@ const TMDB_FILMS = [
   { id: 438631, title: "Dune", release_date: "2021-09-15" },
 ];
 
-const tmdbSearch = http.get("https://api.themoviedb.org/3/search/movie", ({ request }) => {
-  const query = new URL(request.url).searchParams.get("query");
-  const results = TMDB_FILMS.filter((film) => film.title === query).map((film) => ({
+const tmdbResults = (films: typeof TMDB_FILMS) => {
+  const results = films.map((film) => ({
     ...film,
     original_title: film.title,
     poster_path: `/${film.id}.jpg`,
     adult: false,
   }));
   return HttpResponse.json({ page: 1, results, total_pages: 1, total_results: results.length });
+};
+
+const tmdbSearch = http.get("https://api.themoviedb.org/3/search/movie", ({ request }) => {
+  const query = new URL(request.url).searchParams.get("query");
+  return tmdbResults(TMDB_FILMS.filter((film) => film.title === query));
 });
 
 const openImport = async () => {
@@ -168,6 +172,36 @@ describe("Importing a Letterboxd export into a diary", () => {
         "Your movie diary already had everything you chose, so nothing changed.",
       ),
     ).toBeInTheDocument();
+  });
+
+  it("finds a film Letterboxd dates by its festival screening, two years before TMDB's", async () => {
+    const beavers = { id: 1019939, title: "Hundreds of Beavers", release_date: "2024-01-26" };
+    server.use(
+      // TMDB's primary release year is the wide release; `year` matches any release date.
+      http.get("https://api.themoviedb.org/3/search/movie", ({ request }) => {
+        const params = new URL(request.url).searchParams;
+        const primaryYear = params.get("primary_release_year") ?? "2024";
+        const anyYear = params.get("year") ?? "2024";
+        const found =
+          params.get("query") === beavers.title &&
+          primaryYear === "2024" &&
+          ["2022", "2024"].includes(anyYear);
+        return tmdbResults(found ? [beavers] : []);
+      }),
+    );
+    const { user } = await openImport();
+    await chooseExport(
+      user,
+      new File(
+        ["Date,Name,Year,Letterboxd URI\n2024-06-01,Hundreds of Beavers,2022,https://boxd.it/h"],
+        "watched.csv",
+      ),
+    );
+
+    await user.click(await screen.findByRole("button", { name: "Import 1 movie" }));
+    await user.click(await screen.findByRole("button", { name: "See your movie diary" }));
+
+    expect(await screen.findByRole("img", { name: "Hundreds of Beavers" })).toBeInTheDocument();
   });
 
   it("explains a file that holds no films", async () => {
