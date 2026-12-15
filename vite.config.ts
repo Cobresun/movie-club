@@ -5,7 +5,7 @@ import vue from "@vitejs/plugin-vue";
 import * as path from "path";
 import { defineConfig, type Plugin } from "vite";
 
-import { dailyGamePages } from "./scripts/dailyGamePages";
+import { sitePages } from "./scripts/sitePages";
 
 // Netlify sets COMMIT_REF during a deploy build.
 const buildId = process.env.COMMIT_REF ?? "dev";
@@ -30,7 +30,7 @@ export default defineConfig({
     tailwindcss(),
     vue(),
     // Netlify sets URL to the production site on every build, previews included.
-    dailyGamePages({ origin: process.env.URL ?? "http://localhost:8888" }),
+    sitePages({ origin: process.env.URL ?? "http://localhost:8888" }),
     deployManifest,
   ],
   define: {
