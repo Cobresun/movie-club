@@ -190,6 +190,9 @@ export default async (request: Request): Promise<Response | undefined> => {
       headers: {
         "Content-Type": "text/html; charset=utf-8",
         "Cache-Control": "public, max-age=3600, s-maxage=3600",
+        // Kept out of search like every share page (netlify.toml), whose
+        // headers don't reach an edge function's own response.
+        "X-Robots-Tag": "noindex",
       },
     });
   } catch (error) {

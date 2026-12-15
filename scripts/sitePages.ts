@@ -2,8 +2,8 @@ import * as path from "path";
 import { runnerImport, type Plugin } from "vite";
 
 import { isDefined, isString } from "../lib/checks/checks.js";
-import type * as Seo from "../src/features/daily-game/seo";
-import { type PageHead } from "../src/features/daily-game/seo";
+import type * as Seo from "../src/common/seo";
+import { type PageHead } from "../src/common/seo";
 
 /** Where the copies of `index.html` go, apart from any route a static file could shadow. */
 const PAGES_DIR = "pages";
@@ -57,12 +57,16 @@ export function pageHtml(indexHtml: string, page: PageHead, origin: string): str
   return withoutSiteHead.replace("</head>", () => `${pageHeadTags(page, origin)}  </head>`);
 }
 
+/** Where `page`'s copy of `index.html` goes. The home page's own would otherwise be `pages/.html`. */
+const pageFileName = (page: PageHead) =>
+  `${PAGES_DIR}${page.path === "/" ? "/home" : page.path}.html`;
+
 /**
  * Every file the build adds so crawlers, which mostly read the HTML as served,
  * see each page's own head: a copy of `index.html` per page, the rewrites that
  * serve them, and the sitemap and robots.txt that point to them.
  */
-export function dailyGamePageFiles(
+export function sitePageFiles(
   indexHtml: string,
   pages: readonly PageHead[],
   origin: string,
@@ -70,16 +74,18 @@ export function dailyGamePageFiles(
   const files: Record<string, string> = {};
   const rewrites: string[] = [];
   for (const page of pages) {
-    const fileName = `${PAGES_DIR}${page.path}.html`;
+    const fileName = pageFileName(page);
     files[fileName] = pageHtml(indexHtml, page, origin);
-    rewrites.push(`${page.path} /${fileName} 200`);
+    rewrites.push(`${page.path} /${fileName} 200!`);
   }
   // Netlify reads `_redirects` before netlify.toml, so these win over its
-  // catch-all `/* /index.html`.
+  // catch-all `/* /index.html`. Forced (`!`) because `/` is otherwise served
+  // straight from `index.html`, which keeps the site-wide head every other
+  // route falls back to.
   files._redirects = `${rewrites.join("\n")}\n`;
 
-  const urls = ["/", ...pages.map((page) => page.path)]
-    .map((pagePath) => `  <url><loc>${escapeAttribute(`${origin}${pagePath}`)}</loc></url>`)
+  const urls = pages
+    .map((page) => `  <url><loc>${escapeAttribute(`${origin}${page.path}`)}</loc></url>`)
     .join("\n");
   files["sitemap.xml"] = [
     `<?xml version="1.0" encoding="UTF-8"?>`,
@@ -93,31 +99,28 @@ export function dailyGamePageFiles(
 }
 
 /**
- * Emits {@link dailyGamePageFiles} for the daily game pages in the club-type
- * registry. `origin` is the production site, which canonical URLs and the
+ * Emits {@link sitePageFiles} for the home page and the daily game pages in
+ * the club-type registry. `origin` is the production site, which canonical URLs and the
  * sitemap name on every deploy.
  */
-export function dailyGamePages({ origin }: { origin: string }): Plugin {
+export function sitePages({ origin }: { origin: string }): Plugin {
   return {
-    name: "daily-game-pages",
+    name: "site-pages",
     apply: "build",
     enforce: "post",
     async generateBundle(_options, bundle) {
       const index = bundle["index.html"];
       if (index?.type !== "asset" || !isString(index.source)) {
-        this.error("daily-game-pages: the build emitted no index.html to copy");
+        this.error("site-pages: the build emitted no index.html to copy");
       }
       const root = this.environment.config.root;
-      const { module } = await runnerImport<typeof Seo>(
-        path.resolve(root, "src/features/daily-game/seo.ts"),
-        {
-          configFile: false,
-          root,
-          logLevel: "error",
-          resolve: { alias: { "@": path.resolve(root, "src") } },
-        },
-      );
-      const files = dailyGamePageFiles(index.source, module.indexedDailyGamePages(), origin);
+      const { module } = await runnerImport<typeof Seo>(path.resolve(root, "src/common/seo.ts"), {
+        configFile: false,
+        root,
+        logLevel: "error",
+        resolve: { alias: { "@": path.resolve(root, "src") } },
+      });
+      const files = sitePageFiles(index.source, module.indexedPages(), origin);
       for (const [fileName, source] of Object.entries(files)) {
         this.emitFile({ type: "asset", fileName, source });
       }
