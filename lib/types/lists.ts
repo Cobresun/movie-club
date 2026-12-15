@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { MAX_COMMENT_LENGTH } from "../comments.js";
 import { type DetailedBookData } from "./book";
 import { type WorkListSystemType, WorkType } from "./generated/db";
 import {
@@ -164,21 +165,19 @@ export type ListInsertDto = z.infer<typeof listInsertDtoSchema>;
 /** The most works one import request carries. */
 export const MAX_IMPORT_BATCH = 50;
 
-/** The most a note on an imported work holds, the same as a comment. */
-export const MAX_IMPORT_NOTE_LENGTH = 2000;
-
 /**
  * One work brought in from the member's history elsewhere, with when it
  * happened there. A score and a note are the member's own and go only to the
  * reviews list.
  */
 export const importItemSchema = z.object({
-  work: listInsertDtoSchema,
+  /** Matched in the work's source, so it always has the source's id. */
+  work: listInsertDtoSchema.required({ externalId: true }),
   /** When the work joined the list: when it was watched or read, for the reviews list. */
   addedDate: z.iso.datetime({ offset: true }),
   score: z.number().min(0).max(10).optional(),
   /** The member's own review text, kept as their comment on the work. */
-  note: z.string().trim().min(1).max(MAX_IMPORT_NOTE_LENGTH).optional(),
+  note: z.string().trim().min(1).max(MAX_COMMENT_LENGTH).optional(),
 });
 
 export type ImportItem = z.infer<typeof importItemSchema>;

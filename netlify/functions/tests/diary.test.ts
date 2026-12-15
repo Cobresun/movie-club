@@ -154,6 +154,33 @@ describe("POST /api/club/:clubSlug/list/:listId/import", () => {
     );
   });
 
+  it("adds a work sent twice in one batch once, after what the list already has", async () => {
+    const alice = await signIn("alice");
+    const diary = await createClub(alice, { personal: true });
+    await importInto(
+      diary,
+      diary.listId,
+      [{ work: movie("1"), addedDate: "2024-01-01T00:00:00.000Z" }],
+      alice,
+    );
+
+    const res = await importInto(
+      diary,
+      diary.listId,
+      ["2", "1", "3", "2"].map((id) => ({
+        work: movie(id),
+        addedDate: "2024-02-01T00:00:00.000Z",
+      })),
+      alice,
+    );
+
+    expect(res.body.results).toStrictEqual(["added", "existing", "added", "existing"]);
+    const items = await api.get<DetailedWorkListItem[]>(
+      `/api/club/${diary.slug}/list/${diary.listId}`,
+    );
+    expect(items.body.map((item) => item.externalId)).toStrictEqual(["1", "2", "3"]);
+  });
+
   it("imports a work whose source fails to describe it", async () => {
     server.use(http.get(`${TMDB}/movie/404404`, () => HttpResponse.json({}, { status: 500 })));
     const alice = await signIn("alice");

@@ -10,12 +10,11 @@ import {
 } from "../types";
 import { movieToResult } from "./search";
 import { hasElements, hasValue, isDefined } from "@/../lib/checks/checks";
+import { MAX_COMMENT_LENGTH } from "@/../lib/comments";
 import { releaseYear } from "@/../lib/movie/releaseYear";
-import { MAX_IMPORT_NOTE_LENGTH } from "@/../lib/types/lists";
 import { type TMDBMovieData } from "@/../lib/types/movie";
-import { type TMDBTvSearchResult } from "@/../lib/types/tv";
 import { parseCsvRecords } from "@/common/csv";
-import { http } from "@/common/http";
+import { searchTmdb } from "@/common/tmdbSearch";
 
 /**
  * The files of a Letterboxd export this import reads, at the top of the zip.
@@ -91,9 +90,7 @@ function noteOf(review: string | undefined): string | undefined {
     .replace(/&amp;/g, "&")
     .trim();
   if (!hasValue(text)) return undefined;
-  return text.length > MAX_IMPORT_NOTE_LENGTH
-    ? `${text.slice(0, MAX_IMPORT_NOTE_LENGTH - 1)}…`
-    : text;
+  return text.length > MAX_COMMENT_LENGTH ? `${text.slice(0, MAX_COMMENT_LENGTH - 1)}…` : text;
 }
 
 interface Film {
@@ -225,25 +222,6 @@ function bestMatch(
   );
 }
 
-async function searchTmdb<T>(
-  kind: "movie" | "tv",
-  query: string,
-  filter: Record<string, string>,
-  signal?: AbortSignal,
-): Promise<T[]> {
-  const { data } = await http.get<{ results: T[] }>(`https://api.themoviedb.org/3/search/${kind}`, {
-    params: {
-      api_key: import.meta.env.VITE_TMDB_API_KEY,
-      query,
-      include_adult: "false",
-      language: "en-US",
-      ...filter,
-    },
-    signal,
-  });
-  return data.results;
-}
-
 interface TmdbSearch {
   filter: Record<string, string>;
   /** Only results released within a year of this, for a search `filter` leaves open. */
@@ -270,11 +248,11 @@ async function matchLetterboxdFilm(
       ]
     : [{ filter: {} }];
   for (const search of searches) {
-    const results = await searchTmdb<TMDBMovieData>("movie", entry.title, search.filter, signal);
+    const results = await searchTmdb("movie", entry.title, search.filter, signal);
     const match = bestMatch(results, entry.title, search.year);
     if (isDefined(match)) return { work: movieToResult(match) };
   }
-  const shows = await searchTmdb<TMDBTvSearchResult>("tv", entry.title, {}, signal);
+  const shows = await searchTmdb("tv", entry.title, {}, signal);
   return hasElements(shows) ? { otherKind: "TV show" } : undefined;
 }
 
