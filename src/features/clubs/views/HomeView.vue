@@ -118,7 +118,13 @@ import {
   dailyGameClubTypes,
 } from "@/common/clubType";
 import CreditsLink from "@/common/components/CreditsLink.vue";
+import { usePageTitle } from "@/common/composables/usePageTitle";
+import { homePageHead } from "@/common/seo";
 import { useAuthStore } from "@/stores/auth";
+
+// The build serves "/" under this title already; this keeps it when a visitor
+// comes back to the landing page from another one.
+usePageTitle(homePageHead().title);
 
 const dailyGames = dailyGameClubTypes().flatMap((clubType) => {
   const { dailyGame } = clubTypeConfig(clubType);

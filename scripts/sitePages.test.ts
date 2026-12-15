@@ -1,4 +1,4 @@
-import { dailyGamePageFiles } from "./dailyGamePages";
+import { sitePageFiles } from "./sitePages";
 
 const INDEX_HTML = `<!doctype html>
 <html lang="en">
@@ -30,9 +30,15 @@ const ARCHIVE = {
   description: "Every past puzzle.",
 };
 
-const files = dailyGamePageFiles(INDEX_HTML, [GAME, ARCHIVE], ORIGIN);
+const HOME = {
+  path: "/",
+  title: "Club: Rate things with friends",
+  description: "Start a club.",
+};
 
-describe("dailyGamePageFiles", () => {
+const files = sitePageFiles(INDEX_HTML, [HOME, GAME, ARCHIVE], ORIGIN);
+
+describe("sitePageFiles", () => {
   it("gives each page the app's HTML under its own title, description and canonical URL", () => {
     const html = files["pages/guessit.html"];
 
@@ -57,7 +63,7 @@ describe("dailyGamePageFiles", () => {
   });
 
   it("keeps a page's text as written when it contains a replacement pattern", () => {
-    const html = dailyGamePageFiles(
+    const html = sitePageFiles(
       INDEX_HTML,
       [{ ...ARCHIVE, description: "Win $& keep $' and $$" }],
       ORIGIN,
@@ -66,13 +72,17 @@ describe("dailyGamePageFiles", () => {
     expect(html).toContain(`<meta name="description" content="Win $&amp; keep $' and $$" />`);
   });
 
-  it("serves each page at its own path", () => {
+  it("serves each page at its own path, the home page included", () => {
     expect(files._redirects).toBe(
-      "/guessit /pages/guessit.html 200\n/guessit/archive /pages/guessit/archive.html 200\n",
+      "/ /pages/home.html 200!\n/guessit /pages/guessit.html 200!\n/guessit/archive /pages/guessit/archive.html 200!\n",
+    );
+    expect(files["pages/home.html"]).toContain("<title>Club: Rate things with friends</title>");
+    expect(files["pages/home.html"]).toContain(
+      '<link rel="canonical" href="https://club.example/" />',
     );
   });
 
-  it("lists the landing page and every page in the sitemap that robots.txt points to", () => {
+  it("lists every page in the sitemap that robots.txt points to", () => {
     expect(files["sitemap.xml"]).toContain("<loc>https://club.example/</loc>");
     expect(files["sitemap.xml"]).toContain("<loc>https://club.example/guessit</loc>");
     expect(files["sitemap.xml"]).toContain("<loc>https://club.example/guessit/archive</loc>");

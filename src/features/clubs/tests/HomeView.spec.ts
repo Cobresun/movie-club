@@ -17,6 +17,12 @@ describe("HomeView", () => {
     ).toBeInTheDocument();
   });
 
+  it("names the browser tab for what the site does", () => {
+    render(HomeView);
+
+    expect(document.title).toBe("Movie Club: Rate and review movies with your friends");
+  });
+
   it("previews a movie club's gallery first", () => {
     render(HomeView);
 
