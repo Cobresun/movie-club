@@ -22,7 +22,6 @@ import ClubRepository from "../repositories/ClubRepository";
 import ListRepository from "../repositories/ListRepository";
 import ReviewRepository from "../repositories/ReviewRepository";
 import UserRepository from "../repositories/UserRepository";
-import WorkCommentRepository from "../repositories/WorkCommentRepository";
 import WorkRepository from "../repositories/WorkRepository";
 import { toDetailedListItem, toUserListItemsWithSource } from "../utils/listItems";
 import { parseBody } from "../utils/parseBody";
@@ -249,32 +248,8 @@ router.post(
 
     await cacheImportedDetails(body.items);
 
-    // One item at a time, in the order sent, so positions follow that order.
-    const results: ImportItemResult[] = [];
-    for (const item of body.items) {
-      const addedDate = new Date(item.addedDate);
-      const work = await WorkRepository.insert(clubId, item.work);
-      const added = await ListRepository.insertItemInList(listId, work.id, userId, addedDate);
-      if (!added) {
-        results.push("existing");
-        continue;
-      }
-      if (isDefined(item.score)) {
-        await ReviewRepository.setScore(listId, work.id, userId, item.score, addedDate);
-      }
-      if (hasValue(item.note)) {
-        await WorkCommentRepository.insert(
-          work.id,
-          clubId,
-          userId,
-          item.note,
-          undefined,
-          false,
-          addedDate,
-        );
-      }
-      results.push("added");
-    }
+    const added = await ListRepository.importItems(clubId, listId, userId, body.items);
+    const results = added.map((isAdded): ImportItemResult => (isAdded ? "added" : "existing"));
     return res(ok<ImportItemsResponse>({ results }));
   },
 );
@@ -422,16 +397,13 @@ const IMPORT_CACHE_CONCURRENCY = 10;
 async function cacheImportedDetails(items: ImportItem[]) {
   const works = [
     ...new Map(
-      items
-        .map((item) => item.work)
-        .filter((work) => hasValue(work.externalId))
-        .map((work) => [`${work.type}:${work.externalId}`, work]),
+      items.map((item) => item.work).map((work) => [`${work.type}:${work.externalId}`, work]),
     ).values(),
   ];
   for (let i = 0; i < works.length; i += IMPORT_CACHE_CONCURRENCY) {
     const batch = works.slice(i, i + IMPORT_CACHE_CONCURRENCY);
     const results = await Promise.allSettled(
-      batch.map((work) => getProvider(work.type).fetchAndCacheDetails(work.externalId ?? "")),
+      batch.map((work) => getProvider(work.type).fetchAndCacheDetails(work.externalId)),
     );
     results.forEach((result, index) => {
       if (result.status === "rejected") {
