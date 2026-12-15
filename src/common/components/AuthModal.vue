@@ -107,7 +107,7 @@
           <a
             href="/forgot-password"
             class="text-primary text-sm hover:underline"
-            @click.prevent="toForgotPassword"
+            @click="toForgotPassword"
           >
             Forgot password?
           </a>
@@ -167,8 +167,13 @@ const handleClose = () => {
 
 // Close only once the navigation resolves: on mobile the modal is a bottom
 // sheet, and unmounting it first lets `useBackButtonClose` pop its synthetic
-// history entry and cancel the navigation.
-const toForgotPassword = () => {
+// history entry and cancel the navigation. A modified or middle click is left
+// to the browser, so the link still opens in a new tab or window.
+const toForgotPassword = (event: MouseEvent) => {
+  if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {
+    return;
+  }
+  event.preventDefault();
   router.push("/forgot-password").then(handleClose).catch(console.error);
 };
 

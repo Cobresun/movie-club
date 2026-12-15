@@ -26,4 +26,15 @@ describe("AuthModal", () => {
 
     await waitFor(() => expect(emitted()).toHaveProperty("close"));
   });
+
+  it("leaves a ctrl-click on forgot password to the browser, for a new tab", async () => {
+    const { user, emitted } = render(AuthModal);
+
+    await user.keyboard("{Control>}");
+    await user.click(screen.getByRole("link", { name: "Forgot password?" }));
+    await user.keyboard("{/Control}");
+
+    expect(useRouter().push).not.toHaveBeenCalled();
+    expect(emitted()).not.toHaveProperty("close");
+  });
 });
