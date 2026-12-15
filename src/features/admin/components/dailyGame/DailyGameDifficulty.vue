@@ -76,10 +76,11 @@ const props = defineProps<{
 
 const distributionHeadingId = useId();
 
-/** "Middle half took 4–11", or nothing to say about an empty or one-value spread. */
+/** "Middle half took 4–11", "Middle half took 5" when both ends agree, or "None yet". */
 function middleHalf(quartiles: ReturnType<typeof guessQuartiles>) {
   const { lower, upper } = quartiles;
   if (!isDefined(lower) || !isDefined(upper)) return "None yet";
+  if (lower === upper) return `Middle half took ${formatGuesses(lower)}`;
   return `Middle half took ${formatGuesses(lower)}–${formatGuesses(upper)}`;
 }
 
