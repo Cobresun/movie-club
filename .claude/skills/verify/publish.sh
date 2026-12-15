@@ -40,7 +40,17 @@ for file in "$@"; do
 done
 
 work=$(mktemp -d)
-trap 'cd "$repo"; git worktree remove --force "$work" >/dev/null 2>&1; rm -rf "$work"' EXIT
+# Orphan branches made on first use; the worktree shares the repo's refs.
+orphans=()
+cleanup() {
+  cd "$repo"
+  git worktree remove --force "$work" >/dev/null 2>&1
+  rm -rf "$work"
+  for branch in ${orphans[@]+"${orphans[@]}"}; do
+    git branch -qD "$branch" 2>/dev/null || true
+  done
+}
+trap cleanup EXIT
 git -C "$repo" worktree add --detach "$work" >/dev/null 2>&1
 cd "$work"
 
@@ -48,8 +58,10 @@ for attempt in 1 2 3 4; do
   if git fetch -q origin pr-assets 2>/dev/null; then
     git checkout -q --detach FETCH_HEAD
   else
-    # First use: an orphan branch with no files from main.
+    # First use: an orphan branch with no files from main. The cleanup trap
+    # deletes it locally once it is pushed.
     git checkout -q --orphan "pr-assets-$attempt"
+    orphans+=("pr-assets-$attempt")
     git rm -rqf . >/dev/null 2>&1 || true
     printf '# PR proof assets\n\nScreenshots and recordings that pull requests link as proof. See .claude/skills/verify/SKILL.md on main. Never merged.\n' >README.md
     git add README.md
