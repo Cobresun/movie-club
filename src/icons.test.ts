@@ -1,6 +1,8 @@
+import { isDefined } from "../lib/checks/checks.js";
 import { CLUB_SECTIONS } from "./common/clubSections";
 import { CLUB_TYPE_CONFIG } from "./common/clubType";
 import { FACT_ICONS } from "./features/reviews/reviewFacts";
+import { SECONDARY_TOTALS } from "./features/statistics/statTotals";
 import { icons } from "./icons";
 
 // Raw source of every .vue file in the app (Vite glob, eager raw import).
@@ -128,5 +130,13 @@ describe("mdi icon registration", () => {
       missing,
       `Unregistered review-fact icons — add their mdiPascalCase export to src/icons.ts:\n${missing.join("\n")}`,
     ).toStrictEqual([]);
+  });
+
+  it("registers every SECONDARY_TOTALS icon", () => {
+    const missing = Object.entries(SECONDARY_TOTALS)
+      .filter(([, total]) => isDefined(total) && !registered.has(toKey(total.icon)))
+      .map(([type]) => `secondary total icon for club type "${type}"`);
+
+    expect(missing).toStrictEqual([]);
   });
 });
