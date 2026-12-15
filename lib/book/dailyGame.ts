@@ -2,6 +2,8 @@ import { hasElements, isDefined } from "../checks/checks.js";
 import {
   type DailyGameRules,
   decadeTags,
+  eraClues,
+  extraGenreClue,
   groupedClue,
   rarityPoints,
   type ScoredClue,
@@ -26,7 +28,6 @@ const SERIES_POINTS = 12;
 const AUTHOR_POINTS = 10;
 const GENRE_POINTS = { min: 1, max: 4, dropMajority: false };
 const DECADE_POINTS = { min: 1, max: 3, dropMajority: true };
-const EXTRA_GENRE_POINTS = -1;
 
 const decades = (book: BookGameData) => decadeTags(book.year);
 
@@ -50,19 +51,13 @@ export function makeBookClues(pool: readonly BookGameData[]) {
       (names) => `Same author: ${names.join(" & ")}`,
     ),
     ...sharedClues(guess.genres, answer.genres, genrePoints, (genre) => genre),
-    ...sharedClues(
+    ...eraClues(
       decades(guess),
       decades(answer),
       decadePoints,
       (decade) => `Also published in the ${decade}s`,
-    ).map((clue) => ({ ...clue, era: true })),
-    // Each genre the guess has and the answer doesn't, so a guess with genres
-    // to spare ranks below an exact match that shares as much.
-    ...groupedClue(
-      [...new Set(guess.genres)].filter((genre) => !answer.genres.includes(genre)),
-      (count) => count * EXTRA_GENRE_POINTS,
-      (genres) => `Not ${genres.join(", ")}`,
     ),
+    ...extraGenreClue(guess.genres, answer.genres),
   ];
 }
 

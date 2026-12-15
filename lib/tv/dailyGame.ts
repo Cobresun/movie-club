@@ -2,6 +2,8 @@ import { hasElements, hasValue, isDefined } from "../checks/checks.js";
 import {
   type DailyGameRules,
   decadeTags,
+  eraClues,
+  extraGenreClue,
   groupedClue,
   languageName,
   rarityPoints,
@@ -22,7 +24,6 @@ const NETWORK_POINTS = { min: 1, max: 3, dropMajority: true };
 const GENRE_POINTS = { min: 1, max: 4, dropMajority: false };
 const LANGUAGE_POINTS = { min: 1, max: 4, dropMajority: true };
 const DECADE_POINTS = { min: 1, max: 3, dropMajority: true };
-const EXTRA_GENRE_POINTS = -1;
 
 /**
  * A show's aggregate credits list everyone who ever appeared, most episodes
@@ -70,19 +71,13 @@ export function makeTvClues(pool: readonly TvDataSummary[]) {
       languagePoints,
       (code) => `Also in ${languageName(code) ?? code}`,
     ),
-    ...sharedClues(
+    ...eraClues(
       decades(guess),
       decades(answer),
       decadePoints,
       (decade) => `Also premiered in the ${decade}s`,
-    ).map((clue) => ({ ...clue, era: true })),
-    // Each genre the guess has and the answer doesn't, so a guess with genres
-    // to spare ranks below an exact match that shares as much.
-    ...groupedClue(
-      [...new Set(guess.genres)].filter((genre) => !answer.genres.includes(genre)),
-      (count) => count * EXTRA_GENRE_POINTS,
-      (genres) => `Not ${genres.join(", ")}`,
     ),
+    ...extraGenreClue(guess.genres, answer.genres),
   ];
 }
 
