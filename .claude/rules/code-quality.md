@@ -43,7 +43,7 @@ paths:
 
 Anything that varies by club or work type (copy, icons, tabs, widgets, behavior, data construction) is a registry entry, never an inline `clubType === …` branch. Adding a club type should mean adding entries, not hunting conditionals.
 
-- **Cross-feature values** go in `CLUB_TYPE_CONFIG` (`src/common/clubType/`): add the field to `ClubTypeConfig` in `types.ts`, fill it in each type's folder (`movie/`, `book/`, `tv/`), read it with `clubTypeConfig(type)`.
+- **Cross-feature values** go in `CLUB_TYPE_CONFIG` (`src/common/clubType/`): add the field to `ClubTypeConfig` in `types.ts`, fill it in each type's folder (`movie/`, `book/`, `tv/`, `album/`), read it with `clubTypeConfig(type)`.
 - **Values that depend on a feature's own types** go in a feature-local `Record<Enum, …>` (`WORK_STATS_BUILDERS`, `REVIEW_LAYOUTS`), so `src/common` never imports from a feature.
 - **Logic too involved for a config entry** goes in a sibling file, and the function is registered.
 - Type registries as `Record<Enum, …>` so a new type fails to compile until every registry covers it.

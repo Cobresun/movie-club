@@ -26,6 +26,7 @@ interface SharedReviewLayout {
 export const SHARED_REVIEW_LAYOUTS: Record<ClubType, SharedReviewLayout> = {
   [ClubType.MOVIE]: {},
   [ClubType.BOOK]: {},
+  [ClubType.ALBUM]: {},
   [ClubType.TV]: {
     breakdown: SharedShowBreakdown,
     rollup: (reviews, workId) => buildShowTree(reviews).find((show) => show.workId === workId),
