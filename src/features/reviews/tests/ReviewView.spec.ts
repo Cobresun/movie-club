@@ -4,6 +4,7 @@ import { z } from "zod";
 
 import { type ClubPreview, DEFAULT_CLUB_SETTINGS } from "../../../../lib/types/club";
 import { type DetailedReviewListItem } from "../../../../lib/types/lists";
+import { SCORED_MOVIE_REVIEW } from "../../statistics/tests/fixtures";
 import ReviewView from "../views/ReviewView.vue";
 import club from "@/mocks/data/club";
 import reviews from "@/mocks/data/reviews";
@@ -389,5 +390,46 @@ describe("ReviewView", () => {
     await expect(
       screen.findByRole("button", { name: /Generate fun facts/ }),
     ).resolves.toBeInTheDocument();
+  });
+
+  describe("Wrapped season", () => {
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    const scoredIn2024 = () =>
+      http.get("/api/club/:id/list/reviews", () => HttpResponse.json([SCORED_MOVIE_REVIEW]));
+
+    it("promotes last year's Wrapped in the first two weeks of January", async () => {
+      vi.useFakeTimers({ toFake: ["Date"] });
+      vi.setSystemTime(new Date("2025-01-14T12:00:00.000Z"));
+      server.use(scoredIn2024());
+      render(ReviewView, { props: { clubSlug: "test-club" } });
+
+      await expect(
+        screen.findByRole("heading", { name: "Your 2024 Wrapped is here" }),
+      ).resolves.toBeInTheDocument();
+      expect(screen.getByRole("link", { name: "Open 2024 Wrapped" })).toBeInTheDocument();
+    });
+
+    it("leaves Wrapped to the statistics page the rest of the year", async () => {
+      vi.useFakeTimers({ toFake: ["Date"] });
+      vi.setSystemTime(new Date("2025-01-15T12:00:00.000Z"));
+      server.use(scoredIn2024());
+      render(ReviewView, { props: { clubSlug: "test-club" } });
+
+      await screen.findByRole("textbox");
+      expect(screen.queryByRole("heading", { name: /Wrapped is here/ })).not.toBeInTheDocument();
+    });
+
+    it("has nothing to promote when the club scored nothing last year", async () => {
+      vi.useFakeTimers({ toFake: ["Date"] });
+      vi.setSystemTime(new Date("2026-01-05T12:00:00.000Z"));
+      server.use(scoredIn2024());
+      render(ReviewView, { props: { clubSlug: "test-club" } });
+
+      await screen.findByRole("textbox");
+      expect(screen.queryByRole("heading", { name: /Wrapped is here/ })).not.toBeInTheDocument();
+    });
   });
 });
