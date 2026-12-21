@@ -1,7 +1,5 @@
 import { z } from "zod";
 
-import { type DetailedMovie } from "./movie";
-
 export enum AwardsStep {
   CategorySelect = 0,
   Nominations = 1,
@@ -25,6 +23,9 @@ export const baseAwardSchema = z.object({
 export const awardsDataSchema = z.object({
   step: z.enum(AwardsStep),
   awards: z.array(baseAwardSchema),
+  // The categories whose winner is out, in the order the ceremony revealed
+  // them. Years stored before reveals were shared don't have it.
+  revealed: z.array(z.string()).default([]),
 });
 
 export const baseClubAwardsSchema = awardsDataSchema.extend({
@@ -38,7 +39,7 @@ export type AwardsData = z.infer<typeof awardsDataSchema>;
 export type BaseClubAwards = z.infer<typeof baseClubAwardsSchema>;
 
 // Extended types for frontend (with movie details)
-export type AwardNomination = BaseAwardNomination & DetailedMovie;
+export type AwardNomination = BaseAwardNomination & { movieTitle: string; posterUrl: string };
 
 export interface Award extends Omit<BaseAward, "nominations"> {
   nominations: AwardNomination[];

@@ -10,17 +10,17 @@
     <template #default="{ award }">
       <p role="status" class="mb-5 text-sm text-gray-300">{{ pickStatus(award) }}</p>
       <v-text-field
-        v-if="movies.length > FILTER_FROM"
+        v-if="moviesFor(award).length > FILTER_FROM"
         v-model="filter"
         class="mx-auto mb-5 max-w-sm text-left"
         label="Find a movie"
-        :placeholder="`Search ${movies.length} movies`"
+        :placeholder="`Search ${moviesFor(award).length} movies`"
       />
       <ul
         :aria-label="`Movies reviewed in ${year}`"
         class="grid-cols-auto grid justify-items-center gap-4"
       >
-        <li v-for="movie in shown" :key="movie.movieId">
+        <li v-for="movie in shownFor(award)" :key="movie.movieId">
           <PosterPick
             :title="movie.title"
             :poster-url="movie.posterUrl"
@@ -36,9 +36,9 @@
           </PosterPick>
         </li>
       </ul>
-      <p v-if="!hasElements(shown)" class="text-gray-400">
+      <p v-if="!hasElements(shownFor(award))" class="text-gray-400">
         {{
-          hasElements(movies)
+          hasElements(moviesFor(award))
             ? "No movie matches that."
             : `The club didn't review any movies in ${year}, so there's nothing to nominate.`
         }}
@@ -101,10 +101,9 @@ const pickStatus = (award: Award) => {
 
 const { data: reviews, isLoading } = useReviewsList(clubSlug);
 
-// The member's favorites first. A pick whose review has since been removed
-// stays on the list, or there would be no way to take it back.
-const movies = computed(() => {
-  const reviewed = (reviews.value ?? [])
+// The member's favorites first.
+const reviewed = computed(() => {
+  const movies = (reviews.value ?? [])
     .filter((review) => utcYear(review.createdDate) === Number.parseInt(year, 10))
     .flatMap<Candidate>((review) =>
       hasValue(review.externalId)
@@ -118,23 +117,23 @@ const movies = computed(() => {
         : [],
     )
     .sort((a, b) => (b.score ?? -1) - (a.score ?? -1));
-  const known = new Set(reviewed.map((movie) => movie.movieId));
-  const removed = clubAward.awards
-    .flatMap(myNominations)
-    .filter((nomination) => !known.has(nomination.movieId))
-    .map<Candidate>(({ movieId, movieTitle, posterUrl }) => ({
-      movieId,
-      title: movieTitle,
-      posterUrl,
-    }));
-  return [...new Map([...reviewed, ...removed].map((movie) => [movie.movieId, movie])).values()];
+  return [...new Map(movies.map((movie) => [movie.movieId, movie])).values()];
 });
 
+// A pick whose review has since been removed stays in its category, or there
+// would be no way to take it back.
+const moviesFor = (award: Award): Candidate[] => [
+  ...reviewed.value,
+  ...myNominations(award)
+    .filter(({ movieId }) => !reviewed.value.some((movie) => movie.movieId === movieId))
+    .map(({ movieId, movieTitle, posterUrl }) => ({ movieId, title: movieTitle, posterUrl })),
+];
+
 const filter = ref("");
-const shown = computed(() => {
+const shownFor = (award: Award) => {
   const text = filter.value.trim().toLowerCase();
-  return movies.value.filter((movie) => movie.title.toLowerCase().includes(text));
-});
+  return moviesFor(award).filter((movie) => movie.title.toLowerCase().includes(text));
+};
 
 const { mutate: nominate } = useAddNomination(clubSlug, year);
 const { mutate: withdraw } = useDeleteNomination(clubSlug, year);

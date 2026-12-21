@@ -67,14 +67,12 @@ import { type AwardNomination } from "../../../../lib/types/awards";
 import { type Member } from "../../../../lib/types/club";
 import ConfettiBurst from "@/common/components/ConfettiBurst.vue";
 
-type Nominee = Omit<AwardNomination, "movieData">;
-
 const {
   nominations,
   members,
   suspense = false,
 } = defineProps<{
-  nominations: Nominee[];
+  nominations: AwardNomination[];
   members: Member[];
   /** Counts up from last place to the winner instead of showing them all at once. */
   suspense?: boolean;
@@ -90,12 +88,12 @@ const voters = computed(() =>
   ),
 );
 
-const rankLabel = (nomination: Nominee, voterId: string) => {
+const rankLabel = (nomination: AwardNomination, voterId: string) => {
   const rank = nomination.ranking[voterId];
   return isDefined(rank) ? `#${rank}` : "unranked";
 };
 
-const support = (nomination: Nominee) => {
+const support = (nomination: AwardNomination) => {
   const ballots = voters.value.length;
   if (ballots === 0) return "The only nominee";
   const firsts = voters.value.filter((voter) => nomination.ranking[voter.id] === 1).length;

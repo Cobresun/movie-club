@@ -28,14 +28,14 @@
     <p class="text-sm text-gray-300">{{ status }}</p>
 
     <div class="flex flex-wrap items-center justify-end gap-4">
-      <button
+      <v-btn
         v-if="phase.previous"
-        type="button"
-        class="mr-auto flex items-center text-sm font-semibold text-gray-300 underline-offset-2 hover:underline"
+        variant="text"
+        class="mr-auto"
         @click="confirming = phase.previous"
       >
         <mdicon name="chevron-left" :size="18" aria-hidden="true" />{{ phase.previous.label }}
-      </button>
+      </v-btn>
       <v-btn v-if="phase.next" :disabled="hasValue(advanceBlocked)" @click="request(phase.next)">
         {{ phase.next.label }}<mdicon name="chevron-right" aria-hidden="true" />
       </v-btn>
@@ -46,13 +46,7 @@
         <h2 class="text-xl font-bold">{{ confirming.label }}?</h2>
         <p>{{ confirming.confirm }}</p>
         <div class="flex items-center justify-end gap-4">
-          <button
-            type="button"
-            class="text-sm font-semibold text-gray-300 underline-offset-2 hover:underline"
-            @click="confirming = undefined"
-          >
-            Cancel
-          </button>
+          <v-btn variant="text" @click="confirming = undefined">Cancel</v-btn>
           <v-btn @click="move(confirming.step)">{{ confirming.label }}</v-btn>
         </div>
       </div>

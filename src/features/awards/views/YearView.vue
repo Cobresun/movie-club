@@ -23,6 +23,7 @@
           isDefined(AWARDS_PHASES[clubAward.step].next) ||
           isDefined(AWARDS_PHASES[clubAward.step].previous)
         "
+        :key="clubAward.step"
         :club-award="clubAward"
         :club-slug="clubSlug"
         :year="year"
@@ -65,7 +66,7 @@ import { AWARDS_PHASES } from "../constants";
 import DeleteConfirmationModal from "@/common/components/DeleteConfirmationModal.vue";
 import RowListSkeleton from "@/common/components/RowListSkeleton.vue";
 import SkeletonBlock from "@/common/components/SkeletonBlock.vue";
-import { useAwards, useDeleteAwardsYear } from "@/service/useAwards";
+import { useDeleteAwardsYear, useLiveAwards } from "@/service/useAwards";
 import { useMembers } from "@/service/useClub";
 
 const props = defineProps<{ clubSlug: string; year: string }>();
@@ -73,7 +74,7 @@ const { clubSlug, year } = toRefs(props);
 
 const router = useRouter();
 
-const { data: clubAward, isPending } = useAwards(clubSlug, year);
+const { data: clubAward, isPending } = useLiveAwards(clubSlug, year);
 const { data: members } = useMembers(clubSlug);
 
 const confirmingDelete = ref(false);

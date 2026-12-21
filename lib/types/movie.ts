@@ -1,15 +1,5 @@
 import { type CastMember, type TMDBWatchProviderResults } from "./tmdb";
 
-export interface BaseMovie {
-  movieId: number;
-}
-
-export interface DetailedMovie extends BaseMovie {
-  movieTitle: string;
-  posterUrl: string;
-  movieData: DetailedMovieData;
-}
-
 export interface TMDBGenre {
   id: number;
   name: string;

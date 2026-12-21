@@ -1,15 +1,16 @@
 import { createAwardsYearSchema } from "../../../../lib/awards";
-import { AwardsStep, type BaseAward, type ClubAwards } from "../../../../lib/types/awards";
+import { AwardsStep, type ClubAwards } from "../../../../lib/types/awards";
 import AwardsRepository from "../../repositories/AwardsRepository";
 import { parseBody } from "../../utils/parseBody";
 import { badRequest, notFound, ok } from "../../utils/responses";
 import { isRouterResponse, Router } from "../../utils/router";
 import { secured } from "../../utils/session";
-import { getDetailedMovie } from "../../utils/tmdb";
 import { type ClubRequest } from "../../utils/validation";
 import categoryRouter from "./category";
 import nominationRouter from "./nomination";
+import { describeNominees } from "./nominees";
 import rankingRouter from "./ranking";
+import revealRouter from "./reveal";
 import stepHandler from "./step";
 import { type ClubAwardRequest, validYear } from "./utils";
 
@@ -18,6 +19,7 @@ router.use("/:year<\\d+>/category", validYear, categoryRouter);
 router.use("/:year<\\d+>/step", validYear, stepHandler);
 router.use("/:year<\\d+>/nomination", validYear, nominationRouter);
 router.use("/:year<\\d+>/ranking", validYear, rankingRouter);
+router.use("/:year<\\d+>/reveal", validYear, revealRouter);
 
 router.get("/:year<\\d+>", validYear, async ({ clubId, year }, res) => {
   const awardsData = await AwardsRepository.getByYear(clubId, year);
@@ -26,14 +28,9 @@ router.get("/:year<\\d+>", validYear, async ({ clubId, year }, res) => {
   }
 
   const retObj: ClubAwards = {
+    ...awardsData,
     year,
-    step: awardsData.step,
-    awards: await Promise.all(
-      awardsData.awards.map(async (award: BaseAward) => ({
-        ...award,
-        nominations: await getDetailedMovie(award.nominations),
-      })),
-    ),
+    awards: await describeNominees(clubId, awardsData.awards),
   };
   return res(ok<ClubAwards>(retObj));
 });
@@ -65,6 +62,7 @@ router.post("/", secured<ClubRequest>, async ({ event, clubId }, res) => {
   const created = await AwardsRepository.create(clubId, year, {
     step: AwardsStep.CategorySelect,
     awards: categories.map((title) => ({ title, nominations: [] })),
+    revealed: [],
   });
   if (!created) return res(badRequest(`This club already has ${year} awards`));
 

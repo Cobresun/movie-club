@@ -1,11 +1,16 @@
 <template>
   <button
-    class="text-text duration-fast ease-standard rounded-md text-center text-base font-bold tracking-wide transition"
-    :class="{
-      'bg-gray-600': disabled,
-      'bg-primary cursor-pointer hover:brightness-110 active:scale-[0.97] active:brightness-105':
-        !disabled,
-    }"
+    class="duration-fast ease-standard rounded-md text-center transition"
+    :class="
+      variant === 'text'
+        ? ['text-highlight text-sm font-semibold', disabled ? 'opacity-50' : 'hover:bg-white/10']
+        : [
+            'text-text text-base font-bold tracking-wide',
+            disabled
+              ? 'bg-gray-600'
+              : 'bg-primary cursor-pointer hover:brightness-110 active:scale-[0.97] active:brightness-105',
+          ]
+    "
     :disabled="disabled"
     @click="emit('click')"
   >
@@ -16,7 +21,11 @@
 </template>
 
 <script setup lang="ts">
-const { disabled = false } = defineProps<{ disabled?: boolean }>();
+const { disabled = false, variant = "solid" } = defineProps<{
+  disabled?: boolean;
+  /** `text` is for an action that shouldn't compete with the page's main one. */
+  variant?: "solid" | "text";
+}>();
 
 const emit = defineEmits<{
   (e: "click"): void;

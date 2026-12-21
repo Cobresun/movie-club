@@ -25,21 +25,17 @@
         <div class="flex items-center justify-center gap-2">
           <label class="sr-only" for="awards-year">Awards year</label>
           <v-select id="awards-year" v-model="selectValue" :items="selectYears" />
-          <button
-            type="button"
-            class="text-highlight mb-2 flex min-h-10 items-center gap-1 rounded-md px-2 text-sm font-semibold hover:bg-white/10"
-            @click="creating = true"
-          >
-            <mdicon name="plus" :size="20" aria-hidden="true" />New awards
-          </button>
-          <button
-            type="button"
-            class="mb-2 flex h-10 w-10 items-center justify-center rounded-md text-gray-300 hover:bg-white/10"
+          <v-btn variant="text" class="mb-2 min-h-10" @click="creating = true">
+            <mdicon name="plus" :size="20" class="mr-1" aria-hidden="true" />New awards
+          </v-btn>
+          <v-btn
+            variant="text"
+            class="mb-2 min-h-10"
             aria-label="How awards work"
             @click="explaining = true"
           >
             <mdicon name="help-circle-outline" :size="22" />
-          </button>
+          </v-btn>
         </div>
         <RouterView :key="routeYear" />
       </div>
