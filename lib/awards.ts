@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { isDefined } from "./checks/checks.js";
+import { hasElements, isDefined } from "./checks/checks.js";
 import {
   type AwardsData,
   AwardsStep,
@@ -239,7 +239,7 @@ export function removeNomination<T extends BaseAwardNomination>(
           ? { ...n, nominatedBy: n.nominatedBy.filter((id) => id !== userId) }
           : n,
       )
-      .filter((n) => n.nominatedBy.length > 0);
+      .filter((n) => hasElements(n.nominatedBy));
     return remaining.length === nominations.length ? remaining : clearBallots(remaining);
   });
 }

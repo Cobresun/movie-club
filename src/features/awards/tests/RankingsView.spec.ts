@@ -1,6 +1,7 @@
 import { screen } from "@testing-library/vue";
 import { http, HttpResponse } from "msw";
 
+import { hasElements } from "../../../../lib/checks/checks.js";
 import { AwardsStep, type ClubAwards } from "../../../../lib/types/awards";
 import YearView from "../views/YearView.vue";
 import { awardNominee, awardsApi, awardsYear } from "@/mocks/awards";
@@ -24,7 +25,7 @@ const slate = (...rankings: number[]) =>
   [1, 2, 3].map((movieId, index) =>
     awardNominee(movieId, {
       nominatedBy: ["1"],
-      ranking: rankings.length > 0 ? { [me]: rankings[index] } : {},
+      ranking: hasElements(rankings) ? { [me]: rankings[index] } : {},
     }),
   );
 

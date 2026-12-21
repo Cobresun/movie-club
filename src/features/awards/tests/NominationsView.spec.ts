@@ -1,6 +1,7 @@
 import { screen, within } from "@testing-library/vue";
 import { http, HttpResponse } from "msw";
 
+import { isDefined } from "../../../../lib/checks/checks.js";
 import { AwardsStep, type ClubAwards } from "../../../../lib/types/awards";
 import { WorkType } from "../../../../lib/types/generated/db";
 import { type DetailedReviewListItem } from "../../../../lib/types/lists";
@@ -22,8 +23,9 @@ const review = (movieId: number, score?: number, year = 2024): DetailedReviewLis
   createdDate: `${year}-06-15T00:00:00.000Z`,
   externalId: String(movieId),
   imageUrl: `https://img.test/${movieId}.jpg`,
-  scores:
-    score === undefined ? {} : { [me]: { id: `r-${movieId}`, created_date: "2024-06-15", score } },
+  scores: isDefined(score)
+    ? { [me]: { id: `r-${movieId}`, created_date: "2024-06-15", score } }
+    : {},
 });
 
 function nominating(
