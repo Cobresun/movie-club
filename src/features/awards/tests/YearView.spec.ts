@@ -97,7 +97,7 @@ describe("YearView", () => {
     expect(screen.getByRole("button", { name: /Start voting/ })).toBeDisabled();
   });
 
-  it("opens voting once everyone has nominated", async () => {
+  it("asks before opening voting, once everyone has nominated", async () => {
     const everyone = ["1", "2", "3"];
     withYear({
       step: AwardsStep.Nominations,
@@ -109,8 +109,10 @@ describe("YearView", () => {
 
     const { user } = render(YearView, { props });
 
-    expect(await screen.findByText("Everyone's picks are in.")).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: /Start voting/ }));
+    await user.click(await screen.findByRole("button", { name: /Start voting/ }));
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getByText(/Everyone sees the nominees/)).toBeInTheDocument();
+    await user.click(within(dialog).getByRole("button", { name: "Start voting" }));
 
     await waitFor(async () => expect(await currentPhase()).toHaveTextContent("Voting"));
   });

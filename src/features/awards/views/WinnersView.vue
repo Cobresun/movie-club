@@ -9,14 +9,14 @@
       <h3 class="mb-2 flex items-center justify-center gap-1 text-sm font-semibold text-yellow-300">
         <mdicon name="trophy" :size="16" aria-hidden="true" />{{ award.title }}
       </h3>
-      <button
-        type="button"
-        class="duration-fast ease-standard focus-visible:ring-primary grow rounded-lg transition hover:brightness-110 focus-visible:ring-4 focus-visible:outline-hidden active:scale-[0.97]"
+      <PosterButton
+        class="grow"
+        :title="winner.movieTitle"
+        :poster-url="winner.posterUrl"
+        highlighted
         :aria-label="`${winner.movieTitle}, see the ${award.title} votes`"
         @click="opened = award"
-      >
-        <WorkPosterCard :title="winner.movieTitle" :poster-url="winner.posterUrl" highlighted />
-      </button>
+      />
     </li>
   </ul>
   <p v-if="hasElements(undecided)" class="mt-8 text-sm text-gray-400">
@@ -38,7 +38,7 @@ import { scoreAward } from "../../../../lib/awards";
 import { hasElements } from "../../../../lib/checks/checks.js";
 import { Award, ClubAwards } from "../../../../lib/types/awards";
 import AwardResults from "../components/AwardResults.vue";
-import WorkPosterCard from "@/common/components/WorkPosterCard.vue";
+import PosterButton from "../components/PosterButton.vue";
 import { useMembers } from "@/service/useClub";
 
 // Every phase's page is handed the year; this one has nothing to save to it.
