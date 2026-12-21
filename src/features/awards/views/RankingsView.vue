@@ -1,29 +1,40 @@
 <template>
-  <h2 class="m-4 text-2xl font-bold">Voting</h2>
-  <div v-if="!user">Please log in to rank movies!</div>
+  <p v-if="!user">Log in to vote.</p>
+  <p v-else-if="!hasElements(contested)" class="text-gray-300">
+    No category has more than one nominee, so there's nothing to vote on.
+  </p>
   <template v-else>
-    <p v-if="hasElements(toRank)" class="mb-4 text-gray-300">
-      You've ranked {{ rankedCount }} of {{ toRank.length }}
-      {{ toRank.length === 1 ? "category" : "categories" }}.
+    <CategoryPager
+      label="Your ballot"
+      :awards="contested"
+      :is-done="(award) => hasRankedAward(award, voterId)"
+    >
+      <template #default="{ award }">
+        <AwardBallot
+          :key="award.title"
+          :award="award"
+          :members="members ?? []"
+          :voter-id="voterId"
+          @vote="(movies) => submitRanking({ awardTitle: award.title, movies })"
+        />
+      </template>
+      <template #finished>
+        <span class="py-2 pr-3 font-semibold">You've voted in every category</span>
+      </template>
+    </CategoryPager>
+    <p v-if="hasElements(uncontested)" class="mt-8 text-sm text-gray-400">
+      Not on the ballot, with fewer than two nominees: {{ uncontested.join(", ") }}
     </p>
-    <AwardRanking
-      v-for="award in clubAward.awards"
-      :key="award.title"
-      :award="award"
-      :members="members ?? []"
-      :user="user"
-      @submit-ranking="(movies) => submitRanking(award, movies)"
-    />
   </template>
 </template>
 <script setup lang="ts">
 import { computed } from "vue";
-import { useToast } from "vue-toastification";
 
 import { hasRankedAward, needsRanking } from "../../../../lib/awards";
 import { hasElements } from "../../../../lib/checks/checks.js";
-import { Award, ClubAwards } from "../../../../lib/types/awards";
-import AwardRanking from "../components/AwardRanking.vue";
+import { ClubAwards } from "../../../../lib/types/awards";
+import AwardBallot from "../components/AwardBallot.vue";
+import CategoryPager from "../components/CategoryPager.vue";
 import { useSubmitRanking } from "@/service/useAwards";
 import { useMembers } from "@/service/useClub";
 import { useUser } from "@/service/useUser";
@@ -36,19 +47,12 @@ const { clubAward, clubSlug, year } = defineProps<{
 
 const { data: members } = useMembers(clubSlug);
 const user = useUser();
+const voterId = computed(() => user.value?.id ?? "");
 
-const toRank = computed(() => clubAward.awards.filter(needsRanking));
-const rankedCount = computed(
-  () => toRank.value.filter((award) => hasRankedAward(award, user.value?.id ?? "")).length,
+const contested = computed(() => clubAward.awards.filter(needsRanking));
+const uncontested = computed(() =>
+  clubAward.awards.filter((award) => !needsRanking(award)).map((award) => award.title),
 );
 
-const { mutate } = useSubmitRanking(clubSlug, year);
-const toast = useToast();
-
-const submitRanking = (award: Award, movies: number[]) => {
-  mutate(
-    { awardTitle: award.title, movies },
-    { onSuccess: () => toast.success(`Saved your ${award.title} ranking`) },
-  );
-};
+const { mutate: submitRanking } = useSubmitRanking(clubSlug, year);
 </script>

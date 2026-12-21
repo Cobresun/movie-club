@@ -1,17 +1,8 @@
 import { z } from "zod";
 
-import { NOMINATIONS_PER_AWARD, rebalanceSlate } from "../../../../lib/awards";
+import { addNomination, removeNomination } from "../../../../lib/awards";
 import { hasValue } from "../../../../lib/checks/checks.js";
-import {
-  type AwardsData,
-  AwardsStep,
-  type BaseAward,
-  type BaseAwardNomination,
-} from "../../../../lib/types/awards";
-import AwardsRepository, {
-  type AwardsRejection,
-  reject,
-} from "../../repositories/AwardsRepository";
+import AwardsRepository from "../../repositories/AwardsRepository";
 import { parseBody } from "../../utils/parseBody";
 import { requireParam } from "../../utils/requireParam";
 import { badRequest, ok } from "../../utils/responses";
@@ -20,29 +11,6 @@ import { secured } from "../../utils/session";
 import { type ClubAwardRequest } from "./utils";
 
 const router = new Router<ClubAwardRequest>("/api/club/:clubSlug/awards/:year<\\d+>/nomination");
-
-/** Applies `change` to one category's nominations, while nominations are open. */
-function updateNominations(
-  data: AwardsData,
-  awardTitle: string,
-  change: (award: BaseAward) => BaseAwardNomination[] | AwardsRejection,
-): AwardsData | AwardsRejection {
-  if (data.step !== AwardsStep.Nominations) return reject("Nominations are closed");
-
-  const target = data.awards.find((award) => award.title === awardTitle);
-  if (!target) return reject(`"${awardTitle}" is not a category`);
-
-  const changed = change(target);
-  if ("rejected" in changed) return changed;
-
-  // Ballots exist here only when the club reopened nominations from voting.
-  const nominations = rebalanceSlate(target.nominations, changed);
-
-  return {
-    ...data,
-    awards: data.awards.map((award) => (award === target ? { ...award, nominations } : award)),
-  };
-}
 
 const addNominationSchema = z.object({
   awardTitle: z.string(),
@@ -55,22 +23,11 @@ router.post("/", secured<ClubAwardRequest>, async ({ event, clubId, year, userId
 
   const { awardTitle, movieId } = body;
 
-  const rejection = await AwardsRepository.updateByYear(clubId, year, (currentData) =>
-    updateNominations(currentData, awardTitle, ({ nominations }) => {
-      const mine = nominations.filter((n) => n.nominatedBy.includes(userId));
-      if (mine.some((n) => n.movieId === movieId)) {
-        return reject("You already nominated that movie");
-      }
-      if (mine.length >= NOMINATIONS_PER_AWARD) {
-        return reject(`You can nominate up to ${NOMINATIONS_PER_AWARD} movies per category`);
-      }
-
-      if (nominations.some((n) => n.movieId === movieId)) {
-        return nominations.map((n) =>
-          n.movieId === movieId ? { ...n, nominatedBy: [...n.nominatedBy, userId] } : n,
-        );
-      }
-      return [...nominations, { movieId, nominatedBy: [userId], ranking: {} }];
+  const rejection = await AwardsRepository.updateByYear(clubId, year, (data) =>
+    addNomination(data, {
+      awardTitle,
+      userId,
+      nominee: { movieId, nominatedBy: [], ranking: {} },
     }),
   );
   if (rejection) return res(badRequest(rejection.rejected));
@@ -89,16 +46,8 @@ router.delete(
 
     if (!hasValue(awardTitle)) return res(badRequest("Missing award title in query parameters"));
 
-    const rejection = await AwardsRepository.updateByYear(clubId, year, (currentData) =>
-      updateNominations(currentData, awardTitle, ({ nominations }) =>
-        nominations
-          .map((n) =>
-            n.movieId === movieId
-              ? { ...n, nominatedBy: n.nominatedBy.filter((user) => user !== userId) }
-              : n,
-          )
-          .filter((n) => n.nominatedBy.length > 0),
-      ),
+    const rejection = await AwardsRepository.updateByYear(clubId, year, (data) =>
+      removeNomination(data, { awardTitle, userId, movieId }),
     );
     if (rejection) return res(badRequest(rejection.rejected));
 
