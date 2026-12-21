@@ -14,8 +14,8 @@ const members = [makeMember({ id: "m1", name: "Ada" }), makeMember({ id: "m2", n
 
 const histogramData = makeHistogram(["m1", "m2"]);
 
-// Both rolling charts use a window of at least five points, so a club needs six
-// scored reviews before the Trend and Agreement tabs have anything to plot.
+// The rolling average uses a window of at least five points, so a club needs six
+// scored reviews before the Trend tab has a line to plot.
 const workData = Array.from({ length: 6 }, (_unused, index) => {
   const createdDate = `2024-0${index + 1}-01T00:00:00.000Z`;
   const [adaScore, alanScore] = [8 - index, 4 + index];
@@ -67,21 +67,7 @@ describe("ScoreChartsWidget", () => {
     ]);
   });
 
-  it("switches to the score spread chart", async () => {
-    const { user } = render(ScoreChartsWidget, { props });
-
-    await user.click(screen.getByRole("tab", { name: "Agreement" }));
-
-    expect(
-      screen.getByText("Rolling score spread — lower means more agreement"),
-    ).toBeInTheDocument();
-    expect(chartSeriesNames(screen.getByRole("img", { name: "chart" }))).not.toStrictEqual([
-      "Ada",
-      "Alan",
-    ]);
-  });
-
-  it("offers only the distribution tab when there is nothing to trend or spread", () => {
+  it("offers only the distribution tab when there is nothing to trend", () => {
     render(ScoreChartsWidget, { props: { workData: [], members, histogramData } });
 
     expect(screen.getAllByRole("tab").map((tab) => tab.textContent?.trim())).toStrictEqual([

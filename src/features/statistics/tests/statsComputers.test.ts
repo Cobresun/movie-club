@@ -1,21 +1,18 @@
 import { ensure } from "../../../../lib/checks/checks.js";
+import { WorkType } from "../../../../lib/types/generated/db";
 import {
+  computeCategoryStats,
   computeClubCurmudgeons,
-  computeClubRecords,
-  computeCumulativeCounts,
-  computeGenreStats,
   computeGuiltyPleasures,
-  computeHighestRatedByYear,
   computeMemberLeaderboard,
-  computeMonthlyActivity,
-  computeScoreVariance,
-  computeSubjectReadCounts,
-  computeSubjectStats,
+  computeMonthlyCounts,
   computeTasteSimilarity,
   computeTopAuthors,
   computeTopDirectors,
+  computeWorkRankings,
+  rankCategoriesByScore,
 } from "../statsComputers";
-import { type MovieData } from "../types";
+import { type WorkStatsData } from "../types";
 import {
   makeBook,
   makeExternalBook as makeBookData,
@@ -25,128 +22,53 @@ import {
   person as p,
 } from "./fixtures";
 
-// ---------- computeGenreStats ----------
+// ---------- categories ----------
 
-describe("computeGenreStats", () => {
-  it("returns empty arrays for empty movie list", () => {
-    const result = computeGenreStats([]);
-    expect(result.mostLoved).toStrictEqual([]);
-    expect(result.leastLoved).toStrictEqual([]);
-  });
+const genresOf = (work: WorkStatsData) => (work.type === WorkType.MOVIE ? work.genres : []);
 
-  it("excludes genres with fewer than 2 movies", () => {
+describe("computeCategoryStats", () => {
+  it("counts and averages every category, most frequent first", () => {
     const movies = [
-      makeMovie({ genres: ["Action"], average: 9 }),
-      makeMovie({ genres: ["Comedy"], average: 5 }),
+      makeMovie({ average: 4, genres: ["Drama"] }),
+      makeMovie({ average: 8, genres: ["Drama", "Crime"] }),
     ];
-    const result = computeGenreStats(movies);
-    expect(result.mostLoved).toStrictEqual([]);
-    expect(result.leastLoved).toStrictEqual([]);
-  });
 
-  it("includes genres with 2 or more movies", () => {
-    const movies = [
-      makeMovie({ genres: ["Action"], average: 8 }),
-      makeMovie({ genres: ["Action"], average: 6 }),
-    ];
-    const result = computeGenreStats(movies);
-    expect(result.mostLoved).toHaveLength(1);
-    expect(result.mostLoved[0].genre).toBe("Action");
-    expect(result.mostLoved[0].averageScore).toBe(7);
-    expect(result.mostLoved[0].count).toBe(2);
-  });
-
-  it("returns top 3 most loved and bottom 3 least loved sorted correctly", () => {
-    const genres = ["A", "B", "C", "D", "E"];
-    const movies = genres.flatMap((genre, i) => [
-      makeMovie({ genres: [genre], average: (i + 1) * 2 }),
-      makeMovie({ genres: [genre], average: (i + 1) * 2 }),
+    expect(computeCategoryStats(movies, genresOf)).toStrictEqual([
+      { category: "Drama", count: 2, averageScore: 6 },
+      { category: "Crime", count: 1, averageScore: 8 },
     ]);
-
-    const result = computeGenreStats(movies);
-
-    expect(result.mostLoved).toHaveLength(3);
-    expect(result.mostLoved[0].genre).toBe("E");
-    expect(result.mostLoved[1].genre).toBe("D");
-    expect(result.mostLoved[2].genre).toBe("C");
-
-    expect(result.leastLoved).toHaveLength(3);
-    expect(result.leastLoved[0].genre).toBe("A");
-    expect(result.leastLoved[1].genre).toBe("B");
-    expect(result.leastLoved[2].genre).toBe("C");
   });
 
-  it("uses member-specific scores when memberId is provided", () => {
+  it("uses a member's own scores, skipping works they did not score", () => {
     const movies = [
-      makeMovie({
-        genres: ["Action"],
-        average: 5,
-        userScores: { m1: 9, m2: 1 },
-      }),
-      makeMovie({
-        genres: ["Action"],
-        average: 5,
-        userScores: { m1: 7, m2: 3 },
-      }),
+      makeMovie({ average: 4, genres: ["Drama"], userScores: { m1: 9 } }),
+      makeMovie({ average: 4, genres: ["Drama"], userScores: { m2: 1 } }),
     ];
 
-    const withMember = computeGenreStats(movies, "m1");
-    expect(withMember.mostLoved[0].averageScore).toBe(8);
-
-    const withAverage = computeGenreStats(movies);
-    expect(withAverage.mostLoved[0].averageScore).toBe(5);
+    expect(computeCategoryStats(movies, genresOf, "m1")).toStrictEqual([
+      { category: "Drama", count: 1, averageScore: 9 },
+    ]);
   });
 
-  it("includes movies with legitimate score of 0", () => {
-    const movies = [
-      makeMovie({ genres: ["Horror"], average: 0 }),
-      makeMovie({ genres: ["Horror"], average: 8 }),
-      makeMovie({ genres: ["Horror"], average: 6 }),
-    ];
-    const result = computeGenreStats(movies);
-    expect(result.mostLoved[0].count).toBe(3);
-    expect(result.mostLoved[0].averageScore).toBeCloseTo(4.67, 2);
-  });
+  it("counts a score of zero", () => {
+    const movies = [makeMovie({ average: 0, genres: ["Drama"] })];
 
-  it("skips movies with undefined score", () => {
-    const movies = [
-      makeMovie({ genres: ["Horror"], average: 8, userScores: { m1: 8 } }),
-      makeMovie({
-        genres: ["Horror"],
-        average: 6,
-        userScores: { m1: undefined },
-      }),
-      makeMovie({ genres: ["Horror"], average: 4, userScores: { m1: 4 } }),
-    ];
-    const result = computeGenreStats(movies, "m1");
-    expect(result.mostLoved[0].count).toBe(2);
-    expect(result.mostLoved[0].averageScore).toBe(6);
+    expect(computeCategoryStats(movies, genresOf)).toHaveLength(1);
   });
+});
 
-  it("skips movies with undefined member score when filtering by member", () => {
-    const movies = [
-      makeMovie({ genres: ["Drama"], userScores: { m1: 8 } }),
-      makeMovie({ genres: ["Drama"], userScores: {} }),
-      makeMovie({ genres: ["Drama"], userScores: { m1: 6 } }),
+describe("rankCategoriesByScore", () => {
+  it("drops one-work categories and puts the best-scored first", () => {
+    const stats = [
+      { category: "Action", count: 5, averageScore: 6 },
+      { category: "Crime", count: 2, averageScore: 8 },
+      { category: "Western", count: 1, averageScore: 10 },
     ];
-    const result = computeGenreStats(movies, "m1");
-    expect(result.mostLoved[0].count).toBe(2);
-    expect(result.mostLoved[0].averageScore).toBe(7);
-  });
 
-  it("handles movies with multiple genres", () => {
-    const movies = [
-      makeMovie({ genres: ["Action", "Comedy"], average: 8 }),
-      makeMovie({ genres: ["Action", "Drama"], average: 6 }),
-      makeMovie({ genres: ["Comedy", "Drama"], average: 4 }),
-    ];
-    const result = computeGenreStats(movies);
-    const genreMap = Object.fromEntries(
-      [...result.mostLoved, ...result.leastLoved].map((g) => [g.genre, g.averageScore]),
-    );
-    expect(genreMap.Action).toBe(7);
-    expect(genreMap.Comedy).toBe(6);
-    expect(genreMap.Drama).toBe(5);
+    expect(rankCategoriesByScore(stats).map(({ category }) => category)).toStrictEqual([
+      "Crime",
+      "Action",
+    ]);
   });
 });
 
@@ -176,31 +98,6 @@ describe("computeMemberLeaderboard", () => {
     expect(result).toHaveLength(1);
     expect(result[0].averageScore).toBe(8);
     expect(result[0].reviewCount).toBe(3);
-  });
-
-  it("assigns 'The Softie' to highest and 'The Hater' to lowest", () => {
-    const members = [
-      makeMember({ id: "m1", name: "Nice" }),
-      makeMember({ id: "m2", name: "Mean" }),
-      makeMember({ id: "m3", name: "Mid" }),
-    ];
-    const movies = [
-      makeMovie({ userScores: { m1: 9, m2: 3, m3: 6 } }),
-      makeMovie({ userScores: { m1: 8, m2: 4, m3: 5 } }),
-    ];
-    const result = computeMemberLeaderboard(movies, members);
-    expect(result[0].member.name).toBe("Nice");
-    expect(result[0].title).toBe("The Softie");
-    expect(result[result.length - 1].member.name).toBe("Mean");
-    expect(result[result.length - 1].title).toBe("The Hater");
-  });
-
-  it("single member gets no title", () => {
-    const members = [makeMember({ id: "m1" })];
-    const movies = [makeMovie({ userScores: { m1: 7 } })];
-    const result = computeMemberLeaderboard(movies, members);
-    expect(result).toHaveLength(1);
-    expect(result[0].title).toBeUndefined();
   });
 
   it("filters out members with no reviews", () => {
@@ -708,7 +605,7 @@ describe("computeGuiltyPleasures", () => {
     expect(result[1].movies).toHaveLength(1);
   });
 
-  it("limits each member to top 5 movies", () => {
+  it("limits each member to top 3 movies", () => {
     const members = [
       makeMember({ id: "m1", name: "Alice" }),
       makeMember({ id: "m2", name: "Bob" }),
@@ -723,8 +620,8 @@ describe("computeGuiltyPleasures", () => {
     );
     const result = computeGuiltyPleasures(movies, members);
     expect(result).toHaveLength(1);
-    expect(result[0].movies).toHaveLength(5);
-    // Should keep the top 5 by difference (highest scores first)
+    expect(result[0].movies).toHaveLength(3);
+    // Should keep the top 3 by difference (highest scores first)
     expect(result[0].movies[0].title).toBe("Movie 6");
   });
 
@@ -892,7 +789,7 @@ describe("computeClubCurmudgeons", () => {
     expect(result[1].movies).toHaveLength(1);
   });
 
-  it("limits each member to top 5 movies", () => {
+  it("limits each member to top 3 movies", () => {
     const members = [
       makeMember({ id: "m1", name: "Alice" }),
       makeMember({ id: "m2", name: "Bob" }),
@@ -907,8 +804,8 @@ describe("computeClubCurmudgeons", () => {
     );
     const result = computeClubCurmudgeons(movies, members);
     expect(result).toHaveLength(1);
-    expect(result[0].movies).toHaveLength(5);
-    // Should keep the top 5 by difference (lowest scores first)
+    expect(result[0].movies).toHaveLength(3);
+    // Should keep the top 3 by difference (lowest scores first)
     expect(result[0].movies[0].title).toBe("Movie 6");
   });
 
@@ -930,173 +827,6 @@ describe("computeClubCurmudgeons", () => {
   });
 });
 
-// ---------- computeScoreVariance ----------
-
-describe("computeScoreVariance", () => {
-  function makeReviewedMovie(
-    index: number,
-    scores: Record<string, number>,
-    title = `Movie ${index}`,
-  ): MovieData {
-    const day = String(index).padStart(2, "0");
-    return makeMovie({
-      id: String(index),
-      title,
-      createdDate: `2024-01-${day}T00:00:00.000Z`,
-      userScores: scores,
-    });
-  }
-
-  it("returns empty array for empty movie list", () => {
-    expect(computeScoreVariance([])).toStrictEqual([]);
-  });
-
-  it("returns empty array when no movie has at least 2 scores", () => {
-    const movies = [
-      makeReviewedMovie(1, { m1: 8 }),
-      makeReviewedMovie(2, { m1: 6 }),
-      makeReviewedMovie(3, { m1: 7 }),
-      makeReviewedMovie(4, { m1: 9 }),
-      makeReviewedMovie(5, { m1: 5 }),
-    ];
-    expect(computeScoreVariance(movies)).toStrictEqual([]);
-  });
-
-  it("skips movies missing createdDate or with invalid date", () => {
-    const movies = [
-      makeReviewedMovie(1, { m1: 8, m2: 6 }),
-      makeMovie({
-        id: "bad",
-        createdDate: "",
-        userScores: { m1: 7, m2: 7 },
-      }),
-      makeMovie({
-        id: "bad2",
-        createdDate: "not a date",
-        userScores: { m1: 7, m2: 7 },
-      }),
-    ];
-    // Only one valid movie => below the 5-point minimum window, so no points
-    expect(computeScoreVariance(movies)).toStrictEqual([]);
-  });
-
-  it("produces a rolling spread that drops when members agree more", () => {
-    // First 5 movies: wide spread (8 vs 2). Last 5: tight spread (7 vs 7).
-    const movies = [
-      ...Array.from({ length: 5 }, (_, i) => makeReviewedMovie(i + 1, { m1: 8, m2: 2 })),
-      ...Array.from({ length: 5 }, (_, i) => makeReviewedMovie(i + 6, { m1: 7, m2: 7 })),
-    ];
-
-    const points = computeScoreVariance(movies);
-
-    expect(points.length).toBeGreaterThan(0);
-    const [first] = points;
-    const last = points[points.length - 1];
-    // Population std dev for {8,2} is 3; for {7,7} is 0.
-    expect(first.rollingStdDev).toBeGreaterThan(last.rollingStdDev);
-    expect(last.rollingStdDev).toBe(0);
-  });
-
-  it("computes per-movie spread as population std dev", () => {
-    const movies = Array.from({ length: 5 }, (_, i) => makeReviewedMovie(i + 1, { m1: 8, m2: 2 }));
-    const points = computeScoreVariance(movies);
-    const first = ensure(points[0]);
-    expect(first.movieStdDev).toBe(3);
-    expect(first.rollingStdDev).toBe(3);
-  });
-
-  it("orders points chronologically regardless of input order", () => {
-    const movies = [
-      makeReviewedMovie(5, { m1: 8, m2: 2 }, "E"),
-      makeReviewedMovie(1, { m1: 6, m2: 4 }, "A"),
-      makeReviewedMovie(3, { m1: 7, m2: 7 }, "C"),
-      makeReviewedMovie(2, { m1: 9, m2: 5 }, "B"),
-      makeReviewedMovie(4, { m1: 6, m2: 6 }, "D"),
-    ];
-
-    const points = computeScoreVariance(movies);
-    expect(points).toHaveLength(1);
-    expect(points[0].movieTitle).toBe("E");
-    for (let i = 1; i < points.length; i++) {
-      expect(points[i].date.getTime()).toBeGreaterThanOrEqual(points[i - 1].date.getTime());
-    }
-  });
-});
-
-// ---------- computeHighestRatedByYear ----------
-
-describe("computeHighestRatedByYear", () => {
-  it("returns an empty array for an empty movie list", () => {
-    expect(computeHighestRatedByYear([])).toStrictEqual([]);
-  });
-
-  it("picks the highest-rated movie for each watched year", () => {
-    const movies = [
-      makeMovie({
-        title: "2023 Low",
-        average: 5,
-        createdDate: "2023-03-01T00:00:00.000Z",
-      }),
-      makeMovie({
-        title: "2023 High",
-        average: 9,
-        createdDate: "2023-08-01T00:00:00.000Z",
-      }),
-      makeMovie({
-        title: "2024 Only",
-        average: 6,
-        createdDate: "2024-01-15T00:00:00.000Z",
-      }),
-    ];
-
-    const result = computeHighestRatedByYear(movies);
-
-    expect(result).toHaveLength(2);
-    expect(result[0]).toMatchObject({
-      year: 2024,
-      title: "2024 Only",
-      average: 6,
-      workCount: 1,
-    });
-    expect(result[1]).toMatchObject({
-      year: 2023,
-      title: "2023 High",
-      average: 9,
-      workCount: 2,
-    });
-  });
-
-  it("sorts results by year descending", () => {
-    const movies = [
-      makeMovie({ createdDate: "2021-01-01T00:00:00.000Z" }),
-      makeMovie({ createdDate: "2025-01-01T00:00:00.000Z" }),
-      makeMovie({ createdDate: "2023-01-01T00:00:00.000Z" }),
-    ];
-
-    const years = computeHighestRatedByYear(movies).map((e) => e.year);
-
-    expect(years).toStrictEqual([2025, 2023, 2021]);
-  });
-
-  it("skips movies with an invalid watched date", () => {
-    const movies = [
-      makeMovie({ title: "Valid", createdDate: "2024-01-01T00:00:00.000Z" }),
-      makeMovie({ title: "Invalid", createdDate: "not-a-date" }),
-    ];
-
-    const result = computeHighestRatedByYear(movies);
-
-    expect(result).toHaveLength(1);
-    expect(result[0].title).toBe("Valid");
-  });
-
-  it("rounds the average to two decimals", () => {
-    const movies = [makeMovie({ average: 8.126, createdDate: "2024-01-01T00:00:00.000Z" })];
-
-    expect(computeHighestRatedByYear(movies)[0].average).toBe(8.13);
-  });
-});
-
 describe("score-based computers with book data", () => {
   it("computeMemberLeaderboard ranks members from book reviews", () => {
     const books = [
@@ -1113,9 +843,7 @@ describe("score-based computers with book data", () => {
     expect(leaderboard).toHaveLength(2);
     expect(leaderboard[0].member.id).toBe("m1");
     expect(leaderboard[0].averageScore).toBe(8);
-    expect(leaderboard[0].title).toBe("The Softie");
     expect(leaderboard[1].averageScore).toBe(4);
-    expect(leaderboard[1].title).toBe("The Hater");
   });
 
   it("computeGuiltyPleasures works for books without external metadata", () => {
@@ -1224,219 +952,80 @@ describe("computeTopAuthors", () => {
   });
 });
 
-// ---------- computeSubjectStats / computeSubjectReadCounts ----------
+// ---------- computeWorkRankings ----------
 
-describe("computeSubjectStats", () => {
-  it("returns empty for an empty book list", () => {
-    expect(computeSubjectStats([])).toStrictEqual([]);
-  });
+describe("computeWorkRankings", () => {
+  const titles = (works: { title: string }[]) => works.map(({ title }) => title);
 
-  it("excludes subjects read fewer than twice", () => {
-    const books = [
-      makeBook({
-        average: 9,
-        externalData: makeBookData({ subjects: ["Fantasy"] }),
-      }),
-      makeBook({
-        average: 5,
-        externalData: makeBookData({ subjects: ["History"] }),
-      }),
-    ];
-    expect(computeSubjectStats(books)).toStrictEqual([]);
-  });
-
-  it("averages scores for subjects read at least twice", () => {
-    const books = [
-      makeBook({
-        average: 8,
-        externalData: makeBookData({ subjects: ["Fantasy"] }),
-      }),
-      makeBook({
-        average: 6,
-        externalData: makeBookData({ subjects: ["Fantasy"] }),
-      }),
-    ];
-    const result = computeSubjectStats(books);
-    expect(result).toHaveLength(1);
-    expect(result[0].subject).toBe("Fantasy");
-    expect(result[0].averageScore).toBe(7);
-    expect(result[0].count).toBe(2);
-  });
-
-  it("uses member-specific scores when a memberId is provided", () => {
-    const books = [
-      makeBook({
-        average: 5,
-        userScores: { m1: 9, m2: 1 },
-        externalData: makeBookData({ subjects: ["Sci-Fi"] }),
-      }),
-      makeBook({
-        average: 5,
-        userScores: { m1: 7, m2: 3 },
-        externalData: makeBookData({ subjects: ["Sci-Fi"] }),
-      }),
-    ];
-    expect(computeSubjectStats(books, "m1")[0].averageScore).toBe(8);
-    expect(computeSubjectStats(books)[0].averageScore).toBe(5);
-  });
-
-  it("caps the result at the top 5 subjects by score", () => {
-    const subjects = ["A", "B", "C", "D", "E", "F"];
-    const books = subjects.flatMap((subject, i) => [
-      makeBook({
-        average: i + 1,
-        externalData: makeBookData({ subjects: [subject] }),
-      }),
-      makeBook({
-        average: i + 1,
-        externalData: makeBookData({ subjects: [subject] }),
-      }),
-    ]);
-    const result = computeSubjectStats(books);
-    expect(result).toHaveLength(5);
-    expect(result[0].subject).toBe("F");
-    expect(result.map((s) => s.subject)).not.toContain("A");
-  });
-});
-
-describe("computeSubjectReadCounts", () => {
-  it("returns empty for an empty book list", () => {
-    expect(computeSubjectReadCounts([])).toStrictEqual([]);
-  });
-
-  it("counts every subject occurrence, ranked by count", () => {
-    const books = [
-      makeBook({
-        externalData: makeBookData({ subjects: ["Fantasy", "Epic"] }),
-      }),
-      makeBook({ externalData: makeBookData({ subjects: ["Fantasy"] }) }),
-      makeBook({ externalData: makeBookData({ subjects: ["Epic"] }) }),
-      makeBook({ externalData: makeBookData({ subjects: ["Fantasy"] }) }),
-    ];
-    const result = computeSubjectReadCounts(books);
-    expect(result[0]).toStrictEqual({ subject: "Fantasy", count: 3 });
-    expect(result[1]).toStrictEqual({ subject: "Epic", count: 2 });
-  });
-
-  it("caps the result at the top 5 subjects by count", () => {
-    const subjects = ["A", "B", "C", "D", "E", "F"];
-    const books = subjects.flatMap((subject, i) =>
-      Array.from({ length: i + 1 }, () =>
-        makeBook({ externalData: makeBookData({ subjects: [subject] }) }),
-      ),
+  it("ranks the best and worst averages from their own end", () => {
+    const movies = [9, 3, 7, 5].map((average) =>
+      makeMovie({ id: String(average), title: `Rated ${average}`, average }),
     );
-    const result = computeSubjectReadCounts(books);
-    expect(result).toHaveLength(5);
-    expect(result[0].subject).toBe("F");
-    expect(result.map((s) => s.subject)).not.toContain("A");
+
+    const { highest, lowest } = computeWorkRankings(movies, []);
+
+    expect(titles(highest)).toStrictEqual(["Rated 9", "Rated 7"]);
+    expect(titles(lowest)).toStrictEqual(["Rated 3", "Rated 5"]);
+  });
+
+  it("never lists a work as both best and worst", () => {
+    const rankings = computeWorkRankings([makeMovie({ title: "Only" })], []);
+
+    expect(titles(rankings.highest)).toStrictEqual(["Only"]);
+    expect(rankings.lowest).toStrictEqual([]);
+  });
+
+  it("lists at most five works a side", () => {
+    const movies = Array.from({ length: 12 }, (_unused, index) =>
+      makeMovie({ id: String(index), average: index / 2 }),
+    );
+
+    const { highest, lowest } = computeWorkRankings(movies, []);
+
+    expect(highest).toHaveLength(5);
+    expect(lowest).toHaveLength(5);
+  });
+
+  it("orders divisive works by spread, leaving out unanimous and single-score ones", () => {
+    const movies = [
+      makeMovie({ id: "1", title: "Agreed", userScores: { m1: 7, m2: 7 } }),
+      makeMovie({ id: "2", title: "Solo", userScores: { m1: 10 } }),
+      makeMovie({ id: "3", title: "Close", userScores: { m1: 6, m2: 7 } }),
+      makeMovie({ id: "4", title: "Split", userScores: { m1: 2, m2: 10 } }),
+    ];
+
+    const { divisive } = computeWorkRankings(movies, []);
+
+    expect(titles(divisive)).toStrictEqual(["Split", "Close"]);
+    expect(divisive[0].spread).toBe(4);
+  });
+
+  it("names current members' scores only, highest first", () => {
+    const members = [makeMember({ id: "m1", name: "Ada" }), makeMember({ id: "m2", name: "Alan" })];
+    const movies = [makeMovie({ userScores: { m1: 4, m2: 8, left: 10 } })];
+
+    const [work] = computeWorkRankings(movies, members).highest;
+
+    expect(work.scores.map(({ name, score }) => [name, score])).toStrictEqual([
+      ["Alan", 8],
+      ["Ada", 4],
+    ]);
   });
 });
 
-// ---------- computeClubRecords ----------
+// ---------- computeMonthlyCounts ----------
 
-describe("computeClubRecords", () => {
-  it("returns no records for fewer than two works", () => {
-    expect(computeClubRecords([makeMovie()])).toStrictEqual({
-      highest: null,
-      lowest: null,
-      mostDivisive: null,
-    });
-  });
-
-  it("finds the highest and lowest rated works", () => {
-    const movies = [
-      makeMovie({ title: "Best", average: 9.25 }),
-      makeMovie({ title: "Middle", average: 6 }),
-      makeMovie({ title: "Worst", average: 2.5 }),
-    ];
-
-    const records = computeClubRecords(movies);
-
-    expect(records.highest).toMatchObject({ title: "Best", value: 9.25 });
-    expect(records.lowest).toMatchObject({ title: "Worst", value: 2.5 });
-  });
-
-  it("finds the work with the widest score spread", () => {
-    const movies = [
-      makeMovie({ title: "Agreed", userScores: { m1: 7, m2: 7 } }),
-      makeMovie({ title: "Split", userScores: { m1: 2, m2: 10 } }),
-    ];
-
-    const records = computeClubRecords(movies);
-
-    expect(records.mostDivisive).toMatchObject({ title: "Split", value: 4 });
-  });
-
-  it("ignores single-scorer works for the divisive record", () => {
-    const movies = [
-      makeMovie({ title: "Solo", userScores: { m1: 10 } }),
-      makeMovie({ title: "Duo", userScores: { m1: 6, m2: 7 } }),
-    ];
-
-    expect(computeClubRecords(movies).mostDivisive).toMatchObject({
-      title: "Duo",
-    });
-  });
-});
-
-// ---------- computeMonthlyActivity ----------
-
-describe("computeMonthlyActivity", () => {
-  it("returns an empty array for no works", () => {
-    expect(computeMonthlyActivity([])).toStrictEqual([]);
-  });
-
-  it("counts reviews per month and fills gap months with zero", () => {
-    const movies = [
+describe("computeMonthlyCounts", () => {
+  it("covers the whole year, with zeros for the quiet months", () => {
+    const months = computeMonthlyCounts([
       makeMovie({ createdDate: "2024-01-05T00:00:00.000Z" }),
-      makeMovie({ createdDate: "2024-01-20T00:00:00.000Z" }),
-      makeMovie({ createdDate: "2024-03-10T00:00:00.000Z" }),
-    ];
+      makeMovie({ createdDate: "2024-01-31T23:59:00.000Z" }),
+      makeMovie({ createdDate: "2024-12-10T00:00:00.000Z" }),
+    ]);
 
-    const points = computeMonthlyActivity(movies);
-
-    expect(points).toHaveLength(3);
-    expect(points.map((point) => point.count)).toStrictEqual([2, 0, 1]);
-    expect(points[0].label).toBe("Jan 2024");
-    expect(points[1].label).toBe("Feb 2024");
-    expect(points[2].label).toBe("Mar 2024");
-  });
-
-  it("skips works with invalid dates", () => {
-    const movies = [
-      makeMovie({ createdDate: "2024-01-05T00:00:00.000Z" }),
-      makeMovie({ createdDate: "not-a-date" }),
-    ];
-
-    const points = computeMonthlyActivity(movies);
-
-    expect(points).toHaveLength(1);
-    expect(points[0].count).toBe(1);
-  });
-});
-
-// ---------- computeCumulativeCounts ----------
-
-describe("computeCumulativeCounts", () => {
-  it("returns a running total in review-date order", () => {
-    const movies = [
-      makeMovie({ title: "Second", createdDate: "2024-02-01T00:00:00.000Z" }),
-      makeMovie({ title: "First", createdDate: "2024-01-01T00:00:00.000Z" }),
-      makeMovie({ title: "Third", createdDate: "2024-03-01T00:00:00.000Z" }),
-    ];
-
-    const points = computeCumulativeCounts(movies);
-
-    expect(points.map((point) => point.title)).toStrictEqual(["First", "Second", "Third"]);
-    expect(points.map((point) => point.total)).toStrictEqual([1, 2, 3]);
-  });
-
-  it("skips works with invalid dates", () => {
-    const movies = [
-      makeMovie({ createdDate: "not-a-date" }),
-      makeMovie({ createdDate: "2024-01-01T00:00:00.000Z" }),
-    ];
-
-    expect(computeCumulativeCounts(movies)).toHaveLength(1);
+    expect(months).toHaveLength(12);
+    expect(months[0]).toStrictEqual({ month: "Jan", count: 2 });
+    expect(months[1]).toStrictEqual({ month: "Feb", count: 0 });
+    expect(months[11]).toStrictEqual({ month: "Dec", count: 1 });
   });
 });

@@ -60,36 +60,21 @@ export type HistogramData = {
   [index: string]: number;
 };
 
-export interface GenreStats {
-  genre: string;
+/** How often a category (genre, subject) turns up, and how it scores. */
+export interface CategoryStats {
+  category: string;
+  count: number;
   averageScore: number;
-  count: number;
-}
-
-export interface GenreWatchCount {
-  genre: string;
-  count: number;
-}
-
-export interface SubjectScoreStats {
-  subject: string;
-  averageScore: number;
-  count: number;
-}
-
-export interface SubjectReadCount {
-  subject: string;
-  count: number;
 }
 
 export interface MemberLeaderboardEntry {
   member: { id: string; name: string; image?: string; role?: string };
   averageScore: number;
   reviewCount: number;
-  title?: string;
 }
 
 export interface MovieAgreement {
+  id: string;
   title: string;
   imageUrl: string | undefined;
   scoreA: number;
@@ -98,6 +83,7 @@ export interface MovieAgreement {
 }
 
 export interface TmdbDeviationEntry {
+  id: string;
   title: string;
   imageUrl: string | undefined;
   clubScore: number;
@@ -113,34 +99,32 @@ export interface ClubConsensusEntry {
   scores: { name: string; score: number }[];
 }
 
-export interface HighestRatedByYearEntry {
-  year: number;
+export interface RankedWork {
+  id: string;
   title: string;
   imageUrl: string | undefined;
   average: number;
-  workCount: number;
+  /** Standard deviation of the scores; absent with fewer than two of them. */
+  spread: number | undefined;
+  /** Current members' scores, highest first. */
+  scores: { memberId: string; name: string; score: number }[];
 }
 
-export interface MonthlyActivityPoint {
-  /** First day of the month (UTC) — plotted on a time axis. */
-  month: Date;
-  /** Preformatted "Mar 2024" for tooltips. */
-  label: string;
+export interface WorkRankings {
+  highest: RankedWork[];
+  lowest: RankedWork[];
+  divisive: RankedWork[];
+}
+
+export interface MonthlyCount {
+  /** Short month name ("Mar"). */
+  month: string;
   count: number;
 }
 
-export interface CumulativeCountPoint {
-  date: Date;
-  /** Title of the work reviewed at this point, for tooltips. */
+export interface MemberPick {
   title: string;
-  /** Works reviewed up to and including this one. */
-  total: number;
-}
-
-export interface ClubRecordEntry {
-  title: string;
-  imageUrl: string | undefined;
-  /** The record's headline number (average score, or score spread). */
+  /** The work's club average. */
   value: number;
 }
 
@@ -149,15 +133,8 @@ export interface PickerLeaderboardEntry {
   /** Mean club average across the works this member added. */
   averageScore: number;
   pickCount: number;
-  best: ClubRecordEntry;
-  worst: ClubRecordEntry;
-}
-
-export interface ClubRecords {
-  highest: ClubRecordEntry | null;
-  lowest: ClubRecordEntry | null;
-  /** Work with the widest member score spread (std dev as `value`). */
-  mostDivisive: ClubRecordEntry | null;
+  best: MemberPick;
+  worst: MemberPick;
 }
 
 export interface ScoreTrendPoint {
@@ -167,14 +144,9 @@ export interface ScoreTrendPoint {
   rollingAverage: number;
 }
 
-export interface ScoreVariancePoint {
-  date: Date;
-  movieTitle: string;
-  movieStdDev: number;
-  rollingStdDev: number;
-}
-
-export interface GuiltyPleasureMovie {
+/** A work one member scored well apart from the rest of the club. */
+export interface ScoreOutlier {
+  id: string;
   title: string;
   imageUrl: string | undefined;
   memberScore: number;
@@ -182,22 +154,9 @@ export interface GuiltyPleasureMovie {
   difference: number;
 }
 
-export interface GuiltyPleasureEntry {
+export interface ScoreOutlierEntry {
   member: { id: string; name: string; image?: string };
-  movies: GuiltyPleasureMovie[];
-}
-
-export interface ClubCurmudgeonMovie {
-  title: string;
-  imageUrl: string | undefined;
-  memberScore: number;
-  clubAverage: number;
-  difference: number;
-}
-
-export interface ClubCurmudgeonEntry {
-  member: { id: string; name: string; image?: string };
-  movies: ClubCurmudgeonMovie[];
+  movies: ScoreOutlier[];
 }
 
 export interface MemberPairSimilarity {

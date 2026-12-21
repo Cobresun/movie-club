@@ -1,5 +1,10 @@
 <template>
-  <WidgetShell title="Scores" :subtitle="subtitle">
+  <WidgetShell
+    title="Scores"
+    :subtitle="SUBTITLES[mode]"
+    outer-class="w-full"
+    inner-class="h-full rounded-xl bg-lowBackground p-4 sm:p-5"
+  >
     <template #controls>
       <SegmentedToggle v-model="mode" :options="modeOptions" />
     </template>
@@ -8,22 +13,19 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref } from "vue";
+import { computed } from "vue";
 
 import { Member } from "../../../../lib/types/club";
-import {
-  createHistogramOptions,
-  createScoreTrendChartOptions,
-  createScoreVarianceChartOptions,
-} from "../scoring";
-import { computeScoreTrend, computeScoreVariance } from "../statsComputers";
+import { type ModeOption, useAvailableMode } from "../composables/useAvailableMode";
+import { createHistogramOptions, createScoreTrendChartOptions } from "../scoring";
+import { computeScoreTrend } from "../statsComputers";
 import { type HistogramData, type WorkStatsData } from "../types";
 import SegmentedToggle from "./SegmentedToggle.vue";
 import VChart from "@/common/components/VChart.vue";
 import WidgetShell from "@/common/components/WidgetShell.vue";
 import { useIsDesktop } from "@/common/composables/useIsDesktop";
 
-type Mode = "distribution" | "trend" | "spread";
+type Mode = "distribution" | "trend";
 
 const { workData, members, histogramData } = defineProps<{
   workData: WorkStatsData[];
@@ -35,48 +37,22 @@ const isDesktop = useIsDesktop();
 const compact = computed(() => !isDesktop.value);
 
 const trendData = computed(() => computeScoreTrend(workData, members));
-const variancePoints = computed(() => computeScoreVariance(workData));
 
-const modeOptions = computed(() => {
-  const options: { value: Mode; label: string }[] = [
-    { value: "distribution", label: "Distribution" },
-  ];
-  if (trendData.value.size > 0) {
-    options.push({ value: "trend", label: "Trend" });
-  }
-  if (variancePoints.value.length > 0) {
-    options.push({ value: "spread", label: "Agreement" });
-  }
-  return options;
-});
+const modeOptions = computed((): ModeOption<Mode>[] => [
+  { value: "distribution", label: "Distribution" },
+  ...(trendData.value.size > 0 ? [{ value: "trend" as const, label: "Trend" }] : []),
+]);
 
-// Fall back to the always-available tab if the selected one loses its data,
-// instead of watching for changes (see code-quality.md on avoiding watch()).
-const selectedMode = ref<Mode>("distribution");
-const mode = computed<Mode>({
-  get: () =>
-    modeOptions.value.some((option) => option.value === selectedMode.value)
-      ? selectedMode.value
-      : "distribution",
-  set: (value) => {
-    selectedMode.value = value;
-  },
-});
+const mode = useAvailableMode(modeOptions, "distribution");
 
 const SUBTITLES: Record<Mode, string> = {
   distribution: "How often each score gets handed out, by member",
   trend: "Rolling average score per member over time",
-  spread: "Rolling score spread — lower means more agreement",
 };
-
-const subtitle = computed(() => SUBTITLES[mode.value]);
 
 const chartOptions = computed(() => {
   if (mode.value === "trend") {
     return createScoreTrendChartOptions(trendData.value, members, compact.value);
-  }
-  if (mode.value === "spread") {
-    return createScoreVarianceChartOptions(variancePoints.value, compact.value);
   }
   return createHistogramOptions({
     filteredWorkData: workData,

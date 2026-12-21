@@ -34,7 +34,9 @@ describe("SharedStatisticsView", () => {
     server.use(scoredReviews());
     render(SharedStatisticsView);
 
-    await expect(screen.findByText("movies watched all time")).resolves.toBeInTheDocument();
+    await expect(
+      screen.findByRole("group", { name: "Movies all time" }),
+    ).resolves.toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Scores" })).toBeInTheDocument();
   });
 
@@ -42,7 +44,7 @@ describe("SharedStatisticsView", () => {
     server.use(scoredReviews());
     render(SharedStatisticsView);
 
-    await screen.findByText("movies watched all time");
+    await screen.findByRole("group", { name: "Movies all time" });
     expect(screen.queryByTitle("Share statistics")).not.toBeInTheDocument();
   });
 

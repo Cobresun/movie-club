@@ -45,7 +45,7 @@ Three Vitest projects, all run by `npm test`:
 - **AG Charts**: `vi.mock("ag-charts-vue3", async () => await import("@/mocks/agCharts"))`. The dynamic import avoids a hoisting TDZ error. Detailed option assertions go in `chartOptions.spec.ts`.
 - **Card images and downloads**: mock `modern-screenshot` the same way (`@/mocks/modernScreenshot`), then call `mockCanvas()` and `mockDownloads()` before saving. Assert on the toast.
 - **`GalleryView`**: render `ReviewView`, which supplies its filtered reviews and members, rather than a hand-picked list.
-- **Statistics**: fixtures are in `src/features/statistics/tests/fixtures.ts`. Trend and spread charts need six scored reviews, and `computeScoreTrend` reads `work.scores`, not `work.userScores`.
+- **Statistics**: fixtures are in `src/features/statistics/tests/fixtures.ts`. The trend chart needs six scored reviews, and `computeScoreTrend` reads `work.scores`, not `work.userScores`.
 - **Missing secret**: `vi.stubEnv(KEY, "")`, not `vi.unstubAllEnvs()`, which fails on Netlify where the real secret is injected. Lint flags `vi.unstubAllEnvs()` outside `afterEach`.
 - **Timezone** is pinned to UTC; write date assertions against UTC.
 

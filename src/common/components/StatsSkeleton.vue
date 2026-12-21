@@ -1,31 +1,36 @@
-<script setup lang="ts">
-import SkeletonBlock from "./SkeletonBlock.vue";
-
-const { count = 3 } = defineProps<{ count?: number }>();
-
-// Charts aren't all the same height; varying the plot area keeps the
-// placeholder from reading as a stack of identical boxes.
-const plotHeights = ["h-48", "h-36", "h-56"];
-</script>
-
 <template>
-  <div class="space-y-6 pb-6" role="status" aria-label="Loading statistics">
-    <!-- One block per WidgetShell: header row (title + subtitle + controls)
-         above the plot area. -->
-    <div v-for="i in count" :key="i" class="mx-auto w-11/12" :style="{ '--skeleton-index': i - 1 }">
-      <div class="bg-lowBackground rounded-xl p-4 sm:p-5">
+  <div
+    class="mx-auto w-11/12 max-w-6xl space-y-10 pb-10"
+    role="status"
+    aria-label="Loading statistics"
+  >
+    <!-- The page's shape: a wide overview card, then titled rows of two. -->
+    <div
+      v-for="(cards, index) in rows"
+      :key="index"
+      class="flex flex-wrap gap-4"
+      :style="{ '--skeleton-index': index }"
+    >
+      <SkeletonBlock v-if="cards > 1" class="h-7 max-w-44 basis-full rounded" />
+      <div
+        v-for="card in cards"
+        :key="card"
+        class="bg-lowBackground min-w-0 grow basis-full rounded-xl p-4 sm:p-5"
+        :class="cards > 1 ? 'lg:basis-2/5' : ''"
+      >
         <div class="mb-4 flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
-          <div class="flex flex-col gap-2 text-left">
-            <SkeletonBlock class="h-5 w-44 rounded" />
-            <SkeletonBlock class="h-3 w-60 max-w-full rounded" />
-          </div>
+          <SkeletonBlock class="h-5 w-32 rounded" />
           <SkeletonBlock class="h-8 w-28 rounded-full" />
         </div>
-        <SkeletonBlock
-          class="w-full rounded-lg"
-          :class="plotHeights[(i - 1) % plotHeights.length]"
-        />
+        <SkeletonBlock class="h-56 w-full rounded-lg" />
       </div>
     </div>
   </div>
 </template>
+
+<script setup lang="ts">
+import SkeletonBlock from "./SkeletonBlock.vue";
+
+/** Cards in each row. */
+const rows = [1, 2, 2];
+</script>

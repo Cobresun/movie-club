@@ -1,6 +1,7 @@
 import { screen } from "@testing-library/vue";
 
-import { ClubType } from "../../../../lib/types/generated/db";
+import { ClubType, WorkType } from "../../../../lib/types/generated/db";
+import { type TvData } from "../types";
 import InsightsView from "../views/InsightsView.vue";
 import {
   makeExternalBook,
@@ -71,56 +72,67 @@ const bookData = [
   }),
 ];
 
+const headings = (level: number) =>
+  screen.getAllByRole("heading", { level }).map((heading) => heading.textContent?.trim());
+
 describe("InsightsView", () => {
-  it("renders the movie club's widget set", () => {
+  it("orders a movie club's page into sections", () => {
     render(InsightsView, {
       props: { workData: movieData, members, histogramData, clubType: ClubType.MOVIE },
     });
 
-    expect(screen.getByText("movies watched all time")).toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: "Club Records" })).toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: "Scores" })).toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: "Club Activity" })).toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: "Genres" })).toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: "Reviewer Stats" })).toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: "Club Consensus" })).toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: "Club vs TMDB" })).toBeInTheDocument();
-    // Similarity between exactly two members is a single pair, not a ranking,
-    // so it only appears once the club is bigger than that.
-    expect(screen.getByRole("heading", { name: /Taste Similarity/ })).toBeInTheDocument();
+    expect(headings(2)).toStrictEqual(["Highs and lows", "How we score", "Genres and people"]);
+    expect(headings(3)).toStrictEqual([
+      "Overview",
+      "Ranked movies",
+      "Club vs TMDB",
+      "Members",
+      "Taste matches",
+      "Scores",
+      "Genres",
+    ]);
   });
 
-  it("omits the book-only widgets from a movie club", () => {
-    render(InsightsView, {
-      props: { workData: movieData, members, histogramData, clubType: ClubType.MOVIE },
-    });
-
-    expect(screen.queryByRole("heading", { name: /Subjects/ })).not.toBeInTheDocument();
-    expect(screen.queryByRole("heading", { name: /Most Read Authors/ })).not.toBeInTheDocument();
-    expect(screen.queryByText(/^books read/)).not.toBeInTheDocument();
-  });
-
-  it("renders the book club's widget set", () => {
+  it("gives a book club its own sections and copy", () => {
     render(InsightsView, {
       props: { workData: bookData, members, histogramData, clubType: ClubType.BOOK },
     });
 
-    expect(screen.getByText("books read all time")).toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: "Subjects" })).toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: "Most Read Authors" })).toBeInTheDocument();
+    expect(headings(2)).toStrictEqual(["Highs and lows", "How we score", "Subjects and authors"]);
+    expect(headings(3)).toStrictEqual([
+      "Overview",
+      "Ranked books",
+      "Members",
+      "Scores",
+      "Subjects",
+      "Most read authors",
+    ]);
   });
 
-  it("omits the movie-only widgets from a book club", () => {
+  it("drops the subjects section when no book carries metadata", () => {
     render(InsightsView, {
-      props: { workData: bookData, members, histogramData, clubType: ClubType.BOOK },
+      props: { workData: [makeBook()], members, histogramData, clubType: ClubType.BOOK },
     });
 
-    expect(screen.queryByRole("heading", { name: /Genres/ })).not.toBeInTheDocument();
-    expect(screen.queryByRole("heading", { name: /Filmmakers/ })).not.toBeInTheDocument();
-    expect(screen.queryByRole("heading", { name: /Club vs TMDB/ })).not.toBeInTheDocument();
+    expect(headings(2)).toStrictEqual(["Highs and lows", "How we score"]);
   });
 
-  it("hides the comparison widgets in a one-member club", () => {
+  it("does not rank a TV club's members by whose show an episode came from", () => {
+    const episodes = movieData.map(({ id, title, average, userScores }): TvData => ({
+      ...makeBook({ id, title, average, userScores, addedBy: "m1" }),
+      type: WorkType.TV,
+      externalData: undefined,
+    }));
+    render(InsightsView, {
+      props: { workData: episodes, members, histogramData, clubType: ClubType.TV },
+    });
+
+    expect(headings(2)).toStrictEqual(["Highs and lows", "How we score"]);
+    expect(screen.getByText("The average score each member gives")).toBeInTheDocument();
+    expect(screen.queryByText("Best pick")).not.toBeInTheDocument();
+  });
+
+  it("leaves the comparisons out of a one-member club", () => {
     render(InsightsView, {
       props: {
         workData: movieData,
@@ -130,14 +142,12 @@ describe("InsightsView", () => {
       },
     });
 
-    expect(screen.queryByRole("heading", { name: /Reviewer Stats/ })).not.toBeInTheDocument();
-    expect(screen.queryByRole("heading", { name: /Guilty Pleasures/ })).not.toBeInTheDocument();
-    expect(screen.queryByRole("heading", { name: /Taste Similarity/ })).not.toBeInTheDocument();
-    // Widgets that work for any club size still render.
-    expect(screen.getByRole("heading", { name: "Club Records" })).toBeInTheDocument();
+    expect(headings(3)).not.toContain("Members");
+    expect(headings(3)).not.toContain("Taste matches");
+    expect(headings(3)).toContain("Scores");
   });
 
-  it("shows the reviewer leaderboard but no similarity widget in a two-member club", () => {
+  it("compares members but not pairs in a two-member club", () => {
     render(InsightsView, {
       props: {
         workData: movieData,
@@ -147,17 +157,7 @@ describe("InsightsView", () => {
       },
     });
 
-    expect(screen.getByRole("heading", { name: "Reviewer Stats" })).toBeInTheDocument();
-    expect(screen.queryByRole("heading", { name: /Taste Similarity/ })).not.toBeInTheDocument();
-  });
-
-  it("renders the always-on widgets even with no reviews", () => {
-    render(InsightsView, {
-      props: { workData: [], members, histogramData, clubType: ClubType.MOVIE },
-    });
-
-    expect(screen.getByText("movies watched all time")).toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: "Scores" })).toBeInTheDocument();
-    expect(screen.queryByRole("heading", { name: /Club Records/ })).not.toBeInTheDocument();
+    expect(headings(3)).toContain("Members");
+    expect(headings(3)).not.toContain("Taste matches");
   });
 });

@@ -31,7 +31,7 @@
         :club-slug="clubSlug"
         :years="wrappedYears(workData)"
         :new-year="newYear"
-        class="mb-6"
+        class="mb-6 max-w-6xl"
       />
       <InsightsView
         :work-data="workData"
@@ -44,7 +44,7 @@
         :club-slug="clubSlug"
         :years="wrappedYears(workData)"
         :new-year="newYear"
-        class="mb-6"
+        class="mb-6 max-w-6xl"
       />
     </div>
   </div>

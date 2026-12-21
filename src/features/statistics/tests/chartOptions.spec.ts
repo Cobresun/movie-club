@@ -1,11 +1,7 @@
 import { type AgCartesianChartOptions } from "ag-charts-community";
 
 import { WorkType } from "../../../../lib/types/generated/db";
-import {
-  createCumulativeCountChartOptions,
-  createHistogramOptions,
-  createMonthlyActivityChartOptions,
-} from "../scoring";
+import { createHistogramOptions, createMonthlyCountChartOptions } from "../scoring";
 import { type HistogramData, type MovieData } from "../types";
 
 /**
@@ -143,52 +139,23 @@ describe("createHistogramOptions", () => {
   });
 });
 
-// ─── activity charts ──────────────────────────────────────────────────────────
+// ─── monthly counts ───────────────────────────────────────────────────────────
 
-describe("createMonthlyActivityChartOptions", () => {
-  const points = [{ month: new Date("2024-03-01T00:00:00Z"), label: "Mar 2024", count: 3 }];
-
-  it("names the series with the club's own count label", () => {
-    const [series] = seriesOf(createMonthlyActivityChartOptions(points, "Books read"));
-
-    expect(series?.yName).toBe("Books read");
-  });
-
-  it("titles the count axis with the same label", () => {
-    const options = createMonthlyActivityChartOptions(points, "Movies watched");
-
-    expect(axisAt(options, "left")?.title).toMatchObject({ text: "Movies watched" });
-  });
-
-  it("plots months on a time axis so gaps in activity stay visible", () => {
-    expect(
-      axisAt(createMonthlyActivityChartOptions(points, "Movies watched"), "bottom")?.type,
-    ).toBe("time");
-  });
-});
-
-describe("createCumulativeCountChartOptions", () => {
+describe("createMonthlyCountChartOptions", () => {
   const points = [
-    { date: new Date("2024-01-05T00:00:00Z"), title: "Inception", total: 1 },
-    { date: new Date("2024-02-05T00:00:00Z"), title: "Dune", total: 2 },
+    { month: "Jan", count: 9 },
+    { month: "Feb", count: 0 },
   ];
 
-  it("draws a running total as a line", () => {
-    const [series] = seriesOf(createCumulativeCountChartOptions(points, "Movies watched"));
+  it("names the series with the club's own count label", () => {
+    const [series] = seriesOf(createMonthlyCountChartOptions(points, "Books"));
 
-    expect(series?.type).toBe("line");
-    expect(series?.yKey).toBe("total");
+    expect(series?.yName).toBe("Books");
   });
 
-  it("starts the count axis at zero", () => {
-    const options = createCumulativeCountChartOptions(points, "Movies watched");
+  it("steps the count axis in whole works", () => {
+    const options = createMonthlyCountChartOptions(points, "Books");
 
-    expect(axisAt(options, "left")?.min).toBe(0);
-  });
-
-  it("carries the club's count label onto the axis", () => {
-    const options = createCumulativeCountChartOptions(points, "Books read");
-
-    expect(axisAt(options, "left")?.title).toMatchObject({ text: "Books read" });
+    expect(axisAt(options, "left")).toMatchObject({ min: 0, interval: { step: 3 } });
   });
 });

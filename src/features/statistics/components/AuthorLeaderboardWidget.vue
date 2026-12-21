@@ -1,20 +1,19 @@
 <template>
   <WidgetShell
-    v-if="topAuthors.length > 0"
-    title="Most Read Authors"
-    subtitle="Ranked by appearances in your club's reviews"
+    v-if="hasElements(topAuthors)"
+    title="Most read authors"
+    subtitle="Ranked by how often your club reviews them"
+    outer-class="w-full"
+    inner-class="h-full rounded-xl bg-lowBackground p-4 sm:p-5"
   >
-    <PersonLeaderboard
-      :entries="topAuthors"
-      item-noun="book"
-      empty-message="No author data available yet."
-    />
+    <PersonLeaderboard :entries="topAuthors" item-noun="book" />
   </WidgetShell>
 </template>
 
 <script setup lang="ts">
 import { computed } from "vue";
 
+import { hasElements } from "../../../../lib/checks/checks.js";
 import { computeTopAuthors } from "../statsComputers";
 import { type BookData } from "../types";
 import PersonLeaderboard from "./PersonLeaderboard.vue";

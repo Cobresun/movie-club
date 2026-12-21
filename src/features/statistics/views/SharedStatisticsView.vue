@@ -6,7 +6,7 @@
       eyebrow="Statistics"
     />
 
-    <div class="mx-auto max-w-6xl space-y-6 px-6 pt-6">
+    <div class="pt-6">
       <StatsSkeleton v-if="isLoading" />
 
       <EmptyState

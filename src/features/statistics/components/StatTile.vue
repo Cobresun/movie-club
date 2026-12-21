@@ -1,11 +1,16 @@
 <template>
-  <div
-    class="bg-lowBackground flex flex-1 flex-col items-center rounded-xl border border-slate-700 px-2 py-5"
-  >
-    <mdicon :name="iconName" class="text-primary mb-2" :size="20" />
-    <p ref="valueEl" class="text-3xl font-bold text-white tabular-nums">{{ format(shown) }}</p>
-    <p class="text-xs tracking-wide text-slate-400">{{ label }}</p>
-    <slot />
+  <div class="min-w-0">
+    <p
+      ref="valueEl"
+      class="font-bold text-white tabular-nums"
+      :class="prominent ? 'text-3xl sm:text-4xl' : 'text-xl'"
+    >
+      {{ format(shown) }}
+    </p>
+    <p class="mt-0.5 flex items-start gap-1.5 text-sm text-slate-300">
+      <mdicon :name="iconName" class="text-highlight shrink-0" :size="18" />
+      <span>{{ label }}</span>
+    </p>
   </div>
 </template>
 
@@ -19,11 +24,13 @@ const {
   label,
   iconName,
   format = (n: number) => n.toLocaleString(),
+  prominent = false,
 } = defineProps<{
   value: number;
   label: string;
   iconName: string;
   format?: (value: number) => string;
+  prominent?: boolean;
 }>();
 
 const valueEl = ref<HTMLElement | null>(null);

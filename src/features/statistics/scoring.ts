@@ -7,11 +7,9 @@ import {
 import { isDefined } from "../../../lib/checks/checks.js";
 import { type Member } from "../../../lib/types/club";
 import {
-  type CumulativeCountPoint,
   type HistogramData,
-  type MonthlyActivityPoint,
+  type MonthlyCount,
   type ScoreTrendPoint,
-  type ScoreVariancePoint,
   type WorkStatsData,
 } from "./types";
 import {
@@ -114,66 +112,6 @@ export function createHistogramOptions(params: HistogramChartParams): AgCartesia
   };
 }
 
-export function createScoreVarianceChartOptions(
-  variancePoints: ScoreVariancePoint[],
-  compact = false,
-): AgCartesianChartOptions {
-  const stroke = CLUB_SERIES_COLOR;
-
-  return {
-    ...baseChartOptions(compact),
-    data: variancePoints,
-    series: [
-      {
-        type: "line" as const,
-        xKey: "date",
-        xName: "Date",
-        yKey: "rollingStdDev",
-        yName: "Score Spread",
-        strokeWidth: 2.5,
-        stroke,
-        marker: {
-          size: 4,
-          fill: stroke,
-        },
-        interpolation: { type: "smooth" as const },
-        tooltip: {
-          renderer(params: AgLineSeriesTooltipRendererParams<ScoreVariancePoint>) {
-            return (
-              `<div class="ag-chart-tooltip-title" style="background-color: ${stroke}">${params.datum.movieTitle}</div>` +
-              `<div class="ag-chart-tooltip-content">` +
-              `Movie spread: ${params.datum.movieStdDev.toFixed(2)}` +
-              `<br/>Rolling spread: ${params.datum.rollingStdDev.toFixed(2)}` +
-              `</div>`
-            );
-          },
-        },
-      },
-    ],
-    axes: {
-      x: {
-        type: "time",
-        position: "bottom",
-        label: {
-          format: "%b %Y",
-          fontSize: axisLabelFontSize(compact),
-        },
-      },
-      y: {
-        type: "number",
-        position: "left",
-        min: 0,
-        nice: true,
-        label: { fontSize: axisLabelFontSize(compact) },
-        title: { enabled: !compact, text: "Score Spread (std dev)" },
-      },
-    },
-    legend: {
-      enabled: false,
-    },
-  };
-}
-
 export function createScoreTrendChartOptions(
   trendData: Map<string, ScoreTrendPoint[]>,
   members: Member[],
@@ -247,13 +185,19 @@ export function createScoreTrendChartOptions(
   };
 }
 
-export function createMonthlyActivityChartOptions(
-  points: MonthlyActivityPoint[],
+/** Few enough gridlines to read, and never one between two whole works. */
+const MAX_COUNT_GRIDLINES = 4;
+
+export function createMonthlyCountChartOptions(
+  points: MonthlyCount[],
   countLabel: string,
   compact = false,
 ): AgCartesianChartOptions {
+  const highest = Math.max(1, ...points.map(({ count }) => count));
+
   return {
     ...baseChartOptions(compact),
+    height: compact ? 180 : 220,
     data: points,
     series: [
       {
@@ -264,11 +208,11 @@ export function createMonthlyActivityChartOptions(
         yKey: "count",
         yName: countLabel,
         fill: CLUB_SERIES_COLOR,
-        cornerRadius: 2,
+        cornerRadius: 4,
         tooltip: {
-          renderer(params: AgBarSeriesTooltipRendererParams<MonthlyActivityPoint>) {
+          renderer(params: AgBarSeriesTooltipRendererParams<MonthlyCount>) {
             return (
-              `<div class="ag-chart-tooltip-title" style="background-color: ${CLUB_SERIES_COLOR}">${params.datum.label}</div>` +
+              `<div class="ag-chart-tooltip-title" style="background-color: ${CLUB_SERIES_COLOR}">${params.datum.month}</div>` +
               `<div class="ag-chart-tooltip-content">` +
               `${countLabel}: ${params.datum.count}` +
               `</div>`
@@ -279,72 +223,22 @@ export function createMonthlyActivityChartOptions(
     ],
     axes: {
       x: {
-        type: "time",
+        type: "category",
         position: "bottom",
-        nice: false,
+        paddingInner: 0.35,
         label: {
-          format: "%b %Y",
           fontSize: axisLabelFontSize(compact),
-        },
-      },
-      y: {
-        type: "number",
-        position: "left",
-        label: { fontSize: axisLabelFontSize(compact) },
-        title: { enabled: !compact, text: countLabel },
-      },
-    },
-    legend: { enabled: false },
-  };
-}
-
-export function createCumulativeCountChartOptions(
-  points: CumulativeCountPoint[],
-  countLabel: string,
-  compact = false,
-): AgCartesianChartOptions {
-  const stroke = CLUB_SERIES_COLOR;
-
-  return {
-    ...baseChartOptions(compact),
-    data: points,
-    series: [
-      {
-        type: "line" as const,
-        xKey: "date",
-        xName: "Date",
-        yKey: "total",
-        yName: countLabel,
-        strokeWidth: 2.5,
-        stroke,
-        marker: { size: 4, fill: stroke },
-        tooltip: {
-          renderer(params: AgLineSeriesTooltipRendererParams<CumulativeCountPoint>) {
-            return (
-              `<div class="ag-chart-tooltip-title" style="background-color: ${stroke}">${params.datum.title}</div>` +
-              `<div class="ag-chart-tooltip-content">` +
-              `${countLabel}: ${params.datum.total}` +
-              `</div>`
-            );
-          },
-        },
-      },
-    ],
-    axes: {
-      x: {
-        type: "time",
-        position: "bottom",
-        label: {
-          format: "%b %Y",
-          fontSize: axisLabelFontSize(compact),
+          autoRotate: false,
+          // Twelve names don't fit across a phone; initials in order do.
+          formatter: ({ value }) => (compact ? String(value).charAt(0) : String(value)),
         },
       },
       y: {
         type: "number",
         position: "left",
         min: 0,
+        interval: { step: Math.ceil(highest / MAX_COUNT_GRIDLINES) },
         label: { fontSize: axisLabelFontSize(compact) },
-        title: { enabled: !compact, text: countLabel },
       },
     },
     legend: { enabled: false },

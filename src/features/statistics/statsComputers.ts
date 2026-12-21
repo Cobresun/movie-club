@@ -3,150 +3,64 @@ import { type Member } from "../../../lib/types/club.js";
 import { type CastMember } from "../../../lib/types/tmdb.js";
 import {
   type BookData,
+  type CategoryStats,
   type ClubConsensusEntry,
-  type ClubCurmudgeonEntry,
-  type ClubRecordEntry,
-  type ClubRecords,
-  type CumulativeCountPoint,
-  type GenreStats,
-  type GenreWatchCount,
-  type GuiltyPleasureEntry,
-  type HighestRatedByYearEntry,
   type MemberLeaderboardEntry,
   type MemberPairSimilarity,
-  type MonthlyActivityPoint,
+  type MemberPick,
+  type MonthlyCount,
   type MovieAgreement,
   type MovieData,
   type PickerLeaderboardEntry,
+  type RankedWork,
+  type ScoreOutlier,
+  type ScoreOutlierEntry,
   type ScoreTrendPoint,
-  type ScoreVariancePoint,
-  type SubjectReadCount,
-  type SubjectScoreStats,
   type TmdbDeviationEntry,
+  type WorkRankings,
   type WorkStatsData,
 } from "./types";
 
-const MIN_GENRE_COUNT = 2;
-
 /**
- * Tallies score sum + count per category label (genre, subject, …) across works,
- * using each work's member score when `memberId` is set or the club average
- * otherwise. Shared by the movie genre and book subject computers so both apply
- * the same "skip works without a score" rule.
+ * How often each category (genre, subject) turns up across the works, with the
+ * average score it gets: the member's own when `memberId` is set, the club's
+ * otherwise. Works without that score are skipped. Most frequent first.
  */
-function accumulateCategoryScores<T extends WorkStatsData>(
-  works: T[],
-  getCategories: (work: T) => readonly string[],
+export function computeCategoryStats(
+  works: WorkStatsData[],
+  categoriesOf: (work: WorkStatsData) => readonly string[],
   memberId?: string,
-): Record<string, { count: number; totalScore: number }> {
-  const categoryScores: Record<string, { count: number; totalScore: number }> = {};
+): CategoryStats[] {
+  const totals = new Map<string, { count: number; totalScore: number }>();
 
   for (const work of works) {
     const score = isDefined(memberId) ? work.userScores[memberId] : work.average;
     if (!isDefined(score)) continue;
-    for (const category of getCategories(work)) {
-      const existing = categoryScores[category];
-      if (isDefined(existing)) {
-        existing.count++;
-        existing.totalScore += score;
-      } else {
-        categoryScores[category] = { count: 1, totalScore: score };
-      }
+    for (const category of categoriesOf(work)) {
+      const total = totals.get(category) ?? { count: 0, totalScore: 0 };
+      totals.set(category, { count: total.count + 1, totalScore: total.totalScore + score });
     }
   }
 
-  return categoryScores;
-}
-
-export function computeGenreStats(
-  movieData: MovieData[],
-  memberId?: string,
-): {
-  mostLoved: GenreStats[];
-  leastLoved: GenreStats[];
-} {
-  const genreScores = accumulateCategoryScores(movieData, (movie) => movie.genres, memberId);
-
-  const allGenres = Object.entries(genreScores)
-    .filter(([, data]) => data.count >= MIN_GENRE_COUNT)
-    .map(([genre, data]) => ({
-      genre,
-      averageScore: Math.round((data.totalScore / data.count) * 100) / 100,
-      count: data.count,
-    }));
-
-  const sorted = [...allGenres].sort((a, b) => b.averageScore - a.averageScore);
-
-  return {
-    mostLoved: sorted.slice(0, 3),
-    leastLoved: sorted.slice(-3).sort((a, b) => a.averageScore - b.averageScore),
-  };
-}
-
-// Subjects are noisier and higher-cardinality than movie genres (a book can
-// carry a dozen), so require a couple of reads before a subject counts and cap
-// the widget to the top handful.
-const MIN_SUBJECT_COUNT = 2;
-const MAX_SUBJECTS = 5;
-
-/** Average club/member score per book subject, top {@link MAX_SUBJECTS} by score. */
-export function computeSubjectStats(bookData: BookData[], memberId?: string): SubjectScoreStats[] {
-  const subjectScores = accumulateCategoryScores(
-    bookData,
-    (book) => book.externalData?.subjects ?? [],
-    memberId,
-  );
-
-  return Object.entries(subjectScores)
-    .filter(([, data]) => data.count >= MIN_SUBJECT_COUNT)
-    .map(([subject, data]) => ({
-      subject,
-      averageScore: Math.round((data.totalScore / data.count) * 100) / 100,
-      count: data.count,
+  return [...totals]
+    .map(([category, { count, totalScore }]) => ({
+      category,
+      count,
+      averageScore: totalScore / count,
     }))
-    .sort((a, b) => {
-      const scoreDiff = b.averageScore - a.averageScore;
-      return scoreDiff !== 0 ? scoreDiff : b.count - a.count;
-    })
-    .slice(0, MAX_SUBJECTS);
+    .sort((a, b) => (b.count !== a.count ? b.count - a.count : b.averageScore - a.averageScore));
 }
 
-/** Read counts per book subject, top {@link MAX_SUBJECTS} by count. */
-export function computeSubjectReadCounts(bookData: BookData[]): SubjectReadCount[] {
-  const counts: Record<string, number> = {};
+// One work says more about itself than about its genre.
+const MIN_WORKS_TO_RANK_CATEGORY = 2;
 
-  for (const book of bookData) {
-    for (const subject of book.externalData?.subjects ?? []) {
-      counts[subject] = (counts[subject] ?? 0) + 1;
-    }
-  }
-
-  return Object.entries(counts)
-    .map(([subject, count]) => ({ subject, count }))
-    .sort((a, b) => b.count - a.count)
-    .slice(0, MAX_SUBJECTS);
-}
-
-export function computeGenreWatchCounts(movieData: MovieData[]): {
-  mostWatched: GenreWatchCount[];
-  leastWatched: GenreWatchCount[];
-} {
-  const genreCounts: Record<string, number> = {};
-
-  for (const movie of movieData) {
-    for (const genre of movie.genres) {
-      genreCounts[genre] = (genreCounts[genre] ?? 0) + 1;
-    }
-  }
-
-  const sorted = Object.entries(genreCounts)
-    .map(([genre, count]) => ({ genre, count }))
-    .sort((a, b) => b.count - a.count);
-
-  return {
-    mostWatched: sorted.slice(0, 5),
-    leastWatched: sorted.slice(-5).sort((a, b) => a.count - b.count),
-  };
+/** The categories with enough works behind them to compare, best-scored first. */
+export function rankCategoriesByScore(stats: CategoryStats[]): CategoryStats[] {
+  return stats
+    .filter(({ count }) => count >= MIN_WORKS_TO_RANK_CATEGORY)
+    .sort((a, b) =>
+      b.averageScore !== a.averageScore ? b.averageScore - a.averageScore : b.count - a.count,
+    );
 }
 
 export function computeMemberLeaderboard(
@@ -167,16 +81,7 @@ export function computeMemberLeaderboard(
     return { member, averageScore, reviewCount: scores.length };
   });
 
-  const ranked = entries
-    .filter((e) => e.reviewCount > 0)
-    .sort((a, b) => b.averageScore - a.averageScore);
-
-  if (ranked.length > 1) {
-    ranked[0].title = "The Softie";
-    ranked[ranked.length - 1].title = "The Hater";
-  }
-
-  return ranked;
+  return entries.filter((e) => e.reviewCount > 0).sort((a, b) => b.averageScore - a.averageScore);
 }
 
 const MIN_SHARED_REVIEWS = 3;
@@ -204,11 +109,6 @@ function orientPairToMember(pair: MemberPairSimilarity, memberId: string): Membe
   };
 }
 
-/**
- * The closest and furthest-apart member pairs by average score difference.
- * Passing `memberId` scopes the comparison to that member's own pairs (who
- * they're most and least alike), with them oriented into the `memberA` slot.
- */
 /** Every pair of members who scored enough of the same works to compare. */
 export function computeMemberPairSimilarities(
   workData: WorkStatsData[],
@@ -222,6 +122,7 @@ export function computeMemberPairSimilarities(
       const memberB = members[j];
 
       const sharedMovies: {
+        id: string;
         title: string;
         imageUrl: string | undefined;
         scoreA: number;
@@ -234,6 +135,7 @@ export function computeMemberPairSimilarities(
         const scoreB = scores[memberB.id];
         if (isDefined(scoreA) && !isNaN(scoreA) && isDefined(scoreB) && !isNaN(scoreB)) {
           sharedMovies.push({
+            id: movie.id,
             title: movie.title,
             imageUrl: movie.imageUrl,
             scoreA,
@@ -272,6 +174,11 @@ export function computeMemberPairSimilarities(
   return pairs;
 }
 
+/**
+ * The closest and furthest-apart member pairs by average score difference.
+ * Passing `memberId` scopes the comparison to that member's own pairs (who
+ * they're most and least alike), with them oriented into the `memberA` slot.
+ */
 export function computeTasteSimilarity(
   workData: WorkStatsData[],
   members: Member[],
@@ -302,6 +209,14 @@ export function computeTasteSimilarity(
 
 const MIN_SCORES_FOR_CONSENSUS = 2;
 
+/** Population standard deviation of a work's scores; needs two to compare. */
+function scoreSpread(work: WorkStatsData): number | undefined {
+  const scores = Object.values(work.userScores).filter(isDefined);
+  if (scores.length < MIN_SCORES_FOR_CONSENSUS) return undefined;
+  const mean = scores.reduce((sum, score) => sum + score, 0) / scores.length;
+  return Math.sqrt(scores.reduce((sum, score) => sum + (score - mean) ** 2, 0) / scores.length);
+}
+
 export function computeClubConsensus(
   workData: WorkStatsData[],
   members: Member[],
@@ -324,18 +239,14 @@ export function computeClubConsensus(
       }
     }
 
-    if (scoreEntries.length < MIN_SCORES_FOR_CONSENSUS) continue;
-
-    const mean = scoreEntries.reduce((sum, s) => sum + s.score, 0) / scoreEntries.length;
-    const variance =
-      scoreEntries.reduce((sum, s) => sum + (s.score - mean) ** 2, 0) / scoreEntries.length;
-    const stdDev = Math.round(Math.sqrt(variance) * 100) / 100;
+    const spread = scoreSpread(movie);
+    if (!isDefined(spread)) continue;
 
     entries.push({
       title: movie.title,
       imageUrl: movie.imageUrl,
       average: movie.average,
-      stdDev,
+      stdDev: Math.round(spread * 100) / 100,
       scores: scoreEntries.sort((a, b) => b.score - a.score),
     });
   }
@@ -345,6 +256,39 @@ export function computeClubConsensus(
   return {
     mostAgreed: sorted.slice(0, 3),
     mostDivisive: sorted.slice(-3).sort((a, b) => b.stdDev - a.stdDev),
+  };
+}
+
+const MAX_RANKED_WORKS = 5;
+
+/**
+ * The club's best- and worst-scored works, and the ones that split it most. A
+ * club with few works divides them between best and worst, so no work is both.
+ */
+export function computeWorkRankings(workData: WorkStatsData[], members: Member[]): WorkRankings {
+  const works = workData.map((work): RankedWork => ({
+    id: work.id,
+    title: work.title,
+    imageUrl: work.imageUrl,
+    average: work.average,
+    spread: scoreSpread(work),
+    scores: members
+      .flatMap((member) => {
+        const score = work.userScores[member.id];
+        return isDefined(score) ? [{ memberId: member.id, name: member.name, score }] : [];
+      })
+      .sort((a, b) => b.score - a.score),
+  }));
+  const byAverage = [...works].sort((a, b) => b.average - a.average);
+  const lowestCount = Math.min(MAX_RANKED_WORKS, Math.floor(works.length / 2));
+
+  return {
+    highest: byAverage.slice(0, Math.min(MAX_RANKED_WORKS, works.length - lowestCount)),
+    lowest: byAverage.reverse().slice(0, lowestCount),
+    divisive: works
+      .filter(({ spread = 0 }) => spread > 0)
+      .sort((a, b) => (b.spread ?? 0) - (a.spread ?? 0))
+      .slice(0, MAX_RANKED_WORKS),
   };
 }
 
@@ -472,6 +416,7 @@ export function computeTmdbDeviation(movieData: MovieData[]): {
     const deviation = Math.round((movie.average - tmdbScore) * 100) / 100;
 
     entries.push({
+      id: movie.id,
       title: movie.title,
       imageUrl: movie.imageUrl,
       clubScore: Math.round(movie.average * 100) / 100,
@@ -539,69 +484,7 @@ export function computeScoreTrend(
   return result;
 }
 
-const MIN_SCORES_FOR_VARIANCE = 2;
-
-export function computeScoreVariance(workData: WorkStatsData[]): ScoreVariancePoint[] {
-  const perMovie: { date: Date; title: string; stdDev: number }[] = [];
-
-  for (const movie of workData) {
-    const scores: number[] = [];
-    for (const score of Object.values(movie.userScores)) {
-      if (isDefined(score) && !isNaN(score)) scores.push(score);
-    }
-
-    if (scores.length < MIN_SCORES_FOR_VARIANCE) continue;
-    if (!hasValue(movie.createdDate)) continue;
-
-    const date = new Date(movie.createdDate);
-    if (isNaN(date.getTime())) continue;
-
-    const mean = scores.reduce((sum, s) => sum + s, 0) / scores.length;
-    const variance = scores.reduce((sum, s) => sum + (s - mean) ** 2, 0) / scores.length;
-    const stdDev = Math.sqrt(variance);
-
-    perMovie.push({ date, title: movie.title, stdDev });
-  }
-
-  if (perMovie.length === 0) return [];
-
-  perMovie.sort((a, b) => a.date.getTime() - b.date.getTime());
-
-  // Mirror computeScoreTrend's adaptive window: 20% of the data, clamped to
-  // 5..30, so the line stays readable for both new and long-running clubs.
-  const windowSize = Math.max(5, Math.min(30, Math.round(perMovie.length * 0.2)));
-
-  const points: ScoreVariancePoint[] = [];
-  for (let index = windowSize - 1; index < perMovie.length; index++) {
-    const entry = perMovie[index];
-    const window = perMovie.slice(index - windowSize + 1, index + 1);
-    const avg = window.reduce((sum, m) => sum + m.stdDev, 0) / window.length;
-
-    points.push({
-      date: entry.date,
-      movieTitle: entry.title,
-      movieStdDev: Math.round(entry.stdDev * 100) / 100,
-      rollingStdDev: Math.round(avg * 100) / 100,
-    });
-  }
-
-  return points;
-}
-
 const MIN_SCORES_FOR_SCORE_OUTLIER = 2;
-
-interface ScoreOutlierMovie {
-  title: string;
-  imageUrl: string | undefined;
-  memberScore: number;
-  clubAverage: number;
-  difference: number;
-}
-
-interface ScoreOutlierEntry {
-  member: { id: string; name: string; image?: string };
-  movies: ScoreOutlierMovie[];
-}
 
 /**
  * Movies where exactly one member's score diverged from the club average by
@@ -613,11 +496,11 @@ function computeScoreOutliers(
   workData: WorkStatsData[],
   members: Member[],
   isOutlier: (score: number, average: number) => boolean,
-  sortMovies: (a: ScoreOutlierMovie, b: ScoreOutlierMovie) => number,
+  sortMovies: (a: ScoreOutlier, b: ScoreOutlier) => number,
   maxMoviesPerMember: number,
 ): ScoreOutlierEntry[] {
   const memberMap = new Map(members.map((m) => [m.id, m]));
-  const memberMovies = new Map<string, ScoreOutlierMovie[]>();
+  const memberMovies = new Map<string, ScoreOutlier[]>();
 
   for (const movie of workData) {
     const validScores: { memberId: string; score: number }[] = [];
@@ -634,7 +517,8 @@ function computeScoreOutliers(
     if (outliers.length !== 1) continue;
 
     const [outlier] = outliers;
-    const entry: ScoreOutlierMovie = {
+    const entry: ScoreOutlier = {
+      id: movie.id,
       title: movie.title,
       imageUrl: movie.imageUrl,
       memberScore: outlier.score,
@@ -666,12 +550,12 @@ function computeScoreOutliers(
 }
 
 const GUILTY_PLEASURE_THRESHOLD = 2;
-const MAX_GUILTY_PLEASURES_PER_MEMBER = 5;
+const MAX_GUILTY_PLEASURES_PER_MEMBER = 3;
 
 export function computeGuiltyPleasures(
   workData: WorkStatsData[],
   members: Member[],
-): GuiltyPleasureEntry[] {
+): ScoreOutlierEntry[] {
   return computeScoreOutliers(
     workData,
     members,
@@ -682,12 +566,12 @@ export function computeGuiltyPleasures(
 }
 
 const CURMUDGEON_THRESHOLD = 2;
-const MAX_CURMUDGEON_MOVIES_PER_MEMBER = 5;
+const MAX_CURMUDGEON_MOVIES_PER_MEMBER = 3;
 
 export function computeClubCurmudgeons(
   workData: WorkStatsData[],
   members: Member[],
-): ClubCurmudgeonEntry[] {
+): ScoreOutlierEntry[] {
   return computeScoreOutliers(
     workData,
     members,
@@ -697,168 +581,20 @@ export function computeClubCurmudgeons(
   );
 }
 
-export function computeHighestRatedByYear(workData: WorkStatsData[]): HighestRatedByYearEntry[] {
-  const yearGroups = new Map<number, { best: WorkStatsData | null; count: number }>();
+const MONTH_FORMAT = new Intl.DateTimeFormat("en-US", { month: "short", timeZone: "UTC" });
 
-  for (const movie of workData) {
-    if (!hasValue(movie.createdDate)) continue;
-
-    const watchedDate = new Date(movie.createdDate);
-    if (isNaN(watchedDate.getTime())) continue;
-
-    // createdDate is a UTC ISO timestamp; read the year in UTC so grouping is
-    // timezone-independent (getFullYear() rolls a `...T00:00:00Z` date back a
-    // year west of UTC). Matches the string-based year parsing in the decade stats.
-    const year = watchedDate.getUTCFullYear();
-    const group = yearGroups.get(year);
-    if (isDefined(group)) {
-      group.count++;
-      if (!isDefined(group.best) || movie.average > group.best.average) {
-        group.best = movie;
-      }
-    } else {
-      yearGroups.set(year, { best: movie, count: 1 });
-    }
-  }
-
-  const entries: HighestRatedByYearEntry[] = [];
-  for (const [year, group] of yearGroups) {
-    if (!isDefined(group.best)) continue;
-    entries.push({
-      year,
-      title: group.best.title,
-      imageUrl: group.best.imageUrl,
-      average: Math.round(group.best.average * 100) / 100,
-      workCount: group.count,
-    });
-  }
-
-  return entries.sort((a, b) => b.year - a.year);
-}
-
-/** Parse a work's review timestamp, or null if missing/invalid. */
-function reviewDate(work: WorkStatsData): Date | null {
-  if (!hasValue(work.createdDate)) return null;
-  const date = new Date(work.createdDate);
-  return isNaN(date.getTime()) ? null : date;
-}
-
-const MONTH_LABEL_FORMAT: Intl.DateTimeFormatOptions = {
-  month: "short",
-  year: "numeric",
-  timeZone: "UTC",
-};
-
-/**
- * Reviews per calendar month (UTC), with zero-count months filled in between
- * the club's first and last review so pace gaps are visible in the chart.
- */
-export function computeMonthlyActivity(workData: WorkStatsData[]): MonthlyActivityPoint[] {
-  const counts = new Map<number, number>();
-
-  for (const work of workData) {
-    const date = reviewDate(work);
-    if (!isDefined(date)) continue;
-    const monthStart = Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), 1);
-    counts.set(monthStart, (counts.get(monthStart) ?? 0) + 1);
-  }
-
-  if (counts.size === 0) return [];
-
-  const monthStarts = [...counts.keys()];
-  const first = new Date(Math.min(...monthStarts));
-  const last = new Date(Math.max(...monthStarts));
-
-  const points: MonthlyActivityPoint[] = [];
-  const cursor = new Date(first);
-  while (cursor.getTime() <= last.getTime()) {
-    const month = new Date(cursor);
-    points.push({
-      month,
-      label: month.toLocaleString("en-US", MONTH_LABEL_FORMAT),
-      count: counts.get(month.getTime()) ?? 0,
-    });
-    cursor.setUTCMonth(cursor.getUTCMonth() + 1);
-  }
-
-  return points;
-}
-
-/** Running total of works reviewed, in review order. */
-export function computeCumulativeCounts(workData: WorkStatsData[]): CumulativeCountPoint[] {
-  const dated: { date: Date; title: string }[] = [];
-
-  for (const work of workData) {
-    const date = reviewDate(work);
-    if (!isDefined(date)) continue;
-    dated.push({ date, title: work.title });
-  }
-
-  dated.sort((a, b) => a.date.getTime() - b.date.getTime());
-
-  return dated.map((entry, index) => ({
-    date: entry.date,
-    title: entry.title,
-    total: index + 1,
+/** Works reviewed in each month of the year, January to December (UTC). */
+export function computeMonthlyCounts(worksInYear: WorkStatsData[]): MonthlyCount[] {
+  const months = worksInYear.map((work) => new Date(work.createdDate).getUTCMonth());
+  return Array.from({ length: 12 }, (_unused, index) => ({
+    month: MONTH_FORMAT.format(Date.UTC(2000, index)),
+    count: months.filter((month) => month === index).length,
   }));
 }
 
-// Records need some history to mean anything: a "highest rated" among one
-// work is just that work, and a spread needs at least two scorers.
-const MIN_WORKS_FOR_RECORDS = 2;
-const MIN_SCORES_FOR_DIVISIVE_RECORD = 2;
-
-/** All-time club records: best, worst, and widest-spread work. */
-export function computeClubRecords(workData: WorkStatsData[]): ClubRecords {
-  if (workData.length < MIN_WORKS_FOR_RECORDS) {
-    return { highest: null, lowest: null, mostDivisive: null };
-  }
-
-  const byAverage = [...workData].sort((a, b) => b.average - a.average);
-  const [best] = byAverage;
-  const worst = byAverage[byAverage.length - 1];
-
-  let mostDivisive: ClubRecords["mostDivisive"] = null;
-  let widestSpread = -1;
-  for (const work of workData) {
-    const scores = Object.values(work.userScores).filter(
-      (score): score is number => isDefined(score) && !isNaN(score),
-    );
-    if (scores.length < MIN_SCORES_FOR_DIVISIVE_RECORD) continue;
-
-    const mean = scores.reduce((sum, s) => sum + s, 0) / scores.length;
-    const variance = scores.reduce((sum, s) => sum + (s - mean) ** 2, 0) / scores.length;
-    const stdDev = Math.sqrt(variance);
-
-    if (stdDev > widestSpread) {
-      widestSpread = stdDev;
-      mostDivisive = {
-        title: work.title,
-        imageUrl: work.imageUrl,
-        value: Math.round(stdDev * 100) / 100,
-      };
-    }
-  }
-
-  return {
-    highest: {
-      title: best.title,
-      imageUrl: best.imageUrl,
-      value: Math.round(best.average * 100) / 100,
-    },
-    lowest: {
-      title: worst.title,
-      imageUrl: worst.imageUrl,
-      value: Math.round(worst.average * 100) / 100,
-    },
-    mostDivisive,
-  };
-}
-
-function toRecordEntry(work: WorkStatsData): ClubRecordEntry {
+function toPick(work: WorkStatsData): MemberPick {
   return {
     title: work.title,
-    imageUrl: work.imageUrl,
     value: Math.round(work.average * 100) / 100,
   };
 }
@@ -884,8 +620,8 @@ export function computePickerLeaderboard(
         member,
         averageScore: Math.round((total / picks.length) * 100) / 100,
         pickCount: picks.length,
-        best: toRecordEntry(picks[0]),
-        worst: toRecordEntry(picks[picks.length - 1]),
+        best: toPick(picks[0]),
+        worst: toPick(picks[picks.length - 1]),
       };
     })
     .filter(isDefined)

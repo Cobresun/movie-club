@@ -32,7 +32,7 @@ describe("AuthorLeaderboardWidget", () => {
   it("ranks authors by how often the club has read them", () => {
     render(AuthorLeaderboardWidget, { props: { bookData } });
 
-    expect(screen.getByRole("heading", { name: "Most Read Authors" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Most read authors" })).toBeInTheDocument();
     expect(screen.getByText("Frank Herbert")).toBeInTheDocument();
     expect(screen.getByText("Octavia Butler")).toBeInTheDocument();
   });
@@ -58,12 +58,12 @@ describe("AuthorLeaderboardWidget", () => {
   it("renders nothing when no book carries author metadata", () => {
     render(AuthorLeaderboardWidget, { props: { bookData: [makeBook()] } });
 
-    expect(screen.queryByText("Most Read Authors")).not.toBeInTheDocument();
+    expect(screen.queryByText("Most read authors")).not.toBeInTheDocument();
   });
 
   it("renders nothing for a club with no books", () => {
     render(AuthorLeaderboardWidget, { props: { bookData: [] } });
 
-    expect(screen.queryByText("Most Read Authors")).not.toBeInTheDocument();
+    expect(screen.queryByText("Most read authors")).not.toBeInTheDocument();
   });
 });

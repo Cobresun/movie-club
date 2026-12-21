@@ -4,8 +4,8 @@ import { computeTasteSimilarity } from "../statistics/statsComputers";
 import { type WorkStatsData } from "../statistics/types";
 
 /**
- * The calendar year a work belongs to in Wrapped: the UTC year it was added to
- * the club's reviews, the same grouping `computeHighestRatedByYear` uses.
+ * The calendar year a work belongs to in Wrapped and on the statistics page:
+ * the UTC year it was added to the club's reviews.
  */
 export function reviewYear(work: WorkStatsData): number | undefined {
   const date = new Date(work.createdDate);

@@ -1,63 +1,50 @@
 <template>
-  <WidgetShell v-if="hasData" title="Club vs TMDB" :subtitle="subtitle">
+  <WidgetShell
+    v-if="hasElements(modeOptions)"
+    title="Club vs TMDB"
+    :subtitle="SUBTITLES[mode]"
+    outer-class="w-full"
+    inner-class="h-full rounded-xl bg-lowBackground p-4 sm:p-5"
+  >
     <template #controls>
       <SegmentedToggle v-model="mode" :options="modeOptions" />
     </template>
 
-    <div class="space-y-2">
-      <div
-        v-for="entry in activeEntries"
-        :key="entry.title"
-        class="bg-background/50 flex items-center gap-3 rounded-lg border border-slate-700/30 px-3 py-2"
-      >
-        <img
-          v-if="entry.imageUrl"
-          :src="entry.imageUrl"
-          :alt="entry.title"
-          class="h-12 w-8 shrink-0 rounded object-cover"
-        />
-        <div
-          v-else
-          class="flex h-12 w-8 shrink-0 items-center justify-center rounded bg-slate-700/50 text-xs text-slate-500"
-        >
-          ?
-        </div>
-
-        <div class="min-w-0 flex-1 text-left">
-          <p class="truncate text-sm font-medium text-white" :title="entry.title">
-            {{ entry.title }}
-          </p>
-          <div class="flex items-center gap-2 text-xs text-slate-400">
-            <span>Club: {{ entry.clubScore }}</span>
-            <span class="text-slate-600">|</span>
-            <span>TMDB: {{ entry.tmdbScore }}</span>
-          </div>
-        </div>
-
-        <span
-          class="shrink-0 rounded-full px-2 py-0.5 text-xs font-semibold"
-          :class="
-            mode === 'higher'
-              ? 'bg-emerald-900/30 text-emerald-400'
-              : 'bg-rose-900/30 text-rose-400'
-          "
-        >
-          {{ entry.deviation > 0 ? "+" : "" }}{{ entry.deviation }}
-        </span>
-      </div>
-    </div>
+    <ol class="divide-y divide-white/10">
+      <li v-for="entry in deviation[mode]" :key="entry.id" class="py-2.5 first:pt-0 last:pb-0">
+        <WorkRow :title="entry.title" :image-url="entry.imageUrl">
+          Club <span class="font-semibold text-white">{{ entry.clubScore.toFixed(1) }}</span> · TMDB
+          <span class="font-semibold text-white">{{ entry.tmdbScore.toFixed(1) }}</span>
+          <template #value><SignedScore :value="entry.deviation" /></template>
+        </WorkRow>
+      </li>
+    </ol>
   </WidgetShell>
 </template>
 
 <script setup lang="ts">
-import { computed, ref } from "vue";
+import { computed } from "vue";
 
+import { hasElements } from "../../../../lib/checks/checks.js";
+import { type ModeOption, useAvailableMode } from "../composables/useAvailableMode";
 import { computeTmdbDeviation } from "../statsComputers";
 import { type MovieData } from "../types";
 import SegmentedToggle from "./SegmentedToggle.vue";
+import SignedScore from "./SignedScore.vue";
+import WorkRow from "./WorkRow.vue";
 import WidgetShell from "@/common/components/WidgetShell.vue";
 
-type Mode = "higher" | "lower";
+type Mode = "clubRatedHigher" | "clubRatedLower";
+
+const MODE_OPTIONS: ModeOption<Mode>[] = [
+  { value: "clubRatedHigher", label: "We liked more" },
+  { value: "clubRatedLower", label: "We liked less" },
+];
+
+const SUBTITLES: Record<Mode, string> = {
+  clubRatedHigher: "Furthest above the TMDB average",
+  clubRatedLower: "Furthest below the TMDB average",
+};
 
 const { movieData } = defineProps<{
   movieData: MovieData[];
@@ -65,39 +52,9 @@ const { movieData } = defineProps<{
 
 const deviation = computed(() => computeTmdbDeviation(movieData));
 
-const modeOptions = computed(() => {
-  const options: { value: Mode; label: string }[] = [];
-  if (deviation.value.clubRatedHigher.length > 0) {
-    options.push({ value: "higher", label: "We Liked More" });
-  }
-  if (deviation.value.clubRatedLower.length > 0) {
-    options.push({ value: "lower", label: "We Liked Less" });
-  }
-  return options;
-});
-
-const hasData = computed(() => modeOptions.value.length > 0);
-
-// Fall back to the first tab with data rather than watching for changes
-// (see code-quality.md on avoiding watch()).
-const selectedMode = ref<Mode>("higher");
-const mode = computed<Mode>({
-  get: () =>
-    modeOptions.value.some((option) => option.value === selectedMode.value)
-      ? selectedMode.value
-      : (modeOptions.value[0]?.value ?? "higher"),
-  set: (value) => {
-    selectedMode.value = value;
-  },
-});
-
-const activeEntries = computed(() =>
-  mode.value === "higher" ? deviation.value.clubRatedHigher : deviation.value.clubRatedLower,
+const modeOptions = computed(() =>
+  MODE_OPTIONS.filter(({ value }) => hasElements(deviation.value[value])),
 );
 
-const subtitle = computed(() =>
-  mode.value === "higher"
-    ? "Movies your club rated above the TMDB average"
-    : "Movies your club rated below the TMDB average",
-);
+const mode = useAvailableMode(modeOptions, "clubRatedHigher");
 </script>

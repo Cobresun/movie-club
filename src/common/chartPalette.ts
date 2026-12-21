@@ -12,8 +12,8 @@
  *    because every multi-member chart also ships a legend naming each series,
  *    per-series tooltips, and surface-colored gaps between stacked segments.
  * 2. **Club aggregate** — single-series charts about the club as a whole
- *    (decade averages, activity, score spread) use {@link CLUB_SERIES_COLOR},
- *    the brand primary.
+ *    (works reviewed per month) use {@link CLUB_SERIES_COLOR}, the brand
+ *    primary.
  */
 import {
   type AgCartesianChartOptions,
