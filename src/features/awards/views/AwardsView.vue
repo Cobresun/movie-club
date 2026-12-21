@@ -33,6 +33,13 @@
           >
             <mdicon name="help-circle-outline" :size="22" />
           </v-btn>
+          <AwardsYearMenu
+            v-if="hasValue(routeYear)"
+            :key="routeYear"
+            class="mb-2"
+            :club-slug="clubId"
+            :year="routeYear"
+          />
         </div>
         <!-- Next to the list of years rather than after it, so a year that is
              already in the address loads at the same time. -->
@@ -60,6 +67,7 @@ import { useRoute, useRouter } from "vue-router";
 import { hasElements, hasValue } from "../../../../lib/checks/checks.js";
 import AwardsGuide from "../components/AwardsGuide.vue";
 import AwardsSkeleton from "../components/AwardsSkeleton.vue";
+import AwardsYearMenu from "../components/AwardsYearMenu.vue";
 import NewAwardsModal from "../components/NewAwardsModal.vue";
 import SkeletonBlock from "@/common/components/SkeletonBlock.vue";
 import { useAwardYears } from "@/service/useAwards";
