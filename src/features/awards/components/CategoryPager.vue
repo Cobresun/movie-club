@@ -4,7 +4,7 @@
       v-if="awards.length > 1"
       ref="tabs"
       aria-label="Categories"
-      class="relative flex gap-2 overflow-x-auto px-1 py-2 sm:flex-wrap sm:justify-center"
+      class="relative -mx-2 flex gap-2 overflow-x-auto scroll-smooth mask-x-from-98% px-2 py-2 sm:mx-0 sm:flex-wrap sm:justify-center sm:mask-none"
     >
       <v-btn
         v-for="award in awards"
@@ -15,9 +15,13 @@
         :aria-current="award.title === current.title ? 'true' : undefined"
         @click="open(award)"
       >
-        <mdicon v-if="isDone(award)" name="check" :size="16" class="mr-1" aria-hidden="true" />
-        {{ award.title }}
-        <span v-if="isDone(award)" class="sr-only">(done)</span>
+        <Transition name="pop">
+          <mdicon v-if="isDone(award)" name="check" :size="16" class="mr-1" aria-hidden="true" />
+        </Transition>
+        <span class="max-w-48 truncate">
+          {{ award.title }}
+          <span v-if="isDone(award)" class="sr-only">(done)</span>
+        </span>
       </v-btn>
     </nav>
 
@@ -26,27 +30,35 @@
       tabindex="-1"
       class="mt-4 mb-1 scroll-mt-4 text-2xl font-bold wrap-break-word outline-hidden"
     >
-      {{ current.title }}
+      <span :key="current.title" class="animate-pop-in inline-block max-w-full">
+        {{ current.title }}
+      </span>
     </h2>
 
     <slot :award="current" />
 
-    <div
-      v-if="isDone(current)"
-      class="bg-lowBackground animate-fade-up sticky bottom-20 z-10 mx-auto mt-6 flex w-fit max-w-full items-center gap-3 rounded-full py-2 pr-2 pl-5 text-sm shadow-lg shadow-black/40 md:bottom-4"
+    <Transition
+      enter-active-class="animate-rise-in"
+      leave-active-class="duration-fast ease-standard transition-opacity"
+      leave-to-class="opacity-0"
     >
-      <template v-if="next">
-        <span class="truncate text-gray-300">
-          {{ doneCount }} of {{ awards.length }}
-          {{ awards.length === 1 ? "category" : "categories" }}
-        </span>
-        <v-btn variant="pill" filled class="min-h-10 shrink-0" @click="open(next)">
-          Next<span class="sr-only">: {{ next.title }}</span>
-          <mdicon name="chevron-right" :size="20" class="-mr-1.5" aria-hidden="true" />
-        </v-btn>
-      </template>
-      <slot v-else name="finished" />
-    </div>
+      <div
+        v-if="isDone(current)"
+        class="bg-lowBackground sticky bottom-20 z-10 mx-auto mt-6 flex w-fit max-w-full items-center gap-3 rounded-full py-2 pr-2 pl-5 text-sm shadow-lg shadow-black/40 md:bottom-4"
+      >
+        <template v-if="next">
+          <span class="truncate text-gray-300">
+            {{ doneCount }} of {{ awards.length }}
+            {{ awards.length === 1 ? "category" : "categories" }}
+          </span>
+          <v-btn variant="pill" filled class="min-h-10 shrink-0" @click="openNext">
+            Next<span class="sr-only">: {{ next.title }}</span>
+            <mdicon name="chevron-right" :size="20" class="-mr-1.5" aria-hidden="true" />
+          </v-btn>
+        </template>
+        <slot v-else name="finished" />
+      </div>
+    </Transition>
   </section>
 </template>
 
@@ -108,11 +120,17 @@ const open = async (award: Award) => {
   heading.value?.scrollIntoView({ block: "nearest" });
 };
 
+// The bar fades out as the next category opens. A second tap on it by then would
+// skip that one.
+const openNext = async () => {
+  if (next.value && isDone(current.value)) await open(next.value);
+};
+
 watch(
   () => follow,
   async (title) => {
     const award = awards.find((candidate) => candidate.title === title);
-    if (award && award !== current.value) await open(award);
+    if (award) await open(award);
   },
 );
 </script>

@@ -44,7 +44,7 @@ describe("voting", () => {
     expect(await button("Movie 3, ranked #1")).toBeInTheDocument();
     expect(await button("Movie 1, ranked #2")).toBeInTheDocument();
     expect(await button("Movie 2, ranked #3")).toBeInTheDocument();
-    expect(screen.getByText("You've voted in every category")).toBeInTheDocument();
+    expect(screen.getByText("You're all done!")).toBeInTheDocument();
   });
 
   it("re-ranks from the movie tapped, keeping the ones above it", async () => {

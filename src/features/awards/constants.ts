@@ -19,11 +19,11 @@ export const SUGGESTED_CATEGORIES = [
 /** What a new year starts with when the club takes the suggestions. */
 export const STARTER_CATEGORIES = SUGGESTED_CATEGORIES.slice(0, 6);
 
-const CategoriesView = defineAsyncComponent(() => import("./views/CategoriesView.vue"));
-const NominationsView = defineAsyncComponent(() => import("./views/NominationsView.vue"));
-const RankingsView = defineAsyncComponent(() => import("./views/RankingsView.vue"));
-const CeremonyView = defineAsyncComponent(() => import("./views/CeremonyView.vue"));
-const WinnersView = defineAsyncComponent(() => import("./views/WinnersView.vue"));
+/** A phase's page, kept out of the first load, and a way to fetch it early. */
+const lazyView = (preload: () => Promise<{ default: Component }>) => ({
+  view: defineAsyncComponent(preload),
+  preload,
+});
 
 /** A move to a neighbouring phase: where it goes and its button. */
 export interface PhaseTransition {
@@ -37,6 +37,7 @@ export interface AwardsPhase {
   label: string;
   /** The page members work on during the phase. */
   view: Component;
+  preload: () => Promise<unknown>;
   /** What members do, under the progress bar and in "How awards work". */
   summary: string;
   /** Said next to the button that moves on, once nothing holds the club back. */
@@ -53,14 +54,14 @@ export interface AwardsPhase {
 export const AWARDS_PHASES: Record<AwardsStep, AwardsPhase> = {
   [AwardsStep.CategorySelect]: {
     label: "Categories",
-    view: CategoriesView,
+    ...lazyView(() => import("./views/CategoriesView.vue")),
     summary: "Choose the awards you're handing out, like Best Picture or Funniest Movie.",
     ready: "Happy with the list? You can still come back and change it later.",
     next: { step: AwardsStep.Nominations, label: "Open nominations" },
   },
   [AwardsStep.Nominations]: {
     label: "Nominations",
-    view: NominationsView,
+    ...lazyView(() => import("./views/NominationsView.vue")),
     summary: `Pick up to ${NOMINATIONS_PER_AWARD} of the year's movies in each category. Picks stay private until voting.`,
     ready: "Everyone's picks are in. Get the club together to talk them over and vote.",
     next: {
@@ -78,8 +79,9 @@ export const AWARDS_PHASES: Record<AwardsStep, AwardsPhase> = {
   },
   [AwardsStep.Ratings]: {
     label: "Voting",
-    view: RankingsView,
-    summary: "Talk over the nominees, then rank them in each category. The best total rank wins.",
+    ...lazyView(() => import("./views/RankingsView.vue")),
+    summary:
+      "Talk over the nominees, then rank them, favorite first. The highest ranked overall wins.",
     ready: "Every ballot is in. Time for the ceremony!",
     next: {
       step: AwardsStep.Presentation,
@@ -96,12 +98,13 @@ export const AWARDS_PHASES: Record<AwardsStep, AwardsPhase> = {
   },
   [AwardsStep.Presentation]: {
     label: "Ceremony",
-    view: CeremonyView,
-    summary: "Reveal the winners together, one category at a time.",
+    ...lazyView(() => import("./views/CeremonyView.vue")),
+    summary:
+      "Reveal the winners one category at a time. Each one plays on everyone's screen at once.",
   },
   [AwardsStep.Completed]: {
     label: "Winners",
-    view: WinnersView,
+    ...lazyView(() => import("./views/WinnersView.vue")),
     summary: "The winners are in. Tap one to see how everyone voted.",
   },
 };
@@ -113,3 +116,6 @@ export const PHASE_STEPS = [
   AwardsStep.Ratings,
   AwardsStep.Presentation,
 ] as const;
+
+/** How long a reveal counts up through the nominees before the winner lands. */
+export const countdownMs = (nominees: number) => Math.min(nominees * 450, 3000);

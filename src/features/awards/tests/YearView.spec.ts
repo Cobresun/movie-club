@@ -1,5 +1,5 @@
 import { screen, waitFor, within } from "@testing-library/vue";
-import { http, HttpResponse } from "msw";
+import { delay, http, HttpResponse } from "msw";
 import { useRouter } from "vue-router";
 
 import { AwardsStep, type ClubAwards } from "../../../../lib/types/awards";
@@ -95,6 +95,32 @@ describe("YearView", () => {
     expect(screen.getByRole("listitem", { name: "dev, done" })).toBeInTheDocument();
     expect(screen.getByRole("listitem", { name: "cole, still nominating" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Start voting/ })).toBeDisabled();
+  });
+
+  it("doesn't call the phase finished before it knows who the members are", async () => {
+    withYear({
+      step: AwardsStep.Nominations,
+      awards: [{ title: "Best Picture", nominations: [] }],
+    });
+    server.use(
+      http.get("/api/club/:slug/members", async () => {
+        await delay("infinite");
+      }),
+    );
+
+    render(YearView, { props });
+
+    expect(await currentPhase()).toHaveTextContent("Nominations");
+    expect(screen.queryByText(/Everyone's picks are in/)).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Start voting/ })).not.toBeInTheDocument();
+  });
+
+  it("says so when the year can't be loaded", async () => {
+    server.use(...awardsApi([]));
+
+    render(YearView, { props });
+
+    expect(await screen.findByText("The 2024 awards couldn't be loaded.")).toBeInTheDocument();
   });
 
   it("asks before opening voting, once everyone has nominated", async () => {

@@ -10,7 +10,12 @@
       :aria-label="`${award.title} nominees`"
       class="grid-cols-auto grid justify-items-center gap-4"
     >
-      <li v-for="nomination in award.nominations" :key="nomination.movieId">
+      <li
+        v-for="(nomination, index) in award.nominations"
+        :key="nomination.movieId"
+        class="animate-pop-in"
+        :style="{ '--i': index }"
+      >
         <PosterPick
           :title="nomination.movieTitle"
           :poster-url="nomination.posterUrl"
@@ -22,14 +27,21 @@
           "
           @pick="pick(nomination.movieId)"
         >
-          <span class="mb-1 flex justify-center gap-1">
-            <v-avatar
-              v-for="member in nominators(nomination)"
-              :key="member.id"
-              :size="28"
-              :name="member.name"
-              :src="member.image"
-            />
+          <span
+            v-if="hasElements(nominators(nomination))"
+            class="mb-1 flex flex-wrap items-center justify-center gap-1"
+          >
+            <span class="text-xs text-gray-300">Picked by</span>
+            <span class="flex -space-x-1">
+              <v-avatar
+                v-for="member in nominators(nomination)"
+                :key="member.id"
+                class="rounded-full ring-2 ring-slate-700"
+                :size="22"
+                :name="member.name"
+                :src="member.image"
+              />
+            </span>
           </span>
           <template #badge>{{ rankOf(nomination.movieId) }}</template>
         </PosterPick>

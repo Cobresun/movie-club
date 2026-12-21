@@ -19,7 +19,7 @@
         />
       </template>
       <template #finished>
-        <span class="py-2 pr-3 font-semibold">You've voted in every category</span>
+        <AllDone @show-progress="emit('showProgress')" />
       </template>
     </CategoryPager>
     <p v-if="hasElements(uncontested)" class="mt-8 text-sm text-gray-400">
@@ -33,6 +33,7 @@ import { computed } from "vue";
 import { hasRankedAward, needsRanking } from "../../../../lib/awards";
 import { hasElements } from "../../../../lib/checks/checks.js";
 import { ClubAwards } from "../../../../lib/types/awards";
+import AllDone from "../components/AllDone.vue";
 import AwardBallot from "../components/AwardBallot.vue";
 import CategoryPager from "../components/CategoryPager.vue";
 import { useSubmitRanking } from "@/service/useAwards";
@@ -44,6 +45,8 @@ const { clubAward, clubSlug, year } = defineProps<{
   clubSlug: string;
   year: string;
 }>();
+
+const emit = defineEmits<{ (e: "showProgress"): void }>();
 
 const { data: members } = useMembers(clubSlug);
 const user = useUser();

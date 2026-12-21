@@ -4,18 +4,18 @@
       <div>
         <h2 class="text-xl font-bold">New awards</h2>
         <p class="mt-1 text-sm text-gray-400">
-          Nominees are the movies the club reviewed during the year you pick. Whatever you start
-          with, you can change the categories later, even after nominations open.
+          A year's awards are for the movies your club reviewed that year.
         </p>
       </div>
 
       <div
         v-if="availableLoading"
-        class="flex justify-center"
+        class="flex flex-col gap-3"
         role="status"
         aria-label="Loading years"
       >
-        <loading-spinner />
+        <SkeletonBlock class="h-9 w-20 rounded-md" />
+        <SkeletonBlock v-for="option in 2" :key="option" class="h-24 rounded-[10px]" />
       </div>
       <p v-else-if="!hasElements(availableYears)" class="text-gray-300">
         {{
@@ -33,16 +33,18 @@
           :items="availableYears.map(String)"
         />
         <p class="text-xs text-white/40">
-          Only years the club reviewed movies in and hasn't held awards for yet.
+          Years with no reviews, or with awards already, aren't listed.
         </p>
       </div>
 
       <fieldset v-if="hasValue(yearText)" class="flex flex-col gap-2">
-        <legend class="mb-2 text-[13px] font-medium text-white/60">Start with</legend>
+        <legend class="mb-2 text-[13px] font-medium text-white/60">
+          Start with (you can change these later)
+        </legend>
         <label
           v-for="option in startOptions"
           :key="option.value"
-          class="bg-lowBackground has-[:checked]:ring-primary flex cursor-pointer items-start gap-3 rounded-[10px] p-3 ring-1 ring-white/[0.12] ring-inset has-checked:ring-2"
+          class="bg-lowBackground duration-fast ease-standard has-checked:ring-primary flex cursor-pointer items-start gap-3 rounded-[10px] p-3 ring-1 ring-white/[0.12] transition ring-inset active:scale-[0.98] has-checked:ring-2"
         >
           <input
             v-model="start"
@@ -64,7 +66,7 @@
         </label>
       </fieldset>
 
-      <v-btn v-if="hasValue(yearText)" class="py-2" :disabled="isPending">
+      <v-btn v-if="hasValue(yearText)" class="min-h-12" :disabled="isPending">
         Start {{ yearText }} awards
       </v-btn>
     </form>
@@ -75,6 +77,7 @@ import { computed, ref, useId } from "vue";
 
 import { hasElements, hasValue } from "../../../../lib/checks/checks.js";
 import { STARTER_CATEGORIES } from "../constants";
+import SkeletonBlock from "@/common/components/SkeletonBlock.vue";
 import { useAvailableAwardYears, useAwards, useCreateAwardsYear } from "@/service/useAwards";
 
 const { clubSlug, existingYears } = defineProps<{

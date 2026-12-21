@@ -1,61 +1,72 @@
 <template>
-  <ol class="flex flex-col gap-2 text-left" aria-label="Results">
-    <li
-      v-for="(result, index) in scored.results"
-      :key="result.nomination.movieId"
-      class="relative rounded-xl"
-      :class="
-        result.winner
-          ? 'border border-yellow-300/40 bg-yellow-300/10 p-4'
-          : 'bg-lowBackground px-4 py-2'
-      "
-      :aria-label="
-        result.winner ? `${result.nomination.movieTitle}, winner` : result.nomination.movieTitle
-      "
+  <div class="relative">
+    <!-- Holds the winner's place, and gives nothing away, until it lands. -->
+    <span
+      v-if="suspense"
+      class="suspense-out pointer-events-none absolute inset-x-0 top-0 mx-auto flex h-40 w-fit items-center"
+      :style="{ '--delay': `${countdown}ms` }"
+      aria-hidden="true"
     >
-      <ConfettiBurst v-if="celebrating && index === 0" />
-      <div
-        class="flex items-center gap-4"
-        :class="{ 'suspense-in': suspense }"
-        :style="{ '--i': scored.results.length - 1 - index }"
-        @animationend.self="celebrating ||= index === 0 && result.winner"
+      <mdicon name="trophy" :size="72" class="drumroll text-yellow-300" />
+    </span>
+    <ol class="flex flex-col gap-2 text-left" aria-label="Results">
+      <li
+        v-for="(result, index) in scored.results"
+        :key="result.nomination.movieId"
+        class="relative rounded-xl"
+        :class="[
+          result.winner
+            ? 'border border-yellow-300/40 bg-yellow-300/10 p-4'
+            : 'bg-lowBackground px-4 py-2',
+          { 'suspense-in': suspense },
+        ]"
+        :style="{ '--delay': `${appearsAt(index)}ms`, '--from': index === 0 ? 0.7 : 0.92 }"
+        @animationend.self="land(index)"
+        :aria-label="
+          result.winner ? `${result.nomination.movieTitle}, winner` : result.nomination.movieTitle
+        "
       >
-        <span v-if="!result.winner" class="w-5 text-center font-bold text-gray-300">
-          {{ result.place }}
-        </span>
-        <img
-          :src="result.nomination.posterUrl"
-          alt=""
-          class="aspect-2/3 shrink-0 rounded-md object-cover"
-          :class="result.winner ? 'w-20 sm:w-28' : 'w-10'"
-        />
-        <div class="min-w-0 grow">
-          <p
-            v-if="result.winner"
-            class="flex items-center gap-1 text-xs font-semibold tracking-wide text-yellow-300 uppercase"
-          >
-            <mdicon name="trophy" :size="14" aria-hidden="true" />
-            {{ tied ? "Tied winner" : "Winner" }}
-          </p>
-          <p :class="result.winner ? 'text-xl font-bold sm:text-2xl' : 'font-semibold'">
-            {{ result.nomination.movieTitle }}
-          </p>
-          <p v-if="result.winner" class="text-sm text-gray-300">{{ support(result.nomination) }}</p>
-          <ul v-if="hasElements(voters)" class="mt-2 flex flex-wrap gap-x-3 gap-y-1">
-            <li
-              v-for="voter in voters"
-              :key="voter.id"
-              class="flex items-center gap-1 text-sm"
-              :aria-label="`${voter.name} ranked it ${rankLabel(result.nomination, voter.id)}`"
+        <ConfettiBurst v-if="celebrating && index === 0" />
+        <div class="flex items-center gap-4">
+          <span v-if="!result.winner" class="w-5 text-center font-bold text-gray-300">
+            {{ result.place }}
+          </span>
+          <img
+            :src="result.nomination.posterUrl"
+            alt=""
+            class="aspect-2/3 shrink-0 rounded-md object-cover"
+            :class="result.winner ? 'w-20 sm:w-28' : 'w-10'"
+          />
+          <div class="min-w-0 grow">
+            <p
+              v-if="result.winner"
+              class="flex items-center gap-1 text-xs font-semibold tracking-wide text-yellow-300 uppercase"
             >
-              <v-avatar :size="24" :name="voter.name" :src="voter.image" />
-              <span aria-hidden="true">{{ rankLabel(result.nomination, voter.id) }}</span>
-            </li>
-          </ul>
+              <mdicon name="trophy" :size="14" aria-hidden="true" />
+              {{ tied ? "Tied winner" : "Winner" }}
+            </p>
+            <p :class="result.winner ? 'text-xl font-bold sm:text-2xl' : 'font-semibold'">
+              {{ result.nomination.movieTitle }}
+            </p>
+            <p v-if="result.winner" class="text-sm text-gray-300">
+              {{ support(result.nomination) }}
+            </p>
+            <ul v-if="hasElements(voters)" class="mt-2 flex flex-wrap gap-x-2 gap-y-1">
+              <li
+                v-for="voter in voters"
+                :key="voter.id"
+                class="flex items-center gap-1 text-sm"
+                :aria-label="`${voter.name} ranked it ${rankLabel(result.nomination, voter.id)}`"
+              >
+                <v-avatar :size="22" :name="voter.name" :src="voter.image" />
+                <span aria-hidden="true">{{ rankLabel(result.nomination, voter.id) }}</span>
+              </li>
+            </ul>
+          </div>
         </div>
-      </div>
-    </li>
-  </ol>
+      </li>
+    </ol>
+  </div>
 </template>
 
 <script setup lang="ts">
@@ -65,6 +76,7 @@ import { scoreAward } from "../../../../lib/awards";
 import { hasElements, isDefined } from "../../../../lib/checks/checks.js";
 import { type AwardNomination } from "../../../../lib/types/awards";
 import { type Member } from "../../../../lib/types/club";
+import { countdownMs } from "../constants";
 import ConfettiBurst from "@/common/components/ConfettiBurst.vue";
 
 const {
@@ -77,6 +89,8 @@ const {
   /** Counts up from last place to the winner instead of showing them all at once. */
   suspense?: boolean;
 }>();
+
+const emit = defineEmits<{ (e: "landed"): void }>();
 
 const scored = computed(() => scoreAward(nominations));
 const tied = computed(() => scored.value.results.filter((result) => result.winner).length > 1);
@@ -103,19 +117,56 @@ const support = (nomination: AwardNomination) => {
     : `Ranked first on ${firsts} of ${counted}`;
 };
 
+const countdown = computed(() => countdownMs(scored.value.results.length));
+const appearsAt = (index: number) => countdown.value * (1 - index / scored.value.results.length);
+
 const celebrating = ref(false);
+const land = (index: number) => {
+  if (index !== 0) return;
+  celebrating.value = scored.value.results[0].winner;
+  emit("landed");
+};
 </script>
 
 <style scoped>
 @keyframes suspense-in {
   from {
     opacity: 0;
-    transform: scale(0.9);
+    transform: scale(var(--from));
   }
 }
 
 .suspense-in {
-  animation: suspense-in var(--motion-slow) var(--ease-spring) both;
-  animation-delay: calc(var(--i) * 450ms);
+  animation: suspense-in var(--motion-spring) var(--ease-spring) backwards;
+  animation-delay: var(--delay);
+}
+
+@keyframes suspense-out {
+  to {
+    opacity: 0;
+    transform: scale(1.6);
+  }
+}
+
+.suspense-out {
+  animation: suspense-out var(--motion-base) var(--ease-standard) forwards;
+  animation-delay: var(--delay);
+}
+
+@keyframes drumroll {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+  30% {
+    transform: scale(1.18) rotate(-8deg);
+  }
+  60% {
+    transform: scale(1.06) rotate(8deg);
+  }
+}
+
+.drumroll {
+  animation: drumroll var(--motion-spring) var(--ease-standard) infinite;
 }
 </style>
