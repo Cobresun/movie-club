@@ -4,11 +4,12 @@
     label="Ceremony"
     class="mt-4"
     :awards="presented"
-    :is-done="(award) => revealed.includes(award.title)"
+    :is-done="(award) => clubAward.revealed.includes(award.title)"
+    :follow="latest"
   >
     <template #default="{ award }">
       <AwardResults
-        v-if="revealed.includes(award.title)"
+        v-if="clubAward.revealed.includes(award.title)"
         :key="award.title"
         class="mx-auto mt-4 max-w-xl"
         :nominations="award.nominations"
@@ -28,7 +29,7 @@
             />
           </li>
         </ul>
-        <v-btn class="mt-8 px-4 py-2 text-lg" @click="revealed.push(award.title)">
+        <v-btn class="mt-8 px-4 py-2 text-lg" @click="reveal(award.title)">
           And the winner is…
         </v-btn>
       </template>
@@ -46,13 +47,14 @@
   </div>
 </template>
 <script setup lang="ts">
-import { computed, ref } from "vue";
+import { computed, ref, watch } from "vue";
 
+import { presentedAwards } from "../../../../lib/awards";
 import { hasElements } from "../../../../lib/checks/checks.js";
 import { AwardsStep, ClubAwards } from "../../../../lib/types/awards";
 import AwardResults from "../components/AwardResults.vue";
 import CategoryPager from "../components/CategoryPager.vue";
-import { useUpdateStep } from "@/service/useAwards";
+import { useRevealCategory, useUpdateStep } from "@/service/useAwards";
 import { useMembers } from "@/service/useClub";
 
 const { clubAward, clubSlug, year } = defineProps<{
@@ -63,11 +65,19 @@ const { clubAward, clubSlug, year } = defineProps<{
 
 const { data: members } = useMembers(clubSlug);
 
-const presented = computed(() =>
-  clubAward.awards.filter((award) => hasElements(award.nominations)),
-);
+const presented = computed(() => presentedAwards(clubAward.awards));
 
-const revealed = ref<string[]>([]);
+const { mutate: reveal } = useRevealCategory(clubSlug, year);
+
+// Whoever reveals a winner takes the whole club to it. Only a new reveal does:
+// one that could not be saved is taken back off the end of the list.
+const latest = ref<string>();
+watch(
+  () => clubAward.revealed,
+  (now, before) => {
+    if (now.length > before.length) latest.value = now.at(-1);
+  },
+);
 
 const { mutate: finish } = useUpdateStep(clubSlug, year);
 </script>

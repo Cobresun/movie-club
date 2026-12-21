@@ -1,4 +1,5 @@
 import {
+  useIsMutating,
   useMutation,
   useQuery,
   useQueryClient,
@@ -16,33 +17,19 @@ import {
   removeCategory,
   removeNomination,
   reorderCategories,
+  revealCategory,
 } from "../../lib/awards";
 import { hasValue, isDefined } from "../../lib/checks/checks.js";
-import { type AwardNomination, type AwardsStep, type ClubAwards } from "../../lib/types/awards";
-import { type DetailedReviewListItem, type WorkDataSummary } from "../../lib/types/lists";
-import { type DetailedMovieData } from "../../lib/types/movie";
+import { type AwardNomination, AwardsStep, type ClubAwards } from "../../lib/types/awards";
+import { type DetailedReviewListItem } from "../../lib/types/lists";
+import { useIsInClub } from "./useClub";
 import { useUser } from "./useUser";
 import { http, type HttpClient, type HttpError, isHttpError } from "@/common/http";
-import { asMovie } from "@/common/workDisplay";
 import { useAuthStore } from "@/stores/auth";
 
 const awardYearsKey = (clubSlug: string) => ["awards-years", clubSlug];
 const availableYearsKey = (clubSlug: string) => ["awards-available-years", clubSlug];
 const awardsKey = (clubSlug: string, year: string) => ["awards", clubSlug, year];
-
-function toDetailedMovieData(data: WorkDataSummary | undefined): DetailedMovieData {
-  const movie = asMovie(data);
-  return {
-    kind: "movie",
-    majorCastNames: movie?.majorCastNames ?? [],
-    directors: movie?.directors ?? [],
-    genres: movie?.genres ?? [],
-    production_companies: movie?.production_companies ?? [],
-    production_countries: movie?.production_countries ?? [],
-    actors: [],
-    ...(movie ?? {}),
-  };
-}
 
 /** Toasts the reason the server refused an awards change. */
 function useAwardsErrorToast() {
@@ -71,15 +58,46 @@ export function useAvailableAwardYears(clubSlug: string): UseQueryReturnType<num
   });
 }
 
-export function useAwards(
-  clubId: Ref<string>,
+const awardsQuery = (clubSlug: Ref<string>, year: Ref<string>) => ({
+  queryKey: ["awards", clubSlug, year],
+  queryFn: async () =>
+    (await http.get<ClubAwards>(`/api/club/${clubSlug.value}/awards/${year.value}`)).data,
+  enabled: computed(() => hasValue(year.value)),
+});
+
+export const useAwards = (
+  clubSlug: Ref<string>,
+  year: Ref<string>,
+): UseQueryReturnType<ClubAwards, HttpError> => useQuery(awardsQuery(clubSlug, year));
+
+// How often an open page checks on the club: quickly for the few minutes of a
+// ceremony, and gently for the days nominating and voting can take.
+const CEREMONY_INTERVAL = 2000;
+const SEASON_INTERVAL = 10_000;
+
+const liveInterval = (awards: ClubAwards | undefined) => {
+  if (!awards || awards.step === AwardsStep.Completed) return false;
+  return awards.step === AwardsStep.Presentation ? CEREMONY_INTERVAL : SEASON_INTERVAL;
+};
+
+/**
+ * The year, kept in step with what other members do while the page is open.
+ * Awards are a live event: when one member moves the club on or reveals a
+ * winner, it happens on every screen. Pages in the background don't ask.
+ */
+export function useLiveAwards(
+  clubSlug: Ref<string>,
   year: Ref<string>,
 ): UseQueryReturnType<ClubAwards, HttpError> {
+  const isMember = useIsInClub(clubSlug);
+  // An answer from before the member's own change was saved would undo it on
+  // screen. The year is refetched once it is.
+  const saving = useIsMutating({ mutationKey: ["awards", clubSlug, year] });
   return useQuery({
-    queryKey: ["awards", clubId, year],
-    queryFn: async () =>
-      (await http.get<ClubAwards>(`/api/club/${clubId.value}/awards/${year.value}`)).data,
-    enabled: computed(() => hasValue(year.value)),
+    ...awardsQuery(clubSlug, year),
+    refetchInterval: computed(() =>
+      isMember.value && saving.value === 0 ? liveInterval : (false as const),
+    ),
   });
 }
 
@@ -175,6 +193,12 @@ export const useUpdateStep = (clubSlug: string, year: string) =>
     change: (awards, step) => ({ ...awards, step }),
   });
 
+export const useRevealCategory = (clubSlug: string, year: string) =>
+  useYearMutation<string>(clubSlug, year, {
+    request: (api, url, awardTitle) => api.post(`${url}/reveal`, { awardTitle }),
+    change: revealCategory,
+  });
+
 export const useAddCategory = (clubSlug: string, year: string) =>
   useYearMutation<string>(clubSlug, year, {
     request: (api, url, title) => api.post(`${url}/category`, { title }),
@@ -210,7 +234,6 @@ export function useAddNomination(clubSlug: string, year: string) {
             movieId,
             movieTitle: review.title,
             posterUrl: review.imageUrl ?? "",
-            movieData: toDetailedMovieData(review.externalData),
             nominatedBy: [],
             ranking: {},
           },

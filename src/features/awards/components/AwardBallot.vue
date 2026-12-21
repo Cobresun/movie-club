@@ -2,14 +2,9 @@
   <div>
     <div class="mb-5 flex min-h-8 items-center justify-center gap-3 text-sm text-gray-300">
       <p role="status">{{ status }}</p>
-      <button
-        v-if="hasElements(order)"
-        type="button"
-        class="text-highlight flex items-center gap-1 font-semibold hover:underline"
-        @click="draft = []"
-      >
-        <mdicon name="refresh" :size="16" aria-hidden="true" />Start over
-      </button>
+      <v-btn v-if="hasElements(order)" variant="text" @click="draft = []">
+        <mdicon name="refresh" :size="16" class="mr-1" aria-hidden="true" />Start over
+      </v-btn>
     </div>
     <ul
       :aria-label="`${award.title} nominees`"

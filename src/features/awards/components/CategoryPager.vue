@@ -55,7 +55,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, nextTick, onMounted, ref } from "vue";
+import { computed, nextTick, onMounted, ref, watch } from "vue";
 
 import { type NonEmptyArray } from "../../../../lib/checks/checks.js";
 import { type Award } from "../../../../lib/types/awards";
@@ -64,10 +64,16 @@ import { type Award } from "../../../../lib/types/awards";
  * Walks a member through the year's categories one at a time. It opens on the
  * first one they have left, and offers the next once this one is done.
  */
-const { awards, isDone } = defineProps<{
+const {
+  awards,
+  isDone,
+  follow = undefined,
+} = defineProps<{
   label: string;
   awards: NonEmptyArray<Award>;
   isDone: (award: Award) => boolean;
+  /** The title of a category to go to whenever it changes. */
+  follow?: string;
 }>();
 
 defineSlots<{
@@ -105,4 +111,12 @@ const open = async (award: Award) => {
   heading.value?.focus({ preventScroll: true });
   heading.value?.scrollIntoView({ block: "nearest" });
 };
+
+watch(
+  () => follow,
+  async (title) => {
+    const award = awards.find((candidate) => candidate.title === title);
+    if (award && award !== current.value) await open(award);
+  },
+);
 </script>

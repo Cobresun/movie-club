@@ -53,6 +53,7 @@ The data model is in `database.md`.
 - Steps move one at a time (`stepChangeError` in `lib/awards.ts`): forward only once every member has finished the current one, and back from nominations or voting (`canStepBack`) without losing work. The ceremony is the one step that can't be undone. Each write is gated on its phase.
 - A ballot ranks a category's whole slate, so a nomination change that adds or drops a nominee clears that category's ballots.
 - `lib/awards.ts` holds every rule and every change to a year (`addNomination`, `castBallot`, …) as pure functions. The handlers, the client's optimistic writes (`useYearMutation`) and the test fake (`awardsApi`) all apply the same ones, so a rule changes in one place.
+- Awards are live: members' open pages poll `GET /awards/:year` (`useLiveAwards`), so it must stay cheap. Nominees are described from the club's own `work` rows; TMDB is asked only about a movie the club no longer lists, once per container. Reveals are stored on the year (`revealed`), and the ceremony ends only once every winner is out.
 
 ## Daily game
 

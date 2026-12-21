@@ -10,6 +10,7 @@ import {
   removeCategory,
   removeNomination,
   reorderCategories,
+  revealCategory,
 } from "../../lib/awards";
 import { type AwardNomination, AwardsStep, type ClubAwards } from "../../lib/types/awards";
 import memberData from "@/mocks/data/member.json";
@@ -36,6 +37,10 @@ const nominationPayloadSchema = z.object({
   movieId: z.number(),
 });
 
+const revealPayloadSchema = z.object({
+  awardTitle: z.string(),
+});
+
 const rankingPayloadSchema = z.object({
   awardTitle: z.string(),
   movies: z.array(z.number()),
@@ -50,15 +55,6 @@ export const awardNominee = (
   posterUrl: `https://img.test/${movieId}.jpg`,
   nominatedBy: [],
   ranking: {},
-  movieData: {
-    kind: "movie",
-    actors: [],
-    majorCastNames: [],
-    directors: [],
-    genres: [],
-    production_companies: [],
-    production_countries: [],
-  },
   ...overrides,
 });
 
@@ -66,6 +62,7 @@ export const awardsYear = (year: number, overrides: Partial<ClubAwards> = {}): C
   year,
   step: AwardsStep.CategorySelect,
   awards: [],
+  revealed: [],
   ...overrides,
 });
 
@@ -153,6 +150,10 @@ export const awardsApi = (initial: ClubAwards[] = [], reviewedYears: number[] = 
     http.post(`${base}/:year/ranking`, async ({ request, params }) => {
       const ballot = rankingPayloadSchema.parse(await request.json());
       return update(params, (entry) => castBallot(entry, { ...ballot, userId: memberData.id }));
+    }),
+    http.post(`${base}/:year/reveal`, async ({ request, params }) => {
+      const { awardTitle } = revealPayloadSchema.parse(await request.json());
+      return update(params, (entry) => revealCategory(entry, awardTitle));
     }),
   ];
 };

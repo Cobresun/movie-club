@@ -124,6 +124,24 @@ describe("nominating", () => {
     ).not.toBeInTheDocument();
   });
 
+  it("offers a movie no longer reviewed only where the member picked it", async () => {
+    const { user } = nominating(
+      [
+        { title: "Best Picture", nominations: [awardNominee(7, { nominatedBy: [me] })] },
+        { title: "Best Score", nominations: [] },
+      ],
+      [review(1)],
+    );
+
+    expect(await pick(1, "Best Score")).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Nominate Movie 7 for Best Score" }),
+    ).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Best Picture (done)" }));
+    expect(await pick(7)).toBeInTheDocument();
+  });
+
   it("filters a long year by title", async () => {
     const { user } = nominating(
       [{ title: "Best Picture", nominations: [] }],

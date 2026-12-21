@@ -99,16 +99,23 @@ export const stepFrom = (step: AwardsStep, offset: number) =>
 export const canStepBack = (step: AwardsStep) =>
   step === AwardsStep.Nominations || step === AwardsStep.Ratings;
 
+/** The categories the ceremony has a winner to reveal for. */
+export const presentedAwards = <T extends Pick<BaseAward, "nominations">>(awards: T[]) =>
+  awards.filter((award) => hasElements(award.nominations));
+
 /**
  * Why the year cannot move to `target`, or `undefined` when it can. The year
  * moves one phase at a time, and the club moves forward together: nobody can
- * close a phase while a member still has their part of it to do.
+ * close a phase while a member still has their part of it to do, or end the
+ * ceremony before every winner is out. Moving to the step it is already on is
+ * fine: two members tapped the same button.
  */
 export function stepChangeError(
   data: AwardsData,
   target: AwardsStep,
   memberIds: string[],
 ): string | undefined {
+  if (target === data.step) return undefined;
   if (target === stepFrom(data.step, -1)) {
     return canStepBack(data.step) ? undefined : "The ceremony can't be undone";
   }
@@ -122,6 +129,12 @@ export function stepChangeError(
   if (waiting > 0) {
     return `Everyone has to finish ${PHASE_WORK[data.step] ?? "this step"} first (${waiting} still to go)`;
   }
+  if (
+    data.step === AwardsStep.Presentation &&
+    presentedAwards(data.awards).some((award) => !data.revealed.includes(award.title))
+  ) {
+    return "Reveal every winner before ending the ceremony";
+  }
   return undefined;
 }
 
@@ -132,6 +145,7 @@ export function stepChangeError(
 export interface AwardsState<T extends BaseAwardNomination = BaseAwardNomination> {
   step: AwardsStep;
   awards: { title: string; nominations: T[] }[];
+  revealed: string[];
 }
 
 /** A change the current state of the year does not allow, with the reason. */
@@ -264,6 +278,22 @@ export function castBallot<T extends BaseAwardNomination>(
       ranking: { ...n.ranking, [userId]: movies.indexOf(n.movieId) + 1 },
     }));
   });
+}
+
+/**
+ * Reveals a category's winner to the whole club. Revealing it again changes
+ * nothing, so two members can tap at the same moment.
+ */
+export function revealCategory<T extends BaseAwardNomination>(
+  data: AwardsState<T>,
+  title: string,
+): AwardsChange<T> {
+  if (data.step !== AwardsStep.Presentation) return reject("The ceremony isn't on");
+  if (!data.awards.some((award) => award.title === title)) {
+    return reject(`"${title}" is not a category`);
+  }
+  if (data.revealed.includes(title)) return data;
+  return { ...data, revealed: [...data.revealed, title] };
 }
 
 export interface ScoredNomination<T extends BaseAwardNomination> {

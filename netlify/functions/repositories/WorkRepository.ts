@@ -1,4 +1,5 @@
-import { hasValue } from "../../../lib/checks/checks.js";
+import { hasElements, hasValue } from "../../../lib/checks/checks.js";
+import { WorkType } from "../../../lib/types/generated/db.js";
 import { type ListInsertDto } from "../../../lib/types/lists.js";
 import { db } from "../utils/database";
 
@@ -75,6 +76,18 @@ class WorkRepository {
       .select("external_id")
       .execute();
     return rows.map((row) => row.external_id).filter(hasValue);
+  }
+
+  /** Title and poster of the club's movies among `externalIds`. */
+  async getMovieCards(clubId: string, externalIds: string[]) {
+    if (!hasElements(externalIds)) return [];
+    return db
+      .selectFrom("work")
+      .where("club_id", "=", clubId)
+      .where("type", "=", WorkType.MOVIE)
+      .where("external_id", "in", externalIds)
+      .select(["external_id", "title", "image_url"])
+      .execute();
   }
 
   async delete(clubId: string, workId: string) {
