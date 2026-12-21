@@ -1,9 +1,9 @@
 import { screen } from "@testing-library/vue";
+import { http, HttpResponse } from "msw";
 
 import { AwardsStep, type ClubAwards } from "../../../../lib/types/awards";
-import { type DetailedMovieData } from "../../../../lib/types/movie";
-import RankingsView from "../views/RankingsView.vue";
-import { awardsApi } from "@/mocks/awards";
+import YearView from "../views/YearView.vue";
+import { awardNominee, awardsApi, awardsYear } from "@/mocks/awards";
 import memberData from "@/mocks/data/member.json";
 import { mockIntersectionObserver } from "@/mocks/IntersectionObserver";
 import { server } from "@/mocks/server";
@@ -11,79 +11,109 @@ import { logIn, render } from "@/tests/utils";
 
 mockIntersectionObserver();
 
-const movieData: DetailedMovieData = {
-  kind: "movie",
-  actors: [],
-  majorCastNames: [],
-  directors: [],
-  genres: [],
-  production_companies: [],
-  production_countries: [],
-};
+const me = memberData.id;
 
-const clubAward: ClubAwards = {
-  year: 2024,
-  step: AwardsStep.Ratings,
-  awards: [
-    {
-      title: "Best Picture",
-      nominations: [
-        {
-          movieId: 1,
-          movieTitle: "Inception",
-          posterUrl: "https://test.com/i.jpg",
-          nominatedBy: [memberData.id],
-          ranking: { "2": 1, "1": 2 },
-          movieData,
-        },
-        {
-          movieId: 2,
-          movieTitle: "Tenet",
-          posterUrl: "https://test.com/t.jpg",
-          nominatedBy: ["999"],
-          ranking: { "2": 2, "1": 1 },
-          movieData,
-        },
-      ],
-    },
-  ],
-};
+function voting(awards: ClubAwards["awards"]) {
+  server.use(...awardsApi([awardsYear(2024, { step: AwardsStep.Ratings, awards })]));
+  const rendered = render(YearView, { props: { clubSlug: "test-club", year: "2024" } });
+  logIn(rendered.pinia);
+  return rendered;
+}
 
-const props = { clubAward, clubSlug: "test-club", year: "2024" };
+const slate = (...rankings: number[]) =>
+  [1, 2, 3].map((movieId, index) =>
+    awardNominee(movieId, {
+      nominatedBy: ["1"],
+      ranking: rankings.length > 0 ? { [me]: rankings[index] } : {},
+    }),
+  );
 
-describe("RankingsView", () => {
-  it("prompts the user to log in when not authenticated", () => {
-    render(RankingsView, { props });
+const button = (name: string) => screen.findByRole("button", { name });
 
-    expect(screen.getByText("Please log in to rank movies!")).toBeInTheDocument();
+describe("voting", () => {
+  it("ranks the nominees in the order they are tapped, filling in the last", async () => {
+    const { user } = voting([{ title: "Best Picture", nominations: slate() }]);
+
+    await user.click(await button("Rank Movie 3 #1"));
+    expect(await button("Movie 3, ranked #1")).toHaveAttribute("aria-pressed", "true");
+    expect(screen.queryByText(/Ballot saved/)).not.toBeInTheDocument();
+    await user.click(await button("Rank Movie 1 #2"));
+
+    expect(await screen.findByText(/Ballot saved/)).toBeInTheDocument();
+    expect(await button("Movie 3, ranked #1")).toBeInTheDocument();
+    expect(await button("Movie 1, ranked #2")).toBeInTheDocument();
+    expect(await button("Movie 2, ranked #3")).toBeInTheDocument();
+    expect(screen.getByText("You've voted in every category")).toBeInTheDocument();
   });
 
-  it("renders a ranking widget per award when logged in", async () => {
-    const { pinia } = render(RankingsView, { props });
-    logIn(pinia);
+  it("re-ranks from the movie tapped, keeping the ones above it", async () => {
+    const { user } = voting([{ title: "Best Picture", nominations: slate(1, 2, 3) }]);
 
-    expect(await screen.findByRole("heading", { name: "Best Picture" })).toBeInTheDocument();
-    expect(screen.getByText("Inception")).toBeInTheDocument();
-    expect(screen.getByText("Tenet")).toBeInTheDocument();
+    await user.click(await button("Movie 2, ranked #2"));
+    expect(
+      await screen.findByText("Pick your #2. Your saved ballot counts until you finish."),
+    ).toBeInTheDocument();
+    await user.click(await button("Rank Movie 3 #2"));
+
+    expect(await screen.findByText(/Ballot saved/)).toBeInTheDocument();
+    expect(await button("Movie 1, ranked #1")).toBeInTheDocument();
+    expect(await button("Movie 2, ranked #3")).toBeInTheDocument();
   });
 
-  it("tells the member how many categories they have left to rank", async () => {
-    const { pinia } = render(RankingsView, { props });
-    logIn(pinia);
+  it("starts the ballot over", async () => {
+    const { user } = voting([{ title: "Best Picture", nominations: slate(1, 2, 3) }]);
 
-    expect(await screen.findByText("You've ranked 1 of 1 category.")).toBeInTheDocument();
+    await user.click(await button("Start over"));
+
+    expect(await button("Rank Movie 1 #1")).toBeInTheDocument();
+    expect(await button("Rank Movie 3 #1")).toBeInTheDocument();
   });
 
-  it("confirms the ballot once it is saved", async () => {
-    server.use(...awardsApi([clubAward]));
+  it("puts the ballot back when it could not be saved", async () => {
+    const { user } = voting([{ title: "Best Picture", nominations: slate() }]);
+    server.use(
+      http.post("/api/club/:id/awards/:year/ranking", () =>
+        HttpResponse.json({ error: "Voting is closed" }, { status: 400 }),
+      ),
+    );
 
-    const { user, pinia } = render(RankingsView, { props });
-    logIn(pinia);
+    await user.click(await button("Rank Movie 1 #1"));
+    await user.click(await button("Rank Movie 2 #2"));
 
-    await user.click(await screen.findByRole("button", { name: "Update ranking" }));
+    expect(await screen.findAllByText("Voting is closed")).not.toHaveLength(0);
+    expect(await button("Rank Movie 1 #1")).toBeInTheDocument();
+    expect(screen.queryByText(/Ballot saved/)).not.toBeInTheDocument();
+  });
 
-    // The toast plugin is installed twice in tests (see useAddListItem.spec.ts),
-    // so the toast shows up in more than one container.
-    expect(await screen.findAllByText("Saved your Best Picture ranking")).not.toHaveLength(0);
+  it("leaves a category with a lone nominee off the ballot", async () => {
+    voting([
+      { title: "Best Picture", nominations: slate() },
+      { title: "Best Score", nominations: [awardNominee(9, { nominatedBy: ["1"] })] },
+    ]);
+
+    expect(
+      await screen.findByText("Not on the ballot, with fewer than two nominees: Best Score"),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Best Score" })).not.toBeInTheDocument();
+  });
+
+  it("says when there is nothing to vote on", async () => {
+    voting([{ title: "Best Score", nominations: [awardNominee(9, { nominatedBy: ["1"] })] }]);
+
+    expect(await screen.findByText(/there's nothing to vote on/)).toBeInTheDocument();
+  });
+
+  it("asks a visitor to log in", async () => {
+    server.use(
+      ...awardsApi([
+        awardsYear(2024, {
+          step: AwardsStep.Ratings,
+          awards: [{ title: "Best Picture", nominations: slate() }],
+        }),
+      ]),
+    );
+    render(YearView, { props: { clubSlug: "test-club", year: "2024" } });
+
+    expect(await screen.findByText("Log in to vote.")).toBeInTheDocument();
   });
 });

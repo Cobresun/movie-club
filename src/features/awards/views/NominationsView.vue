@@ -1,104 +1,72 @@
 <template>
-  <v-modal v-if="currentAward" size="lg" @close="closePrompt">
-    <div class="flex h-full flex-col">
-      <h3 class="mb-2 text-left text-xl font-bold">{{ currentAward.title }}</h3>
-      <p v-if="!hasElements(candidates)" class="mt-4 text-gray-400">
+  <p v-if="!user">Log in to nominate.</p>
+  <WorkGridSkeleton v-else-if="isLoading" />
+  <CategoryPager
+    v-else-if="hasElements(clubAward.awards)"
+    label="Your nominations"
+    :awards="clubAward.awards"
+    :is-done="(award) => hasElements(minePicked(award))"
+  >
+    <template #default="{ award }">
+      <p role="status" class="mb-5 text-sm text-gray-300">{{ pickStatus(award) }}</p>
+      <v-text-field
+        v-if="movies.length > FILTER_FROM"
+        v-model="filter"
+        class="mx-auto mb-5 max-w-sm text-left"
+        label="Find a movie"
+        :placeholder="`Search ${movies.length} movies`"
+      />
+      <ul
+        :aria-label="`Movies reviewed in ${year}`"
+        class="grid-cols-auto grid justify-items-center gap-4"
+      >
+        <li v-for="movie in shown" :key="movie.movieId">
+          <PosterPick
+            :title="movie.title"
+            :poster-url="movie.posterUrl"
+            :label="`Nominate ${movie.title} for ${award.title}`"
+            :picked="minePicked(award).includes(movie.movieId)"
+            :disabled="isFull(award) && !minePicked(award).includes(movie.movieId)"
+            @pick="toggle(award, movie)"
+          >
+            <span v-if="isDefined(movie.score)" class="text-sm text-gray-300">
+              You gave it {{ formatScore(movie.score) }}
+            </span>
+            <template #badge><mdicon name="trophy" :size="22" /></template>
+          </PosterPick>
+        </li>
+      </ul>
+      <p v-if="!hasElements(shown)" class="text-gray-400">
         {{
-          hasElements(reviewsForYear)
-            ? "You've nominated every movie the club reviewed this year."
+          hasElements(movies)
+            ? "No movie matches that."
             : `The club didn't review any movies in ${year}, so there's nothing to nominate.`
         }}
       </p>
-      <div class="grow overflow-auto">
-        <WorkSearchPrompt
-          :club-type="ClubType.MOVIE"
-          :default-list="candidates"
-          :default-list-title="`${year} Reviews`"
-          :include-search="false"
-          @select-from-default="addNomination"
-        />
-      </div>
-    </div>
-  </v-modal>
-  <div>
-    <h2 class="m-4 text-2xl font-bold">Nominations</h2>
-    <div
-      class="mx-auto mb-6 flex w-full max-w-sm items-center justify-between gap-3 rounded-lg bg-linear-to-r from-blue-500 to-purple-600 px-6 py-3 text-left"
-    >
-      <div class="text-white">
-        <div class="text-sm font-medium opacity-90">Your nominations</div>
-        <div class="text-lg font-bold">
-          {{ completedCategoriesCount }} / {{ totalCategories }} categories
-        </div>
-      </div>
-      <svg
-        class="h-12 w-12 shrink-0 -rotate-90 transform"
-        viewBox="0 0 36 36"
-        xmlns="http://www.w3.org/2000/svg"
-        aria-hidden="true"
-      >
-        <circle
-          cx="18"
-          cy="18"
-          r="16"
-          fill="none"
-          stroke="rgba(255, 255, 255, 0.3)"
-          stroke-width="3"
-        />
-        <circle
-          cx="18"
-          cy="18"
-          r="16"
-          fill="none"
-          stroke="white"
-          stroke-width="3"
-          :stroke-dasharray="`${progressPercentage}, 100`"
-          stroke-linecap="round"
-        />
-      </svg>
-    </div>
-    <div v-for="award in userOnlyAwards" :key="award.title">
-      <h3 class="mb-2 text-left text-xl font-bold">{{ award.title }}</h3>
-      <div class="grid-cols-auto grid">
-        <WorkPosterCard
-          v-for="nomination in award.nominations"
-          :key="nomination.movieId"
-          :title="nomination.movieTitle"
-          :poster-url="nomination.posterUrl"
-          show-delete
-          @delete="
-            deleteNomination({
-              awardTitle: award.title,
-              movieId: nomination.movieId,
-            })
-          "
-        ></WorkPosterCard>
-        <AddMovieButton
-          v-for="index in getAddButtonNumber(award)"
-          :key="index"
-          :label="`Nominate a movie for ${award.title}`"
-          @click="openPrompt(award)"
-        />
-      </div>
-    </div>
-  </div>
+    </template>
+    <template #finished>
+      <span class="py-2 pr-3 font-semibold">You've nominated in every category</span>
+    </template>
+  </CategoryPager>
 </template>
 <script setup lang="ts">
 import { computed, ref } from "vue";
 
 import { NOMINATIONS_PER_AWARD } from "../../../../lib/awards";
-import { hasElements } from "../../../../lib/checks/checks.js";
+import { hasElements, hasValue, isDefined } from "../../../../lib/checks/checks.js";
 import { Award, ClubAwards } from "../../../../lib/types/awards";
-import { ClubType } from "../../../../lib/types/generated/db";
-import AddMovieButton from "../components/AddMovieButton.vue";
-import { workSubtitle } from "@/common/clubType";
-import WorkPosterCard from "@/common/components/WorkPosterCard.vue";
-import WorkSearchPrompt from "@/common/components/WorkSearchPrompt.vue";
+import { DetailedReviewListItem } from "../../../../lib/types/lists";
+import CategoryPager from "../components/CategoryPager.vue";
+import PosterPick from "../components/PosterPick.vue";
+import WorkGridSkeleton from "@/common/components/WorkGridSkeleton.vue";
 import { utcYear } from "@/common/dates";
+import { formatScore } from "@/features/reviews/scoreScale";
 import { useAddNomination, useDeleteNomination } from "@/service/useAwards";
 import { useReviewsList } from "@/service/useList";
-import { WorkSearchResult } from "@/service/useMediaSearch";
 import { useUser } from "@/service/useUser";
+
+/** More movies than this are worth searching rather than scrolling. */
+const FILTER_FROM = 12;
 
 const { clubAward, clubSlug, year } = defineProps<{
   clubAward: ClubAwards;
@@ -106,69 +74,73 @@ const { clubAward, clubSlug, year } = defineProps<{
   year: string;
 }>();
 
+interface Candidate {
+  movieId: number;
+  title: string;
+  posterUrl: string;
+  /** The member's own score, to jog their memory. */
+  score?: number;
+  /** Missing once the club has taken the movie off its reviews. */
+  review?: DetailedReviewListItem;
+}
+
 const user = useUser();
+const userId = computed(() => user.value?.id ?? "");
 
-const userOnlyAwards = computed(() => {
-  if (!user.value || !user.value.id) return [];
-  return clubAward.awards.map((award) => ({
-    ...award,
-    nominations: award.nominations.filter((nomination) =>
-      nomination.nominatedBy.includes(user.value?.id ?? ""),
-    ),
-  }));
-});
+const myNominations = (award: Award) =>
+  award.nominations.filter((nomination) => nomination.nominatedBy.includes(userId.value));
+const minePicked = (award: Award) => myNominations(award).map((nomination) => nomination.movieId);
+const isFull = (award: Award) => minePicked(award).length >= NOMINATIONS_PER_AWARD;
 
-const totalCategories = computed(() => clubAward.awards.length);
-
-const completedCategoriesCount = computed(
-  () => userOnlyAwards.value.filter((award) => award.nominations.length > 0).length,
-);
-
-const progressPercentage = computed(() => {
-  if (totalCategories.value === 0) return 0;
-  return (completedCategoriesCount.value / totalCategories.value) * 100;
-});
-
-const getAddButtonNumber = (award: Award) => NOMINATIONS_PER_AWARD - award.nominations.length;
-
-const currentAward = ref<Award | undefined>();
-const openPrompt = (award: Award) => {
-  currentAward.value = award;
-};
-const closePrompt = () => {
-  currentAward.value = undefined;
+const pickStatus = (award: Award) => {
+  if (isFull(award)) return `That's all ${NOMINATIONS_PER_AWARD} picks. Tap one to take it back.`;
+  return hasElements(minePicked(award))
+    ? "Picked! Tap another if it's too close to call."
+    : `Tap up to ${NOMINATIONS_PER_AWARD} movies`;
 };
 
-const { data: reviews } = useReviewsList(clubSlug);
-const reviewsForYear = computed(() => {
-  if (!reviews.value) return [];
-  return reviews.value
+const { data: reviews, isLoading } = useReviewsList(clubSlug);
+
+// The member's favorites first. A pick whose review has since been removed
+// stays on the list, or there would be no way to take it back.
+const movies = computed(() => {
+  const reviewed = (reviews.value ?? [])
     .filter((review) => utcYear(review.createdDate) === Number.parseInt(year, 10))
-    .map<WorkSearchResult>((review) => ({
-      externalId: review.externalId ?? "",
-      title: review.title,
-      subtitle: workSubtitle(review.externalData),
-      imageUrl: review.imageUrl,
+    .flatMap<Candidate>((review) =>
+      hasValue(review.externalId)
+        ? {
+            movieId: Number.parseInt(review.externalId, 10),
+            title: review.title,
+            posterUrl: review.imageUrl ?? "",
+            score: review.scores[userId.value]?.score,
+            review,
+          }
+        : [],
+    )
+    .sort((a, b) => (b.score ?? -1) - (a.score ?? -1));
+  const known = new Set(reviewed.map((movie) => movie.movieId));
+  const removed = clubAward.awards
+    .flatMap(myNominations)
+    .filter((nomination) => !known.has(nomination.movieId))
+    .map<Candidate>(({ movieId, movieTitle, posterUrl }) => ({
+      movieId,
+      title: movieTitle,
+      posterUrl,
     }));
+  return [...new Map([...reviewed, ...removed].map((movie) => [movie.movieId, movie])).values()];
 });
 
-const candidates = computed(() => {
-  const nominated = new Set(
-    userOnlyAwards.value
-      .find((award) => award.title === currentAward.value?.title)
-      ?.nominations.map((nomination) => String(nomination.movieId)),
-  );
-  return reviewsForYear.value.filter((review) => !nominated.has(review.externalId));
+const filter = ref("");
+const shown = computed(() => {
+  const text = filter.value.trim().toLowerCase();
+  return movies.value.filter((movie) => movie.title.toLowerCase().includes(text));
 });
 
-const { mutate } = useAddNomination(clubSlug, year);
+const { mutate: nominate } = useAddNomination(clubSlug, year);
+const { mutate: withdraw } = useDeleteNomination(clubSlug, year);
 
-const addNomination = (work: WorkSearchResult) => {
-  const review = reviews.value?.find((r) => (r.externalId ?? "") === work.externalId);
-  if (!currentAward.value || !review) return;
-  mutate({ awardTitle: currentAward.value.title, review });
-  closePrompt();
+const toggle = (award: Award, { movieId, review }: Candidate) => {
+  if (minePicked(award).includes(movieId)) withdraw({ awardTitle: award.title, movieId });
+  else if (review) nominate({ awardTitle: award.title, movieId, review });
 };
-
-const { mutate: deleteNomination } = useDeleteNomination(clubSlug, year);
 </script>

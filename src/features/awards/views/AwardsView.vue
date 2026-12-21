@@ -25,12 +25,28 @@
         <div class="flex items-center justify-center gap-2">
           <label class="sr-only" for="awards-year">Awards year</label>
           <v-select id="awards-year" v-model="selectValue" :items="selectYears" />
-          <v-btn class="mb-2" @click="creating = true">
-            <mdicon name="plus" :size="20" />New awards
-          </v-btn>
+          <button
+            type="button"
+            class="text-highlight mb-2 flex min-h-10 items-center gap-1 rounded-md px-2 text-sm font-semibold hover:bg-white/10"
+            @click="creating = true"
+          >
+            <mdicon name="plus" :size="20" aria-hidden="true" />New awards
+          </button>
+          <button
+            type="button"
+            class="mb-2 flex h-10 w-10 items-center justify-center rounded-md text-gray-300 hover:bg-white/10"
+            aria-label="How awards work"
+            @click="explaining = true"
+          >
+            <mdicon name="help-circle-outline" :size="22" />
+          </button>
         </div>
         <RouterView :key="routeYear" />
       </div>
+      <v-modal v-if="explaining" size="sm" @close="explaining = false">
+        <h2 class="mb-4 text-left text-xl font-bold">How awards work</h2>
+        <AwardsGuide />
+      </v-modal>
       <NewAwardsModal
         v-if="creating"
         :club-slug="clubId"
@@ -91,6 +107,7 @@ const selectValue = computed({
   },
 });
 
+const explaining = ref(false);
 const creating = ref(false);
 const openYear = (year: number) => {
   creating.value = false;

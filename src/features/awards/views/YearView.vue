@@ -10,25 +10,14 @@
       <RowListSkeleton class="w-11/12 max-w-lg" :count="5" />
     </div>
     <div v-else-if="clubAward">
-      <AwardsStepper class="mt-4" :step="clubAward.step" />
-      <p class="mx-auto mt-4 w-11/12 max-w-lg text-sm text-gray-400">
-        {{ AWARDS_PHASES[clubAward.step].description }}
-      </p>
-      <details
-        class="bg-lowBackground mx-auto mt-4 w-11/12 max-w-lg rounded-xl px-4 py-3 text-left"
-        :open="clubAward.step === AwardsStep.CategorySelect"
-      >
-        <summary class="flex cursor-pointer items-center gap-2 text-sm font-semibold">
-          <mdicon name="help-circle-outline" :size="18" aria-hidden="true" />How awards work
-        </summary>
-        <AwardsGuide class="mt-3" />
-      </details>
-      <component
-        :is="AWARDS_PHASES[clubAward.step].view"
-        :club-award="clubAward"
-        :club-slug="clubSlug"
-        :year="year"
+      <AwardsStepper
+        v-if="clubAward.step !== AwardsStep.Completed"
+        class="mt-4"
+        :step="clubAward.step"
       />
+      <p class="mx-auto mt-4 w-11/12 max-w-lg text-sm text-gray-300">
+        {{ AWARDS_PHASES[clubAward.step].summary }}
+      </p>
       <PhaseControls
         v-if="
           isDefined(AWARDS_PHASES[clubAward.step].next) ||
@@ -39,9 +28,15 @@
         :year="year"
         :members="members ?? []"
       />
+      <component
+        :is="AWARDS_PHASES[clubAward.step].view"
+        :club-award="clubAward"
+        :club-slug="clubSlug"
+        :year="year"
+      />
       <button
         type="button"
-        class="mx-auto mt-6 mb-8 flex items-center gap-1 text-sm text-gray-400 hover:text-red-400"
+        class="mx-auto mt-12 mb-8 flex items-center gap-1 text-sm text-gray-400 hover:text-red-400"
         @click="confirmingDelete = true"
       >
         <mdicon name="delete-outline" :size="18" />Delete {{ year }} awards
@@ -64,7 +59,6 @@ import { useRouter } from "vue-router";
 
 import { isDefined } from "../../../../lib/checks/checks.js";
 import { AwardsStep } from "../../../../lib/types/awards";
-import AwardsGuide from "../components/AwardsGuide.vue";
 import AwardsStepper from "../components/AwardsStepper.vue";
 import PhaseControls from "../components/PhaseControls.vue";
 import { AWARDS_PHASES } from "../constants";

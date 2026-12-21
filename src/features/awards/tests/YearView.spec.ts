@@ -5,8 +5,11 @@ import { useRouter } from "vue-router";
 import { AwardsStep, type ClubAwards } from "../../../../lib/types/awards";
 import YearView from "../views/YearView.vue";
 import { awardNominee, awardsApi, awardsYear } from "@/mocks/awards";
+import { mockIntersectionObserver } from "@/mocks/IntersectionObserver";
 import { server } from "@/mocks/server";
-import { render } from "@/tests/utils";
+import { logIn, render } from "@/tests/utils";
+
+mockIntersectionObserver();
 
 const props = { clubSlug: "test-club", year: "2024" };
 
@@ -18,8 +21,6 @@ const currentPhase = async () =>
     current: "step",
   });
 
-const controls = () => screen.getByRole("region", { name: "Phase controls" });
-
 describe("YearView", () => {
   it("shows where the year is and what to do next", async () => {
     withYear({ awards: [{ title: "Best Picture", nominations: [] }] });
@@ -27,10 +28,8 @@ describe("YearView", () => {
     render(YearView, { props });
 
     expect(await currentPhase()).toHaveTextContent("Categories");
-    expect(within(controls()).getByText("1 category")).toBeInTheDocument();
-    expect(
-      await screen.findByRole("heading", { level: 2, name: "Categories" }),
-    ).toBeInTheDocument();
+    expect(screen.getByText(/Choose the awards you're handing out/)).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: /Open nominations/ })).toBeEnabled();
   });
 
   it("will not open nominations until there is a category", async () => {
@@ -40,23 +39,17 @@ describe("YearView", () => {
 
     expect(await screen.findByRole("button", { name: /Open nominations/ })).toBeDisabled();
     expect(
-      screen.getByText("Add at least one category before opening nominations"),
+      screen.getByText("Add at least one category before opening nominations."),
     ).toBeInTheDocument();
   });
 
   it("opens nominations and takes everyone to them", async () => {
     withYear({ awards: [{ title: "Best Picture", nominations: [] }] });
 
-    const { user } = render(YearView, { props });
+    const { user, pinia } = render(YearView, { props });
+    logIn(pinia);
 
     await user.click(await screen.findByRole("button", { name: /Open nominations/ }));
-    const dialog = await screen.findByRole("dialog");
-    expect(
-      within(dialog).getByText(
-        /you can come back to this step without losing anyone's nominations/,
-      ),
-    ).toBeInTheDocument();
-    await user.click(within(dialog).getByRole("button", { name: "Open nominations" }));
 
     await waitFor(async () => expect(await currentPhase()).toHaveTextContent("Nominations"));
     const [categories] = within(screen.getByRole("list", { name: "Awards progress" })).getAllByRole(
@@ -64,9 +57,7 @@ describe("YearView", () => {
     );
     expect(categories).toHaveTextContent("Categories (done)");
     expect(await currentPhase()).not.toHaveTextContent("(done)");
-    expect(
-      await screen.findByRole("heading", { level: 2, name: "Nominations" }),
-    ).toBeInTheDocument();
+    expect(await screen.findByRole("region", { name: "Your nominations" })).toBeInTheDocument();
   });
 
   it("moves to the next phase before the server confirms the advance", async () => {
@@ -83,9 +74,6 @@ describe("YearView", () => {
     const { user } = render(YearView, { props });
 
     await user.click(await screen.findByRole("button", { name: /Open nominations/ }));
-    await user.click(
-      within(await screen.findByRole("dialog")).getByRole("button", { name: "Open nominations" }),
-    );
 
     await waitFor(async () => expect(await currentPhase()).toHaveTextContent("Nominations"));
   });
@@ -99,12 +87,13 @@ describe("YearView", () => {
       ],
     });
 
-    render(YearView, { props });
+    const { pinia } = render(YearView, { props });
+    logIn(pinia);
 
-    expect(await screen.findByText("1 of 3 members have finished nominating")).toBeInTheDocument();
-    expect(
-      screen.getByText("Waiting on user and cole. The club moves on once everyone is done."),
-    ).toBeInTheDocument();
+    // The member signed in is "user".
+    expect(await screen.findByText("Waiting on you and cole.")).toBeInTheDocument();
+    expect(screen.getByRole("listitem", { name: "dev, done" })).toBeInTheDocument();
+    expect(screen.getByRole("listitem", { name: "cole, still nominating" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Start voting/ })).toBeDisabled();
   });
 
@@ -120,11 +109,8 @@ describe("YearView", () => {
 
     const { user } = render(YearView, { props });
 
-    expect(await screen.findByText("3 of 3 members have finished nominating")).toBeInTheDocument();
+    expect(await screen.findByText("Everyone's picks are in.")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: /Start voting/ }));
-    await user.click(
-      within(await screen.findByRole("dialog")).getByRole("button", { name: "Start voting" }),
-    );
 
     await waitFor(async () => expect(await currentPhase()).toHaveTextContent("Voting"));
   });
@@ -147,23 +133,25 @@ describe("YearView", () => {
 
     render(YearView, { props });
 
-    expect(await screen.findByText("1 of 3 members have finished voting")).toBeInTheDocument();
-    expect(screen.getByText(/Waiting on user and cole/)).toBeInTheDocument();
+    expect(await screen.findByText("Waiting on user and cole.")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Start the ceremony/ })).toBeDisabled();
   });
 
   it("stays put when the member backs out of the confirmation", async () => {
-    withYear({ awards: [{ title: "Best Picture", nominations: [] }] });
+    withYear({
+      step: AwardsStep.Nominations,
+      awards: [{ title: "Best Picture", nominations: [] }],
+    });
 
     const { user } = render(YearView, { props });
 
-    await user.click(await screen.findByRole("button", { name: /Open nominations/ }));
+    await user.click(await screen.findByRole("button", { name: "Back to categories" }));
     await user.click(
       within(await screen.findByRole("dialog")).getByRole("button", { name: "Cancel" }),
     );
 
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
-    expect(await currentPhase()).toHaveTextContent("Categories");
+    expect(await currentPhase()).toHaveTextContent("Nominations");
   });
 
   it("reopens nominations from voting without waiting on anyone", async () => {
@@ -185,9 +173,6 @@ describe("YearView", () => {
     await user.click(within(dialog).getByRole("button", { name: "Reopen nominations" }));
 
     await waitFor(async () => expect(await currentPhase()).toHaveTextContent("Nominations"));
-    expect(
-      await screen.findByRole("heading", { level: 2, name: "Nominations" }),
-    ).toBeInTheDocument();
   });
 
   it("goes back to categories from nominations", async () => {
@@ -277,32 +262,13 @@ describe("YearView", () => {
     ).toBeInTheDocument();
   });
 
-  it("explains how awards work, open while the club picks categories", async () => {
-    withYear({ awards: [{ title: "Best Picture", nominations: [] }] });
-
-    render(YearView, { props });
-
-    const guide = await screen.findByRole("list", { name: "How awards work" });
-    expect(guide).toBeVisible();
-    expect(
-      within(guide)
-        .getAllByRole("listitem")
-        .map((step) => step.textContent),
-    ).toStrictEqual([
-      expect.stringContaining("Categories"),
-      expect.stringContaining("Nominations"),
-      expect.stringContaining("Voting"),
-      expect.stringContaining("Ceremony"),
-    ]);
-  });
-
-  it("leaves the ceremony to finish itself when every category is revealed", async () => {
+  it("has nobody to wait on during the ceremony", async () => {
     withYear({ step: AwardsStep.Presentation });
 
     render(YearView, { props });
 
     expect(await currentPhase()).toHaveTextContent("Ceremony");
-    expect(screen.queryByRole("region", { name: "Phase controls" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "Club progress" })).not.toBeInTheDocument();
   });
 
   it("deletes the year after confirming", async () => {

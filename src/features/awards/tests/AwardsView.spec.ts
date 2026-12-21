@@ -54,6 +54,29 @@ describe("AwardsView", () => {
     expect(vi.mocked(useRouter()).replace).toHaveBeenCalledTimes(0);
   });
 
+  it("explains how awards work whenever a member asks", async () => {
+    withYears(2024);
+    useRoute().params.year = "2024";
+
+    const { user } = render(AwardsView);
+
+    await user.click(await screen.findByRole("button", { name: "How awards work" }));
+
+    const guide = within(await screen.findByRole("dialog")).getByRole("list", {
+      name: "How awards work",
+    });
+    expect(
+      within(guide)
+        .getAllByRole("listitem")
+        .map((step) => step.textContent),
+    ).toStrictEqual([
+      expect.stringContaining("Categories"),
+      expect.stringContaining("Nominations"),
+      expect.stringContaining("Voting"),
+      expect.stringContaining("Ceremony"),
+    ]);
+  });
+
   it("opens a year the club reviewed movies in and takes the club to it", async () => {
     server.use(...awardsApi([], [2023, 2025]));
 

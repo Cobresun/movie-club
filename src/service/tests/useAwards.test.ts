@@ -131,7 +131,12 @@ describe("useDeleteCategory", () => {
 describe("useAddNomination", () => {
   it("nominates the review's work for the category", async () => {
     server.use(
-      ...awardsApi([awardsYear(2024, { awards: [{ title: "Best Picture", nominations: [] }] })]),
+      ...awardsApi([
+        awardsYear(2024, {
+          step: AwardsStep.Nominations,
+          awards: [{ title: "Best Picture", nominations: [] }],
+        }),
+      ]),
     );
 
     const { result } = withSetup(withYear(() => useAddNomination("test-club", "2024")));
@@ -142,12 +147,12 @@ describe("useAddNomination", () => {
 
     result.mutation.mutate({
       awardTitle: "Best Picture",
+      movieId: 278,
       review: {
         id: "r-1",
         title: "The Shawshank Redemption",
         type: WorkType.MOVIE,
         createdDate: "2024-01-01T00:00:00.000Z",
-        // The nomination is keyed by TMDB id, so this is what lands.
         externalId: "278",
         imageUrl: "https://img.test/poster.jpg",
         scores: {},
@@ -156,25 +161,6 @@ describe("useAddNomination", () => {
 
     await vi.waitFor(() => {
       expect(categories(result.year)).toStrictEqual(["Best Picture:278"]);
-    });
-  });
-
-  it("fails the mutation when the review has no externalId", async () => {
-    const { result } = withSetup(() => useAddNomination("test-club", "2024"));
-
-    result.mutate({
-      awardTitle: "Best Picture",
-      review: {
-        id: "r-bad",
-        title: "Mystery Film",
-        type: WorkType.MOVIE,
-        createdDate: "2024-01-01T00:00:00.000Z",
-        scores: {},
-      },
-    });
-
-    await vi.waitFor(() => {
-      expect(result.isError.value).toBe(true);
     });
   });
 });
@@ -188,6 +174,7 @@ describe("useDeleteNomination", () => {
     server.use(
       ...awardsApi([
         awardsYear(2024, {
+          step: AwardsStep.Nominations,
           awards: [
             {
               title: "Best Picture",
@@ -224,6 +211,7 @@ describe("useSubmitRanking", () => {
     server.use(
       ...awardsApi([
         awardsYear(2024, {
+          step: AwardsStep.Ratings,
           awards: [
             {
               title: "Best Picture",

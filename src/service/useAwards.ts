@@ -7,13 +7,22 @@ import {
 import { computed, type Ref } from "vue";
 import { useToast } from "vue-toastification";
 
-import { rebalanceSlate } from "../../lib/awards";
+import {
+  addCategory,
+  addNomination,
+  type AwardsRejection,
+  type AwardsState,
+  castBallot,
+  removeCategory,
+  removeNomination,
+  reorderCategories,
+} from "../../lib/awards";
 import { hasValue, isDefined } from "../../lib/checks/checks.js";
-import { type AwardsStep, type ClubAwards } from "../../lib/types/awards";
+import { type AwardNomination, type AwardsStep, type ClubAwards } from "../../lib/types/awards";
 import { type DetailedReviewListItem, type WorkDataSummary } from "../../lib/types/lists";
 import { type DetailedMovieData } from "../../lib/types/movie";
 import { useUser } from "./useUser";
-import { http, type HttpError, isHttpError } from "@/common/http";
+import { http, type HttpClient, type HttpError, isHttpError } from "@/common/http";
 import { asMovie } from "@/common/workDisplay";
 import { useAuthStore } from "@/stores/auth";
 
@@ -111,263 +120,121 @@ export function useDeleteAwardsYear(clubSlug: string, year: string) {
   });
 }
 
-export function useUpdateStep(clubSlug: string, year: string) {
+/**
+ * A change to one year, written to the cache as the member makes it and rolled
+ * back if the server refuses. `change` is the same function from `lib/awards`
+ * the server applies, so the screen and the stored year can't disagree.
+ */
+function useYearMutation<TInput>(
+  clubSlug: string,
+  year: string,
+  {
+    request,
+    change,
+  }: {
+    request: (api: HttpClient, url: string, input: TInput) => Promise<unknown>;
+    change: (awards: ClubAwards, input: TInput) => AwardsState<AwardNomination> | AwardsRejection;
+  },
+) {
   const auth = useAuthStore();
   const queryClient = useQueryClient();
   const onError = useAwardsErrorToast();
+  const queryKey = awardsKey(clubSlug, year);
   return useMutation({
-    mutationFn: (step: AwardsStep) =>
-      auth.request.put(`/api/club/${clubSlug}/awards/${year}/step`, { step }),
-    // An in-flight fetch of the old step would otherwise land after the
-    // optimistic write and put everyone back on the previous phase's page.
-    onMutate: async (step) => {
-      await queryClient.cancelQueries({ queryKey: awardsKey(clubSlug, year) });
-      const previous = queryClient.getQueryData<ClubAwards>(awardsKey(clubSlug, year));
-      if (isDefined(previous)) {
-        queryClient.setQueryData<ClubAwards>(awardsKey(clubSlug, year), { ...previous, step });
+    mutationKey: queryKey,
+    mutationFn: (input: TInput) =>
+      request(auth.request, `/api/club/${clubSlug}/awards/${year}`, input),
+    // An in-flight fetch of the old year would otherwise land after the
+    // optimistic write and undo it on screen.
+    onMutate: async (input) => {
+      await queryClient.cancelQueries({ queryKey });
+      const previous = queryClient.getQueryData<ClubAwards>(queryKey);
+      if (!previous) return { previous };
+      const changed = change(previous, input);
+      if (!("rejected" in changed)) {
+        queryClient.setQueryData<ClubAwards>(queryKey, { ...previous, ...changed });
       }
       return { previous };
     },
-    onError: (error, _step, context) => {
-      if (isDefined(context?.previous)) {
-        queryClient.setQueryData(awardsKey(clubSlug, year), context.previous);
-      }
+    onError: (error, _input, context) => {
+      if (isDefined(context?.previous)) queryClient.setQueryData(queryKey, context.previous);
       onError(error);
     },
+    // Quick taps overlap. Refetching while a later one is still being saved
+    // would briefly show the year without it, so only the last one refetches.
     onSettled: () => {
-      queryClient.invalidateQueries({ queryKey: awardsKey(clubSlug, year) }).catch(console.error);
+      if (queryClient.isMutating({ mutationKey: queryKey }) > 1) return;
+      queryClient.invalidateQueries({ queryKey }).catch(console.error);
     },
   });
 }
 
-export function useAddCategory(clubSlug: string, year: string) {
-  const auth = useAuthStore();
-  const queryClient = useQueryClient();
-  const onError = useAwardsErrorToast();
-  return useMutation({
-    mutationFn: (title: string) =>
-      auth.request.post(`/api/club/${clubSlug}/awards/${year}/category`, {
-        title,
-      }),
-    onMutate: async (title) => {
-      await queryClient.cancelQueries({ queryKey: awardsKey(clubSlug, year) });
-      queryClient.setQueryData<ClubAwards>(awardsKey(clubSlug, year), (currentAwards) => {
-        if (!currentAwards) return currentAwards;
-        return {
-          ...currentAwards,
-          awards: [...currentAwards.awards, { title, nominations: [] }],
-        };
-      });
-    },
-    onError,
-    onSettled: () => {
-      queryClient.invalidateQueries({ queryKey: awardsKey(clubSlug, year) }).catch(console.error);
-    },
+export const useUpdateStep = (clubSlug: string, year: string) =>
+  useYearMutation<AwardsStep>(clubSlug, year, {
+    request: (api, url, step) => api.put(`${url}/step`, { step }),
+    change: (awards, step) => ({ ...awards, step }),
   });
-}
 
-export function useReorderCategories(clubSlug: string, year: string) {
-  const auth = useAuthStore();
-  const queryClient = useQueryClient();
-  const onError = useAwardsErrorToast();
-  return useMutation({
-    mutationFn: (categories: string[]) =>
-      auth.request.put(`/api/club/${clubSlug}/awards/${year}/category`, {
-        categories,
-      }),
-    onMutate: async (categories) => {
-      await queryClient.cancelQueries({ queryKey: awardsKey(clubSlug, year) });
-      queryClient.setQueryData<ClubAwards>(awardsKey(clubSlug, year), (currentAwards) => {
-        if (!currentAwards) return currentAwards;
-        return {
-          ...currentAwards,
-          awards: categories
-            .map((category) => currentAwards.awards.find((award) => award.title === category))
-            .filter(isDefined),
-        };
-      });
-    },
-    onError,
-    onSettled: () => {
-      queryClient.invalidateQueries({ queryKey: awardsKey(clubSlug, year) }).catch(console.error);
-    },
+export const useAddCategory = (clubSlug: string, year: string) =>
+  useYearMutation<string>(clubSlug, year, {
+    request: (api, url, title) => api.post(`${url}/category`, { title }),
+    change: addCategory,
   });
-}
 
-export function useDeleteCategory(clubSlug: string, year: string) {
-  const auth = useAuthStore();
-  const queryClient = useQueryClient();
-  const onError = useAwardsErrorToast();
-  return useMutation({
-    mutationFn: (awardTitle: string) =>
-      auth.request.delete(`/api/club/${clubSlug}/awards/${year}/category`, {
-        params: { awardTitle },
-      }),
-    onMutate: async (awardTitle) => {
-      await queryClient.cancelQueries({ queryKey: awardsKey(clubSlug, year) });
-      queryClient.setQueryData<ClubAwards>(awardsKey(clubSlug, year), (currentAwards) => {
-        if (!currentAwards) return currentAwards;
-        return {
-          ...currentAwards,
-          awards: currentAwards.awards.filter((award) => award.title !== awardTitle),
-        };
-      });
-    },
-    onError,
-    onSettled: () => {
-      queryClient.invalidateQueries({ queryKey: awardsKey(clubSlug, year) }).catch(console.error);
-    },
+export const useReorderCategories = (clubSlug: string, year: string) =>
+  useYearMutation<string[]>(clubSlug, year, {
+    request: (api, url, categories) => api.put(`${url}/category`, { categories }),
+    change: reorderCategories,
   });
-}
+
+export const useDeleteCategory = (clubSlug: string, year: string) =>
+  useYearMutation<string>(clubSlug, year, {
+    request: (api, url, awardTitle) => api.delete(`${url}/category`, { params: { awardTitle } }),
+    change: removeCategory,
+  });
 
 export function useAddNomination(clubSlug: string, year: string) {
   const user = useUser();
-  const auth = useAuthStore();
-  const queryClient = useQueryClient();
-  const onError = useAwardsErrorToast();
-  return useMutation({
-    mutationFn: ({
-      awardTitle,
-      review,
-    }: {
-      awardTitle: string;
-      review: DetailedReviewListItem;
-    }) => {
-      if (!isDefined(review.externalId)) {
-        throw new Error("External ID not found");
-      }
-      return auth.request.post(`/api/club/${clubSlug}/awards/${year}/nomination`, {
-        awardTitle,
-        movieId: Number.parseInt(review.externalId, 10),
-      });
+  return useYearMutation<{ awardTitle: string; movieId: number; review: DetailedReviewListItem }>(
+    clubSlug,
+    year,
+    {
+      request: (api, url, { awardTitle, movieId }) =>
+        api.post(`${url}/nomination`, { awardTitle, movieId }),
+      change: (awards, { awardTitle, movieId, review }) => {
+        if (!user.value) return awards;
+        return addNomination(awards, {
+          awardTitle,
+          userId: user.value.id,
+          nominee: {
+            movieId,
+            movieTitle: review.title,
+            posterUrl: review.imageUrl ?? "",
+            movieData: toDetailedMovieData(review.externalData),
+            nominatedBy: [],
+            ranking: {},
+          },
+        });
+      },
     },
-    onMutate: async ({ awardTitle, review }) => {
-      await queryClient.cancelQueries({ queryKey: awardsKey(clubSlug, year) });
-      queryClient.setQueryData<ClubAwards>(awardsKey(clubSlug, year), (currentClubAwards) => {
-        const userId = user.value?.id;
-        if (!currentClubAwards || !hasValue(userId) || !isDefined(review.externalId)) {
-          return currentClubAwards;
-        }
-        const movieId = Number.parseInt(review.externalId, 10);
-        return {
-          ...currentClubAwards,
-          awards: currentClubAwards.awards.map((award) => {
-            if (award.title !== awardTitle) return award;
-            const nominations = award.nominations.some(
-              (nomination) => nomination.movieId === movieId,
-            )
-              ? award.nominations.map((nomination) =>
-                  nomination.movieId === movieId
-                    ? { ...nomination, nominatedBy: [...nomination.nominatedBy, userId] }
-                    : nomination,
-                )
-              : [
-                  ...award.nominations,
-                  {
-                    movieId,
-                    movieTitle: review.title,
-                    posterUrl: review.imageUrl ?? "",
-                    movieData: toDetailedMovieData(review.externalData),
-                    nominatedBy: [userId],
-                    ranking: {},
-                  },
-                ];
-            return { ...award, nominations: rebalanceSlate(award.nominations, nominations) };
-          }),
-        };
-      });
-    },
-    onError,
-    onSettled: () => {
-      queryClient.invalidateQueries({ queryKey: awardsKey(clubSlug, year) }).catch(console.error);
-    },
-  });
+  );
 }
 
 export function useDeleteNomination(clubSlug: string, year: string) {
-  const auth = useAuthStore();
-  const queryClient = useQueryClient();
   const user = useUser();
-  const onError = useAwardsErrorToast();
-
-  return useMutation({
-    mutationFn: (input: { awardTitle: string; movieId: number }) =>
-      auth.request.delete(`/api/club/${clubSlug}/awards/${year}/nomination/${input.movieId}`, {
-        params: { awardTitle: input.awardTitle },
-      }),
-    onMutate: async (input) => {
-      await queryClient.cancelQueries({ queryKey: awardsKey(clubSlug, year) });
-
-      queryClient.setQueryData<ClubAwards>(awardsKey(clubSlug, year), (currentAwards) => {
-        if (!currentAwards) return currentAwards;
-        return {
-          ...currentAwards,
-          awards: currentAwards.awards.map((award) => {
-            if (award.title !== input.awardTitle) return award;
-            const nominations = award.nominations
-              .map((nomination) =>
-                nomination.movieId === input.movieId
-                  ? {
-                      ...nomination,
-                      nominatedBy: nomination.nominatedBy.filter(
-                        (nominator) => nominator !== user.value?.id,
-                      ),
-                    }
-                  : nomination,
-              )
-              .filter((nomination) => nomination.nominatedBy.length > 0);
-            return { ...award, nominations: rebalanceSlate(award.nominations, nominations) };
-          }),
-        };
-      });
-    },
-    onError,
-    onSettled: () => {
-      queryClient.invalidateQueries({ queryKey: awardsKey(clubSlug, year) }).catch(console.error);
-    },
+  return useYearMutation<{ awardTitle: string; movieId: number }>(clubSlug, year, {
+    request: (api, url, { awardTitle, movieId }) =>
+      api.delete(`${url}/nomination/${movieId}`, { params: { awardTitle } }),
+    change: (awards, input) =>
+      user.value ? removeNomination(awards, { ...input, userId: user.value.id }) : awards,
   });
 }
 
 export function useSubmitRanking(clubSlug: string, year: string) {
-  const auth = useAuthStore();
   const user = useUser();
-  const queryClient = useQueryClient();
-  const onError = useAwardsErrorToast();
-  return useMutation({
-    mutationFn: ({ awardTitle, movies }: { awardTitle: string; movies: number[] }) =>
-      auth.request.post(`/api/club/${clubSlug}/awards/${year}/ranking`, {
-        awardTitle,
-        movies,
-      }),
-    // Mirrors the server: each ranked movie records this voter's 1-based rank.
-    onMutate: async ({ awardTitle, movies }) => {
-      const voter = user.value?.id;
-      if (!hasValue(voter)) return;
-      await queryClient.cancelQueries({ queryKey: awardsKey(clubSlug, year) });
-      const ranks = new Map(movies.map((movieId, index) => [movieId, index + 1]));
-      queryClient.setQueryData<ClubAwards>(awardsKey(clubSlug, year), (current) => {
-        if (!current) return current;
-        return {
-          ...current,
-          awards: current.awards.map((award) =>
-            award.title === awardTitle
-              ? {
-                  ...award,
-                  nominations: award.nominations.map((nomination) => {
-                    const rank = ranks.get(nomination.movieId);
-                    return rank === undefined
-                      ? nomination
-                      : { ...nomination, ranking: { ...nomination.ranking, [voter]: rank } };
-                  }),
-                }
-              : award,
-          ),
-        };
-      });
-    },
-    onError,
-    onSettled: () => {
-      queryClient.invalidateQueries({ queryKey: awardsKey(clubSlug, year) }).catch(console.error);
-    },
+  return useYearMutation<{ awardTitle: string; movies: number[] }>(clubSlug, year, {
+    request: (api, url, ballot) => api.post(`${url}/ranking`, ballot),
+    change: (awards, ballot) =>
+      user.value ? castBallot(awards, { ...ballot, userId: user.value.id }) : awards,
   });
 }

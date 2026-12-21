@@ -1,13 +1,7 @@
+import { type AwardsRejection } from "../../../lib/awards";
 import { type AwardsData, awardsDataSchema } from "../../../lib/types/awards";
 import { WorkListSystemType, WorkType } from "../../../lib/types/generated/db";
 import { db } from "../utils/database";
-
-/** An update the current state of the year does not allow, with the reason. */
-export interface AwardsRejection {
-  rejected: string;
-}
-
-export const reject = (message: string): AwardsRejection => ({ rejected: message });
 
 class AwardsRepository {
   /**

@@ -1,7 +1,7 @@
 <template>
   <div class="flex flex-col items-center">
-    <h2 class="m-4 text-2xl font-bold">Categories</h2>
-    <div class="flex w-11/12 max-w-lg flex-col text-left">
+    <h2 class="mb-4 text-2xl font-bold">Categories</h2>
+    <div class="flex w-full max-w-lg flex-col text-left">
       <p v-if="!hasElements(categories)" class="mb-4 text-gray-400">
         No categories yet. Add your own below or pick from the suggestions.
       </p>
@@ -17,14 +17,21 @@
         <li
           v-for="(element, index) in categories"
           :key="element.title"
-          class="bg-lowBackground mb-2 flex min-h-12 items-center justify-between gap-2 rounded-xl py-2 pr-2 pl-4"
+          class="bg-lowBackground mb-2 flex min-h-12 items-center gap-2 rounded-xl px-2 py-2"
         >
-          <span class="min-w-0 wrap-break-word">{{ element.title }}</span>
+          <mdicon
+            class="drag-handle cursor-grab p-1 text-gray-400"
+            name="drag"
+            aria-hidden="true"
+          />
+          <span class="min-w-0 grow font-semibold wrap-break-word">{{ element.title }}</span>
           <div class="flex shrink-0 items-center">
+            <!-- Dragging needs a pointer, so these stand in for it: hidden until
+                 a keyboard reaches them, always there for a screen reader. -->
             <button
               v-if="index > 0"
               type="button"
-              class="rounded p-1 hover:bg-white/10"
+              class="sr-only rounded p-1 focus-visible:not-sr-only"
               :aria-label="`Move ${element.title} up`"
               @click="move(index, index - 1)"
             >
@@ -33,7 +40,7 @@
             <button
               v-if="index < categories.length - 1"
               type="button"
-              class="rounded p-1 hover:bg-white/10"
+              class="sr-only rounded p-1 focus-visible:not-sr-only"
               :aria-label="`Move ${element.title} down`"
               @click="move(index, index + 1)"
             >
@@ -47,7 +54,6 @@
             >
               <mdicon name="delete-outline" />
             </button>
-            <mdicon class="drag-handle cursor-grab p-1" name="drag" aria-hidden="true" />
           </div>
         </li>
       </VueDraggableNext>
@@ -55,13 +61,13 @@
       <form class="mt-2 flex items-start gap-2" @submit.prevent="submitNewCategory">
         <v-text-field
           v-model="newCategory"
-          class="grow"
+          class="min-w-0 grow"
           label="New category"
           placeholder="e.g. Best Soundtrack"
           :maxlength="AWARD_TITLE_MAX_LENGTH"
           :error="error"
         />
-        <v-btn class="mt-[26px] min-h-[50px] px-2">Add</v-btn>
+        <v-btn class="mt-[26px] min-h-[50px] shrink-0 px-2">Add</v-btn>
       </form>
 
       <div v-if="hasElements(suggestions)" class="mt-6">
@@ -70,7 +76,7 @@
           <li v-for="suggestion in suggestions" :key="suggestion">
             <button
               type="button"
-              class="bg-lowBackground flex items-center gap-1 rounded-full py-1 pr-3 pl-2 text-sm hover:brightness-125"
+              class="bg-lowBackground flex items-center gap-1 rounded-full py-2 pr-4 pl-3 text-sm hover:brightness-125"
               :aria-label="`Add ${suggestion}`"
               @click="addCategory(suggestion)"
             >

@@ -39,6 +39,17 @@ describe("scoreAward", () => {
     expect(winners([nominee(1, { a: 1, b: 2 }), nominee(2, { a: 2, b: 1 })])).toStrictEqual([1, 2]);
   });
 
+  it("gives nominees on the same score the same place", () => {
+    const { results } = scoreAward([
+      nominee(1, { a: 1, b: 1 }),
+      nominee(2, { a: 2, b: 3 }),
+      nominee(3, { a: 3, b: 2 }),
+      nominee(4, { a: 4, b: 4 }),
+    ]);
+
+    expect(results.map((result) => result.place)).toStrictEqual([1, 2, 2, 4]);
+  });
+
   it("only counts the members who voted in the category", () => {
     expect(scoreAward([nominee(1, { a: 1 }), nominee(2, { a: 2 })]).voters).toStrictEqual(["a"]);
   });

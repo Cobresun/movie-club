@@ -49,10 +49,10 @@ The data model is in `database.md`.
 ## Awards
 
 - A club's awards year is one JSON document in `awards_temp`, rewritten through `AwardsRepository.updateByYear` under `SELECT … FOR UPDATE`.
-- For anything the current state forbids, return `reject(message)` from the updater (a 400). Throwing is a 500.
+- For anything the current state forbids, return `reject(message)` (`lib/awards.ts`) from the updater (a 400). Throwing is a 500.
 - Steps move one at a time (`stepChangeError` in `lib/awards.ts`): forward only once every member has finished the current one, and back from nominations or voting (`canStepBack`) without losing work. The ceremony is the one step that can't be undone. Each write is gated on its phase.
 - A ballot ranks a category's whole slate, so a nomination change that adds or drops a nominee clears that category's ballots.
-- Rules the client also shows (limits, scoring) live in `lib/awards.ts`.
+- `lib/awards.ts` holds every rule and every change to a year (`addNomination`, `castBallot`, …) as pure functions. The handlers, the client's optimistic writes (`useYearMutation`) and the test fake (`awardsApi`) all apply the same ones, so a rule changes in one place.
 
 ## Daily game
 
