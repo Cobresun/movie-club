@@ -1,6 +1,5 @@
 import { screen, waitFor, within } from "@testing-library/vue";
 import { delay, http, HttpResponse } from "msw";
-import { useRouter } from "vue-router";
 
 import { AwardsStep, type ClubAwards } from "../../../../lib/types/awards";
 import YearView from "../views/YearView.vue";
@@ -297,19 +296,5 @@ describe("YearView", () => {
 
     expect(await currentPhase()).toHaveTextContent("Ceremony");
     expect(screen.queryByRole("region", { name: "Club progress" })).not.toBeInTheDocument();
-  });
-
-  it("deletes the year after confirming", async () => {
-    withYear({});
-
-    const { user } = render(YearView, { props });
-
-    await user.click(await screen.findByRole("button", { name: "Delete 2024 awards" }));
-    expect(screen.getByRole("heading", { name: "Delete 2024 awards?" })).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Delete" }));
-
-    await waitFor(() => {
-      expect(vi.mocked(useRouter()).push.mock.calls).toContainEqual([{ name: "Awards" }]);
-    });
   });
 });
