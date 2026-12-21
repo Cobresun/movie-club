@@ -11,7 +11,8 @@
         :key="award.title"
         variant="pill"
         class="shrink-0"
-        :active="award.title === current.title"
+        :filled="award.title === current.title"
+        :aria-current="award.title === current.title ? 'true' : undefined"
         @click="open(award)"
       >
         <mdicon v-if="isDone(award)" name="check" :size="16" class="mr-1" aria-hidden="true" />
@@ -39,9 +40,9 @@
           {{ doneCount }} of {{ awards.length }}
           {{ awards.length === 1 ? "category" : "categories" }}
         </span>
-        <v-btn class="min-h-10 shrink-0 rounded-full px-2" @click="open(next)">
+        <v-btn variant="pill" filled class="min-h-10 shrink-0" @click="open(next)">
           Next<span class="sr-only">: {{ next.title }}</span>
-          <mdicon name="chevron-right" :size="20" aria-hidden="true" />
+          <mdicon name="chevron-right" :size="20" class="-mr-1.5" aria-hidden="true" />
         </v-btn>
       </template>
       <slot v-else name="finished" />

@@ -36,7 +36,7 @@
     </template>
     <template #finished>
       <span class="text-gray-300">That's a wrap!</span>
-      <v-btn class="min-h-10 rounded-full px-2" @click="finish(AwardsStep.Completed)">
+      <v-btn variant="pill" filled class="min-h-10 shrink-0" @click="finish(AwardsStep.Completed)">
         See all the winners
       </v-btn>
     </template>

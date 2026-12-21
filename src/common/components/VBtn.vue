@@ -9,11 +9,10 @@
       'text-highlight rounded-md text-sm font-semibold': variant === 'text',
       'hover:bg-white/10': variant === 'text' && !disabled,
       'rounded-full px-2 py-1 text-sm font-semibold active:scale-95': variant === 'pill',
-      'bg-primary text-text': variant === 'pill' && active,
-      'bg-lowBackground text-gray-300 hover:brightness-125': variant === 'pill' && !active,
+      'bg-primary text-text': variant === 'pill' && filled,
+      'bg-lowBackground text-gray-300 hover:brightness-125': variant === 'pill' && !filled,
       'opacity-50': variant !== 'solid' && disabled,
     }"
-    :aria-current="active || undefined"
     :disabled="disabled"
     @click="emit('click')"
   >
@@ -27,16 +26,16 @@
 const {
   disabled = false,
   variant = "solid",
-  active = false,
+  filled = false,
 } = defineProps<{
   disabled?: boolean;
   /**
    * `text` is for an action that shouldn't compete with the page's main one,
-   * `pill` for one of a row of tabs or suggestions.
+   * `pill` for a round one: tabs, suggestions, or inside a round bar.
    */
   variant?: "solid" | "text" | "pill";
-  /** The tab that is open, in a row of `pill`s. */
-  active?: boolean;
+  /** Makes a `pill` stand out, like the tab that is open. */
+  filled?: boolean;
 }>();
 
 const emit = defineEmits<{
