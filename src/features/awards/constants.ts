@@ -29,7 +29,7 @@ const WinnersView = defineAsyncComponent(() => import("./views/WinnersView.vue")
 export interface PhaseTransition {
   step: AwardsStep;
   label: string;
-  /** What it means for the club, asked first when it interrupts others or can't be undone. */
+  /** What it means for the club, asked first when it interrupts others, shows their picks or can't be undone. */
   confirm?: string;
 }
 
@@ -62,8 +62,13 @@ export const AWARDS_PHASES: Record<AwardsStep, AwardsPhase> = {
     label: "Nominations",
     view: NominationsView,
     summary: `Pick up to ${NOMINATIONS_PER_AWARD} of the year's movies in each category. Picks stay private until voting.`,
-    ready: "Everyone's picks are in.",
-    next: { step: AwardsStep.Ratings, label: "Start voting" },
+    ready: "Everyone's picks are in. Get the club together to talk them over and vote.",
+    next: {
+      step: AwardsStep.Ratings,
+      label: "Start voting",
+      confirm:
+        "Everyone sees the nominees and who picked them, so wait until the club is together if you want to talk them over.",
+    },
     previous: {
       step: AwardsStep.CategorySelect,
       label: "Back to categories",
@@ -74,8 +79,8 @@ export const AWARDS_PHASES: Record<AwardsStep, AwardsPhase> = {
   [AwardsStep.Ratings]: {
     label: "Voting",
     view: RankingsView,
-    summary: "Rank the nominees in each category. The best total rank wins.",
-    ready: "Every ballot is in. Get the club together!",
+    summary: "Talk over the nominees, then rank them in each category. The best total rank wins.",
+    ready: "Every ballot is in. Time for the ceremony!",
     next: {
       step: AwardsStep.Presentation,
       label: "Start the ceremony",
@@ -92,7 +97,7 @@ export const AWARDS_PHASES: Record<AwardsStep, AwardsPhase> = {
   [AwardsStep.Presentation]: {
     label: "Ceremony",
     view: CeremonyView,
-    summary: "Get together and reveal the winners one category at a time.",
+    summary: "Reveal the winners together, one category at a time.",
   },
   [AwardsStep.Completed]: {
     label: "Winners",

@@ -74,14 +74,13 @@
         <h3 class="mb-2 text-[13px] font-medium text-white/60">Suggestions</h3>
         <ul class="flex flex-wrap gap-2">
           <li v-for="suggestion in suggestions" :key="suggestion">
-            <button
-              type="button"
-              class="bg-lowBackground flex items-center gap-1 rounded-full py-2 pr-4 pl-3 text-sm hover:brightness-125"
+            <v-btn
+              variant="pill"
               :aria-label="`Add ${suggestion}`"
               @click="addCategory(suggestion)"
             >
-              <mdicon name="plus" :size="16" />{{ suggestion }}
-            </button>
+              <mdicon name="plus" :size="16" class="mr-1" />{{ suggestion }}
+            </v-btn>
           </li>
         </ul>
       </div>

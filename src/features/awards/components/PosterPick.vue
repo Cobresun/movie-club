@@ -1,29 +1,30 @@
 <template>
-  <button
-    type="button"
-    class="duration-fast ease-standard focus-visible:ring-primary relative h-full w-40 rounded-lg transition focus-visible:ring-4 focus-visible:outline-hidden enabled:active:scale-[0.97] disabled:opacity-40"
+  <PosterButton
+    :title="title"
+    :poster-url="posterUrl"
+    :highlighted="picked"
     :aria-pressed="picked"
     :aria-label="label"
     :disabled="disabled"
     @click="pick"
   >
-    <WorkPosterCard :title="title" :poster-url="posterUrl" :highlighted="picked">
-      <slot />
-    </WorkPosterCard>
-    <Transition name="badge">
-      <span
-        v-if="picked"
-        class="absolute -top-3 -right-3 z-10 flex h-11 w-11 items-center justify-center rounded-full bg-yellow-300 text-lg font-extrabold text-black shadow-lg"
-        aria-hidden="true"
-      >
-        <slot name="badge" />
-      </span>
-    </Transition>
-  </button>
+    <slot />
+    <template #badge>
+      <Transition name="badge">
+        <span
+          v-if="picked"
+          class="absolute -top-3 -right-3 z-10 flex h-11 w-11 items-center justify-center rounded-full bg-yellow-300 text-lg font-extrabold text-black shadow-lg"
+          aria-hidden="true"
+        >
+          <slot name="badge" />
+        </span>
+      </Transition>
+    </template>
+  </PosterButton>
 </template>
 
 <script setup lang="ts">
-import WorkPosterCard from "@/common/components/WorkPosterCard.vue";
+import PosterButton from "./PosterButton.vue";
 import { hapticTick } from "@/common/haptics";
 
 const { disabled = false } = defineProps<{

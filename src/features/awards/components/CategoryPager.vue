@@ -6,23 +6,18 @@
       aria-label="Categories"
       class="relative flex gap-2 overflow-x-auto px-1 py-2 sm:flex-wrap sm:justify-center"
     >
-      <button
+      <v-btn
         v-for="award in awards"
         :key="award.title"
-        type="button"
-        class="duration-fast ease-standard flex shrink-0 items-center gap-1 rounded-full px-4 py-2 text-sm font-semibold transition active:scale-95"
-        :class="
-          award.title === current.title
-            ? 'bg-primary text-text'
-            : 'bg-lowBackground text-gray-300 hover:brightness-125'
-        "
-        :aria-current="award.title === current.title ? 'true' : undefined"
+        variant="pill"
+        class="shrink-0"
+        :active="award.title === current.title"
         @click="open(award)"
       >
-        <mdicon v-if="isDone(award)" name="check" :size="16" aria-hidden="true" />
+        <mdicon v-if="isDone(award)" name="check" :size="16" class="mr-1" aria-hidden="true" />
         {{ award.title }}
         <span v-if="isDone(award)" class="sr-only">(done)</span>
-      </button>
+      </v-btn>
     </nav>
 
     <h2
