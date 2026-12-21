@@ -1,6 +1,5 @@
 <template>
   <p v-if="!user">Log in to nominate.</p>
-  <WorkGridSkeleton v-else-if="isLoading" />
   <CategoryPager
     v-else-if="hasElements(clubAward.awards)"
     label="Your nominations"
@@ -9,43 +8,46 @@
   >
     <template #default="{ award }">
       <p role="status" class="mb-5 text-sm text-gray-300">{{ pickStatus(award) }}</p>
-      <v-text-field
-        v-if="moviesFor(award).length > FILTER_FROM"
-        v-model="filter"
-        class="mx-auto mb-5 max-w-sm text-left"
-        label="Find a movie"
-        :placeholder="`Search ${moviesFor(award).length} movies`"
-      />
-      <ul
-        :aria-label="`Movies reviewed in ${year}`"
-        class="grid-cols-auto grid justify-items-center gap-4"
-      >
-        <li v-for="movie in shownFor(award)" :key="movie.movieId">
-          <PosterPick
-            :title="movie.title"
-            :poster-url="movie.posterUrl"
-            :label="`Nominate ${movie.title} for ${award.title}`"
-            :picked="minePicked(award).includes(movie.movieId)"
-            :disabled="isFull(award) && !minePicked(award).includes(movie.movieId)"
-            @pick="toggle(award, movie)"
-          >
-            <span v-if="isDefined(movie.score)" class="text-sm text-gray-300">
-              You gave it {{ formatScore(movie.score) }}
-            </span>
-            <template #badge><mdicon name="trophy" :size="22" /></template>
-          </PosterPick>
-        </li>
-      </ul>
-      <p v-if="!hasElements(shownFor(award))" class="text-gray-400">
-        {{
-          hasElements(moviesFor(award))
-            ? "No movie matches that."
-            : `The club didn't review any movies in ${year}, so there's nothing to nominate.`
-        }}
-      </p>
+      <WorkGridSkeleton v-if="isLoading" role="status" aria-label="Loading movies" />
+      <template v-else>
+        <v-text-field
+          v-if="moviesFor(award).length > FILTER_FROM"
+          v-model="filter"
+          class="mx-auto mb-5 max-w-sm text-left"
+          label="Find a movie"
+          :placeholder="`Search ${moviesFor(award).length} movies`"
+        />
+        <ul
+          :aria-label="`Movies reviewed in ${year}`"
+          class="grid-cols-auto grid justify-items-center gap-4"
+        >
+          <li v-for="movie in shownFor(award)" :key="movie.movieId">
+            <PosterPick
+              :title="movie.title"
+              :poster-url="movie.posterUrl"
+              :label="`Nominate ${movie.title} for ${award.title}`"
+              :picked="minePicked(award).includes(movie.movieId)"
+              :disabled="isFull(award) && !minePicked(award).includes(movie.movieId)"
+              @pick="toggle(award, movie)"
+            >
+              <span v-if="isDefined(movie.score)" class="text-sm text-gray-300">
+                You gave it {{ formatScore(movie.score) }}
+              </span>
+              <template #badge><mdicon name="trophy" :size="22" /></template>
+            </PosterPick>
+          </li>
+        </ul>
+        <p v-if="!hasElements(shownFor(award))" class="text-gray-400">
+          {{
+            hasElements(moviesFor(award))
+              ? "No movie matches that."
+              : `The club didn't review any movies in ${year}, so there's nothing to nominate.`
+          }}
+        </p>
+      </template>
     </template>
     <template #finished>
-      <span class="py-2 pr-3 font-semibold">You've nominated in every category</span>
+      <AllDone @show-progress="emit('showProgress')" />
     </template>
   </CategoryPager>
 </template>
@@ -56,6 +58,7 @@ import { NOMINATIONS_PER_AWARD } from "../../../../lib/awards";
 import { hasElements, hasValue, isDefined } from "../../../../lib/checks/checks.js";
 import { Award, ClubAwards } from "../../../../lib/types/awards";
 import { DetailedReviewListItem } from "../../../../lib/types/lists";
+import AllDone from "../components/AllDone.vue";
 import CategoryPager from "../components/CategoryPager.vue";
 import PosterPick from "../components/PosterPick.vue";
 import WorkGridSkeleton from "@/common/components/WorkGridSkeleton.vue";
@@ -73,6 +76,8 @@ const { clubAward, clubSlug, year } = defineProps<{
   clubSlug: string;
   year: string;
 }>();
+
+const emit = defineEmits<{ (e: "showProgress"): void }>();
 
 interface Candidate {
   movieId: number;
@@ -93,10 +98,12 @@ const minePicked = (award: Award) => myNominations(award).map((nomination) => no
 const isFull = (award: Award) => minePicked(award).length >= NOMINATIONS_PER_AWARD;
 
 const pickStatus = (award: Award) => {
-  if (isFull(award)) return `That's all ${NOMINATIONS_PER_AWARD} picks. Tap one to take it back.`;
-  return hasElements(minePicked(award))
-    ? "Picked! Tap another if it's too close to call."
-    : `Tap up to ${NOMINATIONS_PER_AWARD} movies`;
+  const picks = minePicked(award);
+  if (!hasElements(picks)) return `Tap up to ${NOMINATIONS_PER_AWARD} movies`;
+  const counted = `${picks.length} of ${NOMINATIONS_PER_AWARD} picked.`;
+  return isFull(award)
+    ? `${counted} Tap one to take it back.`
+    : `${counted} Tap another if it's a close call.`;
 };
 
 const { data: reviews, isLoading } = useReviewsList(clubSlug);

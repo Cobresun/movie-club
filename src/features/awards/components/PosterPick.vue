@@ -6,14 +6,16 @@
     :aria-pressed="picked"
     :aria-label="label"
     :disabled="disabled"
+    :class="{ bounce: bouncing }"
     @click="pick"
+    @animationend.self="bouncing = false"
   >
     <slot />
     <template #badge>
-      <Transition name="badge">
+      <Transition name="pop">
         <span
           v-if="picked"
-          class="absolute -top-3 -right-3 z-10 flex h-11 w-11 items-center justify-center rounded-full bg-yellow-300 text-lg font-extrabold text-black shadow-lg"
+          class="ring-background absolute -top-2 -right-2 z-10 flex h-10 w-10 items-center justify-center rounded-full bg-yellow-300 text-lg font-extrabold text-black ring-3"
           aria-hidden="true"
         >
           <slot name="badge" />
@@ -24,6 +26,8 @@
 </template>
 
 <script setup lang="ts">
+import { ref } from "vue";
+
 import PosterButton from "./PosterButton.vue";
 import { hapticTick } from "@/common/haptics";
 
@@ -37,18 +41,25 @@ const { disabled = false } = defineProps<{
 
 const emit = defineEmits<{ (e: "pick"): void }>();
 
+const bouncing = ref(false);
 const pick = () => {
+  bouncing.value = true;
   hapticTick();
   emit("pick");
 };
 </script>
 
 <style scoped>
-.badge-enter-active {
-  transition: transform var(--motion-slow) var(--ease-spring);
+@keyframes bounce {
+  35% {
+    transform: scale(1.06);
+  }
+  70% {
+    transform: scale(0.985);
+  }
 }
 
-.badge-enter-from {
-  transform: scale(0);
+.bounce {
+  animation: bounce var(--motion-spring) var(--ease-standard);
 }
 </style>

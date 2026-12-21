@@ -11,32 +11,41 @@
         :aria-label="`${member.name}, ${isWaitingOn(member) ? `still ${work}` : 'done'}`"
       >
         <v-avatar
+          class="duration-slow ease-standard transition-opacity"
           :class="{ 'opacity-40': isWaitingOn(member) }"
           :size="36"
           :name="member.name"
           :src="member.image"
         />
-        <span
-          v-if="!isWaitingOn(member)"
-          class="absolute -right-1 -bottom-1 flex h-4 w-4 items-center justify-center rounded-full bg-green-400 text-black"
-        >
-          <mdicon name="check" :size="12" aria-hidden="true" />
-        </span>
+        <Transition name="pop">
+          <span
+            v-if="!isWaitingOn(member)"
+            class="ring-lowBackground absolute -right-1 -bottom-1 flex h-4 w-4 items-center justify-center rounded-full bg-green-400 text-black ring-2"
+          >
+            <mdicon name="check" :size="12" aria-hidden="true" />
+          </span>
+        </Transition>
       </li>
     </ul>
 
-    <p class="text-sm text-gray-300">{{ status }}</p>
+    <p class="text-sm text-pretty text-gray-300">{{ status }}</p>
 
-    <div class="flex flex-wrap items-center justify-end gap-4">
+    <!-- Where both don't fit on one line, the way forward goes above the way back. -->
+    <div class="flex flex-wrap-reverse items-center justify-end gap-x-4 gap-y-2">
       <v-btn
         v-if="phase.previous"
         variant="text"
-        class="mr-auto"
+        class="min-h-10 grow sm:mr-auto sm:grow-0"
         @click="confirming = phase.previous"
       >
         <mdicon name="chevron-left" :size="18" aria-hidden="true" />{{ phase.previous.label }}
       </v-btn>
-      <v-btn v-if="phase.next" :disabled="hasValue(advanceBlocked)" @click="request(phase.next)">
+      <v-btn
+        v-if="phase.next"
+        class="min-h-10 grow sm:grow-0"
+        :disabled="hasValue(advanceBlocked)"
+        @click="request(phase.next)"
+      >
         {{ phase.next.label }}<mdicon name="chevron-right" aria-hidden="true" />
       </v-btn>
     </div>

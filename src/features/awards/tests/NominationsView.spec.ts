@@ -68,11 +68,11 @@ describe("nominating", () => {
 
     await user.click(await pick(1));
     expect(await pick(1)).toHaveAttribute("aria-pressed", "true");
-    expect(screen.getByText("You've nominated in every category")).toBeInTheDocument();
+    expect(screen.getByText("You're all done!")).toBeInTheDocument();
 
     await user.click(await pick(1));
     expect(await pick(1)).toHaveAttribute("aria-pressed", "false");
-    expect(screen.queryByText("You've nominated in every category")).not.toBeInTheDocument();
+    expect(screen.queryByText("You're all done!")).not.toBeInTheDocument();
   });
 
   it("stops at two picks until one is taken back", async () => {
@@ -81,7 +81,7 @@ describe("nominating", () => {
     await user.click(await pick(1));
     await user.click(await pick(2));
 
-    expect(await screen.findByText(/That's all 2 picks/)).toBeInTheDocument();
+    expect(await screen.findByText(/2 of 2 picked/)).toBeInTheDocument();
     expect(await pick(3)).toBeDisabled();
 
     await user.click(await pick(1));
@@ -109,6 +109,17 @@ describe("nominating", () => {
 
     expect(screen.getByRole("heading", { level: 2, name: "Best Villain" })).toHaveFocus();
     expect(screen.getByRole("button", { name: "Best Score (done)" })).toBeInTheDocument();
+  });
+
+  it("takes a member who is done back up to what the club is waiting for", async () => {
+    const { user } = nominating([{ title: "Best Picture", nominations: [] }]);
+
+    await user.click(await pick(1));
+    await user.click(await screen.findByRole("button", { name: "Club progress" }));
+
+    const overview = screen.getByRole("group", { name: "Season overview" });
+    expect(overview).toHaveFocus();
+    expect(within(overview).getByText("Waiting on dev and cole.")).toBeInTheDocument();
   });
 
   it("lets a member take back a movie the club has since stopped reviewing", async () => {

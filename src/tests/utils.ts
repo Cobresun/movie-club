@@ -75,6 +75,12 @@ export const render = <C>(component: C, options: Partial<RenderOptions<C>> = {})
             template: "<a :href=\"typeof to === 'string' ? to : '#'\"><slot /></a>",
           },
           "router-view": true,
+          // VTU's own stub is a `<transition-group-stub>` whatever the tag, which
+          // leaves a list without its role. This one drops the animation only.
+          "transition-group": {
+            props: { tag: { type: String, default: "div" }, name: String },
+            template: "<component :is='tag'><slot /></component>",
+          },
           ...(Array.isArray(options.global?.stubs)
             ? Object.fromEntries(options.global.stubs.map((s: string) => [s, true]))
             : options.global?.stubs),

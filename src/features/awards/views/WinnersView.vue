@@ -2,15 +2,19 @@
   <h2 class="sr-only">Winners</h2>
   <ul aria-label="Winners" class="grid-cols-auto mt-6 grid justify-items-center gap-x-4 gap-y-8">
     <li
-      v-for="{ award, winner } in winners"
+      v-for="({ award, winner }, index) in winners"
       :key="`${award.title}-${winner.movieId}`"
-      class="flex w-40 flex-col"
+      class="animate-pop-in row-span-2 grid w-40 grid-rows-subgrid gap-y-3"
+      :style="{ '--i': index }"
     >
-      <h3 class="mb-2 flex items-center justify-center gap-1 text-sm font-semibold text-yellow-300">
-        <mdicon name="trophy" :size="16" aria-hidden="true" />{{ award.title }}
+      <!-- Names share a row, so the posters line up under one that wraps. -->
+      <h3
+        class="flex items-center justify-center gap-1.5 self-end text-sm font-semibold text-yellow-300"
+      >
+        <mdicon name="trophy" class="shrink-0" :size="16" aria-hidden="true" />
+        <span class="min-w-0 wrap-break-word">{{ award.title }}</span>
       </h3>
       <PosterButton
-        class="grow"
         :title="winner.movieTitle"
         :poster-url="winner.posterUrl"
         highlighted
