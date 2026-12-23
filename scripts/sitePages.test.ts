@@ -12,7 +12,10 @@ const INDEX_HTML = `<!doctype html>
     <meta property="og:title" content="Movie Club" />
     <meta name="twitter:card" content="summary" />
   </head>
-  <body><div id="app"></div></body>
+  <body>
+    <noscript><strong>Please enable JavaScript.</strong></noscript>
+    <div id="app"></div>
+  </body>
 </html>`;
 
 const ORIGIN = "https://club.example";
@@ -36,7 +39,11 @@ const HOME = {
   description: "Start a club.",
 };
 
-const files = sitePageFiles(INDEX_HTML, [HOME, GAME, ARCHIVE], ORIGIN);
+const files = sitePageFiles(
+  INDEX_HTML,
+  [{ head: HOME, body: "<h1>Costs $& less</h1>" }, { head: GAME }, { head: ARCHIVE }],
+  ORIGIN,
+);
 
 describe("sitePageFiles", () => {
   it("gives each page the app's HTML under its own title, description and canonical URL", () => {
@@ -65,11 +72,17 @@ describe("sitePageFiles", () => {
   it("keeps a page's text as written when it contains a replacement pattern", () => {
     const html = sitePageFiles(
       INDEX_HTML,
-      [{ ...ARCHIVE, description: "Win $& keep $' and $$" }],
+      [{ head: { ...ARCHIVE, description: "Win $& keep $' and $$" } }],
       ORIGIN,
     )["pages/guessit/archive.html"];
 
     expect(html).toContain(`<meta name="description" content="Win $&amp; keep $' and $$" />`);
+  });
+
+  it("puts a page's content in the HTML for a reader that runs no scripts", () => {
+    expect(files["pages/home.html"]).toContain("<h1>Costs $& less</h1>");
+    expect(files["pages/home.html"]).not.toContain("Please enable JavaScript.");
+    expect(files["pages/guessit.html"]).toContain("Please enable JavaScript.");
   });
 
   it("serves each page at its own path, the home page included", () => {

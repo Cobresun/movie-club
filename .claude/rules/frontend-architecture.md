@@ -38,6 +38,13 @@ Every element a user can act on has a role and an accessible name. Specs query b
 - Guards answer from the cache without waiting for a refetch. A mutation that changes membership or a slug must write the clubs cache before navigating (`useClub.ts`).
 - A cold load doesn't wait for the session check when the browser's last session was signed in. The auth store assumes the remembered member (`isAssumedSignedIn` in `stores/auth.ts`), the clubs list is persisted so guards confirm membership from disk after `waitForCacheRestored`, and pages paint from the persisted cache while they revalidate. So `isLoggedIn` can be true before any session is confirmed. The server is the authority on every request; a signed-out check, or signing out, sends the visitor off member pages and drops the cached data.
 
+## Search pages
+
+- A page that should rank is listed in `src/prerender.ts`. The build (`scripts/sitePages.ts`) gives each one its own title, description, canonical URL and sitemap entry, and renders the content ones to HTML for crawlers that run no scripts. Everything else is `noindex` in `netlify.toml`.
+- A view rendered there runs in Node: no `window` or `document` and no `useAuthStore()` during setup.
+- Clubs are readable by anyone who has the address, so marketing copy says invite-only, not private.
+- `LetterboxdAlternativeView.vue` states facts about Letterboxd and about what Movie Club lacks (importing, for one). A change that makes one untrue updates the page.
+
 ## Service layer
 
 Components never fetch directly. Response types come from `lib/types/`, the same ones the handler passes to `ok<T>()`. See the `tanstack-query-vue` skill for keys and mutation patterns.

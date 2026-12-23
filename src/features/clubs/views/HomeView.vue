@@ -7,7 +7,7 @@
         <li
           v-for="option in clubTypeOptions()"
           :key="option.clubType"
-          class="bg-lowBackground flex items-center gap-2 rounded-full border border-white/10 px-4 py-1.5 text-sm text-gray-300"
+          class="bg-lowBackground flex items-center gap-2 rounded-full border border-white/10 px-3 py-1.5 text-sm text-gray-300 sm:px-4"
         >
           <mdicon :name="option.icon" :size="16" class="text-highlight" aria-hidden="true" />
           {{ option.pluralLabel }}
@@ -96,6 +96,14 @@
       </h2>
       <p class="text-lg text-gray-300">Free for your whole club.</p>
       <v-btn class="px-4 py-2 text-lg" @click="getStarted">Start your club</v-btn>
+      <p class="text-gray-300">
+        Coming from Letterboxd?
+        <router-link
+          :to="letterboxdAlternativeHead().path"
+          class="text-highlight underline underline-offset-4"
+          >See how Movie Club compares</router-link
+        >
+      </p>
     </section>
   </div>
 </template>
@@ -116,7 +124,7 @@ import {
   dailyGameClubTypes,
 } from "@/common/clubType";
 import { usePageTitle } from "@/common/composables/usePageTitle";
-import { homePageHead } from "@/common/seo";
+import { homePageHead, letterboxdAlternativeHead } from "@/features/clubs/seo";
 import { useAuthStore } from "@/stores/auth";
 
 // The build serves "/" under this title already; this keeps it when a visitor
@@ -143,9 +151,9 @@ const STEPS = [
   },
 ];
 
-const authStore = useAuthStore();
-
+// The store is only opened on a click: it starts the session check, and the
+// build renders this page to HTML (src/prerender.ts) with no session to check.
 function getStarted() {
-  authStore.login();
+  useAuthStore().login();
 }
 </script>

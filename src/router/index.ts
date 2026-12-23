@@ -1,6 +1,7 @@
 import {
   createRouter,
   createWebHistory,
+  START_LOCATION,
   type RouteRecordRaw,
   type NavigationGuardNext,
   type RouteLocationNormalized,
@@ -15,7 +16,9 @@ import {
   rememberClubSection,
   resolveDefaultClubSlug,
 } from "../common/composables/useLastClubSlug";
+import { dropServedTitle } from "../common/composables/usePageTitle";
 import { getSignedInHint } from "../common/composables/useSessionHint";
+import { letterboxdAlternativeHead } from "../features/clubs/seo";
 import ClubView from "../features/clubs/views/ClubView.vue";
 import { localDate } from "../features/daily-game/game";
 import ReviewView from "../features/reviews/views/ReviewView.vue";
@@ -239,6 +242,14 @@ const routes: RouteRecordRaw[] = [
         params: { clubSlug: slug },
         replace: true,
       };
+    },
+  },
+  {
+    path: letterboxdAlternativeHead().path,
+    name: "LetterboxdAlternative",
+    component: () => import("../features/clubs/views/LetterboxdAlternativeView.vue"),
+    meta: {
+      noAuth: true,
     },
   },
   {
@@ -485,7 +496,9 @@ const router = createRouter({
     // close. vue-router still runs scrollBehavior for that popstate; returning
     // { top: 0 } there yanks the underlying list to the top. Only reset scroll
     // when the path actually changes (i.e. navigating between routes).
-    if (to.path === from.path) {
+    // Nor on the first navigation: a page the build prerendered can already be
+    // scrolled by the time the app takes over from it.
+    if (to.path === from.path || from === START_LOCATION) {
       return false;
     }
     return { top: 0 };
@@ -496,6 +509,7 @@ installViewTransitions(router);
 
 router.afterEach((to) => {
   rememberClubSection(to);
+  if (isDefined(to.redirectedFrom)) dropServedTitle();
 });
 
 export default router;

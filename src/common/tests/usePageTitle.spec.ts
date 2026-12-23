@@ -1,4 +1,4 @@
-import { usePageTitle } from "@/common/composables/usePageTitle";
+import { dropServedTitle, usePageTitle } from "@/common/composables/usePageTitle";
 import { withSetup } from "@/tests/utils";
 
 describe("usePageTitle", () => {
@@ -11,5 +11,20 @@ describe("usePageTitle", () => {
 
     incoming.unmount();
     expect(document.title).toBe("Movie Club");
+  });
+
+  it("drops the title the build served once the visitor is redirected off that page", () => {
+    document.title = "Movie Club: Rate and review movies with your friends";
+    dropServedTitle();
+
+    expect(document.title).toBe("Movie Club");
+  });
+
+  it("leaves a title the page on screen has set", () => {
+    const page = withSetup(() => usePageTitle("Reelated"));
+    dropServedTitle();
+
+    expect(document.title).toBe("Reelated");
+    page.unmount();
   });
 });
