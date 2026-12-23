@@ -35,9 +35,9 @@
 # Pages a search result should never lead to: members-only club pages, one-off
 # account links, and club share links, which members send to friends rather
 # than publish. Search engines still crawl them, so they see the header and
-# drop the page; link previews in chats ignore it. Indexed pages are the ones
-# in the sitemap (scripts/sitePages.ts). The shared-review edge function sets
-# the same header on the preview it serves crawlers.
+# drop the page; link previews in chats ignore it. A route not listed here can
+# be indexed. The shared-review edge function sets the same header on the
+# preview it serves crawlers.
 [[headers]]
   for = "/club/*"
   [headers.values]
