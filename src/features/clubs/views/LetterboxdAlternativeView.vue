@@ -72,8 +72,8 @@
       <p class="text-lg leading-relaxed text-gray-300">
         Stay on Letterboxd if you want a personal diary of every film you watch, reviews from people
         all over the world, or a native phone app. Movie Club is built for a small group of friends
-        who watch together and want to compare scores. Plenty of people use both: Letterboxd for
-        their own log, Movie Club for their group.
+        who watch together and want to compare scores. You can also use both: Letterboxd for their
+        own log, Movie Club for their group.
       </p>
     </section>
 
