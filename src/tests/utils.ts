@@ -37,7 +37,7 @@ export const render = <C>(component: C, options: Partial<RenderOptions<C>> = {})
       global: {
         ...options.global,
         components: {
-          // Mirror the global components registered in src/main.ts so view
+          // Mirror the global components registered in src/globalComponents.ts so view
           // tests render real markup instead of unresolved custom elements.
           "v-avatar": VAvatar,
           "v-backdrop": VBackdrop,
