@@ -40,7 +40,8 @@ Every element a user can act on has a role and an accessible name. Specs query b
 
 ## Search pages
 
-- A page that should rank is listed in `src/prerender.ts`. The build (`scripts/sitePages.ts`) gives each one its own title, description, canonical URL and sitemap entry, and renders the content ones to HTML for crawlers that run no scripts. Everything else is `noindex` in `netlify.toml`.
+- A page that should rank is listed in `src/prerender.ts`. The build (`scripts/sitePages.ts`) gives each one its own title, description, canonical URL and sitemap entry, and renders the content ones to HTML for crawlers that run no scripts.
+- Any other route can still be indexed, under the site-wide title. One a search result should never lead to (member, account and share pages) needs its own `noindex` header in `netlify.toml`.
 - A view rendered there runs in Node: no `window` or `document` and no `useAuthStore()` during setup.
 - Clubs are readable by anyone who has the address, so marketing copy says invite-only, not private.
 - `LetterboxdAlternativeView.vue` states facts about Letterboxd and about what Movie Club lacks (importing, for one). A change that makes one untrue updates the page.
