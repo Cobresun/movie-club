@@ -12,7 +12,7 @@ paths:
 Before writing a component, open the one next to it and do what it does.
 
 - **No Tailwind class-list variables.** Write classes on the element. If the same list must stay in sync across places, extract a component.
-- **Use the globally registered components** (`v-btn`, `v-modal`, `page-header`; see `src/main.ts`), not a hand-rolled `<button class="…">`.
+- **Use the globally registered components** (`v-btn`, `v-modal`, `page-header`; see `src/globalComponents.ts`), not a hand-rolled `<button class="…">`.
 - **Dropdowns, listboxes and menus use `@headlessui/vue`** (`ClubSwitcher.vue`, `AddedByListbox.vue`), which supplies focus handling, Escape, outside-click and ARIA roles.
 - **Icons are `<mdicon>`**, not characters like `▶` or `×`. Only icons registered in `src/icons.ts` exist; an unregistered name silently renders an alert triangle. `icons.test.ts` scans literal names in templates only, so register computed names and default props by hand.
 - **Tailwind utilities, not inline or arbitrary CSS.**
