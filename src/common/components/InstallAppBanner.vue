@@ -12,6 +12,7 @@
         <p v-if="mode === 'ios'" class="truncate text-xs text-white/70">
           Tap
           <mdicon name="export-variant" :size="13" class="inline-block align-text-bottom" />
+          <span class="sr-only">Share,</span>
           then Add to Home Screen
         </p>
         <p v-else class="truncate text-xs text-white/70">One tap from your home screen</p>

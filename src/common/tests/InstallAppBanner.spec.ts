@@ -66,7 +66,9 @@ describe("InstallAppBanner", () => {
     useUserAgent(IPHONE_UA);
     render(InstallAppBanner);
 
-    expect(screen.getByText(/then Add to Home Screen/)).toBeInTheDocument();
+    expect(screen.getByText(/then Add to Home Screen/)).toHaveTextContent(
+      "Tap Share, then Add to Home Screen",
+    );
     expect(screen.queryByRole("button", { name: "Install" })).not.toBeInTheDocument();
   });
 
