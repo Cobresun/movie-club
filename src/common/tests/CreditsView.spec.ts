@@ -22,4 +22,11 @@ describe("CreditsView", () => {
     const watch = screen.getByRole("region", { name: "Where to watch" });
     expect(within(watch).getByRole("link", { name: "JustWatch" })).toBeInTheDocument();
   });
+
+  it("credits Google Books for the book data", () => {
+    render(CreditsView);
+
+    const books = screen.getByRole("region", { name: "Book data" });
+    expect(within(books).getByRole("link", { name: "Google Books" })).toBeInTheDocument();
+  });
 });

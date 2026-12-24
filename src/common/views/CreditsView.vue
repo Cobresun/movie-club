@@ -20,6 +20,20 @@
         </p>
       </section>
 
+      <section aria-labelledby="google-books-heading" class="bg-lowBackground rounded-xl p-5">
+        <h2 id="google-books-heading" class="font-semibold">Book data</h2>
+        <p class="mt-2 text-gray-300">
+          Book details and covers come from
+          <a
+            href="https://books.google.com"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="text-highlight underline underline-offset-4"
+            >Google Books</a
+          >.
+        </p>
+      </section>
+
       <section aria-labelledby="justwatch-heading" class="bg-lowBackground rounded-xl p-5">
         <h2 id="justwatch-heading" class="font-semibold">Where to watch</h2>
         <p class="mt-2 text-gray-300">
