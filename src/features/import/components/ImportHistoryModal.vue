@@ -98,7 +98,7 @@
           :entries="phase.matches.unmatched"
         />
 
-        <v-btn class="min-h-[44px]" :disabled="!hasElements(items)" @click="runImport()">
+        <v-btn class="min-h-[44px]" :disabled="!hasElements(items)" @click="startImport()">
           Import {{ countLabel(items.length, noun) }}
         </v-btn>
       </template>
@@ -123,7 +123,7 @@
           <template v-else>The import stopped after {{ countLabel(phase.added, noun) }}.</template>
           Try again to bring in the rest: what's already in your {{ diaryNoun }} is skipped.
         </p>
-        <v-btn class="min-h-[44px]" @click="runImport()">Try again</v-btn>
+        <v-btn class="min-h-[44px]" @click="sendBatches()">Try again</v-btn>
       </template>
     </div>
   </v-modal>
@@ -272,24 +272,29 @@ const onFilesChosen = async (event: Event) => {
 
 const { mutateAsync: importItems } = useImportItems(club.slug);
 
-// Kept outside the phase so "Try again" resends the same plan.
-let pendingPlan: { listId: string; items: ImportItem[] }[] = [];
+// Kept outside the phase so "Try again" carries on from the batch that failed.
+let batches: { listId: string; items: ImportItem[] }[] = [];
+let sent = 0;
+let added = 0;
+let existing = 0;
 
-const runImport = async () => {
-  if (phase.value.step === "review") pendingPlan = plan.value;
-  const batches = pendingPlan.flatMap(({ listId, items: listItems }) =>
+const countItems = (some: typeof batches) =>
+  some.reduce((sum, batch) => sum + batch.items.length, 0);
+
+const startImport = async () => {
+  batches = plan.value.flatMap(({ listId, items: listItems }) =>
     chunk(listItems, MAX_IMPORT_BATCH).map((batch) => ({ listId, items: batch })),
   );
-  const total = batches.reduce((sum, batch) => sum + batch.items.length, 0);
+  await sendBatches();
+};
 
-  let done = 0;
-  let added = 0;
-  let existing = 0;
-  phase.value = { step: "importing", done, total };
-  for (const batch of batches) {
+const sendBatches = async () => {
+  const total = countItems(batches);
+  while (sent < batches.length) {
     if (closed) return;
+    phase.value = { step: "importing", done: countItems(batches.slice(0, sent)), total };
     try {
-      const { results } = await importItems(batch);
+      const { results } = await importItems(batches[sent]);
       added += results.filter((result) => result === "added").length;
       existing += results.filter((result) => result === "existing").length;
     } catch (error) {
@@ -297,8 +302,7 @@ const runImport = async () => {
       phase.value = { step: "failed", added };
       return;
     }
-    done += batch.items.length;
-    phase.value = { step: "importing", done, total };
+    sent += 1;
   }
   phase.value = { step: "finished", added, existing };
 };

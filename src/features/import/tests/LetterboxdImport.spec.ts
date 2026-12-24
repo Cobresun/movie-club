@@ -249,4 +249,26 @@ describe("Importing a Letterboxd export into a diary", () => {
       within(screen.getByRole("dialog")).getByRole("button", { name: "Try again" }),
     ).toBeInTheDocument();
   });
+
+  it("carries on from the batch that failed, counting what it had already added", async () => {
+    // The watched films arrive in the first batch and the watchlist in the second.
+    let batches = 0;
+    server.use(
+      http.post("/api/club/:id/list/:listId/import", () => {
+        batches += 1;
+        return batches === 2 ? HttpResponse.json({ error: "down" }, { status: 500 }) : undefined;
+      }),
+    );
+    const { user } = await openImport();
+    await chooseExport(user, exportZip());
+    await user.click(await screen.findByRole("button", { name: "Import 4 movies" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "The import stopped after 3 movies.",
+    );
+
+    await user.click(screen.getByRole("button", { name: "Try again" }));
+
+    expect(await screen.findByText("Added 4 movies to your movie diary.")).toBeInTheDocument();
+    expect(screen.queryByText(/already there/)).not.toBeInTheDocument();
+  });
 });
