@@ -23,7 +23,7 @@
       </template>
     </CategoryPager>
     <p v-if="hasElements(uncontested)" class="mt-8 text-sm text-gray-400">
-      Not on the ballot, with fewer than two nominees: {{ uncontested.join(", ") }}
+      Not on the ballot, with fewer than two nominees: {{ listFormat.format(uncontested) }}
     </p>
   </template>
 </template>
@@ -45,6 +45,8 @@ const { clubAward, clubSlug, year } = defineProps<{
   clubSlug: string;
   year: string;
 }>();
+
+const listFormat = new Intl.ListFormat("en", { type: "conjunction" });
 
 const emit = defineEmits<{ (e: "showProgress"): void }>();
 
