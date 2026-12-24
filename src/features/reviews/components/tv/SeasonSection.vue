@@ -162,7 +162,7 @@ const emit = defineEmits<{
 // tabs.
 const {
   data: tmdbSeason,
-  isLoading: isLoadingEpisodes,
+  isPending: isLoadingEpisodes,
   isError: isEpisodesError,
 } = useTvSeason(
   computed(() => props.show.showId),

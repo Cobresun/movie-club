@@ -21,6 +21,8 @@
 </template>
 
 <script setup lang="ts">
+import { useScrollRestoration } from "vue-router/experimental";
+
 import AuthModal from "@/common/components/AuthModal.vue";
 import NavBar from "@/common/components/NavBar.vue";
 import SkeletonBlock from "@/common/components/SkeletonBlock.vue";
@@ -31,5 +33,6 @@ import { useAuthStore } from "@/stores/auth";
 
 const authStore = useAuthStore();
 useReloadOnDeploy();
+useScrollRestoration();
 usePrerenderHandover(() => !authStore.isAppLoading);
 </script>

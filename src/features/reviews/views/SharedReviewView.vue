@@ -3,7 +3,7 @@
     <SharedPageHeader :club-name="club?.clubName ?? clubSlug" :members="data?.members ?? []" />
 
     <div class="px-6 pt-6">
-      <SharedReviewSkeleton v-if="isLoading" />
+      <SharedReviewSkeleton v-if="isPending" />
       <div v-else-if="error" class="rounded-lg bg-red-900/50 p-4">
         <p class="text-center text-red-400">Failed to load review</p>
       </div>
@@ -159,7 +159,7 @@ const clubSlug = route.params.clubSlug as string;
 const workId = route.params.workId as string;
 
 const { data: club } = useClub(clubSlug);
-const { data, isLoading, error } = useSharedReview(clubSlug, workId);
+const { data, isPending, error } = useSharedReview(clubSlug, workId);
 
 // The reviews-list endpoint is public (it also powers the shared statistics
 // page), so this anonymous page can compute the same spotlight fact the club

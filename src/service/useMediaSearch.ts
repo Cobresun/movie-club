@@ -1,8 +1,8 @@
-import { useInfiniteQuery, useQuery } from "@tanstack/vue-query";
+import { keepPreviousData, useInfiniteQuery, useQuery } from "@tanstack/vue-query";
 import { type Ref } from "vue";
 
 import { type ClubType } from "@/../lib/types/generated/db";
-import { type BrowsePage, clubTypeConfig, type WorkSearchResult } from "@/common/clubType";
+import { clubTypeConfig, type WorkSearchResult } from "@/common/clubType";
 
 export type { WorkSearchResult } from "@/common/clubType";
 
@@ -11,11 +11,12 @@ export type { WorkSearchResult } from "@/common/clubType";
  * time, from the club type's external source.
  */
 export function useBrowse(clubType: Ref<ClubType>, tab: Ref<string>, enabled: Ref<boolean>) {
-  return useInfiniteQuery<BrowsePage>({
+  return useInfiniteQuery({
     queryKey: ["browse", clubType, tab],
     enabled,
-    queryFn: ({ pageParam = 1, signal }) =>
-      clubTypeConfig(clubType.value).browse(tab.value, Number(pageParam), signal),
+    queryFn: ({ pageParam, signal }) =>
+      clubTypeConfig(clubType.value).browse(tab.value, pageParam, signal),
+    initialPageParam: 1,
     getNextPageParam: (lastPage) => lastPage.nextPage,
   });
 }
@@ -30,7 +31,7 @@ export function useMediaSearch(clubType: ClubType, query: Ref<string>, enabled: 
     enabled,
     // Each new query is a new key; hold the last results until it answers
     // rather than emptying the grid between them.
-    keepPreviousData: true,
+    placeholderData: keepPreviousData,
     queryFn: async ({ signal }) => {
       const trimmed = query.value.trim();
       if (trimmed.length === 0) return [];

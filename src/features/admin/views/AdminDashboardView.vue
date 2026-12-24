@@ -39,13 +39,13 @@
         </div>
       </div>
 
-      <AdminDashboardSkeleton v-if="isLoading" />
+      <AdminDashboardSkeleton v-if="isPending" />
 
       <div
         v-else-if="dashboard"
         class="mx-auto mt-4 w-11/12 max-w-6xl space-y-4 transition-opacity"
-        :class="{ 'opacity-60': isPreviousData }"
-        :aria-busy="isPreviousData"
+        :class="{ 'opacity-60': isPlaceholderData }"
+        :aria-busy="isPlaceholderData"
       >
         <section aria-label="Pulse" class="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
           <PulseTile
@@ -153,10 +153,10 @@ const range = ref<MetricsRange>(DEFAULT_METRICS_RANGE);
 
 const {
   data: dashboard,
-  isLoading,
+  isPending,
   isError,
   isFetching,
-  isPreviousData,
+  isPlaceholderData,
   error,
   refetch,
 } = useAdminMetrics(range);

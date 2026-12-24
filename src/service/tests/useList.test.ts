@@ -127,7 +127,7 @@ describe("useList", () => {
     const { result } = withSetup(() => useList("test-club", ""));
 
     await vi.waitFor(() => {
-      expect(result.status.value).toBe("loading");
+      expect(result.status.value).toBe("pending");
       expect(result.fetchStatus.value).toBe("idle");
     });
   });

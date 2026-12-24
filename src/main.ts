@@ -1,14 +1,20 @@
 import { createAsyncStoragePersister } from "@tanstack/query-async-storage-persister";
 import { persistQueryClient } from "@tanstack/query-persist-client-core";
-import { VueQueryPlugin, type VueQueryPluginOptions } from "@tanstack/vue-query";
+import {
+  defaultShouldDehydrateQuery,
+  VueQueryPlugin,
+  type VueQueryPluginOptions,
+} from "@tanstack/vue-query";
 import { del, get, set } from "idb-keyval";
 import { createPinia } from "pinia";
 import { createApp, reactive } from "vue";
+import { ScrollRestoration } from "vue-router/experimental";
 import Toast from "vue-toastification";
 
 import { isDefined } from "../lib/checks/checks.js";
 import { registerGlobalComponents } from "./globalComponents";
 import router from "./router";
+import { scrollRestorationOptions } from "./router/scrollRestoration";
 import App from "@/App.vue";
 import { recordLandingSource } from "@/common/recordLandingSource";
 
@@ -41,7 +47,7 @@ const vueQueryOptions: VueQueryPluginOptions = {
           fetchedMap.set(query.queryHash, (refetchTimes ?? 0) + 1);
           return true;
         },
-        cacheTime: 1000 * 60 * 60 * 24 * 7, // One week,
+        gcTime: 1000 * 60 * 60 * 24 * 7, // One week,
       },
     },
   },
@@ -64,6 +70,10 @@ const vueQueryOptions: VueQueryPluginOptions = {
       buster: __BUILD_ID__,
       dehydrateOptions: {
         shouldDehydrateQuery: (query) => {
+          // A pending query is dehydrated with its in-flight promise, which
+          // the IndexedDB persister serialises to `{}`. Restoring that throws,
+          // and the persister then deletes the whole cache.
+          if (!defaultShouldDehydrateQuery(query)) return false;
           const [scope, name] = query.queryKey;
           // Site-wide metrics are not this browser's data to keep, and a
           // persisted copy would outlive the session that was authorised to
@@ -73,7 +83,7 @@ const vueQueryOptions: VueQueryPluginOptions = {
           // what lets a cold load find its way to a club (and the route guard
           // confirm membership of it) from disk, before any request has come
           // back; see `isAssumedSignedIn` in stores/auth.ts.
-          if (scope === "user") return name === "clubs" && isDefined(query.state.data);
+          if (scope === "user") return name === "clubs";
           return true;
         },
       },
@@ -94,5 +104,7 @@ app
   })
   .use(VueQueryPlugin, vueQueryOptions)
   .use(createPinia())
+  // Must be installed before the router.
+  .use(ScrollRestoration, scrollRestorationOptions(router))
   .use(router)
   .mount("#app");

@@ -62,7 +62,7 @@ const isConfirming = ref(false);
 const password = ref("");
 const errorMessage = ref("");
 
-const { data: hasPassword, isLoading: isCheckingPassword } = useHasPassword({
+const { data: hasPassword, isPending: isCheckingPassword } = useHasPassword({
   enabled: isConfirming,
 });
 const { mutate: deleteAccount, isPending } = useDeleteAccount();
