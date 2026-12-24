@@ -39,7 +39,7 @@ describe("InstallAppBanner", () => {
     render(InstallAppBanner);
 
     expect(
-      screen.queryByRole("region", { name: "Add Movie Club to your home screen" }),
+      screen.queryByRole("region", { name: "Get the Movie Club app" }),
     ).not.toBeInTheDocument();
   });
 
@@ -48,7 +48,7 @@ describe("InstallAppBanner", () => {
     render(InstallAppBanner);
 
     expect(
-      await screen.findByRole("region", { name: "Add Movie Club to your home screen" }),
+      await screen.findByRole("region", { name: "Get the Movie Club app" }),
     ).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Install" })).toBeInTheDocument();
   });
@@ -66,7 +66,9 @@ describe("InstallAppBanner", () => {
     useUserAgent(IPHONE_UA);
     render(InstallAppBanner);
 
-    expect(screen.getByText(/Share, then Add to Home Screen/)).toBeInTheDocument();
+    expect(screen.getByText(/then Add to Home Screen/)).toHaveTextContent(
+      "Tap Share, then Add to Home Screen",
+    );
     expect(screen.queryByRole("button", { name: "Install" })).not.toBeInTheDocument();
   });
 
