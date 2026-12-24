@@ -7,10 +7,13 @@
  * back through `GET /awards/:year`, which is the only view a client has.
  */
 
+import { http, HttpResponse } from "msw";
+
 import { AwardsStep, type ClubAwards } from "../../../lib/types/awards";
 import { handler } from "../club/index";
-import { signIn } from "./helpers/auth";
+import { signIn, type TestSession } from "./helpers/auth";
 import {
+  addReviewedWork,
   addWork,
   createAwardsYear,
   createClub,
@@ -21,6 +24,7 @@ import {
   setAwardsStep,
 } from "./helpers/factories";
 import { requester } from "./helpers/http";
+import { failOnRequest, server, TMDB } from "./setup/externalApis";
 
 const api = requester(handler);
 
@@ -246,7 +250,34 @@ describe("DELETE /api/club/:clubSlug/awards/:year", () => {
 });
 
 describe("GET /api/club/:clubSlug/awards/:year", () => {
-  it("returns the year's awards with each nomination hydrated from TMDB", async () => {
+  it("describes each nominee from the club's own movies, without asking TMDB", async () => {
+    const alice = await signIn("alice");
+    const club = await createClub(alice);
+    await createAwardsYear(club, alice, YEAR, ["Best Picture"]);
+    await addReviewedWork(club, alice, {
+      title: "Parasite",
+      externalId: "496243",
+      imageUrl: "https://img.test/parasite.jpg",
+    });
+    await setAwardsStep(club, alice, YEAR, AwardsStep.Nominations);
+    await nominate(club, alice, YEAR, "Best Picture", 496243);
+    failOnRequest("get", `${TMDB}/movie/:id`);
+
+    const res = await awardsOf(club);
+
+    expect(res.statusCode).toBe(200);
+    expect(res.body.awards[0].nominations).toStrictEqual([
+      {
+        movieId: 496243,
+        nominatedBy: [alice.userId],
+        ranking: {},
+        movieTitle: "Parasite",
+        posterUrl: "https://img.test/parasite.jpg",
+      },
+    ]);
+  });
+
+  it("describes a nominee the club no longer lists from TMDB", async () => {
     const alice = await signIn("alice");
     const club = await createClub(alice);
     await createAwardsYear(club, alice, YEAR, ["Best Picture"]);
@@ -264,6 +295,24 @@ describe("GET /api/club/:clubSlug/awards/:year", () => {
       movieTitle: "Movie 27",
       posterUrl: "https://image.tmdb.org/t/p/w154/poster-27.jpg",
     });
+  });
+
+  it("still describes the other nominees when TMDB fails on one", async () => {
+    const alice = await signIn("alice");
+    const club = await createClub(alice);
+    await createAwardsYear(club, alice, YEAR, ["Best Picture"]);
+    await setAwardsStep(club, alice, YEAR, AwardsStep.Nominations);
+    await nominate(club, alice, YEAR, "Best Picture", 4041);
+    await nominate(club, alice, YEAR, "Best Picture", 4042);
+    server.use(http.get(`${TMDB}/movie/4041`, () => new HttpResponse(null, { status: 404 })));
+
+    const res = await awardsOf(club);
+
+    expect(res.statusCode).toBe(200);
+    expect(res.body.awards[0].nominations).toMatchObject([
+      { movieId: 4041, movieTitle: "Unknown movie", posterUrl: "" },
+      { movieId: 4042, movieTitle: "Movie 4042" },
+    ]);
   });
 
   it("returns 404 for a year with no awards", async () => {
@@ -766,6 +815,87 @@ describe("POST /api/club/:clubSlug/awards/:year/ranking", () => {
     });
 
     expect(res.statusCode).toBe(400);
+  });
+});
+
+describe("POST /api/club/:clubSlug/awards/:year/reveal", () => {
+  /** A ceremony with two categories, each with a lone nominee. */
+  async function ceremonyYear() {
+    const { alice, bob, club } = await clubWithTwoMembers();
+    await createAwardsYear(club, alice, YEAR, ["Best Picture", "Best Score"]);
+    await setAwardsStep(club, alice, YEAR, AwardsStep.Nominations);
+    for (const member of [alice, bob]) {
+      await nominate(club, member, YEAR, "Best Picture", 1);
+      await nominate(club, member, YEAR, "Best Score", 2);
+    }
+    await setAwardsStep(club, alice, YEAR, AwardsStep.Presentation);
+    return { alice, bob, club };
+  }
+  const reveal = (club: SeededClub, as: TestSession, awardTitle: string) =>
+    api.post(`/api/club/${club.slug}/awards/${YEAR}/reveal`, { body: { awardTitle }, as });
+
+  it("reveals winners to the whole club, in the order members reveal them", async () => {
+    const { alice, bob, club } = await ceremonyYear();
+
+    expect((await reveal(club, alice, "Best Score")).statusCode).toBe(200);
+    expect((await reveal(club, bob, "Best Picture")).statusCode).toBe(200);
+
+    expect((await awardsOf(club)).body.revealed).toStrictEqual(["Best Score", "Best Picture"]);
+  });
+
+  it("accepts two members revealing the same winner", async () => {
+    const { alice, bob, club } = await ceremonyYear();
+    await reveal(club, alice, "Best Picture");
+
+    expect((await reveal(club, bob, "Best Picture")).statusCode).toBe(200);
+    expect((await awardsOf(club)).body.revealed).toStrictEqual(["Best Picture"]);
+  });
+
+  it("ends the ceremony only once every winner is out", async () => {
+    const { alice, bob, club } = await ceremonyYear();
+    const finish = () =>
+      api.put(`/api/club/${club.slug}/awards/${YEAR}/step`, {
+        body: { step: AwardsStep.Completed },
+        as: bob,
+      });
+    await reveal(club, alice, "Best Picture");
+
+    expect((await finish()).statusCode).toBe(400);
+    expect((await awardsOf(club)).body.step).toBe(AwardsStep.Presentation);
+
+    await reveal(club, alice, "Best Score");
+
+    expect((await finish()).statusCode).toBe(200);
+    expect((await awardsOf(club)).body.step).toBe(AwardsStep.Completed);
+  });
+
+  it.each([
+    ["no body", undefined],
+    ["a category that does not exist", { awardTitle: "Best Sound" }],
+  ])("returns 400 with %s", async (_label, body) => {
+    const { alice, club } = await ceremonyYear();
+
+    const res = await api.post(`/api/club/${club.slug}/awards/${YEAR}/reveal`, { body, as: alice });
+
+    expect(res.statusCode).toBe(400);
+    expect((await awardsOf(club)).body.revealed).toStrictEqual([]);
+  });
+
+  it("returns 400 before the ceremony", async () => {
+    const alice = await signIn("alice");
+    const club = await createClub(alice);
+    await createAwardsYear(club, alice, YEAR, ["Best Picture"]);
+
+    expect((await reveal(club, alice, "Best Picture")).statusCode).toBe(400);
+  });
+
+  it("returns 401 for a non-member", async () => {
+    const alice = await signIn("alice");
+    const bob = await signIn("bob");
+    const club = await createClub(alice, { members: [alice] });
+    await createAwardsYear(club, alice, YEAR, ["Best Picture"]);
+
+    expect((await reveal(club, bob, "Best Picture")).statusCode).toBe(401);
   });
 });
 

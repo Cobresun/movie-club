@@ -24,6 +24,7 @@
   --motion-fast: 150ms; /* micro-interactions: press, hover, inline swaps */
   --motion-base: 200ms; /* fades: route changes, backdrops, modals, list enter/leave */
   --motion-slow: 300ms; /* spatial overlays: drawers, sheets, reveals */
+  --motion-spring: 450ms; /* anything on --ease-spring that travels: long enough to see it settle */
   --motion-shimmer: 1400ms; /* looping loading-skeleton sweep */
 
   --ease-standard: cubic-bezier(0.2, 0, 0, 1);
@@ -42,6 +43,9 @@
 }
 @utility duration-slow {
   transition-duration: var(--motion-slow);
+}
+@utility duration-spring {
+  transition-duration: var(--motion-spring);
 }
 
 /* Restore v3 Preflight defaults that v4 dropped or changed: pointer cursor on
@@ -116,6 +120,56 @@
 }
 .animate-fade-up {
   animation: fade-up var(--motion-slow) var(--ease-standard) both;
+}
+
+/* Fades a whole page section in. No transform, so it can hold modals. */
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+.animate-fade-in {
+  animation: fade-in var(--motion-base) var(--ease-standard) backwards;
+}
+
+/* One-shot springy entrance for a card or a heading. Siblings come in one
+   after another by their --i, capped so a long grid is never kept waiting. */
+@keyframes pop-in {
+  from {
+    opacity: 0;
+    transform: translateY(12px) scale(0.92);
+  }
+}
+.animate-pop-in {
+  animation: pop-in var(--motion-spring) var(--ease-spring) backwards;
+  animation-delay: calc(min(var(--i, 0), 8) * 40ms);
+}
+
+/* One-shot springy entrance for a floating control. It can't be tapped until it
+   shows, so holding it back with --rise-delay never leaves an invisible button. */
+@keyframes rise-in {
+  from {
+    opacity: 0;
+    visibility: hidden;
+    transform: translateY(24px) scale(0.9);
+  }
+}
+.animate-rise-in {
+  animation: rise-in var(--motion-spring) var(--ease-spring) backwards;
+  animation-delay: var(--rise-delay, 0ms);
+}
+
+/* <Transition name="pop">: a small mark springing into place when its state
+   changes, like a tick or a rank. */
+.pop-enter-active {
+  transition: transform var(--motion-spring) var(--ease-spring);
+}
+.pop-leave-active {
+  transition: transform var(--motion-fast) var(--ease-standard);
+}
+.pop-enter-from,
+.pop-leave-to {
+  transform: scale(0);
 }
 
 /* One-shot entrance from below the viewport for a floating bottom banner.

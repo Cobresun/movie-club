@@ -39,6 +39,17 @@ describe("scoreAward", () => {
     expect(winners([nominee(1, { a: 1, b: 2 }), nominee(2, { a: 2, b: 1 })])).toStrictEqual([1, 2]);
   });
 
+  it("gives nominees on the same score the same place", () => {
+    const { results } = scoreAward([
+      nominee(1, { a: 1, b: 1 }),
+      nominee(2, { a: 2, b: 3 }),
+      nominee(3, { a: 3, b: 2 }),
+      nominee(4, { a: 4, b: 4 }),
+    ]);
+
+    expect(results.map((result) => result.place)).toStrictEqual([1, 2, 2, 4]);
+  });
+
   it("only counts the members who voted in the category", () => {
     expect(scoreAward([nominee(1, { a: 1 }), nominee(2, { a: 2 })]).voters).toStrictEqual(["a"]);
   });
@@ -53,6 +64,7 @@ describe("stepChangeError", () => {
   const year = (step: AwardsStep, awards: BaseAward[] = [{ title: "C", nominations: [] }]) => ({
     step,
     awards,
+    revealed: [],
   });
 
   it("steps back from nominations or voting even while members are still working", () => {
@@ -78,9 +90,25 @@ describe("stepChangeError", () => {
     expect(stepChangeError(year(AwardsStep.Ratings), AwardsStep.CategorySelect, [])).toBeDefined();
   });
 
-  it("refuses to skip or stand still", () => {
+  it("refuses to skip a step", () => {
     expect(stepChangeError(year(AwardsStep.CategorySelect), AwardsStep.Ratings, [])).toBeDefined();
-    expect(stepChangeError(year(AwardsStep.Ratings), AwardsStep.Ratings, [])).toBeDefined();
+  });
+
+  it("lets a second member make the move another just made", () => {
+    expect(stepChangeError(year(AwardsStep.Ratings), AwardsStep.Ratings, ["1"])).toBeUndefined();
+  });
+
+  it("holds the ceremony open until every winner is out", () => {
+    const ceremony = year(AwardsStep.Presentation, [
+      { title: "A", nominations: [nominee(1, {})] },
+      { title: "Nobody nominated", nominations: [] },
+    ]);
+    expect(stepChangeError(ceremony, AwardsStep.Completed, [])).toBe(
+      "Reveal every winner before ending the ceremony",
+    );
+    expect(
+      stepChangeError({ ...ceremony, revealed: ["A"] }, AwardsStep.Completed, []),
+    ).toBeUndefined();
   });
 
   it("refuses to open nominations without a category", () => {

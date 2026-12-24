@@ -54,6 +54,29 @@ describe("AwardsView", () => {
     expect(vi.mocked(useRouter()).replace).toHaveBeenCalledTimes(0);
   });
 
+  it("explains how awards work whenever a member asks", async () => {
+    withYears(2024);
+    useRoute().params.year = "2024";
+
+    const { user } = render(AwardsView);
+
+    await user.click(await screen.findByRole("button", { name: "How awards work" }));
+
+    const guide = within(await screen.findByRole("dialog")).getByRole("list", {
+      name: "How awards work",
+    });
+    expect(
+      within(guide)
+        .getAllByRole("listitem")
+        .map((step) => step.textContent),
+    ).toStrictEqual([
+      expect.stringContaining("Categories"),
+      expect.stringContaining("Nominations"),
+      expect.stringContaining("Voting"),
+      expect.stringContaining("Ceremony"),
+    ]);
+  });
+
   it("opens a year the club reviewed movies in and takes the club to it", async () => {
     server.use(...awardsApi([], [2023, 2025]));
 
@@ -145,5 +168,39 @@ describe("AwardsView", () => {
     expect(
       await screen.findByRole("radio", { name: "The same categories as 2024" }),
     ).toHaveAccessibleDescription("Best Picture, Funniest Movie");
+  });
+
+  it("deletes the year on show after confirming", async () => {
+    withYears(2024, 2023);
+    useRoute().params.year = "2024";
+
+    const { user } = render(AwardsView);
+
+    await user.click(await screen.findByRole("button", { name: "More for the 2024 awards" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Delete 2024 awards" }));
+    expect(screen.getByRole("heading", { name: "Delete 2024 awards?" })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Delete" }));
+
+    await waitFor(() => {
+      expect(vi.mocked(useRouter()).push.mock.calls).toContainEqual([{ name: "Awards" }]);
+    });
+    expect(screen.queryByRole("option", { name: "2024" })).not.toBeInTheDocument();
+    expect(screen.getByRole("option", { name: "2023" })).toBeInTheDocument();
+  });
+
+  it("starts the club over when it deletes its only year", async () => {
+    withYears(2024);
+    useRoute().params.year = "2024";
+
+    const { user } = render(AwardsView);
+
+    await user.click(await screen.findByRole("button", { name: "More for the 2024 awards" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Delete 2024 awards" }));
+    await user.click(screen.getByRole("button", { name: "Delete" }));
+
+    expect(await screen.findByText("No awards yet")).toBeInTheDocument();
+    await waitFor(() => {
+      expect(vi.mocked(useRouter()).push.mock.calls).toContainEqual([{ name: "Awards" }]);
+    });
   });
 });

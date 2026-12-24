@@ -40,16 +40,3 @@ export function isMajorCastMember(
 ): boolean {
   return castOrder < MAJOR_CAST_SIZE || (isDefined(popularity) && popularity >= STAR_POPULARITY);
 }
-
-/** Names of a movie's major cast, preserving the given (billing) order. */
-export function selectMajorCastNames(
-  cast: {
-    name: string;
-    castOrder: number;
-    popularity: number | null | undefined;
-  }[],
-): string[] {
-  return cast
-    .filter((member) => isMajorCastMember(member.castOrder, member.popularity))
-    .map((member) => member.name);
-}

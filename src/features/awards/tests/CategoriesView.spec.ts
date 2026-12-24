@@ -13,6 +13,7 @@ const clubAward: ClubAwards = {
     { title: "Best Picture", nominations: [] },
     { title: "Best Director", nominations: [] },
   ],
+  revealed: [],
 };
 
 const props = { clubAward, clubSlug: "test-club", year: "2024" };

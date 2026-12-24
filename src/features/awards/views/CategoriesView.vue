@@ -1,53 +1,66 @@
 <template>
   <div class="flex flex-col items-center">
-    <h2 class="m-4 text-2xl font-bold">Categories</h2>
-    <div class="flex w-11/12 max-w-lg flex-col text-left">
-      <p v-if="!hasElements(categories)" class="mb-4 text-gray-400">
-        No categories yet. Add your own below or pick from the suggestions.
-      </p>
+    <h2 class="text-2xl font-bold">Categories</h2>
+    <p class="mt-1 mb-4 text-sm text-balance text-gray-300">
+      {{
+        hasElements(categories)
+          ? "The ceremony follows this order. Drag to change it."
+          : "None yet. Add your own or pick from the suggestions."
+      }}
+    </p>
+    <div class="flex w-full max-w-lg flex-col text-left">
       <VueDraggableNext
         v-model="categories"
-        tag="ul"
+        component="DraggableTransitionGroup"
+        :component-data="{
+          props: { tag: 'ul', name: sorting ? 'sorting' : 'row' },
+          attrs: { 'aria-label': 'Categories', class: 'relative' },
+        }"
         handle=".drag-handle"
         :animation="200"
         :force-fallback="true"
         :fallback-on-body="true"
-        aria-label="Categories"
+        @start="sorting = true"
       >
         <li
           v-for="(element, index) in categories"
           :key="element.title"
-          class="bg-lowBackground mb-2 flex min-h-12 items-center justify-between gap-2 rounded-xl py-2 pr-2 pl-4"
+          class="bg-lowBackground mb-2 flex min-h-12 w-full items-center gap-2 rounded-xl py-1 pr-1 pl-2 select-none"
         >
-          <span class="min-w-0 wrap-break-word">{{ element.title }}</span>
+          <mdicon
+            class="drag-handle cursor-grab p-1 text-gray-400"
+            name="drag"
+            aria-hidden="true"
+          />
+          <span class="min-w-0 grow font-semibold wrap-break-word">{{ element.title }}</span>
           <div class="flex shrink-0 items-center">
-            <button
+            <!-- Dragging needs a pointer, so these stand in for it: hidden until
+                 a keyboard reaches them, always there for a screen reader. -->
+            <v-btn
               v-if="index > 0"
-              type="button"
-              class="rounded p-1 hover:bg-white/10"
+              variant="icon"
+              class="sr-only focus-visible:not-sr-only"
               :aria-label="`Move ${element.title} up`"
               @click="move(index, index - 1)"
             >
               <mdicon name="chevron-up" />
-            </button>
-            <button
+            </v-btn>
+            <v-btn
               v-if="index < categories.length - 1"
-              type="button"
-              class="rounded p-1 hover:bg-white/10"
+              variant="icon"
+              class="sr-only focus-visible:not-sr-only"
               :aria-label="`Move ${element.title} down`"
               @click="move(index, index + 1)"
             >
               <mdicon name="chevron-down" />
-            </button>
-            <button
-              type="button"
-              class="rounded p-1 hover:bg-white/10"
+            </v-btn>
+            <v-btn
+              variant="icon"
               :aria-label="`Remove ${element.title}`"
               @click="removeCategory(element)"
             >
               <mdicon name="delete-outline" />
-            </button>
-            <mdicon class="drag-handle cursor-grab p-1" name="drag" aria-hidden="true" />
+            </v-btn>
           </div>
         </li>
       </VueDraggableNext>
@@ -55,29 +68,33 @@
       <form class="mt-2 flex items-start gap-2" @submit.prevent="submitNewCategory">
         <v-text-field
           v-model="newCategory"
-          class="grow"
+          class="min-w-0 grow"
           label="New category"
           placeholder="e.g. Best Soundtrack"
           :maxlength="AWARD_TITLE_MAX_LENGTH"
           :error="error"
         />
-        <v-btn class="mt-[26px] min-h-[50px] px-2">Add</v-btn>
+        <v-btn class="mt-[26px] min-h-[50px] shrink-0 rounded-[10px]! px-2">Add</v-btn>
       </form>
 
       <div v-if="hasElements(suggestions)" class="mt-6">
         <h3 class="mb-2 text-[13px] font-medium text-white/60">Suggestions</h3>
-        <ul class="flex flex-wrap gap-2">
+        <TransitionGroup
+          tag="ul"
+          name="row"
+          leave-active-class="hidden"
+          class="flex flex-wrap gap-2"
+        >
           <li v-for="suggestion in suggestions" :key="suggestion">
-            <button
-              type="button"
-              class="bg-lowBackground flex items-center gap-1 rounded-full py-1 pr-3 pl-2 text-sm hover:brightness-125"
+            <v-btn
+              variant="pill"
               :aria-label="`Add ${suggestion}`"
               @click="addCategory(suggestion)"
             >
-              <mdicon name="plus" :size="16" />{{ suggestion }}
-            </button>
+              <mdicon name="plus" :size="16" class="mr-1" />{{ suggestion }}
+            </v-btn>
           </li>
-        </ul>
+        </TransitionGroup>
       </div>
     </div>
     <DeleteConfirmationModal
@@ -121,7 +138,12 @@ const categories = computed({
   set: (reordered: Award[]) => reorderCategories(reordered.map((award) => award.title)),
 });
 
+// SortableJS animates a drag itself, and has put the row in place by the time
+// the list re-renders. Animating that render too would replay the move.
+const sorting = ref(false);
+
 const move = (from: number, to: number) => {
+  sorting.value = false;
   const reordered = [...categories.value];
   const [moved] = reordered.splice(from, 1);
   reordered.splice(to, 0, moved);
@@ -133,6 +155,7 @@ const move = (from: number, to: number) => {
 // other members' picks and votes away.
 const removing = ref<Award>();
 const removeCategory = (award: Award) => {
+  sorting.value = false;
   if (hasElements(award.nominations)) {
     removing.value = award;
   } else {
@@ -168,6 +191,7 @@ const addCategory = (title: string) => {
     return false;
   }
   error.value = undefined;
+  sorting.value = false;
   addCategoryMutation(parsed.data);
   return true;
 };
@@ -176,3 +200,29 @@ const submitNewCategory = () => {
   if (addCategory(newCategory.value)) newCategory.value = "";
 };
 </script>
+
+<style scoped>
+.row-enter-active {
+  transition:
+    opacity var(--motion-base) var(--ease-standard),
+    transform var(--motion-spring) var(--ease-spring);
+}
+
+/* Out of the flow, so the rows below close up while it goes. */
+.row-leave-active {
+  position: absolute;
+  transition:
+    opacity var(--motion-fast) var(--ease-standard),
+    transform var(--motion-fast) var(--ease-standard);
+}
+
+.row-enter-from,
+.row-leave-to {
+  opacity: 0;
+  transform: scale(0.9);
+}
+
+.row-move {
+  transition: transform var(--motion-slow) var(--ease-emphasized);
+}
+</style>

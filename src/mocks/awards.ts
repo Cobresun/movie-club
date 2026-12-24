@@ -2,11 +2,17 @@ import { http, HttpResponse } from "msw";
 import { z } from "zod";
 
 import {
-  type Award,
-  type AwardNomination,
-  AwardsStep,
-  type ClubAwards,
-} from "../../lib/types/awards";
+  addCategory,
+  addNomination,
+  type AwardsRejection,
+  type AwardsState,
+  castBallot,
+  removeCategory,
+  removeNomination,
+  reorderCategories,
+  revealCategory,
+} from "../../lib/awards";
+import { type AwardNomination, AwardsStep, type ClubAwards } from "../../lib/types/awards";
 import memberData from "@/mocks/data/member.json";
 
 const createYearPayloadSchema = z.object({
@@ -31,6 +37,10 @@ const nominationPayloadSchema = z.object({
   movieId: z.number(),
 });
 
+const revealPayloadSchema = z.object({
+  awardTitle: z.string(),
+});
+
 const rankingPayloadSchema = z.object({
   awardTitle: z.string(),
   movies: z.array(z.number()),
@@ -45,15 +55,6 @@ export const awardNominee = (
   posterUrl: `https://img.test/${movieId}.jpg`,
   nominatedBy: [],
   ranking: {},
-  movieData: {
-    kind: "movie",
-    actors: [],
-    majorCastNames: [],
-    directors: [],
-    genres: [],
-    production_companies: [],
-    production_countries: [],
-  },
   ...overrides,
 });
 
@@ -61,6 +62,7 @@ export const awardsYear = (year: number, overrides: Partial<ClubAwards> = {}): C
   year,
   step: AwardsStep.CategorySelect,
   awards: [],
+  revealed: [],
   ...overrides,
 });
 
@@ -81,8 +83,19 @@ export const awardsApi = (initial: ClubAwards[] = [], reviewedYears: number[] = 
   const yearOf = (params: { year?: unknown }) => years.get(Number(params.year));
   const available = () =>
     [...new Set(reviewedYears)].filter((year) => !years.has(year)).sort((a, b) => b - a);
-  const awardOf = (entry: ClubAwards, title: unknown): Award | undefined =>
-    entry.awards.find((award) => award.title === String(title));
+  const awardTitleOf = (request: Request) =>
+    new URL(request.url).searchParams.get("awardTitle") ?? "";
+  const update = (
+    params: { year?: unknown },
+    change: (entry: ClubAwards) => AwardsState<AwardNomination> | AwardsRejection,
+  ) => {
+    const entry = yearOf(params);
+    if (!entry) return new HttpResponse(null, { status: 404 });
+    const changed = change(entry);
+    if ("rejected" in changed) return badRequest(changed.rejected);
+    years.set(entry.year, { ...entry, ...changed });
+    return ok();
+  };
 
   return [
     http.get(`${base}/years`, () => HttpResponse.json([...years.keys()].sort((a, b) => b - a))),
@@ -105,68 +118,42 @@ export const awardsApi = (initial: ClubAwards[] = [], reviewedYears: number[] = 
       return ok();
     }),
     http.put(`${base}/:year/step`, async ({ request, params }) => {
-      const entry = yearOf(params);
-      if (!entry) return new HttpResponse(null, { status: 404 });
-      ({ step: entry.step } = stepPayloadSchema.parse(await request.json()));
-      return ok();
+      const { step } = stepPayloadSchema.parse(await request.json());
+      return update(params, (entry) => ({ ...entry, step }));
     }),
     http.post(`${base}/:year/category`, async ({ request, params }) => {
-      const entry = yearOf(params);
-      if (!entry) return new HttpResponse(null, { status: 404 });
       const { title } = titlePayloadSchema.parse(await request.json());
-      entry.awards.push({ title, nominations: [] });
-      return ok();
+      return update(params, (entry) => addCategory(entry, title));
     }),
     http.put(`${base}/:year/category`, async ({ request, params }) => {
-      const entry = yearOf(params);
-      if (!entry) return new HttpResponse(null, { status: 404 });
       const { categories } = categoriesPayloadSchema.parse(await request.json());
-      entry.awards = categories.flatMap((title) => awardOf(entry, title) ?? []);
-      return ok();
+      return update(params, (entry) => reorderCategories(entry, categories));
     }),
-    http.delete(`${base}/:year/category`, ({ request, params }) => {
-      const entry = yearOf(params);
-      if (!entry) return new HttpResponse(null, { status: 404 });
-      const title = new URL(request.url).searchParams.get("awardTitle");
-      entry.awards = entry.awards.filter((award) => award.title !== title);
-      return ok();
-    }),
+    http.delete(`${base}/:year/category`, ({ request, params }) =>
+      update(params, (entry) => removeCategory(entry, awardTitleOf(request))),
+    ),
     http.post(`${base}/:year/nomination`, async ({ request, params }) => {
-      const entry = yearOf(params);
-      if (!entry) return new HttpResponse(null, { status: 404 });
       const { awardTitle, movieId } = nominationPayloadSchema.parse(await request.json());
-      const award = awardOf(entry, awardTitle);
-      const existing = award?.nominations.find((nomination) => nomination.movieId === movieId);
-      if (existing) existing.nominatedBy.push(memberData.id);
-      else award?.nominations.push(awardNominee(movieId, { nominatedBy: [memberData.id] }));
-      return ok();
+      return update(params, (entry) =>
+        addNomination(entry, { awardTitle, userId: memberData.id, nominee: awardNominee(movieId) }),
+      );
     }),
-    http.delete(`${base}/:year/nomination/:movieId`, ({ request, params }) => {
-      const entry = yearOf(params);
-      if (!entry) return new HttpResponse(null, { status: 404 });
-      const award = awardOf(entry, new URL(request.url).searchParams.get("awardTitle"));
-      if (award) {
-        award.nominations = award.nominations
-          .map((nomination) =>
-            String(nomination.movieId) === String(params.movieId)
-              ? {
-                  ...nomination,
-                  nominatedBy: nomination.nominatedBy.filter((id) => id !== memberData.id),
-                }
-              : nomination,
-          )
-          .filter((nomination) => nomination.nominatedBy.length > 0);
-      }
-      return ok();
-    }),
+    http.delete(`${base}/:year/nomination/:movieId`, ({ request, params }) =>
+      update(params, (entry) =>
+        removeNomination(entry, {
+          awardTitle: awardTitleOf(request),
+          userId: memberData.id,
+          movieId: Number(params.movieId),
+        }),
+      ),
+    ),
     http.post(`${base}/:year/ranking`, async ({ request, params }) => {
-      const entry = yearOf(params);
-      if (!entry) return new HttpResponse(null, { status: 404 });
-      const { awardTitle, movies } = rankingPayloadSchema.parse(await request.json());
-      for (const nomination of awardOf(entry, awardTitle)?.nominations ?? []) {
-        nomination.ranking[memberData.id] = movies.indexOf(nomination.movieId) + 1;
-      }
-      return ok();
+      const ballot = rankingPayloadSchema.parse(await request.json());
+      return update(params, (entry) => castBallot(entry, { ...ballot, userId: memberData.id }));
+    }),
+    http.post(`${base}/:year/reveal`, async ({ request, params }) => {
+      const { awardTitle } = revealPayloadSchema.parse(await request.json());
+      return update(params, (entry) => revealCategory(entry, awardTitle));
     }),
   ];
 };
