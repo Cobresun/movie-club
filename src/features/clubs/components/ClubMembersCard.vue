@@ -25,7 +25,11 @@
         <v-avatar :src="member.image" :name="member.name" :size="34" class="shrink-0" />
         <span class="flex min-w-0 grow flex-col gap-0.5">
           <span class="truncate text-[15px] leading-tight font-medium">{{ member.name }}</span>
-          <span class="truncate text-xs leading-tight text-white/45">{{ member.email }}</span>
+          <span
+            v-if="hasValue(member.email)"
+            class="truncate text-xs leading-tight text-white/45"
+            >{{ member.email }}</span
+          >
         </span>
         <span
           v-if="member.role === 'admin'"
@@ -34,7 +38,7 @@
           ADMIN
         </span>
         <button
-          v-else-if="member.email !== currentUserEmail"
+          v-else-if="member.id !== currentUserId"
           class="duration-fast ease-standard flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-white/35 transition-colors hover:bg-white/10 hover:text-red-400"
           :aria-label="`Remove ${member.name}`"
           @click="memberToRemove = member"
@@ -88,7 +92,7 @@
 import { computed, ref } from "vue";
 import { useToast } from "vue-toastification";
 
-import { hasElements, isDefined } from "../../../../lib/checks/checks.js";
+import { hasElements, hasValue, isDefined } from "../../../../lib/checks/checks.js";
 import { Member } from "../../../../lib/types/club";
 import RowListSkeleton from "@/common/components/RowListSkeleton.vue";
 import SectionHeader from "@/common/components/SectionHeader.vue";
@@ -105,7 +109,7 @@ const { data: members, isPending } = useMembers(clubSlug);
 const { mutate: removeMember } = useRemoveMember(clubSlug);
 const { inviteLinkInput, inviteLink, copyIcon, copyInviteLink } = useCopyInviteLink(clubSlug);
 
-const currentUserEmail = computed(() => auth.user?.email);
+const currentUserId = computed(() => auth.user?.id);
 const memberToRemove = ref<Member | undefined>(undefined);
 
 const confirmRemove = () => {
