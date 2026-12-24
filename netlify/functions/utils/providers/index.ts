@@ -6,6 +6,7 @@ import bookProvider from "./bookProvider";
 import movieProvider from "./movieProvider";
 import tvProvider from "./tvProvider";
 import { type MediaProvider } from "./types";
+import videoGameProvider from "./videoGameProvider";
 
 /**
  * The provider registry. To support a new club type: add the enum value
@@ -16,6 +17,7 @@ const providers: Record<WorkType, MediaProvider> = {
   [WorkType.MOVIE]: movieProvider,
   [WorkType.BOOK]: bookProvider,
   [WorkType.TV]: tvProvider,
+  [WorkType.VIDEO_GAME]: videoGameProvider,
 };
 
 export function getProvider(type: WorkType): MediaProvider {
@@ -27,6 +29,7 @@ const providersByClubType: Record<ClubType, MediaProvider> = {
   [ClubType.MOVIE]: movieProvider,
   [ClubType.BOOK]: bookProvider,
   [ClubType.TV]: tvProvider,
+  [ClubType.VIDEO_GAME]: videoGameProvider,
 };
 
 /** The provider for the works a club of `type` reviews. */

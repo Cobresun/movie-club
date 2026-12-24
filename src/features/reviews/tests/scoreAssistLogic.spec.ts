@@ -6,6 +6,7 @@ import {
   type MemberScoredWork,
 } from "../../../../lib/types/lists";
 import { type DetailedMovieData } from "../../../../lib/types/movie";
+import { type VideoGameDataSummary } from "../../../../lib/types/videoGame";
 import {
   answerComparison,
   buildCandidatePool,
@@ -575,6 +576,41 @@ describe("workSimilarity", () => {
     const closeLength = workSimilarity(WorkType.BOOK, t, bookData({ numberOfPages: 320 }));
     const farLength = workSimilarity(WorkType.BOOK, t, bookData({ numberOfPages: 900 }));
     expect(closeLength).toBeGreaterThan(farLength);
+  });
+
+  it("weighs a shared game developer above a shared genre, and a genre above a platform", () => {
+    const game = (overrides: Partial<VideoGameDataSummary>): VideoGameDataSummary => ({
+      kind: "videoGame",
+      title: "A Game",
+      genres: [],
+      platforms: [],
+      developers: [],
+      publishers: [],
+      ...overrides,
+    });
+    const t = game({
+      developers: ["FromSoftware"],
+      genres: ["Role-playing (RPG)"],
+      platforms: ["PlayStation 5"],
+    });
+    const sharedDeveloper = workSimilarity(
+      WorkType.VIDEO_GAME,
+      t,
+      game({ developers: ["fromsoftware"] }),
+    );
+    const sharedGenre = workSimilarity(
+      WorkType.VIDEO_GAME,
+      t,
+      game({ genres: ["Role-playing (RPG)"] }),
+    );
+    const sharedPlatform = workSimilarity(
+      WorkType.VIDEO_GAME,
+      t,
+      game({ platforms: ["PlayStation 5"] }),
+    );
+    expect(sharedDeveloper).toBeGreaterThan(sharedGenre);
+    expect(sharedGenre).toBeGreaterThan(sharedPlatform);
+    expect(sharedPlatform).toBeGreaterThan(0);
   });
 
   it("scores 0 for missing or mismatched metadata", () => {

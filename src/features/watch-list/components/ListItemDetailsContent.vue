@@ -96,7 +96,7 @@
     <CastList :actors="castActors" class="mt-6" />
 
     <!-- Details: factual metadata -->
-    <section v-if="movieData || bookData || tvData" class="mt-6">
+    <section v-if="movieData || bookData || tvData || hasElements(facts)" class="mt-6">
       <SectionHeader title="Details" />
       <div class="grid grid-cols-2 gap-x-4 gap-y-3">
         <MovieMetadataGrid
@@ -118,6 +118,7 @@
           :networks="tvData.networks"
           :status="tvData.status"
         />
+        <WorkFacts :facts="facts" />
       </div>
     </section>
 
@@ -167,12 +168,13 @@
 import { Listbox, ListboxButton, ListboxOption, ListboxOptions } from "@headlessui/vue";
 import { computed, nextTick, ref, useId } from "vue";
 
-import { hasValue, isDefined } from "../../../../lib/checks/checks.js";
+import { hasElements, hasValue, isDefined } from "../../../../lib/checks/checks.js";
 import { Member } from "../../../../lib/types/club";
 import { ClubType } from "../../../../lib/types/generated/db";
 import { DetailedWorkListItem } from "../../../../lib/types/lists";
 import {
   clubTypeConfig,
+  workFacts,
   workMetaLine,
   workOverview,
   workActors,
@@ -190,6 +192,7 @@ import TvMetadataGrid from "@/common/components/TvMetadataGrid.vue";
 import VAvatar from "@/common/components/VAvatar.vue";
 import WatchProviders from "@/common/components/WatchProviders.vue";
 import WorkDescription from "@/common/components/WorkDescription.vue";
+import WorkFacts from "@/common/components/WorkFacts.vue";
 import WorkPosterHero from "@/common/components/WorkPosterHero.vue";
 import { asBook, asMovie, formatDate, workPosterUrl } from "@/common/workDisplay";
 import { useClub } from "@/service/useClub";
@@ -267,4 +270,5 @@ const displayYear = computed(() => workSubtitle(props.movie.externalData));
 const metaLine = computed(() => workMetaLine(props.movie.externalData));
 
 const overview = computed(() => workOverview(workDetails.value ?? props.movie.externalData));
+const facts = computed(() => workFacts(workDetails.value ?? props.movie.externalData));
 </script>
