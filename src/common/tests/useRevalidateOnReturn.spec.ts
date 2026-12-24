@@ -5,12 +5,7 @@ import { useRevalidateOnReturn } from "@/common/composables/useRevalidateOnRetur
 import club from "@/mocks/data/club";
 import { server } from "@/mocks/server";
 import { useClub } from "@/service/useClub";
-import { withSetup } from "@/tests/utils";
-
-const returnToApp = () => {
-  Object.defineProperty(document, "visibilityState", { value: "visible", configurable: true });
-  document.dispatchEvent(new Event("visibilitychange"));
-};
+import { returnToPage, withSetup } from "@/tests/utils";
 
 describe("useRevalidateOnReturn", () => {
   it("shows what changed while the app was away when it comes back into view", async () => {
@@ -25,7 +20,7 @@ describe("useRevalidateOnReturn", () => {
         HttpResponse.json<ClubPreview>({ ...club, clubName: "Renamed while away" }),
       ),
     );
-    returnToApp();
+    returnToPage();
 
     await vi.waitFor(() => expect(result.data.value?.clubName).toBe("Renamed while away"));
     unmount();

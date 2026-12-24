@@ -2,17 +2,12 @@ import { http, HttpResponse } from "msw";
 
 import { useReloadOnDeploy } from "@/common/composables/useReloadOnDeploy";
 import { server } from "@/mocks/server";
-import { withSetup } from "@/tests/utils";
+import { returnToPage, withSetup } from "@/tests/utils";
 
 const reload = vi.fn();
 
 const deployed = (buildId: string) =>
   server.use(http.get("/version.json", () => HttpResponse.json({ buildId })));
-
-const returnToTab = () => {
-  Object.defineProperty(document, "visibilityState", { value: "visible", configurable: true });
-  document.dispatchEvent(new Event("visibilitychange"));
-};
 
 // Returns to the tab and settles once the page has read `response`, so a test
 // can check that nothing followed.
@@ -24,7 +19,7 @@ const afterAnswering = async (response: Response) => {
       return response;
     }),
   );
-  returnToTab();
+  returnToPage();
   await answered;
   await new Promise((settle) => {
     setTimeout(settle);
@@ -47,7 +42,7 @@ describe("useReloadOnDeploy", () => {
 
   it("reloads a page that comes back into view after a newer deploy", async () => {
     deployed("a-newer-build");
-    returnToTab();
+    returnToPage();
     await vi.waitFor(() => expect(reload).toHaveBeenCalledOnce());
   });
 
