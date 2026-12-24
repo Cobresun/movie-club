@@ -42,6 +42,7 @@
     "bcrypt": "^6.0.0",
     "better-auth": "^1.7.30",
     "cloudinary": "^2.11.0",
+    "fflate": "^0.8.4",
     "idb-keyval": "^6.3.0",
     "kysely": "^0.29.9",
     "mdi-vue": "^3.0.13",

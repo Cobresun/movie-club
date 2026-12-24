@@ -33,6 +33,7 @@ import AddDailyGame from "./schema/AddDailyGame.js";
 import AddDailyGameCtaClick from "./schema/AddDailyGameCtaClick.js";
 import AddDailyGameResult from "./schema/AddDailyGameResult.js";
 import AddMovieCollection from "./schema/AddMovieCollection.js";
+import AddPersonalClubs from "./schema/AddPersonalClubs.js";
 import AddStreamingServices from "./schema/AddStreamingServices.js";
 import AddTvClubType from "./schema/AddTvClubType.js";
 import AddTvDetails from "./schema/AddTvDetails.js";
@@ -110,4 +111,5 @@ export const orderedMigrations: NamedMigration[] = [
   AddStreamingServices,
   IndexDailyGameResultsByUser,
   AddCommentGif,
+  AddPersonalClubs,
 ];

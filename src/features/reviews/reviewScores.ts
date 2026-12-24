@@ -29,7 +29,9 @@ const roundScore = (score: number) => Math.round(score * 100) / 100;
 
 /**
  * The scores a work actually has, in club-member order with the average last.
- * Members who have not scored the work are left out rather than shown blank.
+ * Members who have not scored the work are left out rather than shown blank,
+ * and a club of one, such as a diary, has no average apart from its member's
+ * own score.
  */
 export const workScoreEntries = (work: DetailedReviewListItem, members: Member[]): ScoreEntry[] =>
   scoreEntries(work.scores, members);
@@ -57,7 +59,7 @@ export const scoreEntries = (
   });
 
   const average = scores.average?.score;
-  if (average !== undefined) {
+  if (isDefined(average) && members.length > 1) {
     entries.push({ id: AVERAGE_SCORE_ID, name: "Average", value: roundScore(average) });
   }
 

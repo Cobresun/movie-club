@@ -1,6 +1,6 @@
 # CLAUDE.md
 
-Movie Club: a Vue 3 app for movie, book and TV clubs — reviews, lists, awards. Netlify Functions API, CockroachDB via Kysely, BetterAuth. Path-scoped rules are in `.claude/rules/`.
+Movie Club: a Vue 3 app for movie, book and TV clubs, and one-person diaries — reviews, lists, awards. Netlify Functions API, CockroachDB via Kysely, BetterAuth. Path-scoped rules are in `.claude/rules/`.
 
 ## Setup
 

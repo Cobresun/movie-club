@@ -9,6 +9,8 @@ export type ClubRequest<T extends Request = Request> = T & {
   clubId: string;
   clubSlug: string;
   clubType: ClubType;
+  /** Whether the club is one member's diary. */
+  clubPersonal: boolean;
 };
 
 export type ListRequest<T extends ClubRequest = ClubRequest> = T & {
@@ -41,6 +43,7 @@ export const validClubSlug: MiddlewareCallback<Request, ClubRequest> = async (re
     clubId,
     clubSlug,
     clubType: club.type,
+    clubPersonal: club.personal,
   };
 };
 

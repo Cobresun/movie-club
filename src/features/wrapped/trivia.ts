@@ -3,6 +3,7 @@ import { type Member } from "../../../lib/types/club";
 import { computeMemberPairSimilarities } from "../statistics/statsComputers";
 import { type WorkStatsData } from "../statistics/types";
 import { computeHotTakes, computePicks } from "./wrapped";
+import { countLabel } from "@/common/countLabel";
 import { firstName } from "@/common/memberName";
 
 interface Person {
@@ -33,10 +34,6 @@ const MIN_OPTIONS = 2;
  * by different sums can differ in the last bit. Closer than this is a tie.
  */
 const TIE_EPSILON = 1e-9;
-
-export function countLabel(count: number, singular: string, plural = `${singular}s`): string {
-  return `${count.toLocaleString("en-US")} ${count === 1 ? singular : plural}`;
-}
 
 /**
  * A string hash feeding a small PRNG, so a year's options come out in the same

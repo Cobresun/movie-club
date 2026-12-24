@@ -40,6 +40,7 @@ describe("NewClubView", () => {
         slug: "test-club",
         slugUpdatedAt: undefined,
         type: ClubType.MOVIE,
+        personal: false,
         settings: DEFAULT_CLUB_SETTINGS,
       },
     ];
@@ -108,6 +109,49 @@ describe("NewClubView", () => {
       expect(router.push.mock.calls).toContainEqual([
         { name: "ClubInvite", params: { clubSlug: "my-new-club" } },
       ]);
+    });
+  });
+
+  describe("starting a diary", () => {
+    it("opens a diary on its reviews, named for what it tracks when left unnamed", async () => {
+      server.use(
+        http.post("/api/club", async ({ request }) => {
+          const { name } = z.object({ name: z.string() }).parse(await request.json());
+          return HttpResponse.json({ clubId: "9", slug: name.toLowerCase().replace(/ /g, "-") });
+        }),
+      );
+      const { pinia, user } = render(NewClubView);
+      logIn(pinia);
+
+      await user.click(await screen.findByRole("button", { name: "Just me" }));
+      await user.click(screen.getByRole("button", { name: "Start diary" }));
+
+      const router = vi.mocked(useRouter());
+      await vi.waitFor(() => {
+        expect(router.push.mock.calls).toContainEqual([
+          { name: "Reviews", params: { clubSlug: "my-movie-diary" } },
+        ]);
+      });
+      expect(screen.queryByText("Club name is required")).not.toBeInTheDocument();
+    });
+
+    it("says a diary stays private and where a movie diary's history can come from", async () => {
+      const { pinia, user } = render(NewClubView);
+      logIn(pinia);
+
+      await user.click(await screen.findByRole("button", { name: "Just me" }));
+
+      expect(screen.getByRole("button", { name: "Just me", pressed: true })).toBeInTheDocument();
+      expect(
+        screen.getByText(
+          "Just your scores, never shared. You can bring your Letterboxd history in next.",
+        ),
+      ).toBeInTheDocument();
+
+      await user.click(screen.getByRole("button", { name: "Books" }));
+
+      expect(screen.getByText("Just your scores, never shared.")).toBeInTheDocument();
+      expect(screen.getByPlaceholderText("My reading diary")).toBeInTheDocument();
     });
   });
 
