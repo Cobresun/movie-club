@@ -36,24 +36,24 @@
           <div class="flex shrink-0 items-center">
             <!-- Dragging needs a pointer, so these stand in for it: hidden until
                  a keyboard reaches them, always there for a screen reader. -->
-            <button
+            <v-btn
               v-if="index > 0"
-              type="button"
-              class="sr-only rounded p-1 focus-visible:not-sr-only"
+              variant="icon"
+              class="sr-only focus-visible:not-sr-only"
               :aria-label="`Move ${element.title} up`"
               @click="move(index, index - 1)"
             >
               <mdicon name="chevron-up" />
-            </button>
-            <button
+            </v-btn>
+            <v-btn
               v-if="index < categories.length - 1"
-              type="button"
-              class="sr-only rounded p-1 focus-visible:not-sr-only"
+              variant="icon"
+              class="sr-only focus-visible:not-sr-only"
               :aria-label="`Move ${element.title} down`"
               @click="move(index, index + 1)"
             >
               <mdicon name="chevron-down" />
-            </button>
+            </v-btn>
             <v-btn
               variant="icon"
               :aria-label="`Remove ${element.title}`"

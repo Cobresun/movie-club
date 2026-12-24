@@ -1,4 +1,5 @@
 import { type AwardsRejection } from "../../../lib/awards";
+import { hasElements } from "../../../lib/checks/checks.js";
 import { type AwardsData, awardsDataSchema } from "../../../lib/types/awards";
 import { WorkListSystemType, WorkType } from "../../../lib/types/generated/db";
 import { db } from "../utils/database";
@@ -40,6 +41,18 @@ class AwardsRepository {
 
     const reviewed = new Set(reviews.map((row) => new Date(row.time_added).getUTCFullYear()));
     return [...reviewed].filter((year) => !taken.includes(year)).sort((a, b) => b - a);
+  }
+
+  /** Title and poster of the club's own copy of each movie among `externalIds`. */
+  async getNomineeCards(clubId: string, externalIds: string[]) {
+    if (!hasElements(externalIds)) return [];
+    return db
+      .selectFrom("work")
+      .where("club_id", "=", clubId)
+      .where("type", "=", WorkType.MOVIE)
+      .where("external_id", "in", externalIds)
+      .select(["external_id", "title", "image_url"])
+      .execute();
   }
 
   /**
