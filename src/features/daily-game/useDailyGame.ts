@@ -12,6 +12,7 @@ import {
   type Temperature,
 } from "./game";
 import { hasElements, isDefined, isTrue } from "@/../lib/checks/checks";
+import { type DailyGameHistoryBody, improvesOn, mergeFinishes } from "@/../lib/dailyGame";
 import {
   type DailyGameFinish,
   type DailyGamePuzzle,
@@ -45,15 +46,57 @@ const readStored = (key: string): Stored => {
   }
 };
 
+const guessEntries = (day: DayRecord) => day.entries.filter((entry) => !entry.hint);
+
+/** A day finished on this device, scored the way the account keeps it. */
+function localFinish(date: string, day: DayRecord): DailyGameFinish | undefined {
+  if (!day.solved && !day.gaveUp) return undefined;
+  const guesses = guessEntries(day).length;
+  return {
+    date,
+    solved: day.solved,
+    guesses,
+    hints: day.entries.length - guesses,
+    solvedOnTheDay: day.solved && !day.fromArchive,
+  };
+}
+
+/**
+ * Every finished day, from this device and, for a signed-in player, the
+ * account, each as the better of its games.
+ */
+function mergedFinishes(
+  stored: Stored,
+  history: readonly DailyGameFinish[] | undefined,
+): Map<string, DailyGameFinish> {
+  const byDate = new Map<string, DailyGameFinish>();
+  for (const finish of history ?? []) byDate.set(finish.date, finish);
+  for (const [date, day] of Object.entries(stored.days)) {
+    const local = localFinish(date, day);
+    if (!isDefined(local)) continue;
+    const account = byDate.get(date);
+    byDate.set(date, isDefined(account) ? mergeFinishes(account, local) : local);
+  }
+  return byDate;
+}
+
 export type DayProgress = "solved" | "gaveUp" | "started";
 
-/** How far the player got with each day's puzzle on this device, by date. */
-export function dailyGameProgress(clubType: ClubType): Map<string, DayProgress> {
+/**
+ * How far the player got with each day's puzzle, by date: on this device, or
+ * on any for a signed-in player.
+ */
+export function dailyGameProgress(
+  clubType: ClubType,
+  history: readonly DailyGameFinish[] | undefined,
+): Map<string, DayProgress> {
+  const stored = readStored(storageKey(clubType));
   const progress = new Map<string, DayProgress>();
-  for (const [date, day] of Object.entries(readStored(storageKey(clubType)).days)) {
-    if (day.solved) progress.set(date, "solved");
-    else if (day.gaveUp) progress.set(date, "gaveUp");
-    else if (hasElements(day.entries)) progress.set(date, "started");
+  for (const [date, day] of Object.entries(stored.days)) {
+    if (hasElements(day.entries)) progress.set(date, "started");
+  }
+  for (const finish of mergedFinishes(stored, history).values()) {
+    progress.set(finish.date, finish.solved ? "solved" : "gaveUp");
   }
   return progress;
 }
@@ -180,25 +223,28 @@ export function useDailyGame(
     update({ ...record.value, gaveUp: true });
   };
 
-  // Every finished day, from this device and the account. The server only
-  // takes results on a puzzle's own day, so each of its solves counts for a
-  // streak; a day solved here from the archive doesn't, even if it was given
-  // up on the day elsewhere.
-  const finishes = computed(() => {
-    const byDate = new Map<string, { solved: boolean; solvedOnTheDay: boolean }>();
-    for (const [date, day] of Object.entries(stored.value.days)) {
-      if (day.solved || day.gaveUp) {
-        byDate.set(date, { solved: day.solved, solvedOnTheDay: day.solved && !day.fromArchive });
-      }
-    }
-    for (const finish of toValue(history) ?? []) {
-      const local = byDate.get(finish.date);
-      byDate.set(finish.date, {
-        solved: finish.solved || isTrue(local?.solved),
-        solvedOnTheDay: finish.solved || isTrue(local?.solvedOnTheDay),
-      });
-    }
-    return byDate;
+  const finishes = computed(() => mergedFinishes(stored.value, toValue(history)));
+
+  /**
+   * Days finished on this device that the signed-in player's account lacks,
+   * or holds a worse game of. Nothing while signed out.
+   */
+  const unsavedFinishes = computed<DailyGameHistoryBody["finishes"]>(() => {
+    const account = toValue(history);
+    if (!isDefined(account)) return [];
+    const saved = new Map(account.map((finish) => [finish.date, finish]));
+    return Object.entries(stored.value.days).flatMap(([date, day]) => {
+      const local = localFinish(date, day);
+      if (!isDefined(local) || !improvesOn(local, saved.get(date))) return [];
+      return [
+        {
+          date,
+          guesses: guessEntries(day).map((entry) => entry.id),
+          hints: local.hints,
+          onTheDay: !day.fromArchive,
+        },
+      ];
+    });
   });
 
   /** Whether the day's puzzle was solved or given up on, here or on another device. */
@@ -207,15 +253,11 @@ export function useDailyGame(
   const stats = computed(() => {
     const days = [...finishes.value.values()];
     const played = days.length;
-    const won = days.filter((day) => day.solved).length;
-    // Own guesses per solve, hints left out, as "Solved in N guesses" counts
-    // them. Only this device's solves carry their guesses.
-    const localSolves = Object.values(stored.value.days).filter((day) => day.solved);
-    const averageGuesses = hasElements(localSolves)
-      ? localSolves.reduce(
-          (total, day) => total + day.entries.filter((entry) => !entry.hint).length,
-          0,
-        ) / localSolves.length
+    const solves = days.filter((day) => day.solved);
+    const won = solves.length;
+    // Own guesses per solve, hints left out, as "Solved in N guesses" counts them.
+    const averageGuesses = hasElements(solves)
+      ? solves.reduce((total, day) => total + day.guesses, 0) / won
       : undefined;
     // The streak runs back from the player's today, whichever day's puzzle is
     // open, and only through days solved on the day. Today's unfinished puzzle
@@ -267,6 +309,7 @@ export function useDailyGame(
     giveUp,
     stats,
     finishedOn,
+    unsavedFinishes,
     share,
   };
 }

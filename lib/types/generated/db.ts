@@ -137,6 +137,16 @@ export interface DailyGameCtaClick {
   work_type: WorkType;
 }
 
+export interface DailyGameHistory {
+  guesses: Int8;
+  hints: Int8;
+  puzzle_date: Timestamp;
+  solved: boolean;
+  solved_on_the_day: boolean;
+  user_id: Int8;
+  work_type: WorkType;
+}
+
 export interface DailyGamePuzzle {
   created_at: Generated<Timestamp>;
   external_id: string;
@@ -405,6 +415,7 @@ export interface DB {
   club_settings: ClubSettings;
   daily_game_catalog: DailyGameCatalog;
   daily_game_cta_click: DailyGameCtaClick;
+  daily_game_history: DailyGameHistory;
   daily_game_puzzle: DailyGamePuzzle;
   daily_game_result: DailyGameResult;
   metric_snapshot: MetricSnapshot;
