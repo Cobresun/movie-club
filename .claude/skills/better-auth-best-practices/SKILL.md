@@ -1,11 +1,11 @@
 ---
 name: better-auth-best-practices
-description: Skill for integrating Better Auth - the comprehensive TypeScript authentication framework.
+description: Better Auth configuration, sessions, hooks, plugins and Vue client. Use when changing sign-in, sign-up, sessions, email verification, password reset, Google OAuth or account deletion, or anything in `netlify/functions/utils/auth*.ts`, `utils/session.ts` or `src/lib/auth-client.ts`.
 ---
 
 # Better Auth Integration Guide
 
-**Always consult [better-auth.com/docs](https://better-auth.com/docs) for code examples and latest API.**
+Full API reference: [better-auth.com/docs](https://better-auth.com/docs).
 
 Better Auth is a TypeScript-first, framework-agnostic auth framework supporting email/password, OAuth, magic links, passkeys, and more via plugins.
 
@@ -17,10 +17,10 @@ Better Auth is a TypeScript-first, framework-agnostic auth framework supporting 
 - `BETTER_AUTH_SECRET` - Encryption secret (min 32 chars). Generate: `openssl rand -base64 32`
 - `BETTER_AUTH_URL` - Base URL (e.g., `https://example.com`)
 
-Only define `baseURL`/`secret` in config if env vars are NOT set.
+`secret` is read from the env var, so the config doesn't set it. `baseURL` is set explicitly in `sharedAuthOptions`, because the full config and the session reader must agree on it.
 
 ### File Location
-CLI looks for `auth.ts` in: `./`, `./lib`, `./utils`, or under `./src`. Use `--config` for custom path.
+The full config is `netlify/functions/utils/auth.ts`; what it shares with the session reader (`utils/session.ts`) is `utils/authOptions.ts`. `backend-architecture.md` → Auth says which functions use which.
 
 ### Schema
 The auth tables are created by this project's Kysely migrations (`migrations/schema/20251216_AddBetterAuth.ts`), not by the Better Auth CLI. A plugin that adds tables or columns gets a new schema migration like any other (CLAUDE.md → Database).
@@ -32,7 +32,7 @@ The auth tables are created by this project's Kysely migrations (`migrations/sch
 | Option | Notes |
 |--------|-------|
 | `appName` | Optional display name |
-| `baseURL` | Only if `BETTER_AUTH_URL` not set |
+| `baseURL` | Set in `utils/authOptions.ts` from `BETTER_AUTH_URL` |
 | `basePath` | Default `/api/auth`. Set `/` for root. |
 | `secret` | Only if `BETTER_AUTH_SECRET` not set |
 | `database` | Required for most features. See adapters docs. |
@@ -104,7 +104,7 @@ The auth tables are created by this project's Kysely migrations (`migrations/sch
 
 ## Hooks
 
-**Endpoint hooks:** `hooks.before` / `hooks.after` - Array of `{ matcher, handler }`. Use `createAuthMiddleware`. Access `ctx.path`, `ctx.context.returned` (after), `ctx.context.session`.
+**Endpoint hooks:** `hooks.before` / `hooks.after` - in the config, each is one `createAuthMiddleware(...)` that branches on `ctx.path`. Only a plugin's own `hooks` are arrays of `{ matcher, handler }`. Access `ctx.context.returned` (after), `ctx.context.session`.
 
 **Database hooks:** `databaseHooks.user.create.before/after`, same for `session`, `account`. Useful for adding default values or post-creation actions.
 
@@ -120,7 +120,9 @@ import { twoFactor } from "better-auth/plugins/two-factor"
 ```
 NOT `from "better-auth/plugins"`.
 
-**Popular plugins:** `twoFactor`, `organization`, `passkey`, `magicLink`, `emailOtp`, `username`, `phoneNumber`, `admin`, `apiKey`, `bearer`, `jwt`, `multiSession`, `sso`, `oauthProvider`, `oidcProvider`, `openAPI`, `genericOAuth`.
+**In `better-auth`:** `twoFactor`, `organization`, `magicLink`, `emailOtp`, `username`, `phoneNumber`, `admin`, `bearer`, `jwt`, `multiSession`, `openAPI`, `genericOAuth`, `oAuthProxy`.
+
+**Separate packages:** `@better-auth/passkey`, `@better-auth/api-key`, `@better-auth/sso`, `@better-auth/oauth-provider`.
 
 Client plugins go in `createAuthClient({ plugins: [...] })`.
 

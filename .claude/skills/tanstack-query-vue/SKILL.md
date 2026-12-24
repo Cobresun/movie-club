@@ -7,7 +7,7 @@ description: TanStack Query (Vue Query) v5 patterns for data fetching, caching, 
 
 **Version:** `@tanstack/vue-query` v5. Every API takes a single options object; there are no positional `(queryKey, options)` overloads.
 
-**Always consult [tanstack.com/query/v5/docs](https://tanstack.com/query/v5/docs/framework/vue/overview) for full API reference.**
+Full API reference: [tanstack.com/query/v5/docs](https://tanstack.com/query/v5/docs/framework/vue/overview).
 
 ---
 
@@ -157,8 +157,8 @@ return useMutation({
 ## Conventions
 
 - **Naming:** `use[Resource]` for queries, `use[Action][Resource]` for mutations (e.g., `useCreateClub`, `useDeleteListItem`)
-- **Always** provide generic type parameter: `useQuery<ReturnType>(...)`, `useQuery<ReturnType, HttpError>(...)` (`HttpError` and the `http` client are in `src/common/http.ts`)
-- **Always** `.catch(console.error)` on `invalidateQueries()` calls to prevent unhandled rejections
+- **Type the response where it is fetched:** `http.get<T>(...)`, and `useQuery` infers its data from the `queryFn`. A hook whose callers read the error's status names it, as `useQuery<T, HttpError>(...)` or a `UseQueryReturnType<T, HttpError>` return type (`HttpError` and the `http` client are in `src/common/http.ts`)
+- **Don't leave an `invalidateQueries()` promise floating.** Return it from `onSettled` (`Promise.all([...])` for several) to keep the mutation pending until the refetch lands, or end it with `.catch(console.error)` to let the mutation settle at once
 - **Optimistic IDs:** Use `OPTIMISTIC_WORK_ID = "temp"` constant for temporary items (defined in `src/service/useList.ts`)
 - **Component-level callbacks:** Mutations accept inline `onSuccess` at call site for navigation/UI side effects
 - **Imports:** `import { useMutation, useQuery, useQueryClient } from "@tanstack/vue-query"`

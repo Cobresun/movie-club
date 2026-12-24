@@ -7,7 +7,7 @@ description: Kysely query builder patterns with the CockroachDB dialect. Use for
 
 **Version:** Kysely 0.29 (`package.json`) with the `@cubos/kysely-cockroach` dialect. `Migrator` and `Migration` import from `kysely/migration`; `sql.val` and `sql.lit` replace the removed `sql.value` and `sql.literal`.
 
-**Always consult [kysely.dev](https://kysely.dev) for full API reference.**
+Full API reference: [kysely.dev](https://kysely.dev).
 
 ---
 
@@ -22,7 +22,7 @@ Singleton in `netlify/functions/utils/database.ts`. Uses `pg` Pool with Cockroac
 - `Generated<T>` — column with database-generated default (optional on insert)
 - `Int8` — CockroachDB bigint (string on select, accepts number/string/bigint on insert)
 - `Timestamp` — Date on select, accepts Date or string on insert
-- `Json` — JSON column (use `JSON.stringify()` on insert, cast on select)
+- `Json` — JSON column (`JSON.stringify()` on insert, parse with a Zod schema on select; see gotcha 2)
 
 ---
 
@@ -193,21 +193,23 @@ function systemListId(
 
 ## Raw SQL
 
+`database.md` → "Every query is typed Kysely" lists what may be raw.
+
 ```typescript
 // Typed raw expression
 sql<number>`COALESCE(MAX(position), 0) + 1`.as("next_position");
 
-// Existence check
-sql<number>`1`.as("exists");
-
 // Identifier escaping (for DDL)
 await sql`DROP DATABASE IF EXISTS ${sql.id(dbName)}`.execute(db);
 
-// Multi-line raw SQL (migrations)
-await sql`ALTER TABLE club ADD CONSTRAINT club_slug_format_check CHECK (slug ~ '^[a-z0-9][a-z0-9-]{1,48}[a-z0-9]$')`.execute(
-  db,
-);
+// A fragment inside a typed builder: only the check expression is raw
+await db.schema
+  .alterTable("club")
+  .addCheckConstraint("club_slug_format_check", sql`slug ~ '^[a-z0-9][a-z0-9-]{1,48}[a-z0-9]$'`)
+  .execute();
 ```
+
+An existence check selects a literal through the builder: `.select((eb) => eb.lit(1).as("one"))`.
 
 ---
 
