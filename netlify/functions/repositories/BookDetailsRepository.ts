@@ -116,29 +116,34 @@ class BookDetailsRepository {
     return rows.map((row) => row.external_id);
   }
 
-  /** Cache a book first seen. Leaves an already cached book as it is. */
+  /**
+   * Cache a book first seen, in one transaction: a half-written book would
+   * count as cached and keep its gaps. Leaves an already cached book as it is.
+   */
   async insert(externalId: string, data: BookData): Promise<void> {
-    await db
-      .insertInto("book_details")
-      .values({ external_id: externalId, ...detailsValues(data) })
-      .onConflict((oc) => oc.column("external_id").doNothing())
-      .execute();
-
-    if (data.authorNames.length > 0) {
-      await db
-        .insertInto("book_authors")
-        .values(data.authorNames.map((name) => ({ external_id: externalId, author_name: name })))
-        .onConflict((oc) => oc.columns(["external_id", "author_name"]).doNothing())
+    await db.transaction().execute(async (trx) => {
+      await trx
+        .insertInto("book_details")
+        .values({ external_id: externalId, ...detailsValues(data) })
+        .onConflict((oc) => oc.column("external_id").doNothing())
         .execute();
-    }
 
-    if (data.subjects.length > 0) {
-      await db
-        .insertInto("book_subjects")
-        .values(data.subjects.map((subject) => ({ external_id: externalId, subject })))
-        .onConflict((oc) => oc.columns(["external_id", "subject"]).doNothing())
-        .execute();
-    }
+      if (data.authorNames.length > 0) {
+        await trx
+          .insertInto("book_authors")
+          .values(data.authorNames.map((name) => ({ external_id: externalId, author_name: name })))
+          .onConflict((oc) => oc.columns(["external_id", "author_name"]).doNothing())
+          .execute();
+      }
+
+      if (data.subjects.length > 0) {
+        await trx
+          .insertInto("book_subjects")
+          .values(data.subjects.map((subject) => ({ external_id: externalId, subject })))
+          .onConflict((oc) => oc.columns(["external_id", "subject"]).doNothing())
+          .execute();
+      }
+    });
   }
 
   /**
