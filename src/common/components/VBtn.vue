@@ -11,6 +11,8 @@
       'rounded-full px-2 py-1 text-sm font-semibold active:scale-95': variant === 'pill',
       'bg-primary text-text': variant === 'pill' && filled,
       'bg-lowBackground text-gray-300 hover:brightness-125': variant === 'pill' && !filled,
+      'h-10 rounded-full text-gray-300 active:scale-90': variant === 'icon',
+      'hover:bg-white/10 hover:text-white': variant === 'icon' && !disabled,
       'opacity-50': variant !== 'solid' && disabled,
     }"
     :disabled="disabled"
@@ -31,9 +33,10 @@ const {
   disabled?: boolean;
   /**
    * `text` is for an action that shouldn't compete with the page's main one,
-   * `pill` for a round one: tabs, suggestions, or inside a round bar.
+   * `pill` for a round one: tabs, suggestions, or inside a round bar. `icon`
+   * holds a lone icon, so it needs an `aria-label`.
    */
-  variant?: "solid" | "text" | "pill";
+  variant?: "solid" | "text" | "pill" | "icon";
   /** Makes a `pill` stand out, like the tab that is open. */
   filled?: boolean;
 }>();
