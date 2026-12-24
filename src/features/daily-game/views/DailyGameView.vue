@@ -35,6 +35,7 @@
       :daily-game="dailyGame"
       :today="today"
     />
+    <CreditsLink />
   </div>
 </template>
 
@@ -45,6 +46,7 @@ import { useRouter } from "vue-router";
 import { isDefined } from "@/../lib/checks/checks";
 import { type ClubType } from "@/../lib/types/generated/db";
 import { clubTypeConfig } from "@/common/clubType";
+import CreditsLink from "@/common/components/CreditsLink.vue";
 import { usePageTitle } from "@/common/composables/usePageTitle";
 import { archivePath } from "@/features/daily-game/archive";
 import DailyGameBoard from "@/features/daily-game/components/DailyGameBoard.vue";

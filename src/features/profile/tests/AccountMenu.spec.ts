@@ -65,6 +65,18 @@ describe("AccountMenu", () => {
     });
   });
 
+  it("leads to the credits for the data the app uses", async () => {
+    const { user } = renderMenu();
+    await open(user);
+
+    await user.click(await screen.findByRole("button", { name: "Credits" }));
+
+    expect(vi.mocked(useRouter()).push.mock.calls).toContainEqual([{ name: "Credits" }]);
+    await waitFor(() => {
+      expect(screen.queryByText("user@email.com")).not.toBeInTheDocument();
+    });
+  });
+
   it("signs the user out", async () => {
     const { user, pinia } = renderMenu();
     await open(user);

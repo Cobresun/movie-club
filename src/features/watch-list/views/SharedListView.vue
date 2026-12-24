@@ -44,6 +44,7 @@
       </div>
     </div>
 
+    <CreditsLink />
     <SharedPageCtaBanner source="list" />
   </div>
 </template>
@@ -54,6 +55,7 @@ import { useRoute } from "vue-router";
 
 import { hasElements, hasValue, isDefined } from "../../../../lib/checks/checks.js";
 import { DetailedWorkListItem } from "../../../../lib/types/lists.js";
+import CreditsLink from "@/common/components/CreditsLink.vue";
 import EmptyState from "@/common/components/EmptyState.vue";
 import SharedPageCtaBanner from "@/common/components/SharedPageCtaBanner.vue";
 import SharedPageHeader from "@/common/components/SharedPageHeader.vue";

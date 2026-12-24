@@ -36,10 +36,24 @@
           ? 'min-h-[40px] gap-2.5 px-4 py-2 text-sm'
           : 'min-h-[56px] gap-3 px-4 py-2.5 text-[15px] font-medium'
       "
-      @click="toProfile"
+      @click="goTo('Profile')"
     >
       <mdicon name="account-outline" :size="dense ? 18 : 22" class="shrink-0 text-white/60" />
       <span class="grow">Profile</span>
+      <mdicon name="chevron-right" :size="dense ? 16 : 20" class="shrink-0 text-white/35" />
+    </button>
+
+    <button
+      class="duration-fast ease-standard flex w-full items-center text-left transition-colors hover:bg-white/10"
+      :class="
+        dense
+          ? 'min-h-[40px] gap-2.5 px-4 py-2 text-sm'
+          : 'min-h-[56px] gap-3 px-4 py-2.5 text-[15px] font-medium'
+      "
+      @click="goTo('Credits')"
+    >
+      <mdicon name="information-outline" :size="dense ? 18 : 22" class="shrink-0 text-white/60" />
+      <span class="grow">Credits</span>
       <mdicon name="chevron-right" :size="dense ? 16 : 20" class="shrink-0 text-white/35" />
     </button>
 
@@ -85,9 +99,9 @@ const user = useUser();
 // Close only once the navigation resolves: unmounting the sheet first lets
 // `useBackButtonClose` pop its synthetic history entry and cancel the
 // navigation.
-const toProfile = () => {
+const goTo = (name: "Profile" | "Credits") => {
   router
-    .push({ name: "Profile" })
+    .push({ name })
     .then(() => {
       emit("close");
     })
