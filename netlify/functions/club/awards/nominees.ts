@@ -1,6 +1,6 @@
 import { hasValue } from "../../../../lib/checks/checks.js";
 import { type Award, type BaseAward } from "../../../../lib/types/awards";
-import WorkRepository from "../../repositories/WorkRepository";
+import AwardsRepository from "../../repositories/AwardsRepository";
 import { getTMDBMovieCard } from "../../utils/tmdb";
 
 /**
@@ -10,7 +10,7 @@ import { getTMDBMovieCard } from "../../utils/tmdb";
  */
 export async function describeNominees(clubId: string, awards: BaseAward[]): Promise<Award[]> {
   const movieIds = new Set(awards.flatMap((award) => award.nominations).map((n) => n.movieId));
-  const works = await WorkRepository.getMovieCards(clubId, [...movieIds].map(String));
+  const works = await AwardsRepository.getNomineeCards(clubId, [...movieIds].map(String));
 
   const cards = new Map<number, { title: string; posterUrl: string }>();
   for (const { external_id, title, image_url } of works) {
