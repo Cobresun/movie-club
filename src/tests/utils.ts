@@ -109,6 +109,12 @@ export const setViewport = (isDesktop: boolean) => {
   );
 };
 
+/** Brings the page back into view, as switching back to its tab or app does. */
+export const returnToPage = () => {
+  vi.spyOn(document, "visibilityState", "get").mockReturnValue("visible");
+  document.dispatchEvent(new Event("visibilitychange"));
+};
+
 /**
  * Signs the mock member (`src/mocks/data/member.json`) in on a rendered
  * component's Pinia instance, so tests can exercise the paths that depend on
