@@ -11,6 +11,16 @@ metadata:
 
 Use this skill as an instruction set.
 
+## Where this project differs
+
+The references are general Vue guidance. `.claude/rules/frontend-architecture.md` and `code-quality.md` win where they disagree, which is here:
+
+- **Template first.** The reference examples open with `<script>`; this project's SFCs open with `<template>`.
+- **Tailwind utilities on the element.** `<style scoped>` is for what utilities can't express, such as keyframes and transition classes, not the default home for styles. Global CSS is `src/assets/styles/tailwind.css`.
+- **`ref()` for primitives.** Ignore `reactivity.md`'s "always use `shallowRef()`": both behave the same for a primitive. `shallowRef()` is for large or opaque objects.
+- **Server data comes from the TanStack Query hooks in `src/service/`**, not a `fetch` in a watcher, `onMounted` or a composable.
+- **`@vueuse/core` and `dompurify` are not dependencies**, though some examples import them.
+
 ## Core Principles
 - **Keep state predictable:** one source of truth, derive everything else.
 - **Make data flow explicit:** Props down, Events up for most cases.
@@ -21,8 +31,6 @@ Use this skill as an instruction set.
 ## 1) Confirm architecture before coding (required)
 
 - Default stack: Vue 3 + Composition API + `<script setup lang="ts">`.
-- If the project explicitly uses Options API, load `vue-options-api-best-practices` skill if available.
-- If the project explicitly uses JSX, load `vue-jsx-best-practices` skill if available.
 
 ### 1.1 Core references
 
@@ -112,17 +120,3 @@ Performance work is a post-functionality pass. Do not optimize before core behav
 - Static subtrees re-rendering unnecessarily -> [perf-v-once-v-memo-directives](references/perf-v-once-v-memo-directives.md)
 - Over-abstraction in hot list paths -> [perf-avoid-component-abstraction-in-lists](references/perf-avoid-component-abstraction-in-lists.md)
 - Expensive updates triggered too often -> [updated-hook-performance](references/updated-hook-performance.md)
-
-## 5) Final self-check before finishing
-
-- Core behavior works and matches requirements.
-- Reactivity model is minimal and predictable.
-- SFC structure and template rules are followed.
-- Components are focused and well-factored, splitting when needed.
-- Entry/root and route view components remain composition surfaces unless there is an explicit small-demo exception.
-- Component split decisions are explicit and defensible (responsibility boundaries are clear).
-- Data flow contracts are explicit and typed.
-- Composables are used where reuse/complexity justifies them.
-- Moved state/side effects into composables if applicable
-- Optional features are used only when requirements demand them.
-- Performance changes were applied only after functionality was complete.

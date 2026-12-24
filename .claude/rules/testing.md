@@ -11,7 +11,7 @@ paths:
 Three Vitest projects, all run by `npm test`:
 
 - **client**: jsdom, `src/**`. Feature tests in `src/features/<feature>/tests/`, helpers in `src/tests/utils.ts`.
-- **server**: node, `lib/**`, `netlify/functions/utils/**` and the lint rules' RuleTester specs in `lint/`. Pure functions, no database.
+- **server**: node, `lib/**`, `netlify/functions/utils/**`, `scripts/**` and the lint rules' RuleTester specs in `lint/`. Pure functions, no database.
 - **integration**: node, `netlify/functions/tests/**`. Every handler against a real CockroachDB (needs Docker).
 
 ## What a test may assert on
@@ -28,7 +28,7 @@ Three Vitest projects, all run by `npm test`:
 - Not constants, registry shape, or pass-through components. Test the behaviour they drive, through the view.
 - Service hooks and composables are covered through the components that use them. What's left (an error path, timing) goes in a spec that calls the composable through `withSetup()` from `@/tests/utils`.
 - **Fix the harness, not the spec.** A missing global goes in `src/tests/utils.ts`; a signed-in user is `logIn(pinia)`. No stubbed components, re-mocked router or hand-built `defineComponent` wrapper.
-- **Mock at the network, not between our own modules.** No `vi.mock` of `@/lib/auth-client`, `axios` or a repository. Answer `/api/auth/get-session` and external APIs with MSW.
+- **Mock at the network, not between our own modules.** No `vi.mock` of `@/lib/auth-client`, `@/common/http`, `axios` or a repository. Answer `/api/auth/get-session` and external APIs with MSW.
 
 ## What `src/tests/setup.ts` already does
 
