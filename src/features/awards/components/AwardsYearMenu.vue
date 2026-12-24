@@ -53,7 +53,7 @@ const { clubSlug, year } = defineProps<{ clubSlug: string; year: string }>();
 
 const router = useRouter();
 const confirming = ref(false);
-const { mutateAsync: deleteAwards, isLoading: isDeleting } = useDeleteAwardsYear(clubSlug, year);
+const { mutateAsync: deleteAwards, isPending: isDeleting } = useDeleteAwardsYear(clubSlug, year);
 
 // Awaited rather than given to `mutate` as a callback: deleting the club's only
 // year unmounts this menu, and Vue Query drops the callbacks with it.

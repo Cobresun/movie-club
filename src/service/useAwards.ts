@@ -75,7 +75,8 @@ export const useAwards = (
 const CEREMONY_INTERVAL = 2000;
 const SEASON_INTERVAL = 10_000;
 
-const liveInterval = (awards: ClubAwards | undefined) => {
+const liveInterval = (query: { state: { data: ClubAwards | undefined } }) => {
+  const awards = query.state.data;
   if (!awards || awards.step === AwardsStep.Completed) return false;
   return awards.step === AwardsStep.Presentation ? CEREMONY_INTERVAL : SEASON_INTERVAL;
 };
@@ -93,7 +94,7 @@ export function useLiveAwards(
   // An answer from before the member's own change was saved would undo it on
   // screen. The year is refetched once it is.
   const saving = useIsMutating({ mutationKey: ["awards", clubSlug, year] });
-  return useQuery({
+  return useQuery<ClubAwards, HttpError>({
     ...awardsQuery(clubSlug, year),
     refetchInterval: computed(() =>
       isMember.value && saving.value === 0 ? liveInterval : (false as const),
