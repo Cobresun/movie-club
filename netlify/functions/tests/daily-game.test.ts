@@ -636,6 +636,7 @@ describe("the books game", () => {
       res.body.works.map((book) => listedYear.get(book.title)),
     );
     expect(res.body.answerImageUrl).toMatch(/^https:\/\/books\.google\.com\//u);
+    expect(res.body.works.find((book) => book.rank === 1)?.imageUrl).toBe(res.body.answerImageUrl);
   });
 
   it("leaves out a listed book Google Books has no match for", async () => {

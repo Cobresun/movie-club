@@ -78,7 +78,7 @@ const catalogPage: DailyGame["catalogPage"] = async (page) => {
   return candidates.flat();
 };
 
-type PooledBook = PoolWork<BookGameData> & { position: number; coverUrl?: string };
+type PooledBook = PoolWork<BookGameData> & { position: number };
 
 /**
  * The catalog's books whose details are cached, with what the list says of
@@ -104,7 +104,7 @@ async function loadBooks(): Promise<PooledBook[]> {
             title: row.title,
             data: listed.data,
             position: listed.position,
-            coverUrl: row.cover_url ?? undefined,
+            imageUrl: row.cover_url ?? undefined,
           },
         ]
       : [];
@@ -128,7 +128,7 @@ export const bookDailyGame: DailyGame = {
             )
             .map((book) => book.id),
         ),
-      imageUrl: (answerId) => Promise.resolve(books.find((book) => book.id === answerId)?.coverUrl),
+      imageUrl: (answerId) => Promise.resolve(books.find((book) => book.id === answerId)?.imageUrl),
     };
   },
 };
