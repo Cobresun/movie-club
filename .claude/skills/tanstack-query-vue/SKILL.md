@@ -7,7 +7,7 @@ description: TanStack Query (Vue Query) v5 patterns for data fetching, caching, 
 
 **Version:** `@tanstack/vue-query` v5. Every API takes a single options object; there are no positional `(queryKey, options)` overloads.
 
-**Always consult [tanstack.com/query/v5/docs](https://tanstack.com/query/v5/docs/framework/vue/overview) for full API reference.**
+Full API reference: [tanstack.com/query/v5/docs](https://tanstack.com/query/v5/docs/framework/vue/overview).
 
 ---
 
@@ -17,7 +17,7 @@ Configured in `src/main.ts`. Key defaults:
 
 - `refetchOnWindowFocus: false`
 - `gcTime`: 1 week. It must be at least the persister's `maxAge`, or restored queries are garbage-collected straight away
-- `refetchOnMount`: custom — always refetches an invalidated query, otherwise counts fetches per query hash in an in-memory map and stops refetching after the first couple of mounts
+- `refetchOnMount`: custom — always refetches an invalidated query, otherwise counts fetches per query hash in an in-memory map and stops refetching after the first couple of mounts. Invalidate after a mutation; a remount may not refetch
 - **Persistence:** IndexedDB (`idb-keyval` behind `createAsyncStoragePersister`), 1-week maxAge. Deliberately **not** localStorage: no ~5MB quota to silently blow past on a large club's cached lists, and no synchronous main-thread serialization
 - **What is persisted:** `shouldDehydrateQuery` keeps only successful queries (`defaultShouldDehydrateQuery`), drops `["admin", …]`, and of `["user", …]` keeps only `["user", "clubs"]`. A pending query would be dehydrated with its in-flight promise, which serializes to `{}` and makes the next restore throw and wipe the cache. The auth store also starts `["user", "clubs"]` alongside the session check on a browser whose last session was signed in, so a cold load pays for one round trip rather than two back to back
 
@@ -31,7 +31,7 @@ Always use **string arrays** (not objects). Patterns:
 
 | Pattern                   | Example                              | Used for           |
 | ------------------------- | ------------------------------------ | ------------------ |
-| `[resource, id]`          | `["club", clubSlug]`                 | Single resource    |
+| `[resource, id]`          | `["club", toValue(clubSlug)]`                 | Single resource    |
 | `[resource, id, sub]`     | `["dailyGame", clubType, "archive"]` | Nested resource    |
 | `[resource, id, subId]`   | `["list", clubSlug, listId]`         | Sub-resource by id |
 | `[domain, action, param]` | `["tmdb", "search", query]`          | External API       |
@@ -44,20 +44,20 @@ Prefix matching for invalidation: `invalidateQueries({ queryKey: ["club"] })` in
 
 ## useQuery Patterns
 
-**Standard query:**
+**Hook arguments are reactive.** Take every id a hook uses (slug, list id, work id, year, date) as `MaybeRefOrGetter<T>`, build the key in a `computed`, and read the id with `toValue` wherever it is used: in the `queryFn`, and in a mutation's `mutationFn`, `onMutate` and `onSettled` when they run. A plain string is captured once, so a reused router view keeps showing the first value. Callers pass a string, a ref or a getter. A key given to `queryClient` (`invalidateQueries`, `setQueryData`) is read once, so pass it `toValue(...)` directly.
 
 ```typescript
-export function useClub(clubSlug: string) {
+export function useClub(clubSlug: MaybeRefOrGetter<string>) {
   return useQuery<ClubPreview>({
-    queryKey: ["club", clubSlug],
-    queryFn: async () => await fetchClub(clubSlug),
+    queryKey: computed(() => ["club", toValue(clubSlug)]),
+    queryFn: async () => fetchClub(toValue(clubSlug)),
   });
 }
 ```
 
 **Placeholder while a key changes** (`useAdminMetrics`): `placeholderData: keepPreviousData` keeps the last key's data on screen and sets `isPlaceholderData` until the new key resolves.
 
-**Conditional fetching with `enabled`:**
+**Conditional fetching with `enabled`** — `enabled` takes a ref or a getter. Pass a flag argument on as `() => toValue(enabled)`; `toValue(enabled)` alone reads it once.
 
 ```typescript
 export function useUserClubs() {
@@ -71,31 +71,28 @@ export function useUserClubs() {
 }
 ```
 
-**Reactive query keys with Refs** — query auto-refetches when Ref values change:
-
-```typescript
-export function useAwards(clubId: Ref<string>, year: Ref<string>) {
-  return useQuery({ queryKey: ["awards", clubId, year], queryFn: ... });
-}
-```
-
-**`MaybeRef` ids** — take the id as `MaybeRef<string>`, unwrap it into a `computed`, build the key from a `computed`, and guard the empty case with `enabled` so the query doesn't fire against a not-yet-resolved id:
+**Ids that resolve later** — guard the empty case with `enabled` so the query doesn't fire against a not-yet-resolved id:
 
 ```typescript
 export function useList(
-  clubSlug: string,
-  listId: MaybeRef<string>,
-): UseQueryReturnType<DetailedWorkListItem[], AxiosError> {
-  const listIdRef = computed(() => unref(listId));
+  clubSlug: MaybeRefOrGetter<string>,
+  listId: MaybeRefOrGetter<string>,
+): UseQueryReturnType<DetailedWorkListItem[], HttpError> {
+  const listIdRef = computed(() => toValue(listId));
   return useQuery({
-    queryKey: computed(() => listKey(clubSlug, listIdRef.value)),
-    queryFn: async () => (await axios.get(`/api/club/${clubSlug}/list/${listIdRef.value}`)).data,
+    queryKey: computed(() => listKey(toValue(clubSlug), listIdRef.value)),
+    queryFn: async () =>
+      (
+        await http.get<DetailedWorkListItem[]>(
+          `/api/club/${toValue(clubSlug)}/list/${listIdRef.value}`,
+        )
+      ).data,
     enabled: () => listIdRef.value !== "",
   });
 }
 ```
 
-This matters where an id comes from another query — a list view reading `reviewsListId` off the club preview through `useReviewsListId`, which is `undefined` until the club loads. Callers pass either a plain string or a ref and get the same composable.
+This matters where an id comes from another query — a list view reading `reviewsListId` off the club preview through `useReviewsListId`, which is `undefined` until the club loads.
 
 ---
 
@@ -122,12 +119,12 @@ return useMutation({
   mutationFn: ({ workId, score }) => auth.request.post(...),
   onMutate: async ({ workId, score }) => {
     // An in-flight refetch would otherwise land on top of the optimistic write.
-    await queryClient.cancelQueries({ queryKey: reviewsListKey(clubSlug) });
-    queryClient.setQueryData<DetailedReviewListItem[]>(reviewsListKey(clubSlug), (current) =>
+    await queryClient.cancelQueries({ queryKey: reviewsListKey(toValue(clubSlug)) });
+    queryClient.setQueryData<DetailedReviewListItem[]>(reviewsListKey(toValue(clubSlug)), (current) =>
       current?.map(item => item.id === workId ? { ...item, updatedField } : item),
     );
   },
-  onSettled: () => queryClient.invalidateQueries({ queryKey: reviewsListKey(clubSlug) }),
+  onSettled: () => queryClient.invalidateQueries({ queryKey: reviewsListKey(toValue(clubSlug)) }),
 });
 ```
 
@@ -139,20 +136,19 @@ return useMutation({
 return useMutation({
   mutationFn: (newSettings) => auth.request.post(...),
   onMutate: async (newSettings) => {
-    await queryClient.cancelQueries({ queryKey: ["club", clubSlug], exact: true });
-    const previous = queryClient.getQueryData<ClubPreview>(["club", clubSlug]);
+    await queryClient.cancelQueries({ queryKey: ["club", toValue(clubSlug)], exact: true });
+    const previous = queryClient.getQueryData<ClubPreview>(["club", toValue(clubSlug)]);
     if (isDefined(previous)) {
-      queryClient.setQueryData<ClubPreview>(["club", clubSlug], withUpdate(previous, newSettings));
+      queryClient.setQueryData<ClubPreview>(["club", toValue(clubSlug)], withUpdate(previous, newSettings));
     }
     return { previous };
   },
   onError: (_error, _variables, context) => {
     if (isDefined(context?.previous)) {
-      queryClient.setQueryData(["club", clubSlug], context.previous);
+      queryClient.setQueryData(["club", toValue(clubSlug)], context.previous);
     }
   },
-  onSettled: () =>
-    queryClient.invalidateQueries({ queryKey: ["club", clubSlug], exact: true }).catch(console.error),
+  onSettled: () => queryClient.invalidateQueries({ queryKey: ["club", toValue(clubSlug)], exact: true }).catch(console.error),
 });
 ```
 
@@ -161,33 +157,20 @@ return useMutation({
 ## Conventions
 
 - **Naming:** `use[Resource]` for queries, `use[Action][Resource]` for mutations (e.g., `useCreateClub`, `useDeleteListItem`)
-- **Always** provide generic type parameter: `useQuery<ReturnType>(...)`, `useQuery<ReturnType, AxiosError>(...)`
-- **Always** `.catch(console.error)` on `invalidateQueries()` calls to prevent unhandled rejections
+- **Type the response where it is fetched:** `http.get<T>(...)`, and `useQuery` infers its data from the `queryFn`. A hook whose callers read the error's status names it, as `useQuery<T, HttpError>(...)` or a `UseQueryReturnType<T, HttpError>` return type (`HttpError` and the `http` client are in `src/common/http.ts`)
+- **Don't leave an `invalidateQueries()` promise floating.** Return it from `onSettled` (`Promise.all([...])` for several) to keep the mutation pending until the refetch lands, or end it with `.catch(console.error)` to let the mutation settle at once
 - **Optimistic IDs:** Use `OPTIMISTIC_WORK_ID = "temp"` constant for temporary items (defined in `src/service/useList.ts`)
 - **Component-level callbacks:** Mutations accept inline `onSuccess` at call site for navigation/UI side effects
 - **Imports:** `import { useMutation, useQuery, useQueryClient } from "@tanstack/vue-query"`
 
 ---
 
-## Testing
+## v5 API shape
 
-- Register `VueQueryPlugin` in test globals (handled by custom `render` in `src/tests/utils.ts`)
-- VueQueryPlugin auto-creates a default QueryClient for tests
-- Persistence is not wired up in tests — the IndexedDB persister lives in `src/main.ts`, which tests never run, so there is no cache to clear between them
-- Use MSW for API mocking (`src/mocks/server`, started in `src/tests/setup.ts`) — do not mock query hooks directly
-
----
-
-## Common Gotchas
-
-1. **API shape:**
-   - Filters are objects: `invalidateQueries({ queryKey })`, `cancelQueries({ queryKey, exact: true })`.
-   - `isPending` (`status === "pending"`) means "no data yet". `isLoading` means `isPending && isFetching`, so it stays `false` for a disabled query or while the persisted cache is restoring. Use `isPending` for skeletons. Mutations have `isPending`, not `isLoading`.
-   - `useQuery` has no `onSuccess`/`onError`/`onSettled`. React to data with a `computed` or `watch`. Mutations keep all three.
-   - `placeholderData: keepPreviousData` (imported from `@tanstack/vue-query`), read with `isPlaceholderData`.
-   - `useInfiniteQuery` needs `initialPageParam`; `pageParam` has no default and is typed from it.
-   - The default error type is `Error`.
-   - `queryClient.isRestoring` is typed optional. Narrow it with `isDefined` before reading it.
-2. **Only the clubs list of the user's queries is persisted:** every other `["user", …]` query is excluded from dehydration, so it never survives a reload
-3. **Refetch suppression:** custom `refetchOnMount` counts fetches per query hash and goes quiet after the first couple of mounts, so a component that mounts repeatedly in one session will _not_ refetch. Invalidate explicitly after a mutation rather than expecting a remount to refresh anything
-4. **Reactive keys:** Pass `Ref` values directly in queryKey arrays — Vue Query unwraps them automatically
+- Filters are objects: `invalidateQueries({ queryKey })`, `cancelQueries({ queryKey, exact: true })`.
+- `isPending` (`status === "pending"`) means "no data yet". `isLoading` means `isPending && isFetching`, so it stays `false` for a disabled query or while the persisted cache is restoring. Use `isPending` for skeletons. Mutations have `isPending`, not `isLoading`.
+- `useQuery` has no `onSuccess`/`onError`/`onSettled`. React to data with a `computed` or `watch`. Mutations keep all three.
+- `placeholderData: keepPreviousData` (imported from `@tanstack/vue-query`), read with `isPlaceholderData`.
+- `useInfiniteQuery` needs `initialPageParam`; `pageParam` has no default and is typed from it.
+- The default error type is `Error`.
+- `queryClient.isRestoring` is typed optional. Narrow it with `isDefined` before reading it.

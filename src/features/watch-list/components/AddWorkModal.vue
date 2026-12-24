@@ -1,3 +1,36 @@
+<template>
+  <WorkSearchSkeleton v-if="!club" />
+  <div v-else class="flex h-full flex-col">
+    <div class="mb-2 flex gap-1 overflow-x-auto">
+      <button
+        v-for="tab in tabs"
+        :key="tab.key"
+        class="shrink-0 rounded-full px-3 py-1 text-sm font-medium transition-colors"
+        :class="
+          tab.active ? 'bg-primary text-white' : 'bg-slate-700 text-gray-300 hover:bg-slate-600'
+        "
+        :aria-pressed="tab.active"
+        @click="tab.select()"
+      >
+        {{ tab.label }}
+      </button>
+    </div>
+    <WorkSearchPrompt
+      class="min-h-0 flex-1"
+      :club-type="clubType"
+      :default-list-title="defaultListTitle"
+      :default-list="defaultList"
+      :loading-default="showingRecommendations && recommendationsLoading"
+      :empty-hint="recommendationsHint"
+      :on-load-more="browsing ? () => fetchNextPage() : undefined"
+      :loading-more="isFetchingNextPage"
+      :has-more="browsing && hasNextPage === true"
+      @select-from-default="onSelectWork"
+      @select-from-search="onSelectWork"
+    />
+  </div>
+</template>
+
 <script setup lang="ts">
 import { computed, ref } from "vue";
 
@@ -122,36 +155,3 @@ const onSelectWork = (work: WorkSearchResult) => {
   emit("close");
 };
 </script>
-
-<template>
-  <WorkSearchSkeleton v-if="!club" />
-  <div v-else class="flex h-full flex-col">
-    <div class="mb-2 flex gap-1 overflow-x-auto">
-      <button
-        v-for="tab in tabs"
-        :key="tab.key"
-        class="shrink-0 rounded-full px-3 py-1 text-sm font-medium transition-colors"
-        :class="
-          tab.active ? 'bg-primary text-white' : 'bg-slate-700 text-gray-300 hover:bg-slate-600'
-        "
-        :aria-pressed="tab.active"
-        @click="tab.select()"
-      >
-        {{ tab.label }}
-      </button>
-    </div>
-    <WorkSearchPrompt
-      class="min-h-0 flex-1"
-      :club-type="clubType"
-      :default-list-title="defaultListTitle"
-      :default-list="defaultList"
-      :loading-default="showingRecommendations && recommendationsLoading"
-      :empty-hint="recommendationsHint"
-      :on-load-more="browsing ? () => fetchNextPage() : undefined"
-      :loading-more="isFetchingNextPage"
-      :has-more="browsing && hasNextPage === true"
-      @select-from-default="onSelectWork"
-      @select-from-search="onSelectWork"
-    />
-  </div>
-</template>

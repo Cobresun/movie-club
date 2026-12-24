@@ -1,13 +1,13 @@
 ---
 name: kysely
-description: Kysely v0.29 query builder patterns with CockroachDB dialect. Use for any database queries, repository classes, or schema migrations.
+description: Kysely query builder patterns with the CockroachDB dialect. Use for any database queries, repository classes, or schema migrations.
 ---
 
 # Kysely — Project Reference
 
-**Version:** Kysely v0.29 with `@cubos/kysely-cockroach` dialect. `Migrator` and `Migration` import from `kysely/migration`; `sql.val` and `sql.lit` replace the removed `sql.value` and `sql.literal`.
+**Version:** Kysely 0.29 (`package.json`) with the `@cubos/kysely-cockroach` dialect. `Migrator` and `Migration` import from `kysely/migration`; `sql.val` and `sql.lit` replace the removed `sql.value` and `sql.literal`.
 
-**Always consult [kysely.dev](https://kysely.dev) for full API reference.**
+Full API reference: [kysely.dev](https://kysely.dev).
 
 ---
 
@@ -22,7 +22,7 @@ Singleton in `netlify/functions/utils/database.ts`. Uses `pg` Pool with Cockroac
 - `Generated<T>` — column with database-generated default (optional on insert)
 - `Int8` — CockroachDB bigint (string on select, accepts number/string/bigint on insert)
 - `Timestamp` — Date on select, accepts Date or string on insert
-- `Json` — JSON column (use `JSON.stringify()` on insert, cast on select)
+- `Json` — JSON column (`JSON.stringify()` on insert, parse with a Zod schema on select; see gotcha 2)
 
 ---
 
@@ -193,27 +193,29 @@ function systemListId(
 
 ## Raw SQL
 
+`database.md` → "Every query is typed Kysely" lists what may be raw.
+
 ```typescript
 // Typed raw expression
 sql<number>`COALESCE(MAX(position), 0) + 1`.as("next_position");
 
-// Existence check
-sql<number>`1`.as("exists");
-
 // Identifier escaping (for DDL)
 await sql`DROP DATABASE IF EXISTS ${sql.id(dbName)}`.execute(db);
 
-// Multi-line raw SQL (migrations)
-await sql`ALTER TABLE club ADD CONSTRAINT club_slug_format_check CHECK (slug ~ '^[a-z0-9][a-z0-9-]{1,48}[a-z0-9]$')`.execute(
-  db,
-);
+// A fragment inside a typed builder: only the check expression is raw
+await db.schema
+  .alterTable("club")
+  .addCheckConstraint("club_slug_format_check", sql`slug ~ '^[a-z0-9][a-z0-9-]{1,48}[a-z0-9]$'`)
+  .execute();
 ```
+
+An existence check selects a literal through the builder: `.select((eb) => eb.lit(1).as("one"))`.
 
 ---
 
 ## Migration Patterns
 
-**Location:** `migrations/schema/`. Naming: `Description.ts` (no date), appended to the end of `migrations/orderedMigrations.ts`, which sets run order.
+CLAUDE.md → Database says where a migration goes. How to validate it and what may be raw are in `database.md`.
 
 **Structure:**
 
@@ -273,11 +275,7 @@ await db.schema
   .execute();
 ```
 
-**Backfills go through `$extendTables`, not raw `sql`.** The migration handle is
-`Kysely<unknown>`, so every table name and column reads as untyped — that is a
-reason to teach the handle the shape you need, not a reason to drop to a SQL
-string. Declare the columns the migration touches (including ones it just added,
-which aren't in the generated types yet) and let the query builder check them:
+**Backfill** through `$extendTables`, declaring the columns the migration touches, including ones it just added:
 
 ```typescript
 type MigrationTables = {
@@ -290,39 +288,18 @@ const typedDb = db.$extendTables<MigrationTables>();
 const clubs = await typedDb.selectFrom("club").select(["id", "created_at"]).execute();
 ```
 
-int8 keys come back as strings (gotcha 1), so type them `string`.
-
-Kysely covers more of these than it looks: `UPDATE ... FROM` is `.from()` on an
-update, a derived table is a `selectFrom` callback ending in `.as(...)`, and
-`UNION ALL` is `.unionAll()` — so a whole backfill like "set each club's
-`created_at` to its earliest activity across two tables" stays typed. See
-`migrations/schema/20260729_AddObservability.ts` for that query and
+The builder covers `UPDATE ... FROM` (`.from()` on an update), derived tables (a
+`selectFrom` callback ending in `.as(...)`) and `UNION ALL` (`.unionAll()`). See
+`migrations/schema/20260729_AddObservability.ts` for all three in one backfill and
 `20260721_AddActorPopularity.ts` for a typed bulk `CASE` update.
-
-Reach for raw `sql` only where the builder genuinely can't reach — e.g.
-`ALTER TYPE ... ADD VALUE`, `DROP INDEX ... CASCADE` — and keep it to that one
-statement rather than letting it swallow the surrounding data queries.
-
----
-
-## Commands
-
-```bash
-npm run migrate:dev    # Apply migrations (development)
-npm run migrate:down   # Revert last migration
-npm run codegen        # Regenerate TypeScript types from schema
-```
-
-**Always run `npm run codegen` after applying migrations that change the schema.**
 
 ---
 
 ## Common Gotchas
 
 1. **CockroachDB Int8:** Primary keys are `int8` (bigint), which Kysely returns as `string`. Convert with `String()` or `Number()` as needed.
-2. **JSON columns:** typed `Json` (a structural `JsonValue`) in the generated types, so the driver gives you a parsed value, not a string — but one the compiler can't narrow. Insert with `JSON.stringify()`; on the way out, parse with a Zod schema rather than `as MyType`, which asserts a shape nothing checked. (`SettingsRepository` still casts; that's the older pattern, not the one to copy — see `code-quality.md` on `as`.)
+2. **JSON columns:** typed `Json` (a structural `JsonValue`) in the generated types, so the driver gives you a parsed value, not a string — but one the compiler can't narrow. Insert with `JSON.stringify()`; on the way out, parse with a Zod schema rather than `as MyType`, which asserts a shape nothing checked. See `code-quality.md` on `as`.
 3. **Immutable queries:** `.where()` returns a new query — always reassign: `query = query.where(...)`.
-4. **Migration types:** Use `Kysely<unknown>` in migration functions, not `Kysely<DB>` — the schema may not match during migration. Then `db.$extendTables<...>()` for anything that reads or writes rows; `Kysely<unknown>` is not a licence to hand-write SQL strings (see Migrations above).
+4. **Migration types:** Use `Kysely<unknown>` in migration functions, not `Kysely<DB>` — the schema may not match during migration.
 5. **Named constraints:** Always name constraints (`pk_`, `fk_`, `uq_`, `idx_` prefixes) for debugging and `ON CONFLICT` references.
 6. **Aggregate + GROUP BY:** When using multiple aggregates, prefer CTEs (`.with()`) over complex GROUP BY to avoid CockroachDB limitations.
-7. **Condense undeployed migrations:** If a PR has multiple schema migrations touching the same table and none have been deployed to production, merge them into a single migration. This avoids unnecessary intermediate states and reduces deployment failure points. Data rewrites go in the schema migration itself; `migrations/data/` is legacy.
