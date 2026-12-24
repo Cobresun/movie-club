@@ -152,7 +152,7 @@ describe("InsightsView", () => {
       props: { workData: gameData, members, histogramData, clubType: ClubType.VIDEO_GAME },
     });
 
-    expect(screen.getByText("games played")).toBeInTheDocument();
+    expect(screen.getByText("games played all time")).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Genres" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Platforms" })).toBeInTheDocument();
     expect(screen.getByText("Average score per platform (2+ games)")).toBeInTheDocument();
