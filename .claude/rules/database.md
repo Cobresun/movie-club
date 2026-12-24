@@ -46,6 +46,7 @@ Raw `sql` is unchecked against the schema and fails in production instead of at 
 
 - The guard in `schemaMigrator.ts` refuses shared `dev` when there are migrations not on `origin/main`. It does not cover `migrate:down`, is bypassed by `FORCE_DEV_MIGRATE=1`, and fails open without git. `git fetch` if it false-positives.
 - **Append to `migrations/orderedMigrations.ts`; never reorder.** A migration is recorded under its position (`m0035_AddFoo`), so moving an entry renames everything below it and Kysely refuses to run. On a conflict keep `main`'s entries first. A file not in the list never runs.
+- **Merge a PR's undeployed migrations to one table into one.** Fewer steps can fail on deploy.
 - **Never hardcode row ids.** Dev and production ids differ, so the migration silently no-ops in production. Resolve rows by a natural key.
 - **Backfill only data production holds.** An unshipped feature has rows only in throwaway databases; change the schema and skip the backfill.
 - **Previews migrate forward from a fresh copy**, never up → down → up. `down()` rarely inverts `up()` exactly, so a reused preview drifts from production.
