@@ -28,9 +28,13 @@ describe("HomeView", () => {
   it("switches the preview to a book club", async () => {
     const { user } = render(HomeView);
 
-    await user.click(screen.getByRole("tab", { name: "Books" }));
+    const clubTypes = screen.getByRole("tablist", { name: "Preview a club type" });
+    await user.click(within(clubTypes).getByRole("tab", { name: "Books" }));
 
-    expect(screen.getByRole("tab", { name: "Books" })).toHaveAttribute("aria-selected", "true");
+    expect(within(clubTypes).getByRole("tab", { name: "Books" })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
     const club = screen.getByRole("region", { name: /Second Chapter Book Club/i });
     expect(within(club).getByRole("heading", { name: "Piranesi" })).toBeInTheDocument();
     expect(

@@ -116,6 +116,28 @@ export function groupedClue(
   return hasElements(names) ? [{ text: text(names), points: points(names.length) }] : [];
 }
 
+/** What each genre the guess has and the answer doesn't costs. */
+const EXTRA_GENRE_POINTS = -1;
+
+/**
+ * Each genre the guess has and the answer doesn't, as one "Not …" clue, so a
+ * guess with genres to spare ranks below an exact match that shares as much.
+ */
+export const extraGenreClue = (guess: readonly string[], answer: readonly string[]): ScoredClue[] =>
+  groupedClue(
+    [...new Set(guess)].filter((genre) => !answer.includes(genre)),
+    (count) => count * EXTRA_GENRE_POINTS,
+    (genres) => `Not ${genres.join(", ")}`,
+  );
+
+/** The shared decade, marked as the era clue the board shows as a year chip. */
+export const eraClues = (
+  guess: readonly string[],
+  answer: readonly string[],
+  points: (decade: string) => number,
+  text: (decade: string) => string,
+): ScoredClue[] => sharedClues(guess, answer, points, text).map((clue) => ({ ...clue, era: true }));
+
 const sumPoints = (clues: readonly ScoredClue[], include: (points: number) => boolean) =>
   clues.reduce((total, clue) => (include(clue.points) ? total + clue.points : total), 0);
 

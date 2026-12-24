@@ -2,6 +2,8 @@ import { hasElements, hasValue, isDefined } from "../checks/checks.js";
 import {
   type DailyGameRules,
   decadeTags,
+  eraClues,
+  extraGenreClue,
   groupedClue,
   languageName,
   rarityPoints,
@@ -37,7 +39,6 @@ const STUDIO_POINTS = 2;
 const GENRE_POINTS = { min: 1, max: 4, dropMajority: false };
 const LANGUAGE_POINTS = { min: 1, max: 4, dropMajority: true };
 const DECADE_POINTS = { min: 1, max: 3, dropMajority: true };
-const EXTRA_GENRE_POINTS = -1;
 
 /**
  * A studio is a clue when it has a house style: enough films in the pool to
@@ -121,19 +122,13 @@ export function makeMovieClues(pool: readonly MovieGameData[]) {
       languagePoints,
       (code) => `Also in ${languageName(code) ?? code}`,
     ),
-    ...sharedClues(
+    ...eraClues(
       decades(guess),
       decades(answer),
       decadePoints,
       (decade) => `Also from the ${decade}s`,
-    ).map((clue) => ({ ...clue, era: true })),
-    // Each genre the guess has and the answer doesn't, so a guess with genres
-    // to spare ranks below an exact match that shares as much.
-    ...groupedClue(
-      [...new Set(guess.genres)].filter((genre) => !answer.genres.includes(genre)),
-      (count) => count * EXTRA_GENRE_POINTS,
-      (genres) => `Not ${genres.join(", ")}`,
     ),
+    ...extraGenreClue(guess.genres, answer.genres),
   ];
 }
 
