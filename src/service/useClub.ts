@@ -171,7 +171,7 @@ export function useJoinClub(inviteToken: MaybeRefOrGetter<string>) {
             : [...(current ?? []), joined],
         );
         // A list fetched as a visitor has no emails, and not the new member.
-        queryClient.invalidateQueries(["members", joined.slug]).catch(console.error);
+        queryClient.invalidateQueries({ queryKey: ["members", joined.slug] }).catch(console.error);
       }
       queryClient.invalidateQueries({ queryKey: userClubsKey }).catch(console.error);
     },
