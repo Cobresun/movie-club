@@ -16,6 +16,15 @@ A handler is middleware, a Zod body schema, a repository call and a helper from 
 - An error thrown in a handler becomes a 500. Return `badRequest`, `notFound` or `unauthorized` for expected failures.
 - **Keep each function's import graph to what its routes use.** Every import is evaluated on a cold start, so a heavy dependency that only a rare route needs gets a function of its own, redirected in `netlify.toml` above `/api/*` (the avatar routes are split from `member` so the clubs list doesn't load Cloudinary). Use static imports, not `import()` inside a route. Repositories don't import `utils/providers`, which loads every provider and its HTTP client; a handler that needs both calls the provider itself.
 
+## Repositories own the database
+
+Only `repositories/` import `utils/database` or `kysely`; lint rejects either anywhere else under `netlify/functions/` (`authOptions.ts`, which hands BetterAuth the dialect, is the one exception). Handlers, providers, the daily games and `utils/` are the service layer: they call repository methods and never build a query, open a transaction or name a table.
+
+- A repository owns its tables, reads and writes alike. Each type's cached metadata has one: `MovieDetailsRepository`, `TvDetailsRepository`, `BookDetailsRepository`, called only by that type's provider (and `utils/streamingServices.ts`).
+- A repository method takes ids and domain data (a TMDB response, parsed book data) and returns plain rows. It decodes its own storage format (two collection columns into one `collection`), but mapping rows to a `lib/types/` shape belongs to the caller.
+- A write that spans tables runs in a transaction inside the repository method; callers never pass a transaction in.
+- Policy stays in the service layer: when to re-read TMDB, which ids are stale enough to refresh, how a list is filtered for a region.
+
 ## Authorization
 
 - **Routes are default-deny.** `tests/authorization.test.ts` walks every router's `routeTable()` and requires each route to answer 401 to an anonymous caller, and each route under `:clubSlug` to answer 401 to a signed-in non-member. A route meant to be open goes in `tests/publicRoutes.ts` with its reason; that file is code-owned, so opening a route needs a human. A new function built on the router exports `router` next to `handler`.
@@ -28,12 +37,12 @@ A handler is middleware, a Zod body schema, a repository call and a helper from 
 
 The backend half of the registry rule in `code-quality.md`: adding a club type should touch a provider, nothing else.
 
-- Repositories, route handlers and shared utilities never branch on club or work type, import a provider-specific type, or parse a provider's address format. `utils/gemini.ts` is an LLM interface; prompts belong to the provider.
+- Shared repositories, route handlers and shared utilities never branch on club or work type, import a provider-specific type, or parse a provider's address format. `utils/gemini.ts` is an LLM interface; prompts belong to the provider.
 - Reach a provider from the work: `getProvider(work.type)`. `providerForClub(clubType)` is only for cases with no work to ask (a new club's default list, a club type's daily game).
 - A per-type constant is a field on `MediaProvider` (`defaultListTitle`). A per-type feature is an optional interface on it (`dailyGame`).
 - A lookup only some types have, serving one endpoint, stays off `MediaProvider`: it is a `Partial<Record<WorkType, …>>` in its own module (`utils/streamingServices.ts`), so the generic interface doesn't grow a method per feature.
 - Names that every club type passes through are media-agnostic: "work", not "movie".
-- Stale-metadata refresh is per provider (`refreshStaleDetails`), swept by `scheduled-work-refresh.ts`. It is deliberately not a repository.
+- Stale-metadata refresh is per provider (`refreshStaleDetails`), swept by `scheduled-work-refresh.ts`. The provider decides what to fetch; its details repository picks the stalest rows and writes the result.
 
 ## Works, lists and reviews
 
