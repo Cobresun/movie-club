@@ -18,6 +18,11 @@ import { scrollRestorationOptions } from "./router/scrollRestoration";
 import App from "@/App.vue";
 import { recordLandingSource } from "@/common/recordLandingSource";
 
+import "@fontsource/poppins/300.css";
+import "@fontsource/poppins/400.css";
+import "@fontsource/poppins/500.css";
+import "@fontsource/poppins/600.css";
+import "@fontsource/poppins/700.css";
 import "./assets/styles/tailwind.css";
 import "vue-toastification/dist/index.css";
 
