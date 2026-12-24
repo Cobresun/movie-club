@@ -1152,16 +1152,17 @@ class MetricsRepository {
   /**
    * One game's puzzles dated after `after`, newest first. Tomorrow's puzzle is
    * already somebody's today east of UTC, so it is listed once anyone has
-   * finished it, and not before: its answer is drawn a day ahead.
+   * finished it, and not before: its answer is drawn a day ahead. The tallies
+   * are awaited beside the queries, so the caller can start both at once.
    */
   private async getDailyGamePuzzles(
     type: WorkType,
     after: string,
     today: string,
     tomorrow: string,
-    tallies: readonly DailyGameTally[],
+    pendingTallies: Promise<readonly DailyGameTally[]>,
   ): Promise<DailyGamePuzzleStats[]> {
-    const [first, rows] = await Promise.all([
+    const [first, rows, tallies] = await Promise.all([
       db
         .selectFrom("daily_game_puzzle")
         .where("work_type", "=", type)
@@ -1180,6 +1181,7 @@ class MetricsRepository {
         .select((eb) => [eb.cast<string>("puzzle.puzzle_date", "text").as("date"), "catalog.title"])
         .orderBy("puzzle.puzzle_date", "desc")
         .execute(),
+      pendingTallies,
     ]);
 
     const firstDate = first?.date ?? today;
@@ -1283,15 +1285,16 @@ class MetricsRepository {
 
     return Promise.all(
       tagged.map(async ({ type, tag }) => {
-        const [current, previous, tallies, funnel] = await Promise.all([
+        const pendingTallies = this.tallyDailyGameResults(type, after, tomorrow);
+        const [current, previous, tallies, puzzles, funnel] = await Promise.all([
           this.countDailyGames(type, after, tomorrow),
           window.previousSince === undefined
             ? undefined
             : this.countDailyGames(type, toIsoDate(window.previousSince), after),
-          this.tallyDailyGameResults(type, after, tomorrow),
+          pendingTallies,
+          this.getDailyGamePuzzles(type, after, today, tomorrow, pendingTallies),
           this.getDailyGameFunnel(type, tag, after, tomorrow, window.since),
         ]);
-        const puzzles = await this.getDailyGamePuzzles(type, after, today, tomorrow, tallies);
         return {
           workType: type,
           players: { current: current.players, previous: previous?.players ?? null },
