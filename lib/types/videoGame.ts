@@ -1,3 +1,5 @@
+import { z } from "zod";
+
 /**
  * Video game metadata, sourced from IGDB. The `kind` discriminant mirrors the
  * other media shapes so `DetailedWorkData` stays a discriminated union and UI
@@ -36,6 +38,9 @@ export interface VideoGameSearchResult {
   subtitle?: string;
   coverUrl?: string;
 }
+
+/** What the search accepts as `q`. The client checks it too, before asking. */
+export const videoGameSearchQuerySchema = z.string().trim().min(1).max(200);
 
 /** The tabs `GET /api/video-game/browse/:tab/:page` serves. */
 export const VIDEO_GAME_BROWSE_TABS = ["popular", "recent", "upcoming"] as const;

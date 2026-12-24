@@ -1,4 +1,4 @@
-import { screen } from "@testing-library/vue";
+import { screen, waitForElementToBeRemoved } from "@testing-library/vue";
 import { http, HttpResponse } from "msw";
 
 import { type ClubPreview } from "../../../../lib/types/club";
@@ -187,6 +187,19 @@ describe("AddWorkModal", () => {
         "2023 · Switch",
       );
       expect(screen.getByRole("button", { name: /Breath of the Wild/ })).toBeInTheDocument();
+    });
+
+    it("finds nothing for a pasted query longer than the search accepts", async () => {
+      respondWithRecommendations([]);
+      const { user } = render(AddWorkModal, { props: { listId: "1" } });
+      await user.type(await screen.findByPlaceholderText("Type to filter or search"), "zelda");
+      expect(await screen.findByRole("button", { name: /Tears of the Kingdom/ })).toBeVisible();
+
+      await user.paste(" zelda".repeat(40));
+
+      await waitForElementToBeRemoved(() =>
+        screen.queryByRole("button", { name: /Tears of the Kingdom/ }),
+      );
     });
   });
 });

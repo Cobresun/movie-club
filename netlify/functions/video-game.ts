@@ -5,6 +5,7 @@ import {
   VIDEO_GAME_BROWSE_TABS,
   type VideoGameBrowsePage,
   type VideoGameSearchResult,
+  videoGameSearchQuerySchema,
 } from "../../lib/types/videoGame";
 import { browseIgdbGames, MAX_BROWSE_PAGE, searchIgdbGames } from "./utils/providers/igdb";
 import { badRequest, cdnCached, ok } from "./utils/responses";
@@ -25,7 +26,7 @@ const router = new Router("/api/video-game");
  */
 const BROWSE_CACHE_CONTROL = "public, durable, s-maxage=3600, stale-while-revalidate=86400";
 
-const searchQuerySchema = z.object({ q: z.string().trim().min(1).max(200) });
+const searchQuerySchema = z.object({ q: videoGameSearchQuerySchema });
 
 // Signed in, like the add modal it serves: every search spends a request of
 // the app's IGDB rate limit.

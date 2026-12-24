@@ -1,5 +1,9 @@
 import { type BrowsePage, type WorkSearchResult } from "../types";
-import { type VideoGameBrowsePage, type VideoGameSearchResult } from "@/../lib/types/videoGame";
+import {
+  type VideoGameBrowsePage,
+  type VideoGameSearchResult,
+  videoGameSearchQuerySchema,
+} from "@/../lib/types/videoGame";
 import { http } from "@/common/http";
 
 function gameToResult({ coverUrl, ...game }: VideoGameSearchResult): WorkSearchResult {
@@ -12,9 +16,12 @@ export async function searchGames(
   query: string,
   signal?: AbortSignal,
 ): Promise<WorkSearchResult[]> {
+  const q = videoGameSearchQuerySchema.safeParse(query);
+  // No game's title is longer than the server accepts, so such a query finds nothing.
+  if (!q.success) return [];
   const { data } = await http.get<VideoGameSearchResult[]>("/api/video-game/search", {
     signal,
-    params: { q: query },
+    params: { q: q.data },
   });
   return data.map(gameToResult);
 }
