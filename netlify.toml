@@ -32,6 +32,62 @@
   [headers.values]
     Cache-Control = "public, max-age=31536000, immutable"
 
+# Pages a search result should never lead to: members-only club pages, one-off
+# account links, and club share links, which members send to friends rather
+# than publish. Search engines still crawl them, so they see the header and
+# drop the page; link previews in chats ignore it. A route not listed here can
+# be indexed. The shared-review edge function sets the same header on the
+# preview it serves crawlers.
+[[headers]]
+  for = "/club/*"
+  [headers.values]
+    X-Robots-Tag = "noindex"
+
+[[headers]]
+  for = "/club-not-found"
+  [headers.values]
+    X-Robots-Tag = "noindex"
+
+[[headers]]
+  for = "/join-club/*"
+  [headers.values]
+    X-Robots-Tag = "noindex"
+
+[[headers]]
+  for = "/newClub"
+  [headers.values]
+    X-Robots-Tag = "noindex"
+
+[[headers]]
+  for = "/profile"
+  [headers.values]
+    X-Robots-Tag = "noindex"
+
+[[headers]]
+  for = "/admin"
+  [headers.values]
+    X-Robots-Tag = "noindex"
+
+[[headers]]
+  for = "/verify-email"
+  [headers.values]
+    X-Robots-Tag = "noindex"
+
+[[headers]]
+  for = "/forgot-password"
+  [headers.values]
+    X-Robots-Tag = "noindex"
+
+[[headers]]
+  for = "/reset-password"
+  [headers.values]
+    X-Robots-Tag = "noindex"
+
+[[headers]]
+  for = "/share/*"
+  [headers.values]
+    X-Robots-Tag = "noindex"
+
 [[edge_functions]]
   path = "/share/club/:clubSlug/review/:workId"
   function = "shared-review"

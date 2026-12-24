@@ -2,7 +2,7 @@ import { z } from "zod";
 
 import { isDefined } from "../../../lib/checks/checks.js";
 
-const REMEMBERED_USER_KEY = "rememberedUser";
+export const REMEMBERED_USER_KEY = "rememberedUser";
 
 const rememberedUserSchema = z.object({
   id: z.string(),

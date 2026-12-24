@@ -17,6 +17,21 @@ describe("HomeView", () => {
     ).toBeInTheDocument();
   });
 
+  it("names the browser tab for what the site does", () => {
+    render(HomeView);
+
+    expect(document.title).toBe("Movie Club: Rate and review movies with your friends");
+  });
+
+  it("points visitors from Letterboxd at the comparison", () => {
+    render(HomeView);
+
+    expect(screen.getByRole("link", { name: "See how Movie Club compares" })).toHaveAttribute(
+      "href",
+      "/letterboxd-alternative",
+    );
+  });
+
   it("previews a movie club's gallery first", () => {
     render(HomeView);
 

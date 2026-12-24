@@ -26,6 +26,7 @@ import { useScrollRestoration } from "vue-router/experimental";
 import AuthModal from "@/common/components/AuthModal.vue";
 import NavBar from "@/common/components/NavBar.vue";
 import SkeletonBlock from "@/common/components/SkeletonBlock.vue";
+import { usePrerenderHandover } from "@/common/composables/usePrerenderHandover";
 import { useReloadOnDeploy } from "@/common/composables/useReloadOnDeploy";
 import ReviewsSkeleton from "@/features/reviews/components/ReviewsSkeleton.vue";
 import { useAuthStore } from "@/stores/auth";
@@ -33,4 +34,5 @@ import { useAuthStore } from "@/stores/auth";
 const authStore = useAuthStore();
 useReloadOnDeploy();
 useScrollRestoration();
+usePrerenderHandover(() => !authStore.isAppLoading);
 </script>

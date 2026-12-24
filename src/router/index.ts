@@ -15,7 +15,9 @@ import {
   rememberClubSection,
   resolveDefaultClubSlug,
 } from "../common/composables/useLastClubSlug";
+import { dropServedTitle } from "../common/composables/usePageTitle";
 import { getSignedInHint } from "../common/composables/useSessionHint";
+import { letterboxdAlternativeHead } from "../features/clubs/seo";
 import ClubView from "../features/clubs/views/ClubView.vue";
 import { localDate } from "../features/daily-game/game";
 import ReviewView from "../features/reviews/views/ReviewView.vue";
@@ -219,6 +221,14 @@ const routes: RouteRecordRaw[] = [
         params: { clubSlug: slug },
         replace: true,
       };
+    },
+  },
+  {
+    path: letterboxdAlternativeHead().path,
+    name: "LetterboxdAlternative",
+    component: () => import("../features/clubs/views/LetterboxdAlternativeView.vue"),
+    meta: {
+      noAuth: true,
     },
   },
   {
@@ -457,6 +467,7 @@ installViewTransitions(router);
 
 router.afterEach((to) => {
   rememberClubSection(to);
+  if (isDefined(to.redirectedFrom)) dropServedTitle();
 });
 
 export default router;

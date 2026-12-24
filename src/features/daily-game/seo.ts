@@ -1,16 +1,8 @@
 import { isDefined } from "@/../lib/checks/checks";
 import { clubTypeDailyGame, dailyGameClubTypes, type DailyGameConfig } from "@/common/clubType";
+import { type PageHead } from "@/common/seo";
 import { archivePath } from "@/features/daily-game/archive";
 import { formatPuzzleDate } from "@/features/daily-game/game";
-
-/** What a search engine or link preview shows for one daily game page. */
-export interface PageHead {
-  readonly path: string;
-  readonly title: string;
-  readonly description: string;
-  /** schema.org JSON-LD for the page, given its absolute URL. */
-  readonly structuredData?: (url: string) => Record<string, unknown>;
-}
 
 export function gamePageHead(game: DailyGameConfig): PageHead {
   return {
@@ -46,7 +38,7 @@ export function pastPuzzleTitle(game: DailyGameConfig, date: string): string {
 
 /**
  * The daily game pages worth a search result, each served by the build with
- * its own head (`scripts/dailyGamePages.ts`). A past day's puzzle is left out:
+ * its own head (`scripts/sitePages.ts`). A past day's puzzle is left out:
  * there is one per day, and the archive links to them all.
  */
 export function indexedDailyGamePages(): PageHead[] {

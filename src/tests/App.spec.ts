@@ -1,6 +1,8 @@
-import { screen } from "@testing-library/vue";
+import { screen, waitFor } from "@testing-library/vue";
+import { flushPromises } from "@vue/test-utils";
 
 import App from "@/App.vue";
+import { PRERENDERED_ID } from "@/common/prerendered";
 import { render } from "@/tests/utils";
 
 // Plain object, mutated per test: each render reads it fresh, so the gate can
@@ -65,5 +67,39 @@ describe("App loading gate", () => {
 
     expect(screen.queryByRole("status")).not.toBeInTheDocument();
     expect(screen.queryByText("Routed page")).not.toBeInTheDocument();
+  });
+});
+
+describe("App prerender handover", () => {
+  // What the build puts in the page beside the app's root (scripts/sitePages.ts).
+  const servePrerenderedPage = () => {
+    const prerendered = document.createElement("div");
+    prerendered.id = PRERENDERED_ID;
+    prerendered.textContent = "Prerendered page";
+    document.body.append(prerendered);
+  };
+
+  afterEach(() => {
+    document.getElementById(PRERENDERED_ID)?.remove();
+  });
+
+  it("swaps the prerendered page for the app's own copy", async () => {
+    authStore.isAppLoading = false;
+    servePrerenderedPage();
+
+    renderApp();
+
+    await waitFor(() => expect(screen.queryByText("Prerendered page")).not.toBeInTheDocument());
+    expect(screen.getByText("Routed page")).toBeInTheDocument();
+  });
+
+  it("keeps the prerendered page up while the session check is out", async () => {
+    authStore.isAppLoading = true;
+    servePrerenderedPage();
+
+    renderApp();
+    await flushPromises();
+
+    expect(screen.getByText("Prerendered page")).toBeInTheDocument();
   });
 });
