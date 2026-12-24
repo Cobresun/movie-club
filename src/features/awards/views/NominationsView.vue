@@ -8,7 +8,7 @@
   >
     <template #default="{ award }">
       <p role="status" class="mb-5 text-sm text-gray-300">{{ pickStatus(award) }}</p>
-      <WorkGridSkeleton v-if="isLoading" role="status" aria-label="Loading movies" />
+      <WorkGridSkeleton v-if="isPending" role="status" aria-label="Loading movies" />
       <template v-else>
         <v-text-field
           v-if="moviesFor(award).length > FILTER_FROM"
@@ -106,7 +106,7 @@ const pickStatus = (award: Award) => {
     : `${counted} Tap another if it's a close call.`;
 };
 
-const { data: reviews, isLoading } = useReviewsList(clubSlug);
+const { data: reviews, isPending } = useReviewsList(clubSlug);
 
 // The member's favorites first.
 const reviewed = computed(() => {
