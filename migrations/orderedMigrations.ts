@@ -28,6 +28,9 @@ import DropClubLegacyId from "./schema/20260720_DropClubLegacyId.js";
 import AddActorPopularity from "./schema/20260721_AddActorPopularity.js";
 import AddObservability from "./schema/20260729_AddObservability.js";
 import RekeyAwardsCaseInsensitiveNames from "./schema/20261019_RekeyAwardsCaseInsensitiveNames.js";
+import AddAlbumClubType from "./schema/AddAlbumClubType.js";
+import AddAlbumDetails from "./schema/AddAlbumDetails.js";
+import AddAlbumWorkType from "./schema/AddAlbumWorkType.js";
 import AddCommentGif from "./schema/AddCommentGif.js";
 import AddDailyGame from "./schema/AddDailyGame.js";
 import AddDailyGameCtaClick from "./schema/AddDailyGameCtaClick.js";
@@ -110,4 +113,7 @@ export const orderedMigrations: NamedMigration[] = [
   AddStreamingServices,
   IndexDailyGameResultsByUser,
   AddCommentGif,
+  AddAlbumClubType,
+  AddAlbumWorkType,
+  AddAlbumDetails,
 ];
