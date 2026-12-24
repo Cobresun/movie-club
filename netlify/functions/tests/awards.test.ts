@@ -7,6 +7,8 @@
  * back through `GET /awards/:year`, which is the only view a client has.
  */
 
+import { http, HttpResponse } from "msw";
+
 import { AwardsStep, type ClubAwards } from "../../../lib/types/awards";
 import { handler } from "../club/index";
 import { signIn, type TestSession } from "./helpers/auth";
@@ -22,7 +24,7 @@ import {
   setAwardsStep,
 } from "./helpers/factories";
 import { requester } from "./helpers/http";
-import { failOnRequest, TMDB } from "./setup/externalApis";
+import { failOnRequest, server, TMDB } from "./setup/externalApis";
 
 const api = requester(handler);
 
@@ -293,6 +295,24 @@ describe("GET /api/club/:clubSlug/awards/:year", () => {
       movieTitle: "Movie 27",
       posterUrl: "https://image.tmdb.org/t/p/w154/poster-27.jpg",
     });
+  });
+
+  it("still describes the other nominees when TMDB fails on one", async () => {
+    const alice = await signIn("alice");
+    const club = await createClub(alice);
+    await createAwardsYear(club, alice, YEAR, ["Best Picture"]);
+    await setAwardsStep(club, alice, YEAR, AwardsStep.Nominations);
+    await nominate(club, alice, YEAR, "Best Picture", 4041);
+    await nominate(club, alice, YEAR, "Best Picture", 4042);
+    server.use(http.get(`${TMDB}/movie/4041`, () => new HttpResponse(null, { status: 404 })));
+
+    const res = await awardsOf(club);
+
+    expect(res.statusCode).toBe(200);
+    expect(res.body.awards[0].nominations).toMatchObject([
+      { movieId: 4041, movieTitle: "Unknown movie", posterUrl: "" },
+      { movieId: 4042, movieTitle: "Movie 4042" },
+    ]);
   });
 
   it("returns 404 for a year with no awards", async () => {
