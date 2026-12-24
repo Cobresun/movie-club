@@ -54,14 +54,13 @@
             >
               <mdicon name="chevron-down" />
             </button>
-            <button
-              type="button"
-              class="duration-fast ease-standard flex h-10 w-10 items-center justify-center rounded-full text-gray-300 transition hover:bg-white/10 hover:text-white active:scale-90"
+            <v-btn
+              variant="icon"
               :aria-label="`Remove ${element.title}`"
               @click="removeCategory(element)"
             >
               <mdicon name="delete-outline" />
-            </button>
+            </v-btn>
           </div>
         </li>
       </VueDraggableNext>
