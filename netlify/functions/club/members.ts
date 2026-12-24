@@ -3,16 +3,21 @@ import UserRepository from "../repositories/UserRepository";
 import { requireParam } from "../utils/requireParam";
 import { ok } from "../utils/responses";
 import { isRouterResponse, Router } from "../utils/router";
-import { secured } from "../utils/session";
+import { secured, sessionUserId } from "../utils/session";
 import { type ClubRequest } from "../utils/validation";
 
 const router = new Router<ClubRequest>("/api/club/:clubSlug/members");
 
-router.get("/", async ({ clubId }, res) => {
-  const members = await UserRepository.getMembersByClubId(clubId);
+router.get("/", async ({ clubId, event }, res) => {
+  const [members, userId] = await Promise.all([
+    UserRepository.getMembersByClubId(clubId),
+    sessionUserId(event),
+  ]);
+  // Club pages are public, but members' emails are only for each other.
+  const isMember = members.some((member) => member.id === userId);
   const response: Member[] = members.map((member) => ({
     id: member.id,
-    email: member.email,
+    email: isMember ? member.email : undefined,
     name: member.name,
     image: member.image ?? undefined,
     role: member.role ?? undefined,
