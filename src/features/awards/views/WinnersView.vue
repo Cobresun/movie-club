@@ -24,7 +24,7 @@
     </li>
   </ul>
   <p v-if="hasElements(undecided)" class="mt-8 text-sm text-gray-400">
-    No winner: {{ undecided.join(", ") }}
+    No winner: {{ listFormat.format(undecided) }}
   </p>
   <v-modal v-if="opened" size="sm" @close="opened = undefined">
     <h2 class="mb-4 text-left text-xl font-bold">{{ opened.title }}</h2>
@@ -51,6 +51,8 @@ defineOptions({ inheritAttrs: false });
 const { clubAward, clubSlug } = defineProps<{ clubAward: ClubAwards; clubSlug: string }>();
 
 const { data: members } = useMembers(clubSlug);
+
+const listFormat = new Intl.ListFormat("en", { type: "conjunction" });
 
 // One card per winner, so a tie shows everyone who shares the award.
 const winners = computed(() =>
