@@ -83,7 +83,7 @@ const scored = computed(() => scoreAward(award.nominations));
 // Everyone who cast a ballot here, including members who have since left.
 const voters = computed(() =>
   scored.value.voters.map(
-    (id) => members.find((member) => member.id === id) ?? { id, name: "Former member", email: "" },
+    (id) => members.find((member) => member.id === id) ?? { id, name: "Former member" },
   ),
 );
 
