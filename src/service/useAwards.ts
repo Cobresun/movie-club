@@ -84,8 +84,8 @@ export function useCreateAwardsYear(clubSlug: string) {
     onError,
     onSettled: () =>
       Promise.all([
-        queryClient.invalidateQueries(awardYearsKey(clubSlug)),
-        queryClient.invalidateQueries(availableYearsKey(clubSlug)),
+        queryClient.invalidateQueries({ queryKey: awardYearsKey(clubSlug) }),
+        queryClient.invalidateQueries({ queryKey: availableYearsKey(clubSlug) }),
       ]),
   });
 }
@@ -97,7 +97,7 @@ export function useDeleteAwardsYear(clubSlug: string, year: string) {
   return useMutation({
     mutationFn: () => auth.request.delete(`/api/club/${clubSlug}/awards/${year}`),
     onMutate: async () => {
-      await queryClient.cancelQueries(awardYearsKey(clubSlug));
+      await queryClient.cancelQueries({ queryKey: awardYearsKey(clubSlug) });
       queryClient.setQueryData<number[]>(awardYearsKey(clubSlug), (years) =>
         years?.filter((existing) => existing.toString() !== year),
       );
@@ -105,8 +105,8 @@ export function useDeleteAwardsYear(clubSlug: string, year: string) {
     onError,
     onSettled: () =>
       Promise.all([
-        queryClient.invalidateQueries(awardYearsKey(clubSlug)),
-        queryClient.invalidateQueries(availableYearsKey(clubSlug)),
+        queryClient.invalidateQueries({ queryKey: awardYearsKey(clubSlug) }),
+        queryClient.invalidateQueries({ queryKey: availableYearsKey(clubSlug) }),
       ]),
   });
 }
@@ -121,7 +121,7 @@ export function useUpdateStep(clubSlug: string, year: string) {
     // An in-flight fetch of the old step would otherwise land after the
     // optimistic write and put everyone back on the previous phase's page.
     onMutate: async (step) => {
-      await queryClient.cancelQueries(awardsKey(clubSlug, year));
+      await queryClient.cancelQueries({ queryKey: awardsKey(clubSlug, year) });
       const previous = queryClient.getQueryData<ClubAwards>(awardsKey(clubSlug, year));
       if (isDefined(previous)) {
         queryClient.setQueryData<ClubAwards>(awardsKey(clubSlug, year), { ...previous, step });
@@ -135,7 +135,7 @@ export function useUpdateStep(clubSlug: string, year: string) {
       onError(error);
     },
     onSettled: () => {
-      queryClient.invalidateQueries(awardsKey(clubSlug, year)).catch(console.error);
+      queryClient.invalidateQueries({ queryKey: awardsKey(clubSlug, year) }).catch(console.error);
     },
   });
 }
@@ -150,7 +150,7 @@ export function useAddCategory(clubSlug: string, year: string) {
         title,
       }),
     onMutate: async (title) => {
-      await queryClient.cancelQueries(awardsKey(clubSlug, year));
+      await queryClient.cancelQueries({ queryKey: awardsKey(clubSlug, year) });
       queryClient.setQueryData<ClubAwards>(awardsKey(clubSlug, year), (currentAwards) => {
         if (!currentAwards) return currentAwards;
         return {
@@ -161,7 +161,7 @@ export function useAddCategory(clubSlug: string, year: string) {
     },
     onError,
     onSettled: () => {
-      queryClient.invalidateQueries(awardsKey(clubSlug, year)).catch(console.error);
+      queryClient.invalidateQueries({ queryKey: awardsKey(clubSlug, year) }).catch(console.error);
     },
   });
 }
@@ -176,7 +176,7 @@ export function useReorderCategories(clubSlug: string, year: string) {
         categories,
       }),
     onMutate: async (categories) => {
-      await queryClient.cancelQueries(awardsKey(clubSlug, year));
+      await queryClient.cancelQueries({ queryKey: awardsKey(clubSlug, year) });
       queryClient.setQueryData<ClubAwards>(awardsKey(clubSlug, year), (currentAwards) => {
         if (!currentAwards) return currentAwards;
         return {
@@ -189,7 +189,7 @@ export function useReorderCategories(clubSlug: string, year: string) {
     },
     onError,
     onSettled: () => {
-      queryClient.invalidateQueries(awardsKey(clubSlug, year)).catch(console.error);
+      queryClient.invalidateQueries({ queryKey: awardsKey(clubSlug, year) }).catch(console.error);
     },
   });
 }
@@ -204,7 +204,7 @@ export function useDeleteCategory(clubSlug: string, year: string) {
         params: { awardTitle },
       }),
     onMutate: async (awardTitle) => {
-      await queryClient.cancelQueries(awardsKey(clubSlug, year));
+      await queryClient.cancelQueries({ queryKey: awardsKey(clubSlug, year) });
       queryClient.setQueryData<ClubAwards>(awardsKey(clubSlug, year), (currentAwards) => {
         if (!currentAwards) return currentAwards;
         return {
@@ -215,7 +215,7 @@ export function useDeleteCategory(clubSlug: string, year: string) {
     },
     onError,
     onSettled: () => {
-      queryClient.invalidateQueries(awardsKey(clubSlug, year)).catch(console.error);
+      queryClient.invalidateQueries({ queryKey: awardsKey(clubSlug, year) }).catch(console.error);
     },
   });
 }
@@ -242,7 +242,7 @@ export function useAddNomination(clubSlug: string, year: string) {
       });
     },
     onMutate: async ({ awardTitle, review }) => {
-      await queryClient.cancelQueries(awardsKey(clubSlug, year));
+      await queryClient.cancelQueries({ queryKey: awardsKey(clubSlug, year) });
       queryClient.setQueryData<ClubAwards>(awardsKey(clubSlug, year), (currentClubAwards) => {
         const userId = user.value?.id;
         if (!currentClubAwards || !hasValue(userId) || !isDefined(review.externalId)) {
@@ -296,7 +296,7 @@ export function useDeleteNomination(clubSlug: string, year: string) {
         params: { awardTitle: input.awardTitle },
       }),
     onMutate: async (input) => {
-      await queryClient.cancelQueries(awardsKey(clubSlug, year));
+      await queryClient.cancelQueries({ queryKey: awardsKey(clubSlug, year) });
 
       queryClient.setQueryData<ClubAwards>(awardsKey(clubSlug, year), (currentAwards) => {
         if (!currentAwards) return currentAwards;
@@ -323,7 +323,7 @@ export function useDeleteNomination(clubSlug: string, year: string) {
     },
     onError,
     onSettled: () => {
-      queryClient.invalidateQueries(awardsKey(clubSlug, year)).catch(console.error);
+      queryClient.invalidateQueries({ queryKey: awardsKey(clubSlug, year) }).catch(console.error);
     },
   });
 }
@@ -343,7 +343,7 @@ export function useSubmitRanking(clubSlug: string, year: string) {
     onMutate: async ({ awardTitle, movies }) => {
       const voter = user.value?.id;
       if (!hasValue(voter)) return;
-      await queryClient.cancelQueries(awardsKey(clubSlug, year));
+      await queryClient.cancelQueries({ queryKey: awardsKey(clubSlug, year) });
       const ranks = new Map(movies.map((movieId, index) => [movieId, index + 1]));
       queryClient.setQueryData<ClubAwards>(awardsKey(clubSlug, year), (current) => {
         if (!current) return current;

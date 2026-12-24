@@ -20,7 +20,7 @@ export function useFunFacts(clubSlug: MaybeRefOrGetter<string>, workId: MaybeRef
     },
     enabled: false,
     staleTime: Infinity,
-    cacheTime: 1000 * 60 * 60 * 24 * 7,
+    gcTime: 1000 * 60 * 60 * 24 * 7,
     retry: false,
   });
 }

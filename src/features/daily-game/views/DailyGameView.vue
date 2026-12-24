@@ -6,7 +6,7 @@
       title="There's no daily game here"
       description="This club type doesn't have a daily game yet."
     />
-    <DailyGameSkeleton v-else-if="isLoading" :name="dailyGame.name" />
+    <DailyGameSkeleton v-else-if="isPending" :name="dailyGame.name" />
     <empty-state
       v-else-if="isError && isDefined(date) && notFound"
       :title="`There's no ${dailyGame.name} for ${formatPuzzleDate(date)}`"
@@ -72,7 +72,7 @@ usePageTitle(() => {
   return isDefined(date) ? pastPuzzleTitle(game, date) : gamePageHead(game).title;
 });
 
-const { data, isLoading, isError, error } = useDailyGamePuzzle(
+const { data, isPending, isError, error } = useDailyGamePuzzle(
   () => clubType,
   () => date ?? today.value,
 );
