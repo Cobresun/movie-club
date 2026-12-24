@@ -213,42 +213,107 @@ describe("AdminDashboardView", () => {
     expect(screen.getByText(/clubs have no members left at all/)).toBeInTheDocument();
   });
 
-  it("shows how the daily game's players got on, puzzle by puzzle", async () => {
+  it("compares the daily game's modes side by side", async () => {
     render(AdminDashboardView);
 
-    expect(await screen.findByRole("heading", { name: "Reelated" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Reelated", level: 2 })).toBeInTheDocument();
+    const modes = screen.getByRole("table", { name: "Reelated modes" });
+    const cells = (mode: string) =>
+      within(within(modes).getByRole("row", { name: new RegExp(`^${mode} `) }))
+        .getAllByRole("cell")
+        .map((cell) => cell.textContent?.trim());
+    expect(cells("Movies")).toStrictEqual(["48", "130", "80%", "6", "24%", "56%", "Fair"]);
+    expect(cells("TV")).toStrictEqual(["12", "20", "45%", "15", "70%", "42%", "Hard"]);
+  });
+
+  it("shows how many play the daily game, and how hard it plays", async () => {
+    render(AdminDashboardView);
+
     const players = await pulseTile("Players");
     expect(players.getByText("48")).toBeInTheDocument();
     expect(players.getByText("+140%")).toBeInTheDocument();
     expect((await pulseTile("Games finished")).getByText("130")).toBeInTheDocument();
-    expect(screen.getByText("104 of 130 finished games")).toBeInTheDocument();
-    expect(screen.getByText("7.4 guesses per solve")).toBeInTheDocument();
+    const daily = await pulseTile("Players a day");
+    expect(daily.getByText("7.7")).toBeInTheDocument();
+    expect(daily.getByText("Busiest: 14 on Sep 25")).toBeInTheDocument();
     expect(screen.getByText("27 of 48 players")).toBeInTheDocument();
 
-    const puzzles = screen.getByRole("table", { name: "Reelated puzzles" });
+    expect(screen.getByText("104 of 130 games")).toBeInTheDocument();
+    expect(screen.getByText("Middle half took 4–9")).toBeInTheDocument();
+    expect(screen.getByText("31 of 130 games")).toBeInTheDocument();
+    expect(screen.getByText("Median guesses of 26 give-ups")).toBeInTheDocument();
+    const bands = within(screen.getByRole("region", { name: "How games ended" }));
+    expect(bands.getAllByRole("listitem").at(1)).toHaveTextContent("4–6 guesses: 54 games, 42%");
+    expect(bands.getAllByRole("listitem").at(-1)).toHaveTextContent("Gave up: 26 games, 20%");
+  });
+
+  it("gives one number for the middle half when every solve took the same", async () => {
+    const [movies, ...rest] = adminMetrics.dailyGames;
+    server.use(
+      http.get("/api/admin/metrics", () =>
+        HttpResponse.json({
+          ...adminMetrics,
+          dailyGames: [{ ...movies, guesses: [{ guesses: 5, solved: 4, gaveUp: 0 }] }, ...rest],
+        }),
+      ),
+    );
+    render(AdminDashboardView);
+
+    expect(await screen.findByText("Middle half took 5")).toBeInTheDocument();
+  });
+
+  it("rates each puzzle's difficulty, and can put the hardest first", async () => {
+    const { user } = render(AdminDashboardView);
+
+    const puzzles = await screen.findByRole("table", { name: "Reelated puzzles" });
     const [, newest, , unplayed] = within(puzzles).getAllByRole("row");
     expect(within(newest).getByRole("rowheader")).toHaveTextContent("#12 Sep 26");
     expect(
       within(newest)
         .getAllByRole("cell")
         .map((cell) => cell.textContent?.trim()),
-    ).toStrictEqual(["Reveal", "9", "8", "5.3"]);
+    ).toStrictEqual(["Reveal", "9", "89%", "5", "22%", "Fair"]);
     // A day whose answer has left the catalog and nobody finished.
     expect(
       within(unplayed)
         .getAllByRole("cell")
         .map((cell) => cell.textContent?.trim()),
-    ).toStrictEqual(["—", "0", "0", "—"]);
+    ).toStrictEqual(["—", "0", "—", "—", "—", "Too few players"]);
+
+    await user.click(screen.getByRole("tab", { name: "Hardest" }));
+
+    expect(
+      within(puzzles)
+        .getAllByRole("rowheader")
+        .map((cell) => cell.textContent?.trim()),
+    ).toStrictEqual(["#11 Sep 25", "#12 Sep 26", "#10 Sep 24"]);
   });
 
   it("shows how many of the daily game's signed-out players went on to a club", async () => {
     render(AdminDashboardView);
 
-    const funnel = within(await screen.findByRole("region", { name: "From player to club" }));
-    expect(funnel.getByText("9 of 31 signed-out players")).toBeInTheDocument();
-    expect(funnel.getByText("4 of 9 who clicked")).toBeInTheDocument();
-    expect(funnel.getByText("Plus 2 signups from shared results")).toBeInTheDocument();
-    expect(funnel.getByText("3 of 4 new accounts")).toBeInTheDocument();
+    const steps = within(await screen.findByRole("list", { name: "From player to club" }));
+    expect(steps.getAllByRole("listitem").map((step) => step.textContent)).toStrictEqual([
+      expect.stringMatching(/Signed-out players\s*31\s*Finished a puzzle/),
+      expect.stringMatching(/Clicked start a club\s*9\s*29% of players/),
+      expect.stringMatching(/Signed up\s*4\s*44% of clicks/),
+      expect.stringMatching(/Active in a club\s*3\s*75% of signups/),
+    ]);
+    expect(screen.getByText("Plus 2 signups from shared results.")).toBeInTheDocument();
+  });
+
+  it("switches the detail to another mode", async () => {
+    const { user } = render(AdminDashboardView);
+    await screen.findByRole("table", { name: "Reelated puzzles" });
+
+    await user.click(screen.getByRole("tab", { name: "TV" }));
+
+    const puzzles = screen.getByRole("table", { name: "Reelated TV puzzles" });
+    expect(within(puzzles).getAllByRole("rowheader").at(0)).toHaveTextContent("#3 Sep 26");
+    expect((await pulseTile("Players")).getByText("12")).toBeInTheDocument();
+    // More signups than clicks: they came from other links, so no share is given.
+    const steps = within(screen.getByRole("list", { name: "From player to club" }));
+    expect(steps.getAllByRole("listitem").at(2)).toHaveTextContent(/^Signed up\s*2\s*$/);
   });
 
   it("keeps each puzzle's answer hidden until it is asked for", async () => {
