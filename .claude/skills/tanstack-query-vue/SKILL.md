@@ -17,7 +17,7 @@ Configured in `src/main.ts`. Key defaults:
 
 - `refetchOnWindowFocus: false`
 - `gcTime`: 1 week. It must be at least the persister's `maxAge`, or restored queries are garbage-collected straight away
-- `refetchOnMount`: custom — always refetches an invalidated query, otherwise counts fetches per query hash in an in-memory map and stops refetching after the first couple of mounts
+- `refetchOnMount`: custom — always refetches an invalidated query, otherwise counts fetches per query hash in an in-memory map and stops refetching after the first couple of mounts. Invalidate after a mutation; a remount may not refetch
 - **Persistence:** IndexedDB (`idb-keyval` behind `createAsyncStoragePersister`), 1-week maxAge. Deliberately **not** localStorage: no ~5MB quota to silently blow past on a large club's cached lists, and no synchronous main-thread serialization
 - **What is persisted:** `shouldDehydrateQuery` keeps only successful queries (`defaultShouldDehydrateQuery`), drops `["admin", …]`, and of `["user", …]` keeps only `["user", "clubs"]`. A pending query would be dehydrated with its in-flight promise, which serializes to `{}` and makes the next restore throw and wipe the cache. The auth store also starts `["user", "clubs"]` alongside the session check on a browser whose last session was signed in, so a cold load pays for one round trip rather than two back to back
 
@@ -44,7 +44,7 @@ Prefix matching for invalidation: `invalidateQueries({ queryKey: ["club"] })` in
 
 ## useQuery Patterns
 
-**Hook arguments are reactive.** Take every id a hook uses (slug, list id, work id, year, date) as `MaybeRefOrGetter<T>`, build the key in a `computed`, and read the id with `toValue` wherever it is used: in the `queryFn`, and in a mutation's `mutationFn`, `onMutate` and `onSettled` when they run. A plain string is captured once, so a reused router view keeps showing the first value. Callers pass a string, a ref or a getter.
+**Hook arguments are reactive.** Take every id a hook uses (slug, list id, work id, year, date) as `MaybeRefOrGetter<T>`, build the key in a `computed`, and read the id with `toValue` wherever it is used: in the `queryFn`, and in a mutation's `mutationFn`, `onMutate` and `onSettled` when they run. A plain string is captured once, so a reused router view keeps showing the first value. Callers pass a string, a ref or a getter. A key given to `queryClient` (`invalidateQueries`, `setQueryData`) is read once, so pass it `toValue(...)` directly.
 
 ```typescript
 export function useClub(clubSlug: MaybeRefOrGetter<string>) {
@@ -165,25 +165,12 @@ return useMutation({
 
 ---
 
-## Testing
+## v5 API shape
 
-- Register `VueQueryPlugin` in test globals (handled by custom `render` in `src/tests/utils.ts`)
-- VueQueryPlugin auto-creates a default QueryClient for tests
-- Persistence is not wired up in tests — the IndexedDB persister lives in `src/main.ts`, which tests never run, so there is no cache to clear between them
-- Use MSW for API mocking (`src/mocks/server`, started in `src/tests/setup.ts`) — do not mock query hooks directly
-
----
-
-## Common Gotchas
-
-1. **API shape:**
-   - Filters are objects: `invalidateQueries({ queryKey })`, `cancelQueries({ queryKey, exact: true })`.
-   - `isPending` (`status === "pending"`) means "no data yet". `isLoading` means `isPending && isFetching`, so it stays `false` for a disabled query or while the persisted cache is restoring. Use `isPending` for skeletons. Mutations have `isPending`, not `isLoading`.
-   - `useQuery` has no `onSuccess`/`onError`/`onSettled`. React to data with a `computed` or `watch`. Mutations keep all three.
-   - `placeholderData: keepPreviousData` (imported from `@tanstack/vue-query`), read with `isPlaceholderData`.
-   - `useInfiniteQuery` needs `initialPageParam`; `pageParam` has no default and is typed from it.
-   - The default error type is `Error`.
-   - `queryClient.isRestoring` is typed optional. Narrow it with `isDefined` before reading it.
-2. **Only the clubs list of the user's queries is persisted:** every other `["user", …]` query is excluded from dehydration, so it never survives a reload
-3. **Refetch suppression:** custom `refetchOnMount` counts fetches per query hash and goes quiet after the first couple of mounts, so a component that mounts repeatedly in one session will _not_ refetch. Invalidate explicitly after a mutation rather than expecting a remount to refresh anything
-4. **Reactive keys:** Build a key that reads an argument in a `computed` (`computed(() => listKey(toValue(clubSlug), …))`). A key on `queryClient` (`invalidateQueries`, `setQueryData`) is read once, so pass it `toValue(...)` directly
+- Filters are objects: `invalidateQueries({ queryKey })`, `cancelQueries({ queryKey, exact: true })`.
+- `isPending` (`status === "pending"`) means "no data yet". `isLoading` means `isPending && isFetching`, so it stays `false` for a disabled query or while the persisted cache is restoring. Use `isPending` for skeletons. Mutations have `isPending`, not `isLoading`.
+- `useQuery` has no `onSuccess`/`onError`/`onSettled`. React to data with a `computed` or `watch`. Mutations keep all three.
+- `placeholderData: keepPreviousData` (imported from `@tanstack/vue-query`), read with `isPlaceholderData`.
+- `useInfiniteQuery` needs `initialPageParam`; `pageParam` has no default and is typed from it.
+- The default error type is `Error`.
+- `queryClient.isRestoring` is typed optional. Narrow it with `isDefined` before reading it.
