@@ -1,11 +1,12 @@
 import { hasValue, isDefined } from "../../../../lib/checks/checks.js";
 import { type PoolWork, rankPool } from "../../../../lib/dailyGame.js";
 import {
+  BILLED_CAST_SIZE,
   isUncreditedRole,
   type MovieGameData,
   movieDailyGameRules,
 } from "../../../../lib/movie/dailyGame.js";
-import { MAJOR_CAST_SIZE, STAR_POPULARITY } from "../../../../lib/movie/majorCast.js";
+import { isMajorCastMember, STAR_POPULARITY } from "../../../../lib/movie/majorCast.js";
 import { WorkType } from "../../../../lib/types/generated/db";
 import { topWorkIds } from "../dailyGame";
 import { db } from "../database";
@@ -66,13 +67,13 @@ async function loadMovies(thumbnail: (posterPath: string) => string): Promise<Po
       .execute(),
     db
       .selectFrom("movie_actors")
-      .select(["external_id", "actor_name as tag", "character_name"])
+      .select(["external_id", "actor_name as tag", "character_name", "cast_order", "popularity"])
       .where("external_id", "in", catalogued())
       // cast_order (Int8) and popularity (Numeric) select as strings, so the
       // thresholds are bound as strings too.
       .where((eb) =>
         eb.or([
-          eb("cast_order", "<", String(MAJOR_CAST_SIZE)),
+          eb("cast_order", "<", String(BILLED_CAST_SIZE)),
           eb("popularity", ">=", String(STAR_POPULARITY)),
         ]),
       )
@@ -92,7 +93,10 @@ async function loadMovies(thumbnail: (posterPath: string) => string): Promise<Po
   ]);
 
   const directorsById = tagsByMovie(directors);
-  const castById = tagsByMovie(cast);
+  const isMajor = ({ cast_order, popularity }: (typeof cast)[number]) =>
+    isMajorCastMember(Number(cast_order), isDefined(popularity) ? Number(popularity) : undefined);
+  const majorCastById = tagsByMovie(cast.filter(isMajor));
+  const supportingCastById = tagsByMovie(cast.filter((actor) => !isMajor(actor)));
   const uncreditedById = tagsByMovie(
     cast.filter((actor) => isUncreditedRole(actor.character_name ?? undefined)),
   );
@@ -106,7 +110,8 @@ async function loadMovies(thumbnail: (posterPath: string) => string): Promise<Po
     imageUrl: hasValue(row.poster_path) ? thumbnail(row.poster_path) : undefined,
     data: {
       directors: (directorsById.get(row.external_id) ?? []).map((name) => ({ name })),
-      majorCastNames: castById.get(row.external_id) ?? [],
+      majorCastNames: majorCastById.get(row.external_id) ?? [],
+      supportingCastNames: supportingCastById.get(row.external_id) ?? [],
       uncreditedCastNames: uncreditedById.get(row.external_id) ?? [],
       production_companies: companiesById.get(row.external_id) ?? [],
       genres: genresById.get(row.external_id) ?? [],

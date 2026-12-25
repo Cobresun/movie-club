@@ -174,6 +174,39 @@ describe("movie daily-game clues", () => {
     ]);
   });
 
+  it("counts a star of one movie who is billed lower in the other, but not one supporting both", () => {
+    const antMan: MovieGameData = {
+      ...film({ majorCastNames: ["Paul Rudd"] }),
+      supportingCastNames: ["Supporting Player"],
+    };
+    const endgame: MovieGameData = {
+      ...film({ majorCastNames: ["Robert Downey Jr."] }),
+      supportingCastNames: ["Supporting Player", "Paul Rudd"],
+    };
+    const alsoStarsRudd = [{ text: "Also stars Paul Rudd", shared: true }];
+
+    expect(cluesOf(rank({ "Ant-Man": antMan, Endgame: endgame }), "Endgame")).toStrictEqual(
+      alsoStarsRudd,
+    );
+    expect(cluesOf(rank({ Endgame: endgame, "Ant-Man": antMan }), "Ant-Man")).toStrictEqual(
+      alsoStarsRudd,
+    );
+  });
+
+  it("ranks a movie sharing a lead above one where the lead has a smaller part", () => {
+    const ranking = rank({
+      Answer: film({ majorCastNames: ["Lead Star"] }),
+      "Smaller part": { ...film(), supportingCastNames: ["Lead Star"] },
+      "Leads both": film({ majorCastNames: ["Lead Star"] }),
+    });
+
+    expect(ranking.map((work) => work.title)).toStrictEqual([
+      "Answer",
+      "Leads both",
+      "Smaller part",
+    ]);
+  });
+
   it("says which movie a shared star goes uncredited in", () => {
     const stars = ["Lead Star", "Cameo Star", "Bit Star"];
     const ranking = rank({
