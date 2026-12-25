@@ -197,6 +197,40 @@ describe("GET /api/daily-game/:clubType/:date", () => {
     );
   });
 
+  it("names a star of one movie who is billed ninth in the other", async () => {
+    server.use(
+      http.get(`${TMDB}/movie/:movieId`, ({ params }) => {
+        const id = Number(params.movieId);
+        const base = tmdbMovie(id);
+        return HttpResponse.json(
+          tmdbMovie(id, {
+            credits: {
+              crew: base.credits?.crew ?? [],
+              cast: [
+                {
+                  id: 9999,
+                  name: "Ensemble Star",
+                  character: "Hero",
+                  order: id % 2 === 0 ? 0 : 8,
+                  profile_path: null,
+                  popularity: 5.9,
+                },
+              ],
+            },
+          }),
+        );
+      }),
+    );
+    await seedCatalog(12);
+
+    const { works } = (await api.get<DailyGamePuzzle>(`/api/daily-game/movie/${TODAY}`)).body;
+
+    const twinId = String(Number(answerOf(works)?.id) ^ 1);
+    expect(works.find((work) => work.id === twinId)?.clues.map((clue) => clue.text)).toContain(
+      "Also stars Ensemble Star",
+    );
+  });
+
   it("notes a shared star who goes uncredited", async () => {
     server.use(
       http.get(`${TMDB}/movie/:movieId`, ({ params }) => {

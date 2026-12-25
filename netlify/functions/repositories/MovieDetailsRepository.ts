@@ -2,6 +2,7 @@ import { type Transaction } from "kysely";
 import { jsonBuildObject } from "kysely/helpers/postgres";
 
 import { hasValue, isDefined } from "../../../lib/checks/checks.js";
+import { BILLED_CAST_SIZE } from "../../../lib/movie/dailyGame.js";
 import { MAJOR_CAST_SIZE, STAR_POPULARITY } from "../../../lib/movie/majorCast.js";
 import { streamingServicesByRegion } from "../../../lib/streamingServices.js";
 import { type DB, WorkType } from "../../../lib/types/generated/db";
@@ -63,7 +64,11 @@ export interface MovieTagRow {
 export interface MovieGameData {
   movies: MovieGameRow[];
   directors: MovieTagRow[];
-  cast: (MovieTagRow & { character_name: string | null })[];
+  cast: (MovieTagRow & {
+    character_name: string | null;
+    cast_order: string;
+    popularity: string | null;
+  })[];
   companies: MovieTagRow[];
   genres: MovieTagRow[];
 }
@@ -318,7 +323,8 @@ class MovieDetailsRepository {
   /**
    * The daily-game catalog's movies and their clues. A movie without an
    * overview has no cached details worth ranking and is left out, as it is
-   * from every list. The cast is the major cast only.
+   * from every list. The cast is the major cast and whoever else is billed
+   * within `BILLED_CAST_SIZE`.
    */
   async getDailyGameData(): Promise<MovieGameData> {
     const [details, directors, cast, companies, genres] = await Promise.all([
@@ -349,13 +355,13 @@ class MovieDetailsRepository {
         .execute(),
       db
         .selectFrom("movie_actors")
-        .select(["external_id", "actor_name as tag", "character_name"])
+        .select(["external_id", "actor_name as tag", "character_name", "cast_order", "popularity"])
         .where("external_id", "in", catalogued())
         // cast_order (Int8) and popularity (Numeric) select as strings, so the
         // thresholds are bound as strings too.
         .where((eb) =>
           eb.or([
-            eb("cast_order", "<", String(MAJOR_CAST_SIZE)),
+            eb("cast_order", "<", String(BILLED_CAST_SIZE)),
             eb("popularity", ">=", String(STAR_POPULARITY)),
           ]),
         )
