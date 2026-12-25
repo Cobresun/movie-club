@@ -26,12 +26,12 @@ export const APP_URL = process.env.LOCAL_APP_URL ?? "http://localhost:8888";
 // The user `npm run local:seed` creates.
 const USER = { email: "dev@movie.club", password: "movie-club-local" };
 
-const VIEWPORTS = {
+export const VIEWPORTS = {
   desktop: { viewport: { width: 1280, height: 800 }, isMobile: false, hasTouch: false },
   phone: { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true },
 };
 
-function loadPlaywright() {
+export function loadPlaywright() {
   const require = createRequire(import.meta.url);
   try {
     return require("playwright");
@@ -44,6 +44,19 @@ function loadPlaywright() {
         "Playwright is not installed. Run `npm i -g playwright && npx playwright install chromium`.",
       );
     }
+  }
+}
+
+/** Signs the seeded user in on a browser context: the API sets the session cookie, as the form would. */
+export async function signIn(context) {
+  const response = await context.request.post("/api/auth/sign-in/email", {
+    data: USER,
+    headers: { origin: APP_URL },
+  });
+  if (!response.ok()) {
+    throw new Error(
+      `Signing in ${USER.email} failed (${response.status()}). Is \`netlify dev\` up, and has \`npm run local:seed\` run?`,
+    );
   }
 }
 
@@ -89,18 +102,7 @@ export async function capture(name, scene, options = {}) {
         baseURL: APP_URL,
         recordVideo: { dir: outDir, size: VIEWPORTS[viewport].viewport },
       });
-      if (signedIn) {
-        // The API sets the session cookie on the context, as the sign-in form would.
-        const response = await context.request.post("/api/auth/sign-in/email", {
-          data: USER,
-          headers: { origin: APP_URL },
-        });
-        if (!response.ok()) {
-          throw new Error(
-            `Signing in ${USER.email} failed (${response.status()}). Is \`netlify dev\` up, and has \`npm run local:seed\` run?`,
-          );
-        }
-      }
+      if (signedIn) await signIn(context);
       const page = await context.newPage();
       const shot = async (shotName, shotOptions = {}) => {
         const file = join(outDir, `${viewport}-${shotName}.png`);
