@@ -16,7 +16,9 @@ import { releaseYear } from "./releaseYear.js";
 export interface MovieGameData {
   directors: readonly { name: string }[];
   majorCastNames: readonly string[];
-  /** Major cast whose role TMDB credits as "(uncredited)". */
+  /** Billed cast below the major cast, down to `BILLED_CAST_SIZE`. */
+  supportingCastNames?: readonly string[];
+  /** Major or supporting cast whose role TMDB credits as "(uncredited)". */
   uncreditedCastNames?: readonly string[];
   production_companies: readonly string[];
   genres: readonly string[];
@@ -33,6 +35,8 @@ export interface MovieGameData {
 const COLLECTION_POINTS = 12;
 const DIRECTOR_POINTS = 10;
 const STAR_POINTS = 5;
+/** A star of one movie who has a smaller part in the other. */
+const SUPPORTING_STAR_POINTS = 3;
 const STUDIO_POINTS = 2;
 const GENRE_POINTS = { min: 1, max: 4, dropMajority: false };
 const LANGUAGE_POINTS = { min: 1, max: 4, dropMajority: true };
@@ -46,6 +50,12 @@ const EXTRA_GENRE_POINTS = -1;
  */
 const MIN_STUDIO_WORKS = 5;
 const MAX_STUDIO_SHARE = 0.03;
+
+/**
+ * How far down the billing a star of one movie still counts as sharing the
+ * other: Paul Rudd leads Ant-Man but is billed ninth in Avengers: Endgame.
+ */
+export const BILLED_CAST_SIZE = 15;
 
 const languages = (movie: MovieGameData) =>
   hasValue(movie.original_language) ? [movie.original_language] : [];
@@ -72,6 +82,33 @@ function castName(guess: MovieGameData, answer: MovieGameData, name: string): st
   return name;
 }
 
+const billedCast = (movie: MovieGameData) => [
+  ...movie.majorCastNames,
+  ...(movie.supportingCastNames ?? []),
+];
+
+/**
+ * Names only billed cast who are major in at least one of the two movies: a
+ * full TMDB credit list runs to background extras and stunt performers, who
+ * make no sense as "Also stars".
+ */
+function starClue(guess: MovieGameData, answer: MovieGameData): ScoredClue[] {
+  const majorIn = (name: string) =>
+    [guess, answer].filter((movie) => movie.majorCastNames.includes(name)).length;
+  const stars = sharedTags(billedCast(guess), billedCast(answer)).filter(
+    (name) => majorIn(name) > 0,
+  );
+  return groupedClue(
+    stars,
+    () =>
+      stars.reduce(
+        (total, name) => total + (majorIn(name) === 2 ? STAR_POINTS : SUPPORTING_STAR_POINTS),
+        0,
+      ),
+    (names) => `Also stars ${names.map((name) => castName(guess, answer, name)).join(", ")}`,
+  );
+}
+
 const directorNames = (movie: MovieGameData) => movie.directors.map((d) => d.name);
 
 function collectionClue(guess: MovieGameData, answer: MovieGameData): ScoredClue[] {
@@ -81,10 +118,6 @@ function collectionClue(guess: MovieGameData, answer: MovieGameData): ScoredClue
     : [];
 }
 
-/**
- * Clues name major cast only: a full TMDB credit list runs to background
- * extras and stunt performers, who make no sense as "Also stars".
- */
 export function makeMovieClues(pool: readonly MovieGameData[]) {
   const studioCount = tagCounts(pool, (movie) => movie.production_companies);
   const studioPoints = (studio: string) => {
@@ -103,11 +136,7 @@ export function makeMovieClues(pool: readonly MovieGameData[]) {
       () => DIRECTOR_POINTS,
       (names) => `Same director: ${names.join(" & ")}`,
     ),
-    ...groupedClue(
-      sharedTags(guess.majorCastNames, answer.majorCastNames),
-      (count) => count * STAR_POINTS,
-      (names) => `Also stars ${names.map((name) => castName(guess, answer, name)).join(", ")}`,
-    ),
+    ...starClue(guess, answer),
     ...sharedClues(
       guess.production_companies,
       answer.production_companies,
