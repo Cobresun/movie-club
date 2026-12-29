@@ -9,7 +9,7 @@
       >
         <p class="text-sm font-semibold tracking-widest text-blue-100 uppercase">Free daily game</p>
         <h2 :id="headingId" class="text-4xl font-extrabold md:text-5xl">{{ DAILY_GAME_NAME }}</h2>
-        <TabList class="bg-background/40 flex gap-1 rounded-full p-1">
+        <TabList v-if="games.length > 1" class="bg-background/40 flex gap-1 rounded-full p-1">
           <Tab
             v-for="game in games"
             :key="game.path"

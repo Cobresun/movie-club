@@ -14,7 +14,7 @@ import { providerForClub } from "../netlify/functions/utils/providers";
  * or a spawned database, where scheduled functions don't run. Safe to re-run:
  * works already in the catalog are skipped.
  *
- *   npm run daily-game:fill tv
+ *   npm run daily-game:fill movie
  */
 
 /** Works cached per round; each round reports progress and re-reads the source. */

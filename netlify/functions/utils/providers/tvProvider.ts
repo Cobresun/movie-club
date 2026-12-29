@@ -23,7 +23,6 @@ import TvDetailsRepository, { type TvShowRow } from "../../repositories/TvDetail
 import { getTMDBTvSeason, getTMDBTvShowData } from "../tmdb";
 import { discussionPrompt } from "./discussionPrompt";
 import { funFactsPrompt } from "./funFactsPrompt";
-import { makeTvDailyGame } from "./tvDailyGame";
 import { type MediaProvider, numOrUndefined, type RefreshResult } from "./types";
 
 interface ShowContext {
@@ -128,7 +127,7 @@ function stillUrl(stillPath: string): string {
 
 class TvProvider implements MediaProvider {
   readonly type = WorkType.TV;
-  readonly dailyGame = makeTvDailyGame((externalIds) => this.getExternalDataSummary(externalIds));
+  readonly dailyGame = undefined;
   readonly defaultListTitle = "Watch List";
 
   /**
