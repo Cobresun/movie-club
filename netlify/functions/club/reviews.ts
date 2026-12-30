@@ -21,6 +21,7 @@ import SharedReviewService from "../services/SharedReviewService";
 import { generateJson } from "../utils/gemini";
 import { parseBody } from "../utils/parseBody";
 import { getProvider } from "../utils/providers";
+import { MAX_DISCUSSION_QUESTIONS } from "../utils/providers/discussionPrompt";
 import { MAX_FUN_FACTS } from "../utils/providers/funFactsPrompt";
 import { requireParam } from "../utils/requireParam";
 import { badRequest, notFound, ok, unauthorized } from "../utils/responses";
@@ -208,7 +209,7 @@ router.delete("/:workId/comments/:commentId", secured, async ({ userId, params }
 });
 
 const discussionQuestionsSchema = z.object({
-  questions: z.array(z.string().min(1)).max(5),
+  questions: z.array(z.string().min(1)).max(MAX_DISCUSSION_QUESTIONS),
 });
 
 router.post("/:workId/discussion-questions", secured, async ({ clubId, params }, res) => {
@@ -237,7 +238,7 @@ router.post("/:workId/discussion-questions", secured, async ({ clubId, params },
         questions: {
           type: "array",
           items: { type: "string" },
-          maxItems: 5,
+          maxItems: MAX_DISCUSSION_QUESTIONS,
         },
       },
       required: ["questions"],

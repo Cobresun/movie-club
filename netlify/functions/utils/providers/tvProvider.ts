@@ -22,6 +22,7 @@ import {
 import { db } from "../database";
 import { getTMDBTvSeason, getTMDBTvShowData } from "../tmdb";
 import { upsertTvSeasonDetails, upsertTvShowDetails } from "../tvDetailsUpdater";
+import { discussionPrompt } from "./discussionPrompt";
 import { funFactsPrompt } from "./funFactsPrompt";
 import { makeTvDailyGame } from "./tvDailyGame";
 import { type MediaProvider, numOrUndefined, type RefreshResult } from "./types";
@@ -188,7 +189,7 @@ function promptSubject(summary: TvDataSummary | undefined, title: string) {
       label: `${summary.showTitle} ${code} "${summary.title}"`,
       unit: "episode",
       discussionScope:
-        "Prompts may draw on what the series has established so far, but must never reference anything that happens after this episode: the club is watching in order, and a prompt that spoils what comes later ruins the watch.",
+        "Questions may draw on anything up to this episode, but never on what happens after it: the club is watching in order, and a spoiler ruins the watch.",
       factsScope:
         "Facts may draw on what the series has established up to this episode, but must never reveal anything that happens after it, including in what the creators have said since: the club is watching in order, and a fact that spoils what comes later ruins the watch.",
     };
@@ -197,7 +198,7 @@ function promptSubject(summary: TvDataSummary | undefined, title: string) {
     label: `"${summary?.title ?? title}"`,
     unit: "series",
     discussionScope:
-      "Prompts should take in the series as a whole — its arcs, how its characters change across seasons, the choices its writers made, and how it ends or where it has been heading.",
+      "Questions may draw on the whole series, from any season: favourite characters, big moments, how it ends or where it is heading.",
     factsScope:
       "Spoilers for the whole series are fine: the club has finished it. Facts may come from any season.",
   };
@@ -487,17 +488,14 @@ class TvProvider implements MediaProvider {
   async getDiscussionPrompt(work: { title: string; externalId: string | null }): Promise<string> {
     const summary = await this.promptSummary(work.externalId);
     const { label, unit, discussionScope } = promptSubject(summary, work.title);
-    const premise = hasValue(summary?.overview) ? `\n\nWhat happens: ${summary.overview}` : "";
-
-    return `Generate 3 to 5 discussion prompts for a TV club that just watched ${label}.${premise}
-
-Every prompt must be specific to THIS ${unit} — naming its actual characters, scenes, lines, or moments — never a generic question that could apply to any ${unit} of television. ${discussionScope}
-
-Order the prompts by depth: the first should be casual and easy to answer — a low-stakes entry point. Each subsequent prompt should be more thought-provoking than the last, with the final one being substantial.
-
-Whenever the ${unit} supports it, frame prompts as debates: questions with defensible answers on more than one side, designed to spark disagreement among friends rather than consensus. Keep each prompt succinct — one clear, concise question with no preamble.
-
-If you do not recognize this series or cannot confirm it is real, return 0 questions.`;
+    return discussionPrompt({
+      label,
+      unit,
+      club: "TV club",
+      finished: "watched",
+      scope: discussionScope,
+      premise: summary?.overview,
+    });
   }
 
   async getFunFactsPrompt(work: { title: string; externalId: string | null }): Promise<string> {
