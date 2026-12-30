@@ -21,6 +21,7 @@ export const videoGameClubConfig: ClubTypeConfig = {
   workType: WorkType.VIDEO_GAME,
   icon: "controller-classic-outline",
   label: "Video game club",
+  diaryLabel: "Game diary",
   pluralLabel: "Video games",
   noun: "game",
   finishedVerb: "played",
