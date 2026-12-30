@@ -3,7 +3,14 @@ import { screen, within } from "@testing-library/vue";
 
 import { ClubType } from "../../../../lib/types/generated/db";
 import StatsWidget from "../components/StatsWidget.vue";
-import { makeBook, makeExternalBook, makeExternalMovie, makeMovie } from "./fixtures";
+import {
+  makeAlbum,
+  makeBook,
+  makeExternalAlbum,
+  makeExternalBook,
+  makeExternalMovie,
+  makeMovie,
+} from "./fixtures";
 import { render } from "@/tests/utils";
 
 const movies = (...runtimes: number[]) =>
@@ -103,6 +110,27 @@ describe("StatsWidget", () => {
     });
 
     expect(screen.queryByText(/pages read/)).not.toBeInTheDocument();
+  });
+
+  it("sums album running times into listening time for an album club", () => {
+    render(StatsWidget, {
+      props: {
+        workData: [
+          makeAlbum({ id: "1", externalData: makeExternalAlbum({ runtime: 45 }) }),
+          makeAlbum({ id: "2", externalData: makeExternalAlbum({ runtime: 50 }) }),
+        ],
+        clubType: ClubType.ALBUM,
+      },
+    });
+
+    expect(row("Albums in 2024").getByText("1h 35m")).toBeInTheDocument();
+    expect(row("Albums in 2024").getByText("listening time in 2024")).toBeInTheDocument();
+  });
+
+  it("hides the listening-time tile when no album carries a running time", () => {
+    render(StatsWidget, { props: { workData: [makeAlbum()], clubType: ClubType.ALBUM } });
+
+    expect(screen.queryByText(/listening time/)).not.toBeInTheDocument();
   });
 
   it("shows the selected year beside the all-time totals", async () => {

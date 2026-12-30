@@ -5,7 +5,8 @@
         <h1 class="text-3xl leading-tight font-bold">{{ heading }}</h1>
         <p v-if="isFirstClub" class="text-[15px] leading-relaxed font-light text-white/65">
           A club is a handful of friends who watch the same films or shows, read the same books, or
-          play the same games — and score them together. Or keep a diary of your own.
+          play the same games, or listen to the same albums — and score them together. Or keep a
+          diary of your own.
         </p>
         <p v-else class="text-[15px] leading-relaxed font-light text-white/65">
           Start a second club, or join one you were invited to.

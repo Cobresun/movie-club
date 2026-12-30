@@ -4,6 +4,9 @@ import { z } from "zod";
 
 import { isDefined } from "../../../../lib/checks/checks";
 import {
+  deezerAlbum,
+  deezerAlbumPage,
+  deezerAlbumSummary,
   geminiJsonResponse,
   googleBooksVolume,
   IGDB_ACCESS_TOKEN,
@@ -58,6 +61,10 @@ function igdbGamesAnswer(query: string) {
     igdbGameSummary(index + 1),
   ).slice(offset, offset + limit);
 }
+export const DEEZER = "https://api.deezer.com";
+/** How many albums the fake Deezer charts list, so the last page is reachable. */
+export const DEEZER_CHART_SIZE = 30;
+export const DEEZER_SELECTION_SIZE = 10;
 // The Gemini path ends in `models/<model>:generateContent`; the colon would be
 // read as a path parameter by MSW's matcher, so match the host instead.
 const GEMINI = /generativelanguage\.googleapis\.com/u;
@@ -152,6 +159,36 @@ export const server = setupServer(
     }
     return HttpResponse.json(igdbGamesAnswer(query));
   }),
+  http.get(`${DEEZER}/album/:albumId`, ({ params }) =>
+    HttpResponse.json(deezerAlbum(Number(params.albumId))),
+  ),
+
+  http.get(`${DEEZER}/search/album`, ({ request }) => {
+    const query = new URL(request.url).searchParams.get("q") ?? "";
+    return HttpResponse.json(deezerAlbumPage([deezerAlbumSummary(7, { title: `Album ${query}` })]));
+  }),
+
+  // The chart pages by `index` and `limit` but, like Deezer's, never says
+  // whether another page follows.
+  http.get(`${DEEZER}/chart/0/albums`, ({ request }) => {
+    const params = new URL(request.url).searchParams;
+    const index = Number(params.get("index") ?? 0);
+    const limit = Number(params.get("limit") ?? 25);
+    const end = Math.min(index + limit, DEEZER_CHART_SIZE);
+    const albums = Array.from({ length: Math.max(end - index, 0) }, (_, i) =>
+      deezerAlbumSummary(index + i + 1),
+    );
+    return HttpResponse.json(deezerAlbumPage(albums));
+  }),
+
+  // The editorial selection is one short list, whatever `index` asks for.
+  http.get(`${DEEZER}/editorial/0/selection`, () =>
+    HttpResponse.json(
+      deezerAlbumPage(
+        Array.from({ length: DEEZER_SELECTION_SIZE }, (_, i) => deezerAlbumSummary(900 + i)),
+      ),
+    ),
+  ),
 
   http.post(GEMINI, () =>
     HttpResponse.json(

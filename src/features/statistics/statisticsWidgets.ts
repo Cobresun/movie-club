@@ -17,6 +17,8 @@ import TagStatsWidget from "./components/TagStatsWidget.vue";
 import TasteSimilarityWidget from "./components/TasteSimilarityWidget.vue";
 import TmdbDeviationWidget from "./components/TmdbDeviationWidget.vue";
 import {
+  albumArtists,
+  albumGenres,
   bookAuthors,
   bookSubjects,
   gameDevelopers,
@@ -245,6 +247,39 @@ export const STAT_WIDGETS: Record<ClubType, StatWidgetDef[]> = {
         works: ctx.workData,
         namesOf: gameDevelopers,
         title: "Most Played Developers",
+        clubType: ctx.clubType,
+      }),
+    },
+    reviewerLeaderboardWidget,
+    pickerLeaderboardWidget,
+    tasteSimilarityWidget,
+    memberOutliersWidget,
+    clubConsensusWidget,
+  ],
+  [ClubType.ALBUM]: [
+    statsWidget,
+    clubRecordsWidget,
+    scoreChartsWidget,
+    activityWidget,
+    {
+      key: "genres",
+      component: TagStatsWidget,
+      props: (ctx) => ({
+        works: ctx.workData,
+        tagsOf: albumGenres,
+        title: "Genres",
+        tagNoun: "genre",
+        countedLabel: "Most Heard",
+        clubType: ctx.clubType,
+      }),
+    },
+    {
+      key: "artists",
+      component: NameLeaderboardWidget,
+      props: (ctx) => ({
+        works: ctx.workData,
+        namesOf: albumArtists,
+        title: "Most Heard Artists",
         clubType: ctx.clubType,
       }),
     },

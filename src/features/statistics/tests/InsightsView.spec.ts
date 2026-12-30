@@ -3,6 +3,8 @@ import { screen } from "@testing-library/vue";
 import { ClubType } from "../../../../lib/types/generated/db";
 import InsightsView from "../views/InsightsView.vue";
 import {
+  makeAlbum,
+  makeExternalAlbum,
   makeExternalBook,
   makeExternalGame,
   makeExternalMovie,
@@ -98,6 +100,23 @@ const gameData = [
   }),
 ];
 
+const albumData = [
+  makeAlbum({
+    id: "a1",
+    title: "Kid A",
+    average: 9,
+    userScores: { m1: 9, m2: 9, m3: 9 },
+    externalData: makeExternalAlbum({ artists: ["Radiohead"], genres: ["Alternative"] }),
+  }),
+  makeAlbum({
+    id: "a2",
+    title: "In Rainbows",
+    average: 8,
+    userScores: { m1: 8, m2: 8, m3: 8 },
+    externalData: makeExternalAlbum({ artists: ["Radiohead"], genres: ["Alternative"] }),
+  }),
+];
+
 describe("InsightsView", () => {
   it("renders the movie club's widget set", () => {
     render(InsightsView, {
@@ -159,6 +178,16 @@ describe("InsightsView", () => {
     expect(screen.getByRole("heading", { name: "Most Played Developers" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /FromSoftware/ })).toHaveTextContent("2 games");
     expect(screen.queryByRole("heading", { name: /Club vs TMDB/ })).not.toBeInTheDocument();
+  });
+
+  it("renders the album club's widget set", () => {
+    render(InsightsView, {
+      props: { workData: albumData, members, histogramData, clubType: ClubType.ALBUM },
+    });
+
+    expect(screen.getByRole("heading", { name: "Genres" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Most Heard Artists" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Radiohead/ })).toHaveTextContent("2 albums");
   });
 
   it("hides the comparison widgets in a one-member club", () => {

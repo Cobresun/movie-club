@@ -24,6 +24,7 @@ import {
   type TmdbDeviationEntry,
   type WorkStatsData,
 } from "./types";
+import { asAlbum } from "@/common/clubType/album/data";
 import { asVideoGame } from "@/common/clubType/videoGame/data";
 import { asBook } from "@/common/workDisplay";
 
@@ -88,6 +89,10 @@ export const bookSubjects = (work: WorkStatsData): readonly string[] =>
   asBook(work.externalData)?.subjects ?? [];
 export const bookAuthors = (work: WorkStatsData): readonly string[] =>
   asBook(work.externalData)?.authors ?? [];
+export const albumArtists = (work: WorkStatsData): readonly string[] =>
+  asAlbum(work.externalData)?.artists ?? [];
+export const albumGenres = (work: WorkStatsData): readonly string[] =>
+  asAlbum(work.externalData)?.genres ?? [];
 export const gameGenres = (work: WorkStatsData): readonly string[] =>
   asVideoGame(work.externalData)?.genres ?? [];
 export const gamePlatforms = (work: WorkStatsData): readonly string[] =>

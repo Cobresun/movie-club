@@ -1,9 +1,16 @@
+import { type DetailedAlbumData } from "../../../../lib/types/album";
 import { type DetailedBookData } from "../../../../lib/types/book";
 import { type Member } from "../../../../lib/types/club";
 import { WorkType } from "../../../../lib/types/generated/db";
 import { type DetailedMovieData } from "../../../../lib/types/movie";
 import { type VideoGameDataSummary } from "../../../../lib/types/videoGame";
-import { type BookData, type GameData, type HistogramData, type MovieData } from "../types";
+import {
+  type AlbumData,
+  type BookData,
+  type GameData,
+  type HistogramData,
+  type MovieData,
+} from "../types";
 
 /** Shorthand for the `{ name, profilePath }` shape TMDB people arrive in. */
 export function person(name: string): { name: string; profilePath: string | null } {
@@ -111,6 +118,26 @@ export function makeGame(overrides: Partial<GameData> = {}): GameData {
     id: "g1",
     type: WorkType.VIDEO_GAME,
     title: "Test Game",
+    createdDate: "2024-01-01T00:00:00.000Z",
+    externalId: undefined,
+    imageUrl: undefined,
+    average: 7,
+    userScores: {},
+    scores: {},
+    dateWatched: "1/1/2024",
+    ...overrides,
+  };
+}
+
+export function makeExternalAlbum(overrides: Partial<DetailedAlbumData> = {}): DetailedAlbumData {
+  return { kind: "album", title: "Test Album", artists: [], genres: [], ...overrides };
+}
+
+export function makeAlbum(overrides: Partial<AlbumData> = {}): AlbumData {
+  return {
+    id: "a1",
+    type: WorkType.ALBUM,
+    title: "Test Album",
     createdDate: "2024-01-01T00:00:00.000Z",
     externalId: undefined,
     imageUrl: undefined,
