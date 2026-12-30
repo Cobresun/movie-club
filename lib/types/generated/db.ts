@@ -9,6 +9,7 @@ export enum ClubType {
   BOOK = "book",
   MOVIE = "movie",
   TV = "tv",
+  VIDEO_GAME = "video_game",
 }
 
 export enum SignupSource {
@@ -26,6 +27,7 @@ export enum WorkType {
   BOOK = "book",
   MOVIE = "movie",
   TV = "tv",
+  VIDEO_GAME = "video_game",
 }
 
 export type Generated<T> = T extends ColumnType<infer S, infer I, infer U>
@@ -356,6 +358,40 @@ export interface Verification {
   value: string;
 }
 
+export interface VideoGameDetails {
+  critic_rating: Numeric | null;
+  external_id: string;
+  first_release_date: Timestamp | null;
+  id: Generated<Int8>;
+  summary: string | null;
+  title: string | null;
+  updated_date: Generated<Timestamp>;
+}
+
+export interface VideoGameDevelopers {
+  company_name: string;
+  external_id: string;
+  rowid: Generated<Int8>;
+}
+
+export interface VideoGameGenres {
+  external_id: string;
+  genre_name: string;
+  rowid: Generated<Int8>;
+}
+
+export interface VideoGamePlatforms {
+  external_id: string;
+  platform_name: string;
+  rowid: Generated<Int8>;
+}
+
+export interface VideoGamePublishers {
+  company_name: string;
+  external_id: string;
+  rowid: Generated<Int8>;
+}
+
 export interface Work {
   club_id: Int8;
   external_id: string | null;
@@ -426,6 +462,11 @@ export interface DB {
   tv_show_networks: TvShowNetworks;
   user: User;
   verification: Verification;
+  video_game_details: VideoGameDetails;
+  video_game_developers: VideoGameDevelopers;
+  video_game_genres: VideoGameGenres;
+  video_game_platforms: VideoGamePlatforms;
+  video_game_publishers: VideoGamePublishers;
   work: Work;
   work_comment: WorkComment;
   work_list: WorkList;

@@ -19,12 +19,14 @@ import {
   type SnapshotHistoryPoint,
 } from "../../lib/types/metrics";
 import { type CastMember, type TMDBWatchProvidersResponse } from "../../lib/types/tmdb";
+import { type VideoGameBrowsePage, type VideoGameSearchResult } from "../../lib/types/videoGame";
 import adminMetrics from "./data/adminMetrics.json";
 import club from "./data/club";
 import googleBooksSearch from "./data/googleBooksSearch.json";
 import members from "./data/members.json";
 import reviews from "./data/reviews";
 import TMDBSearch from "./data/TMDBSearch.json";
+import { videoGameBrowsePage, videoGameSearchResults } from "./data/videoGames";
 import watchlist from "./data/watchlist";
 
 export const handlers = [
@@ -80,6 +82,14 @@ export const handlers = [
     HttpResponse.json<DetailedWorkData | null>(null),
   ),
   http.get("/api/club/:id/reviews/cast", () => HttpResponse.json<Record<string, CastMember[]>>({})),
+  http.get("/api/video-game/search", () =>
+    HttpResponse.json<VideoGameSearchResult[]>(videoGameSearchResults),
+  ),
+  http.get("/api/video-game/browse/:tab/:page", ({ params }) =>
+    HttpResponse.json<VideoGameBrowsePage>(
+      videoGameBrowsePage(String(params.tab), Number(params.page)),
+    ),
+  ),
   http.get(`https://api.themoviedb.org/3/search/movie`, () => HttpResponse.json(TMDBSearch)),
   http.get(`https://api.themoviedb.org/3/:media/:id/watch/providers`, ({ params }) =>
     HttpResponse.json<TMDBWatchProvidersResponse>({

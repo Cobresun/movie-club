@@ -1,11 +1,24 @@
 import { screen } from "@testing-library/vue";
 
-import AuthorLeaderboardWidget from "../components/AuthorLeaderboardWidget.vue";
+import NameLeaderboardWidget from "../components/NameLeaderboardWidget.vue";
+import { bookAuthors } from "../statsComputers";
+import { type BookData } from "../types";
 import { makeBook, makeExternalBook } from "./fixtures";
+import { ClubType } from "@/../lib/types/generated/db";
 import { mockIntersectionObserver } from "@/mocks/IntersectionObserver";
 import { render } from "@/tests/utils";
 
 mockIntersectionObserver();
+
+const renderAuthors = (bookData: BookData[]) =>
+  render(NameLeaderboardWidget, {
+    props: {
+      works: bookData,
+      namesOf: bookAuthors,
+      title: "Most Read Authors",
+      clubType: ClubType.BOOK,
+    },
+  });
 
 const bookData = [
   makeBook({
@@ -28,9 +41,9 @@ const bookData = [
   }),
 ];
 
-describe("AuthorLeaderboardWidget", () => {
+describe("NameLeaderboardWidget", () => {
   it("ranks authors by how often the club has read them", () => {
-    render(AuthorLeaderboardWidget, { props: { bookData } });
+    renderAuthors(bookData);
 
     expect(screen.getByRole("heading", { name: "Most Read Authors" })).toBeInTheDocument();
     expect(screen.getByText("Frank Herbert")).toBeInTheDocument();
@@ -38,7 +51,7 @@ describe("AuthorLeaderboardWidget", () => {
   });
 
   it("counts each author's books with the book noun and averages their scores", () => {
-    render(AuthorLeaderboardWidget, { props: { bookData } });
+    renderAuthors(bookData);
 
     expect(screen.getByText("2 books")).toBeInTheDocument();
     expect(screen.getByText("1 book")).toBeInTheDocument();
@@ -47,7 +60,7 @@ describe("AuthorLeaderboardWidget", () => {
   });
 
   it("lists an author's titles once their row is expanded", async () => {
-    const { user } = render(AuthorLeaderboardWidget, { props: { bookData } });
+    const { user } = renderAuthors(bookData);
 
     await user.click(screen.getByRole("button", { name: /Frank Herbert/ }));
 
@@ -56,13 +69,13 @@ describe("AuthorLeaderboardWidget", () => {
   });
 
   it("renders nothing when no book carries author metadata", () => {
-    render(AuthorLeaderboardWidget, { props: { bookData: [makeBook()] } });
+    renderAuthors([makeBook()]);
 
     expect(screen.queryByText("Most Read Authors")).not.toBeInTheDocument();
   });
 
   it("renders nothing for a club with no books", () => {
-    render(AuthorLeaderboardWidget, { props: { bookData: [] } });
+    renderAuthors([]);
 
     expect(screen.queryByText("Most Read Authors")).not.toBeInTheDocument();
   });

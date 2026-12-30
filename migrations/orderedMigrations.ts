@@ -38,6 +38,9 @@ import AddTvClubType from "./schema/AddTvClubType.js";
 import AddTvDetails from "./schema/AddTvDetails.js";
 import AddTvWorkType from "./schema/AddTvWorkType.js";
 import AddUserSignupSource from "./schema/AddUserSignupSource.js";
+import AddVideoGameClubType from "./schema/AddVideoGameClubType.js";
+import AddVideoGameDetails from "./schema/AddVideoGameDetails.js";
+import AddVideoGameWorkType from "./schema/AddVideoGameWorkType.js";
 import AddWorkParent from "./schema/AddWorkParent.js";
 import IndexDailyGameResultsByUser from "./schema/IndexDailyGameResultsByUser.js";
 import IndexMovieCastLookups from "./schema/IndexMovieCastLookups.js";
@@ -110,4 +113,7 @@ export const orderedMigrations: NamedMigration[] = [
   AddStreamingServices,
   IndexDailyGameResultsByUser,
   AddCommentGif,
+  AddVideoGameClubType,
+  AddVideoGameWorkType,
+  AddVideoGameDetails,
 ];
