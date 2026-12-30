@@ -5,6 +5,7 @@ import { isDefined } from "../../lib/checks/checks.js";
 import { WorkType } from "../../lib/types/generated/db.js";
 import {
   type BrowsePage,
+  MAX_BROWSE_PAGE,
   WORK_SEARCH_QUERY_MAX_LENGTH,
   type WorkSearchResult,
 } from "../../lib/types/search";
@@ -26,7 +27,9 @@ const browseParamsSchema = workTypeSchema.extend({ tab: z.string().min(1) });
 const searchQuerySchema = z.object({
   q: z.string().trim().min(1).max(WORK_SEARCH_QUERY_MAX_LENGTH),
 });
-const browseQuerySchema = z.object({ page: z.coerce.number().int().min(1).max(50).default(1) });
+const browseQuerySchema = z.object({
+  page: z.coerce.number().int().min(1).max(MAX_BROWSE_PAGE).default(1),
+});
 
 // Public: the response is the same for every caller and the CDN answers
 // repeats, so a session check would guard nothing.
@@ -34,7 +37,8 @@ router.get("/:workType/browse/:tab", async ({ params, event }, res) => {
   const parsedParams = browseParamsSchema.safeParse(params);
   if (!parsedParams.success) return res(badRequest("Expected a work type and a browse tab"));
   const parsedQuery = browseQuerySchema.safeParse(event.queryStringParameters ?? {});
-  if (!parsedQuery.success) return res(badRequest("Expected a page number from 1 to 50"));
+  if (!parsedQuery.success)
+    return res(badRequest(`Expected a page number from 1 to ${MAX_BROWSE_PAGE}`));
 
   const catalogSearch = catalogSearches[parsedParams.data.workType];
   if (!isDefined(catalogSearch)) return res(notFound("This work type is not searched here"));

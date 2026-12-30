@@ -6,12 +6,12 @@
 import { http, HttpResponse } from "msw";
 
 import { WorkType } from "../../../lib/types/generated/db";
-import { type BrowsePage, type WorkSearchResult } from "../../../lib/types/search";
+import { type BrowsePage, MAX_BROWSE_PAGE, type WorkSearchResult } from "../../../lib/types/search";
 import { handler } from "../work-search";
 import { deezerAlbumPage, deezerAlbumSummary } from "./fixtures/external";
 import { signIn } from "./helpers/auth";
 import { requester } from "./helpers/http";
-import { DEEZER, DEEZER_CHART_SIZE, server } from "./setup/externalApis";
+import { DEEZER, DEEZER_CHART_SIZE, DEEZER_SELECTION_SIZE, server } from "./setup/externalApis";
 
 const api = requester(handler);
 
@@ -111,11 +111,29 @@ describe("GET /api/work-search/:workType/browse/:tab", () => {
     expect(second.body.results.at(-1)?.title).toBe(`Album ${DEEZER_CHART_SIZE}`);
   });
 
-  it("serves new releases", async () => {
-    const res = await api.get<BrowsePage>(`/api/work-search/${WorkType.ALBUM}/browse/new`);
+  it("offers no page past the last one served, however long the chart", async () => {
+    server.use(
+      http.get(`${DEEZER}/chart/0/albums`, () =>
+        HttpResponse.json(
+          deezerAlbumPage(Array.from({ length: 25 }, (_, i) => deezerAlbumSummary(i + 1))),
+        ),
+      ),
+    );
+
+    const res = await api.get<BrowsePage>(`/api/work-search/${WorkType.ALBUM}/browse/top`, {
+      query: { page: String(MAX_BROWSE_PAGE) },
+    });
 
     expect(res.statusCode).toBe(200);
-    expect(res.body.results).not.toHaveLength(0);
+    expect(res.body.nextPage).toBeUndefined();
+  });
+
+  it("serves the editor's picks as a single page", async () => {
+    const res = await api.get<BrowsePage>(`/api/work-search/${WorkType.ALBUM}/browse/picks`);
+
+    expect(res.statusCode).toBe(200);
+    expect(res.body.results).toHaveLength(DEEZER_SELECTION_SIZE);
+    expect(res.body.nextPage).toBeUndefined();
   });
 
   it("answers 404 for a tab the source does not have", async () => {

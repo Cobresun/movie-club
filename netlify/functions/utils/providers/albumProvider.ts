@@ -42,13 +42,18 @@ function mainArtists(album: DeezerAlbum): string[] {
   return hasValue(album.artist?.name) ? [album.artist.name] : [];
 }
 
+/** A count or length, or undefined when Deezer has none (it writes an unknown one as 0). */
+function positiveOrUndefined(value: number | null | undefined): number | undefined {
+  return isDefined(value) && value > 0 ? value : undefined;
+}
+
 async function fetchAlbumData(externalId: string): Promise<AlbumData> {
   const album = await getDeezerAlbum(externalId);
   return {
     title: album.title,
     releaseYear: releaseYear(album.release_date),
-    trackCount: album.nb_tracks ?? undefined,
-    durationSeconds: album.duration ?? undefined,
+    trackCount: positiveOrUndefined(album.nb_tracks),
+    durationSeconds: positiveOrUndefined(album.duration),
     artistNames: mainArtists(album),
     genres: [...new Set((album.genres?.data ?? []).map((genre) => genre.name))],
   };
@@ -84,6 +89,7 @@ function detailsQuery(externalIds: string[]) {
           "external_id",
           eb.fn.agg<string[]>("array_agg", ["artist_name"]).orderBy("artist_order").as("artists"),
         ])
+        .where("external_id", "in", externalIds)
         .groupBy("external_id"),
     )
     .with("genres_agg", (qb) =>
@@ -93,6 +99,7 @@ function detailsQuery(externalIds: string[]) {
           "external_id",
           eb.fn.agg<string[]>("array_agg", ["genre_name"]).orderBy("genre_name").as("genres"),
         ])
+        .where("external_id", "in", externalIds)
         .groupBy("external_id"),
     )
     .selectFrom("album_details")

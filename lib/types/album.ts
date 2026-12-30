@@ -49,8 +49,7 @@ export const deezerAlbumSchema = deezerAlbumSummarySchema.extend({
 
 export type DeezerAlbum = z.infer<typeof deezerAlbumSchema>;
 
-/** `GET https://api.deezer.com/search/album` and `/chart/:genreId/albums` */
+/** `GET https://api.deezer.com/search/album`, `/chart/0/albums` and `/editorial/0/selection` */
 export const deezerAlbumPageSchema = z.object({
   data: z.array(deezerAlbumSummarySchema),
-  next: z.string().nullish(),
 });

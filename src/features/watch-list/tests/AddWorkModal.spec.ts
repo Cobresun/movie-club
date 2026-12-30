@@ -214,7 +214,7 @@ describe("AddWorkModal", () => {
       http.get("/api/work-search/album/browse/:tab", ({ params }) =>
         HttpResponse.json<BrowsePage>({
           results: [
-            { externalId: "1", title: params.tab === "top" ? "Chart Topper" : "Fresh Drop" },
+            { externalId: "1", title: params.tab === "top" ? "Chart Topper" : "Staff Favourite" },
           ],
         }),
       ),
@@ -231,8 +231,8 @@ describe("AddWorkModal", () => {
     const { user } = render(AddWorkModal, { props: { listId: "1" } });
 
     expect(await screen.findByText("Chart Topper")).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "New Releases" }));
-    expect(await screen.findByText("Fresh Drop")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Editor's Picks" }));
+    expect(await screen.findByText("Staff Favourite")).toBeInTheDocument();
 
     await user.type(screen.getByPlaceholderText("Type to filter or search"), "Blue");
     expect(await screen.findByText("Blue (Deluxe)")).toBeInTheDocument();

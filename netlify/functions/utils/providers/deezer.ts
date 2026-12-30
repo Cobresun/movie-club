@@ -8,7 +8,11 @@ import {
   deezerAlbumPageSchema,
   deezerAlbumSchema,
 } from "../../../../lib/types/album";
-import { type BrowsePage, type WorkSearchResult } from "../../../../lib/types/search";
+import {
+  type BrowsePage,
+  MAX_BROWSE_PAGE,
+  type WorkSearchResult,
+} from "../../../../lib/types/search";
 
 const BASE_URL = "https://api.deezer.com";
 
@@ -38,10 +42,15 @@ export async function getDeezerAlbum(albumId: string): Promise<DeezerAlbum> {
 const SEARCH_LIMIT = 24;
 const BROWSE_PAGE_SIZE = 24;
 
-/** The source behind each browse tab the client offers, by tab key. */
+/**
+ * The source behind each browse tab the client offers, by tab key. The chart
+ * pages by `index` through about 300 albums; the editorial selection is one
+ * short list of picks. (`/editorial/0/releases` would be the natural "new
+ * releases" source, but it answers an empty list.)
+ */
 const BROWSE_SOURCES = new Map([
   ["top", "/chart/0/albums"],
-  ["new", "/editorial/0/releases"],
+  ["picks", "/editorial/0/selection"],
 ]);
 
 /** How a release that is not a full album is labelled under its title. */
@@ -56,7 +65,7 @@ function albumToResult(album: DeezerAlbumSummary): WorkSearchResult {
     ? RECORD_TYPE_LABELS.get(album.record_type)
     : undefined;
   const subtitle = [album.artist?.name, recordType].filter(hasValue).join(" · ");
-  const imageUrl = album.cover_big ?? album.cover_medium;
+  const imageUrl = hasValue(album.cover_big) ? album.cover_big : album.cover_medium;
   return {
     externalId: String(album.id),
     title: album.title,
@@ -79,12 +88,15 @@ export async function browseDeezerAlbums(
 ): Promise<BrowsePage | undefined> {
   const source = BROWSE_SOURCES.get(tab);
   if (!isDefined(source)) return undefined;
+  // Deezer's chart leaves out `next` even when more albums follow, so one
+  // album past the page is asked for: its presence says there is a next page.
   const response = await deezerGet(source, deezerAlbumPageSchema, {
     index: String((page - 1) * BROWSE_PAGE_SIZE),
-    limit: String(BROWSE_PAGE_SIZE),
+    limit: String(BROWSE_PAGE_SIZE + 1),
   });
+  const hasMore = response.data.length > BROWSE_PAGE_SIZE && page < MAX_BROWSE_PAGE;
   return {
-    results: response.data.map(albumToResult),
-    nextPage: hasValue(response.next) ? page + 1 : undefined,
+    results: response.data.slice(0, BROWSE_PAGE_SIZE).map(albumToResult),
+    nextPage: hasMore ? page + 1 : undefined,
   };
 }

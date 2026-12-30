@@ -20,3 +20,10 @@ export interface BrowsePage {
 
 /** The longest search query `GET /api/work-search/:workType` accepts. */
 export const WORK_SEARCH_QUERY_MAX_LENGTH = 200;
+
+/**
+ * The last browse page `GET /api/work-search/:workType/browse/:tab` serves.
+ * Each page is its own CDN entry, so an uncapped page number would let any
+ * caller miss the cache on every request.
+ */
+export const MAX_BROWSE_PAGE = 50;

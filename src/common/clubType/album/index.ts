@@ -69,7 +69,7 @@ export const albumClubConfig: ClubTypeConfig = {
   search: searchAlbums,
   browseTabs: [
     { key: "top", label: "Top Albums" },
-    { key: "new", label: "New Releases" },
+    { key: "picks", label: "Editor's Picks" },
   ],
   browse: browseAlbums,
   stats: {

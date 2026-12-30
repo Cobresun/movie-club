@@ -1,4 +1,3 @@
-import { isDefined } from "../../../../lib/checks/checks";
 import { type DeezerAlbum, type DeezerAlbumSummary } from "../../../../lib/types/album";
 import { type GoogleBooksVolume } from "../../../../lib/types/book";
 import {
@@ -190,9 +189,9 @@ export function deezerAlbum(albumId: number, overrides: Partial<DeezerAlbum> = {
   };
 }
 
-/** Deezer's paged list body: `next` is present while there is another page. */
-export function deezerAlbumPage(albums: DeezerAlbumSummary[], next?: string) {
-  return { data: albums, ...(isDefined(next) ? { next } : {}) };
+/** Deezer's list body, as search, the chart and the editorial selection answer. */
+export function deezerAlbumPage(albums: DeezerAlbumSummary[]) {
+  return { data: albums };
 }
 
 /** The body shape `utils/gemini.ts` unwraps: JSON-as-text inside a candidate. */
