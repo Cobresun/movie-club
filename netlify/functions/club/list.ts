@@ -5,11 +5,16 @@ import {
   type StreamingServicesByExternalId,
   streamingRegionSchema,
 } from "../../../lib/streamingServices.js";
+import { WorkListSystemType } from "../../../lib/types/generated/db.js";
 import {
   type CastNamesByExternalId,
   type ClubListSummary,
   type DetailedReviewListItem,
   type DetailedWorkListItem,
+  type ImportItem,
+  type ImportItemResult,
+  type ImportItemsResponse,
+  importItemsSchema,
   type UserListItemWithSource,
   listInsertDtoSchema,
 } from "../../../lib/types/lists.js";
@@ -221,6 +226,34 @@ router.post(
   },
 );
 
+// A member's history from elsewhere, back-dated to when it happened there.
+// Only a diary imports: in a shared club it would fill everyone's lists with
+// one member's past. A work already on the list is left exactly as it is, so
+// running the same import again changes nothing.
+router.post(
+  "/:listId/import",
+  validListId,
+  secured<ListRequest>,
+  async ({ listId, listSystemType, clubId, clubPersonal, userId, event }, res) => {
+    if (!clubPersonal) {
+      return res(badRequest("Only a diary can import history"));
+    }
+    const body = parseBody(event, importItemsSchema, res);
+    if (isRouterResponse(body)) return body;
+
+    const isReviews = listSystemType === WorkListSystemType.REVIEWS;
+    if (!isReviews && body.items.some((item) => isDefined(item.score) || hasValue(item.note))) {
+      return res(badRequest("Scores and notes go on the reviews list"));
+    }
+
+    await cacheImportedDetails(body.items);
+
+    const added = await ListRepository.importItems(clubId, listId, userId, body.items);
+    const results = added.map((isAdded): ImportItemResult => (isAdded ? "added" : "existing"));
+    return res(ok<ImportItemsResponse>({ results }));
+  },
+);
+
 router.delete(
   "/:listId/items/:workId",
   validListId,
@@ -353,6 +386,35 @@ router.post(
 // ---------------------------------------------------------------------------
 // Internal helpers
 // ---------------------------------------------------------------------------
+
+/** How many works' details an import fetches from their source at once. */
+const IMPORT_CACHE_CONCURRENCY = 10;
+
+/**
+ * Cache the details of every imported work. Best-effort, as for a single add:
+ * a work whose source fails is still imported, and a later refresh fills it in.
+ */
+async function cacheImportedDetails(items: ImportItem[]) {
+  const works = [
+    ...new Map(
+      items.map((item) => item.work).map((work) => [`${work.type}:${work.externalId}`, work]),
+    ).values(),
+  ];
+  for (let i = 0; i < works.length; i += IMPORT_CACHE_CONCURRENCY) {
+    const batch = works.slice(i, i + IMPORT_CACHE_CONCURRENCY);
+    const results = await Promise.allSettled(
+      batch.map((work) => getProvider(work.type).fetchAndCacheDetails(work.externalId)),
+    );
+    results.forEach((result, index) => {
+      if (result.status === "rejected") {
+        const work = batch[index];
+        console.error(
+          `Failed to cache ${work.type} details for ${work.externalId}: ${String(result.reason)}`,
+        );
+      }
+    });
+  }
+}
 
 /**
  * When a work joined the reviews: when it was put on the list, or, for a child

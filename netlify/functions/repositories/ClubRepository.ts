@@ -24,6 +24,7 @@ function previewQuery() {
       "club.slug",
       "club.slug_updated_at",
       "club.type",
+      "club.personal",
       "work_list.id as reviews_list_id",
       "club_settings.value as settings",
     ]);
@@ -35,6 +36,7 @@ interface ClubPreviewRow {
   slug: string;
   slug_updated_at: Date | null;
   type: ClubType;
+  personal: boolean;
   reviews_list_id: string | null;
   settings: unknown;
 }
@@ -46,6 +48,7 @@ function toClubPreview(row: ClubPreviewRow): ClubPreview {
     slug: row.slug,
     slugUpdatedAt: row.slug_updated_at ? String(row.slug_updated_at) : undefined,
     type: row.type,
+    personal: row.personal,
     reviewsListId: row.reviews_list_id ?? undefined,
     settings: settingsFromStored(row.settings),
   };
@@ -82,7 +85,7 @@ class ClubRepository {
     return results.length > 0;
   }
 
-  async insert(name: string, type: ClubType) {
+  async insert(name: string, type: ClubType, personal: boolean) {
     // Generate a unique slug from the club name
     let slug = generateSlugFromName(name);
 
@@ -94,7 +97,7 @@ class ClubRepository {
     // Don't set slug_updated_at on creation so users can change slug immediately
     return db
       .insertInto("club")
-      .values({ name, type, slug })
+      .values({ name, type, slug, personal })
       .returning(["id", "slug"])
       .executeTakeFirst();
   }

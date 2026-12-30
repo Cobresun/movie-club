@@ -75,6 +75,7 @@ describe("useClub", () => {
     slug: "friday-films",
     slugUpdatedAt: undefined,
     type: ClubType.MOVIE,
+    personal: false,
     settings: DEFAULT_CLUB_SETTINGS,
   };
 
@@ -151,6 +152,7 @@ describe("useCreateClub", () => {
       clubName: "New Club",
       members: ["alice@test.com"],
       type: ClubType.MOVIE,
+      personal: false,
     });
 
     await vi.waitFor(() => {

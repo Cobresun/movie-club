@@ -1,7 +1,8 @@
 import { sql, type Transaction } from "kysely";
 
-import { isDefined } from "../../../lib/checks/checks";
-import { type DB, WorkListSystemType } from "../../../lib/types/generated/db";
+import { ensure, hasElements, hasValue, isDefined } from "../../../lib/checks/checks";
+import { type DB, WorkListSystemType, type WorkType } from "../../../lib/types/generated/db";
+import { type ImportItem } from "../../../lib/types/lists";
 import { db } from "../utils/database";
 
 function userListItemsQuery(clubId: string) {
@@ -252,6 +253,105 @@ class ListRepository {
       .onConflict((oc) => oc.columns(["list_id", "work_id"]).doNothing())
       .executeTakeFirst();
     return (result.numInsertedOrUpdatedRows ?? 0n) > 0n;
+  }
+
+  /**
+   * Add a member's history from elsewhere to a list, back-dated, in one
+   * transaction: a failure leaves none of the batch behind, so sending it
+   * again brings in the scores and notes too. Works go after the list's last
+   * item in the order given. A work already on the list, or earlier in the
+   * batch, is left as it is and gets no score or note. Returns whether each
+   * item was added, in order.
+   */
+  async importItems(
+    clubId: string,
+    listId: string,
+    userId: string,
+    items: readonly ImportItem[],
+  ): Promise<boolean[]> {
+    const workKey = (type: WorkType, externalId: string | null) => `${type}:${externalId}`;
+    const works = [
+      ...new Map(items.map(({ work }) => [workKey(work.type, work.externalId), work])).values(),
+    ];
+    return db.transaction().execute(async (trx) => {
+      const saved = await trx
+        .insertInto("work")
+        .values(
+          works.map((work) => ({
+            club_id: clubId,
+            title: work.title,
+            type: work.type,
+            external_id: work.externalId,
+            image_url: work.imageUrl,
+          })),
+        )
+        // A no-op update, so that a work the club already has returns its id.
+        .onConflict((oc) =>
+          oc.constraint("uq_club_id_type_external_id").doUpdateSet({ club_id: clubId }),
+        )
+        .returning(["id", "type", "external_id"])
+        .execute();
+      const workIds = new Map(saved.map((work) => [workKey(work.type, work.external_id), work.id]));
+
+      const listed = await trx
+        .selectFrom("work_list_item")
+        .where("list_id", "=", listId)
+        .where("work_id", "in", [...workIds.values()])
+        .select("work_id")
+        .execute();
+      const taken = new Set(listed.map((item) => item.work_id));
+      const added = items.map((item) => {
+        const workId = ensure(workIds.get(workKey(item.work.type, item.work.externalId)));
+        if (taken.has(workId)) return undefined;
+        taken.add(workId);
+        return { ...item, workId, addedAt: new Date(item.addedDate) };
+      });
+      const toAdd = added.filter(isDefined);
+      if (!hasElements(toAdd)) return added.map(isDefined);
+
+      const last = await trx
+        .selectFrom("work_list_item")
+        .where("list_id", "=", listId)
+        .select((eb) => eb.fn.max("position").as("position"))
+        .executeTakeFirst();
+      const start = Number(last?.position ?? 0);
+      await trx
+        .insertInto("work_list_item")
+        .values(
+          toAdd.map((item, index) => ({
+            list_id: listId,
+            work_id: item.workId,
+            position: start + index + 1,
+            added_by_user_id: userId,
+            time_added: item.addedAt,
+          })),
+        )
+        .execute();
+
+      const reviews = toAdd.flatMap(({ workId, score, addedAt }) =>
+        isDefined(score)
+          ? [{ list_id: listId, work_id: workId, user_id: userId, score, created_date: addedAt }]
+          : [],
+      );
+      if (hasElements(reviews)) await trx.insertInto("review").values(reviews).execute();
+
+      const comments = toAdd.flatMap(({ workId, note, addedAt }) =>
+        hasValue(note)
+          ? [
+              {
+                work_id: workId,
+                club_id: clubId,
+                user_id: userId,
+                content: note,
+                created_date: addedAt,
+              },
+            ]
+          : [],
+      );
+      if (hasElements(comments)) await trx.insertInto("work_comment").values(comments).execute();
+
+      return added.map(isDefined);
+    });
   }
 
   /** Take a work off a list, along with the list's reviews of it and of its children. */
