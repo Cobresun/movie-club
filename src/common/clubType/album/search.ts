@@ -18,7 +18,7 @@ export async function searchAlbums(
   return data;
 }
 
-/** A page of one of Deezer's album lists: the charts or new releases. */
+/** A page of one of Deezer's album lists: the charts or the editor's picks. */
 export async function browseAlbums(
   tab: string,
   page: number,
