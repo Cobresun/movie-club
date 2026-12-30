@@ -120,6 +120,9 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
+      # GitHub's resolveReviewThread GraphQL mutation requires contents: write
+      # in addition to pull-requests: write.
+      contents: write
       pull-requests: write
     steps:
       - name: Resolve threads the reviewer settled
