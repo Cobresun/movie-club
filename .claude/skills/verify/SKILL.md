@@ -17,13 +17,14 @@ timeout 90 bash -c 'until curl -sf http://localhost:8888/ >/dev/null; do sleep 1
 npm run local:seed
 ```
 
-`local:up` and `local:seed` are safe to re-run; `netlify dev` is not while one is running. The seed signs up `dev@movie.club` / `movie-club-local` and a second member, and creates one club per club type (`scripts/local/seed.ts`): `local-movie-club`, `local-book-club`, `local-tv-club`, `local-game-club` and, once `main`'s album clubs are in, `local-album-club`. The database starts empty, so create what the change needs through the UI in your scene (or the API), not with SQL.
+`local:up` and `local:seed` are safe to re-run; `netlify dev` is not while one is running. The seed signs up `dev@movie.club` / `movie-club-local` and a second member, and creates one club per club type (`scripts/local/seed.ts`): `local-movie-club`, `local-book-club`, `local-tv-club`, `local-game-club` and `local-album-club`. The database starts empty, so create what the change needs through the UI in your scene (or the API), not with SQL.
 
 Known limits, from CLAUDE.md:
 
 - **TMDB and GIPHY** need `TMDB_API_KEY` / `GIPHY_API_KEY` in the shell before `local:up` (it copies them to the `VITE_` names). Without them title and GIF search return nothing.
 - **Games** need a Twitch app's `IGDB_CLIENT_ID` / `IGDB_CLIENT_SECRET` in the shell before `netlify dev`. Game search goes through the functions, so nothing is copied for the browser; without them a game-club scene finds nothing.
 - **Google Books** answers cloud egress with a geolocation 403, so book search can't be shown from a cloud session.
+- **Albums** come from Deezer, which needs no key, but `api.deezer.com` is not on the cloud sessions' default allowlist, so album search can't be shown from a cloud session.
 - **Google OAuth** doesn't work locally. Sign in with email and password.
 
 To stop: `lsof -ti:8888,5173 -sTCP:LISTEN | xargs -r kill`. Both ports: Vite outlives `netlify dev` on 5173, and the next start then fails with "Found another Vite dev process". To start over with an empty database: stop it (it crashes when the database goes away), `docker rm -f movie-club-local-db`, then the commands above again.
