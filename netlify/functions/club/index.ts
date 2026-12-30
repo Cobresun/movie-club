@@ -107,10 +107,7 @@ router.post("/", loggedIn, async ({ event, userId }, res) => {
   await SettingsRepository.createDefaultSettings(newClub.id);
 
   if (personal) {
-    await db
-      .insertInto("club_member")
-      .values({ club_id: newClub.id, user_id: userId, role: "admin" })
-      .execute();
+    await ClubRepository.addMember(newClub.id, userId, "admin");
     return res(ok<CreatedClubResponse>({ clubId: newClub.id, slug: newClub.slug }));
   }
 

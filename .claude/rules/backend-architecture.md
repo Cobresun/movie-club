@@ -20,7 +20,7 @@ A handler is middleware, a Zod body schema, a repository call and a helper from 
 
 Only `repositories/` import `utils/database` or `kysely`; lint rejects either anywhere else under `netlify/functions/` (`authOptions.ts`, which hands BetterAuth the dialect, is the one exception). Handlers, providers, the daily games and `utils/` are the service layer: they call repository methods and never build a query, open a transaction or name a table.
 
-- A repository owns its tables, reads and writes alike. Each type's cached metadata has one: `MovieDetailsRepository`, `TvDetailsRepository`, `BookDetailsRepository`, called only by that type's provider (and `utils/streamingServices.ts`).
+- A repository owns its tables, reads and writes alike. Each type's cached metadata has one: `MovieDetailsRepository`, `TvDetailsRepository`, `BookDetailsRepository`, `VideoGameDetailsRepository`, `AlbumDetailsRepository`, called only by that type's provider (and `utils/streamingServices.ts`).
 - A repository method takes ids and domain data (a TMDB response, parsed book data) and returns plain rows. It decodes its own storage format (two collection columns into one `collection`), but mapping rows to a `lib/types/` shape belongs to the caller.
 - A write that spans tables runs in a transaction inside the repository method; callers never pass a transaction in.
 - Policy stays in the service layer: when to re-read TMDB, which ids are stale enough to refresh, how a list is filtered for a region.

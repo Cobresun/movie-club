@@ -1,7 +1,5 @@
-import { type Kysely, type Transaction } from "kysely";
-
 import { hasElements, hasValue, isDefined } from "../../../../lib/checks/checks.js";
-import { type DB, WorkType } from "../../../../lib/types/generated/db";
+import { WorkType } from "../../../../lib/types/generated/db";
 import {
   type DetailedWorkData,
   type ListInsertDto,
@@ -10,7 +8,10 @@ import {
 import { type SimilarWork } from "../../../../lib/types/recommendations";
 import { type CastMember } from "../../../../lib/types/tmdb";
 import { type VideoGameDataSummary } from "../../../../lib/types/videoGame";
-import { db } from "../database";
+import VideoGameDetailsRepository, {
+  type VideoGameData,
+  type VideoGameSummaryRow,
+} from "../../repositories/VideoGameDetailsRepository";
 import { funFactsPrompt } from "./funFactsPrompt";
 import {
   getIgdbGames,
@@ -21,152 +22,25 @@ import {
 } from "./igdb";
 import { type MediaProvider, numOrUndefined, type RefreshResult } from "./types";
 
-type Db = Kysely<DB> | Transaction<DB>;
-
 const unique = (names: string[]) => [...new Set(names)];
 
-/**
- * Cache one game's IGDB details. Upserts the row and replaces its junction
- * rows, so the scheduled refresh shares this path and a genre or platform IGDB
- * drops doesn't linger.
- */
-async function saveVideoGameDetails(game: IgdbGame, trx: Db): Promise<void> {
-  const externalId = String(game.id);
-  const values = {
-    title: game.name,
-    summary: game.summary ?? null,
-    first_release_date: isDefined(game.first_release_date)
-      ? new Date(game.first_release_date * 1000)
-      : null,
-    critic_rating: game.aggregated_rating ?? null,
-  };
-  await trx
-    .insertInto("video_game_details")
-    .values({ external_id: externalId, ...values })
-    .onConflict((oc) =>
-      oc.column("external_id").doUpdateSet({ ...values, updated_date: new Date() }),
-    )
-    .execute();
-
+/** The fields of an IGDB game that the cache keeps. */
+function toVideoGameData(game: IgdbGame): VideoGameData {
   const companies = game.involved_companies ?? [];
-  const genres = unique((game.genres ?? []).map((genre) => genre.name));
-  const platforms = unique((game.platforms ?? []).map((platform) => platform.name));
   const companyNames = (role: "developer" | "publisher") =>
     unique(companies.flatMap((c) => (c[role] && isDefined(c.company) ? [c.company.name] : [])));
-  const developers = companyNames("developer");
-  const publishers = companyNames("publisher");
-
-  // One after another: a transaction is one connection, and statements
-  // pipelined on it turn a single failure or retry into a cascade of aborts.
-  await trx.deleteFrom("video_game_genres").where("external_id", "=", externalId).execute();
-  await trx.deleteFrom("video_game_platforms").where("external_id", "=", externalId).execute();
-  await trx.deleteFrom("video_game_developers").where("external_id", "=", externalId).execute();
-  await trx.deleteFrom("video_game_publishers").where("external_id", "=", externalId).execute();
-
-  if (hasElements(genres)) {
-    await trx
-      .insertInto("video_game_genres")
-      .values(genres.map((genre_name) => ({ external_id: externalId, genre_name })))
-      .execute();
-  }
-  if (hasElements(platforms)) {
-    await trx
-      .insertInto("video_game_platforms")
-      .values(platforms.map((platform_name) => ({ external_id: externalId, platform_name })))
-      .execute();
-  }
-  if (hasElements(developers)) {
-    await trx
-      .insertInto("video_game_developers")
-      .values(developers.map((company_name) => ({ external_id: externalId, company_name })))
-      .execute();
-  }
-  if (hasElements(publishers)) {
-    await trx
-      .insertInto("video_game_publishers")
-      .values(publishers.map((company_name) => ({ external_id: externalId, company_name })))
-      .execute();
-  }
-}
-
-/** `video_game_details` and its junction aggregates, without the long-form summary. */
-function summaryQuery(externalIds: string[]) {
-  return db
-    .with("genres_agg", (qb) =>
-      qb
-        .selectFrom("video_game_genres")
-        .where("external_id", "in", externalIds)
-        .select([
-          "external_id",
-          db.fn.agg<string[]>("array_agg", ["genre_name"]).orderBy("genre_name").as("genres"),
-        ])
-        .groupBy("external_id"),
-    )
-    .with("platforms_agg", (qb) =>
-      qb
-        .selectFrom("video_game_platforms")
-        .where("external_id", "in", externalIds)
-        .select([
-          "external_id",
-          db.fn
-            .agg<string[]>("array_agg", ["platform_name"])
-            .orderBy("platform_name")
-            .as("platforms"),
-        ])
-        .groupBy("external_id"),
-    )
-    .with("developers_agg", (qb) =>
-      qb
-        .selectFrom("video_game_developers")
-        .where("external_id", "in", externalIds)
-        .select([
-          "external_id",
-          db.fn
-            .agg<string[]>("array_agg", ["company_name"])
-            .orderBy("company_name")
-            .as("developers"),
-        ])
-        .groupBy("external_id"),
-    )
-    .with("publishers_agg", (qb) =>
-      qb
-        .selectFrom("video_game_publishers")
-        .where("external_id", "in", externalIds)
-        .select([
-          "external_id",
-          db.fn
-            .agg<string[]>("array_agg", ["company_name"])
-            .orderBy("company_name")
-            .as("publishers"),
-        ])
-        .groupBy("external_id"),
-    )
-    .selectFrom("video_game_details")
-    .where("video_game_details.external_id", "in", externalIds)
-    .leftJoin("genres_agg", "genres_agg.external_id", "video_game_details.external_id")
-    .leftJoin("platforms_agg", "platforms_agg.external_id", "video_game_details.external_id")
-    .leftJoin("developers_agg", "developers_agg.external_id", "video_game_details.external_id")
-    .leftJoin("publishers_agg", "publishers_agg.external_id", "video_game_details.external_id")
-    .select([
-      "video_game_details.external_id",
-      "video_game_details.title",
-      "video_game_details.first_release_date",
-      "video_game_details.critic_rating",
-      "genres_agg.genres",
-      "platforms_agg.platforms",
-      "developers_agg.developers",
-      "publishers_agg.publishers",
-    ]);
-}
-
-interface VideoGameSummaryRow {
-  title: string | null;
-  first_release_date: Date | null;
-  critic_rating: string | null;
-  genres: string[] | null;
-  platforms: string[] | null;
-  developers: string[] | null;
-  publishers: string[] | null;
+  return {
+    title: game.name,
+    summary: game.summary ?? undefined,
+    firstReleaseDate: isDefined(game.first_release_date)
+      ? new Date(game.first_release_date * 1000)
+      : undefined,
+    criticRating: game.aggregated_rating ?? undefined,
+    genres: unique((game.genres ?? []).map((genre) => genre.name)),
+    platforms: unique((game.platforms ?? []).map((platform) => platform.name)),
+    developers: companyNames("developer"),
+    publishers: companyNames("publisher"),
+  };
 }
 
 function toVideoGameDataSummary(row: VideoGameSummaryRow): VideoGameDataSummary {
@@ -203,23 +77,16 @@ class VideoGameProvider implements MediaProvider {
 
   async fetchAndCacheDetails(externalId: string): Promise<void> {
     // The scheduled refresh keeps cached details fresh.
-    const cached = await db
-      .selectFrom("video_game_details")
-      .select("external_id")
-      .where("external_id", "=", externalId)
-      .executeTakeFirst();
-    if (isDefined(cached)) return;
+    if (await VideoGameDetailsRepository.exists(externalId)) return;
 
     const [game] = await getIgdbGames([externalId]);
     if (!isDefined(game)) throw new Error(`IGDB has no game ${externalId}`);
-    await db.transaction().execute((trx) => saveVideoGameDetails(game, trx));
+    await VideoGameDetailsRepository.save(externalId, toVideoGameData(game));
   }
 
   async getExternalData(externalIds: string[]): Promise<Map<string, DetailedWorkData>> {
     const map = new Map<string, DetailedWorkData>();
-    if (!hasElements(externalIds)) return map;
-
-    const rows = await summaryQuery(externalIds).select("video_game_details.summary").execute();
+    const rows = await VideoGameDetailsRepository.getDetails(externalIds);
     for (const row of rows) {
       map.set(row.external_id, {
         ...toVideoGameDataSummary(row),
@@ -234,8 +101,7 @@ class VideoGameProvider implements MediaProvider {
   }
 
   private async summaries(externalIds: string[]): Promise<Map<string, VideoGameDataSummary>> {
-    if (!hasElements(externalIds)) return new Map();
-    const rows = await summaryQuery(externalIds).execute();
+    const rows = await VideoGameDetailsRepository.getSummaries(externalIds);
     return new Map(rows.map((row) => [row.external_id, toVideoGameDataSummary(row)]));
   }
 
@@ -313,22 +179,17 @@ If you do not recognize this game or cannot confirm it is a real game, return 0 
   }
 
   async refreshStaleDetails(limit: number): Promise<RefreshResult> {
-    const stale = await db
-      .selectFrom("video_game_details")
-      .select("external_id")
-      .orderBy("updated_date", "asc")
-      .limit(limit)
-      .execute();
+    const stale = await VideoGameDetailsRepository.getStalest(limit);
 
     const result: RefreshResult = { processed: stale.length, updated: 0, errors: [] };
     if (!hasElements(stale)) return result;
 
     let games: Map<string, IgdbGame>;
     try {
-      const fetched = await getIgdbGames(stale.map((row) => row.external_id));
+      const fetched = await getIgdbGames(stale);
       games = new Map(fetched.map((game) => [String(game.id), game]));
     } catch (error) {
-      result.errors = stale.map(({ external_id }) => ({
+      result.errors = stale.map((external_id) => ({
         externalId: external_id,
         error: errorMessage(error),
       }));
@@ -336,7 +197,7 @@ If you do not recognize this game or cannot confirm it is a real game, return 0 
     }
 
     const unlisted: string[] = [];
-    for (const { external_id } of stale) {
+    for (const external_id of stale) {
       const game = games.get(external_id);
       if (!isDefined(game)) {
         unlisted.push(external_id);
@@ -344,7 +205,7 @@ If you do not recognize this game or cannot confirm it is a real game, return 0 
         continue;
       }
       try {
-        await db.transaction().execute((trx) => saveVideoGameDetails(game, trx));
+        await VideoGameDetailsRepository.save(external_id, toVideoGameData(game));
         result.updated++;
       } catch (error) {
         result.errors.push({ externalId: external_id, error: errorMessage(error) });
@@ -353,13 +214,7 @@ If you do not recognize this game or cannot confirm it is a real game, return 0 
 
     // Kept, since reviews still show it, but moved to the back of the queue so
     // it can't hold the oldest slots of every batch.
-    if (hasElements(unlisted)) {
-      await db
-        .updateTable("video_game_details")
-        .set({ updated_date: new Date() })
-        .where("external_id", "in", unlisted)
-        .execute();
-    }
+    await VideoGameDetailsRepository.markRefreshed(unlisted);
     return result;
   }
 }

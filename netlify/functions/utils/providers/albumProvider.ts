@@ -8,20 +8,10 @@ import {
 } from "../../../../lib/types/lists";
 import { type SimilarWork } from "../../../../lib/types/recommendations";
 import { type CastMember } from "../../../../lib/types/tmdb";
-import { db } from "../database";
+import AlbumDetailsRepository, { type AlbumData } from "../../repositories/AlbumDetailsRepository";
 import { getDeezerAlbum } from "./deezer";
 import { funFactsPrompt } from "./funFactsPrompt";
 import { type MediaProvider, numOrUndefined, type RefreshResult } from "./types";
-
-/** Parsed Deezer metadata for one album, ready to persist. */
-interface AlbumData {
-  title: string;
-  releaseYear: number | undefined;
-  trackCount: number | undefined;
-  durationSeconds: number | undefined;
-  artistNames: string[];
-  genres: string[];
-}
 
 /** "2001-03-07" → 2001. Deezer writes an unknown date as "0000-00-00". */
 function releaseYear(releaseDate: string | null | undefined): number | undefined {
@@ -59,109 +49,21 @@ async function fetchAlbumData(externalId: string): Promise<AlbumData> {
   };
 }
 
-function detailsRow(data: AlbumData) {
-  return {
-    title: data.title,
-    release_year: data.releaseYear ?? null,
-    track_count: data.trackCount ?? null,
-    duration_seconds: data.durationSeconds ?? null,
-  };
-}
-
-function artistRows(externalId: string, data: AlbumData) {
-  return data.artistNames.map((name, index) => ({
-    external_id: externalId,
-    artist_name: name,
-    artist_order: index,
-  }));
-}
-
-function genreRows(externalId: string, data: AlbumData) {
-  return data.genres.map((genre) => ({ external_id: externalId, genre_name: genre }));
-}
-
-function detailsQuery(externalIds: string[]) {
-  return db
-    .with("artists_agg", (qb) =>
-      qb
-        .selectFrom("album_artists")
-        .select((eb) => [
-          "external_id",
-          eb.fn.agg<string[]>("array_agg", ["artist_name"]).orderBy("artist_order").as("artists"),
-        ])
-        .where("external_id", "in", externalIds)
-        .groupBy("external_id"),
-    )
-    .with("genres_agg", (qb) =>
-      qb
-        .selectFrom("album_genres")
-        .select((eb) => [
-          "external_id",
-          eb.fn.agg<string[]>("array_agg", ["genre_name"]).orderBy("genre_name").as("genres"),
-        ])
-        .where("external_id", "in", externalIds)
-        .groupBy("external_id"),
-    )
-    .selectFrom("album_details")
-    .where("album_details.external_id", "in", externalIds)
-    .leftJoin("artists_agg", "artists_agg.external_id", "album_details.external_id")
-    .leftJoin("genres_agg", "genres_agg.external_id", "album_details.external_id")
-    .select([
-      "album_details.external_id",
-      "album_details.title",
-      "album_details.release_year",
-      "album_details.track_count",
-      "album_details.duration_seconds",
-      "artists_agg.artists",
-      "genres_agg.genres",
-    ]);
-}
-
 class AlbumProvider implements MediaProvider {
   readonly type = WorkType.ALBUM;
   readonly dailyGame = undefined;
   readonly defaultListTitle = "Listening List";
 
   async fetchAndCacheDetails(externalId: string): Promise<void> {
-    const cached = await db
-      .selectFrom("album_details")
-      .select("external_id")
-      .where("external_id", "=", externalId)
-      .executeTakeFirst();
-    if (isDefined(cached)) return;
-
-    const data = await fetchAlbumData(externalId);
-
-    await db
-      .insertInto("album_details")
-      .values({ external_id: externalId, ...detailsRow(data) })
-      .onConflict((oc) => oc.column("external_id").doNothing())
-      .execute();
-
-    const artists = artistRows(externalId, data);
-    if (hasElements(artists)) {
-      await db
-        .insertInto("album_artists")
-        .values(artists)
-        .onConflict((oc) => oc.columns(["external_id", "artist_name"]).doNothing())
-        .execute();
-    }
-
-    const genres = genreRows(externalId, data);
-    if (hasElements(genres)) {
-      await db
-        .insertInto("album_genres")
-        .values(genres)
-        .onConflict((oc) => oc.columns(["external_id", "genre_name"]).doNothing())
-        .execute();
-    }
+    if (await AlbumDetailsRepository.exists(externalId)) return;
+    await AlbumDetailsRepository.insert(externalId, await fetchAlbumData(externalId));
   }
 
   async getExternalData(externalIds: string[]): Promise<Map<string, DetailedWorkData>> {
     const map = new Map<string, DetailedWorkData>();
     if (!hasElements(externalIds)) return map;
 
-    const rows = await detailsQuery(externalIds).execute();
+    const rows = await AlbumDetailsRepository.getDetails(externalIds);
     for (const row of rows) {
       const durationSeconds = numOrUndefined(row.duration_seconds);
       const data: DetailedAlbumData = {
@@ -220,20 +122,11 @@ If you do not recognize this album or cannot confirm it is a real album, return 
   /** The quoted title with its artists and release year. */
   private async promptLabel(work: { title: string; externalId: string | null }): Promise<string> {
     if (!hasValue(work.externalId)) return `"${work.title}"`;
-    const details = await db
-      .selectFrom("album_details")
-      .where("external_id", "=", work.externalId)
-      .select("release_year")
-      .executeTakeFirst();
-    const credits = await db
-      .selectFrom("album_artists")
-      .where("external_id", "=", work.externalId)
-      .orderBy("artist_order")
-      .select("artist_name")
-      .execute();
-    const artists = credits.map((row) => row.artist_name);
+    const [year, artists] = await Promise.all([
+      AlbumDetailsRepository.getReleaseYear(work.externalId),
+      AlbumDetailsRepository.getArtistNames(work.externalId),
+    ]);
     const byline = hasElements(artists) ? ` by ${artists.join(" and ")}` : "";
-    const year = details?.release_year;
     return `"${work.title}"${byline}${hasValue(year) ? ` (${year})` : ""}`;
   }
 
@@ -243,38 +136,13 @@ If you do not recognize this album or cannot confirm it is a real album, return 
   }
 
   async refreshStaleDetails(limit: number): Promise<RefreshResult> {
-    const stale = await db
-      .selectFrom("album_details")
-      .select("external_id")
-      .orderBy("updated_date", "asc")
-      .limit(limit)
-      .execute();
+    const stale = await AlbumDetailsRepository.getStalest(limit);
 
     const result: RefreshResult = { processed: 0, updated: 0, errors: [] };
-    for (const { external_id } of stale) {
+    for (const external_id of stale) {
       result.processed++;
       try {
-        const data = await fetchAlbumData(external_id);
-        await db.transaction().execute(async (trx) => {
-          await trx
-            .updateTable("album_details")
-            .set({ ...detailsRow(data), updated_date: new Date() })
-            .where("external_id", "=", external_id)
-            .execute();
-
-          // Replace the junction rows so a dropped artist or genre doesn't linger.
-          await trx.deleteFrom("album_artists").where("external_id", "=", external_id).execute();
-          const artists = artistRows(external_id, data);
-          if (hasElements(artists)) {
-            await trx.insertInto("album_artists").values(artists).execute();
-          }
-
-          await trx.deleteFrom("album_genres").where("external_id", "=", external_id).execute();
-          const genres = genreRows(external_id, data);
-          if (hasElements(genres)) {
-            await trx.insertInto("album_genres").values(genres).execute();
-          }
-        });
+        await AlbumDetailsRepository.replace(external_id, await fetchAlbumData(external_id));
         result.updated++;
       } catch (error) {
         result.errors.push({
