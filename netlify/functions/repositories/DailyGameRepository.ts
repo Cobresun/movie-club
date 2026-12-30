@@ -1,10 +1,33 @@
+import { type SelectQueryBuilder } from "kysely";
+
+import { hasElements, isDefined } from "../../../lib/checks/checks.js";
+import { improvesOn, mergeFinishes } from "../../../lib/dailyGame.js";
 import { type DailyGameFinish } from "../../../lib/types/dailyGame";
-import { type WorkType } from "../../../lib/types/generated/db";
+import { type DB, type WorkType } from "../../../lib/types/generated/db";
 import { db } from "../utils/database";
 import { type CatalogCandidate } from "../utils/providers/types";
 
 /** A `YYYY-MM-DD` calendar day as the midnight-UTC instant the date column compares against. */
 const asDay = (date: string) => new Date(`${date}T00:00:00Z`);
+
+const selectFinish = <O>(query: SelectQueryBuilder<DB, "daily_game_history", O>) =>
+  query
+    .select((eb) => eb.cast<string>("puzzle_date", "text").as("date"))
+    .select(["solved", "guesses", "hints", "solved_on_the_day"]);
+
+const toFinish = (row: {
+  date: string;
+  solved: boolean;
+  guesses: string;
+  hints: string;
+  solved_on_the_day: boolean;
+}): DailyGameFinish => ({
+  date: row.date,
+  solved: row.solved,
+  guesses: Number(row.guesses),
+  hints: Number(row.hints),
+  solvedOnTheDay: row.solved_on_the_day,
+});
 
 class DailyGameRepository {
   /** Which of `externalIds` the catalog of `type` already holds. */
@@ -112,18 +135,85 @@ class DailyGameRepository {
       .execute();
   }
 
-  /**
-   * Every day of `type` the account finished, oldest first. Results are only
-   * taken on a puzzle's own day, so each one is a finish on the day.
-   */
+  /** The answer for each of `dates` that had a puzzle, by `YYYY-MM-DD` date. */
+  async getAnswers(type: WorkType, dates: string[]): Promise<Map<string, string>> {
+    if (!hasElements(dates)) return new Map();
+    const rows = await db
+      .selectFrom("daily_game_puzzle")
+      .select((eb) => [eb.cast<string>("puzzle_date", "text").as("date"), "external_id"])
+      .where("work_type", "=", type)
+      .where("puzzle_date", "in", dates.map(asDay))
+      .execute();
+    return new Map(rows.map((row) => [row.date, row.external_id]));
+  }
+
+  /** Every day of `type` the account finished, oldest first, each as its best game. */
   async getFinishes(type: WorkType, userId: string): Promise<DailyGameFinish[]> {
-    return db
-      .selectFrom("daily_game_result")
-      .select((eb) => [eb.cast<string>("puzzle_date", "text").as("date"), "solved"])
+    const rows = await db
+      .selectFrom("daily_game_history")
+      .$call(selectFinish)
       .where("work_type", "=", type)
       .where("user_id", "=", userId)
       .orderBy("puzzle_date")
       .execute();
+    return rows.map(toFinish);
+  }
+
+  /**
+   * Adds days of `type` to the account's history. A day played more than once
+   * keeps the better game (`mergeFinishes`).
+   */
+  async saveFinishes(type: WorkType, userId: string, finishes: DailyGameFinish[]): Promise<void> {
+    if (!hasElements(finishes)) return;
+    await db.transaction().execute(async (trx) => {
+      const held = new Map(
+        (
+          await trx
+            .selectFrom("daily_game_history")
+            .$call(selectFinish)
+            .where("work_type", "=", type)
+            .where("user_id", "=", userId)
+            .where(
+              "puzzle_date",
+              "in",
+              finishes.map((finish) => asDay(finish.date)),
+            )
+            .forUpdate()
+            .execute()
+        ).map((row) => [row.date, toFinish(row)]),
+      );
+      const merged = new Map(held);
+      for (const finish of finishes) {
+        const prior = merged.get(finish.date);
+        merged.set(finish.date, isDefined(prior) ? mergeFinishes(prior, finish) : finish);
+      }
+      const changed = [...merged.values()].filter((finish) =>
+        improvesOn(finish, held.get(finish.date)),
+      );
+      if (!hasElements(changed)) return;
+      await trx
+        .insertInto("daily_game_history")
+        .values(
+          changed.map((finish) => ({
+            user_id: userId,
+            work_type: type,
+            puzzle_date: finish.date,
+            solved: finish.solved,
+            guesses: finish.guesses,
+            hints: finish.hints,
+            solved_on_the_day: finish.solvedOnTheDay,
+          })),
+        )
+        .onConflict((oc) =>
+          oc.columns(["user_id", "work_type", "puzzle_date"]).doUpdateSet((eb) => ({
+            solved: eb.ref("excluded.solved"),
+            guesses: eb.ref("excluded.guesses"),
+            hints: eb.ref("excluded.hints"),
+            solved_on_the_day: eb.ref("excluded.solved_on_the_day"),
+          })),
+        )
+        .execute();
+    });
   }
 
   /** Every day the game of `type` has an answer for, up to `through`, oldest first, as `YYYY-MM-DD`. */

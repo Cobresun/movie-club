@@ -31,6 +31,7 @@ import RekeyAwardsCaseInsensitiveNames from "./schema/20261019_RekeyAwardsCaseIn
 import AddCommentGif from "./schema/AddCommentGif.js";
 import AddDailyGame from "./schema/AddDailyGame.js";
 import AddDailyGameCtaClick from "./schema/AddDailyGameCtaClick.js";
+import AddDailyGameHistory from "./schema/AddDailyGameHistory.js";
 import AddDailyGameResult from "./schema/AddDailyGameResult.js";
 import AddMovieCollection from "./schema/AddMovieCollection.js";
 import AddPersonalClubs from "./schema/AddPersonalClubs.js";
@@ -118,4 +119,5 @@ export const orderedMigrations: NamedMigration[] = [
   AddVideoGameWorkType,
   AddVideoGameDetails,
   AddPersonalClubs,
+  AddDailyGameHistory,
 ];

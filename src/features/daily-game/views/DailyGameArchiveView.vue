@@ -105,7 +105,7 @@ import { formatPuzzleDate } from "@/features/daily-game/game";
 import { archivePageHead } from "@/features/daily-game/seo";
 import { useClock } from "@/features/daily-game/useClock";
 import { dailyGameProgress, type DayProgress } from "@/features/daily-game/useDailyGame";
-import { useDailyGameArchive } from "@/service/useDailyGame";
+import { useDailyGameArchive, useDailyGameHistory } from "@/service/useDailyGame";
 
 const { clubType, selected = undefined } = defineProps<{
   clubType: ClubType;
@@ -129,9 +129,9 @@ const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
 const { today } = useClock();
 const highlighted = computed(() => selected ?? today.value);
-const progress = computed(() => dailyGameProgress(clubType));
-
 const { data, isPending, isError } = useDailyGameArchive(() => clubType);
+const { data: history } = useDailyGameHistory(() => clubType);
+const progress = computed(() => dailyGameProgress(clubType, history.value?.finishes));
 
 // The server lists up to the furthest-ahead day anywhere; a day still to come
 // for this player is not theirs to play yet.
