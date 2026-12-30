@@ -9,7 +9,7 @@ import {
   type WorkSearchResult,
 } from "../../lib/types/search";
 import { catalogSearches } from "./utils/catalogSearch";
-import { badRequest, notFound, ok } from "./utils/responses";
+import { badRequest, cdnCached, notFound, ok } from "./utils/responses";
 import { Router } from "./utils/router";
 import { loggedIn } from "./utils/session";
 
@@ -41,11 +41,7 @@ router.get("/:workType/browse/:tab", async ({ params, event }, res) => {
 
   const page = await catalogSearch.browse(parsedParams.data.tab, parsedQuery.data.page);
   if (!isDefined(page)) return res(notFound("No such browse tab"));
-  const response = ok<BrowsePage>(page);
-  return res({
-    ...response,
-    headers: { ...response.headers, "Netlify-CDN-Cache-Control": BROWSE_CACHE_CONTROL },
-  });
+  return res(cdnCached(ok<BrowsePage>(page), BROWSE_CACHE_CONTROL));
 });
 
 // Signed in, like the add modal it serves: every query spends a request of
