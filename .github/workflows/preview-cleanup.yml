@@ -92,7 +92,7 @@ jobs:
               exit 0
             fi
             tip=$(git rev-parse FETCH_HEAD)
-            git checkout -q --detach FETCH_HEAD
+            git checkout -qf --detach FETCH_HEAD
             if [ ! -d "$PR_NUMBER" ]; then
               echo "No proof for #$PR_NUMBER."
               exit 0
