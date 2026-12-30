@@ -24,6 +24,7 @@
       />
     </div>
 
+    <CreditsLink />
     <SharedPageCtaBanner source="statistics" />
   </div>
 </template>
@@ -36,6 +37,7 @@ import { isDefined } from "../../../../lib/checks/checks.js";
 import { useStatisticsData } from "../composables/useStatisticsData";
 import InsightsView from "./InsightsView.vue";
 import { clubTypeConfig } from "@/common/clubType";
+import CreditsLink from "@/common/components/CreditsLink.vue";
 import EmptyState from "@/common/components/EmptyState.vue";
 import SharedPageCtaBanner from "@/common/components/SharedPageCtaBanner.vue";
 import SharedPageHeader from "@/common/components/SharedPageHeader.vue";

@@ -89,6 +89,7 @@
         </section>
       </div>
     </template>
+    <CreditsLink />
   </div>
 </template>
 
@@ -98,6 +99,7 @@ import { computed, ref } from "vue";
 import { hasElements, isDefined } from "@/../lib/checks/checks";
 import { type ClubType } from "@/../lib/types/generated/db";
 import { clubTypeConfig } from "@/common/clubType";
+import CreditsLink from "@/common/components/CreditsLink.vue";
 import { usePageTitle } from "@/common/composables/usePageTitle";
 import { archivePath, calendarMonths, puzzlePath } from "@/features/daily-game/archive";
 import DailyGameModes from "@/features/daily-game/components/DailyGameModes.vue";

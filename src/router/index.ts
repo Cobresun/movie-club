@@ -431,6 +431,14 @@ const routes: RouteRecordRaw[] = [
     component: () => import("../features/settings/views/JoinClubView.vue"),
   },
   {
+    path: "/credits",
+    name: "Credits",
+    component: () => import("../common/views/CreditsView.vue"),
+    meta: {
+      noAuth: true,
+    },
+  },
+  {
     path: "/club-not-found",
     name: "ClubNotFound",
     component: () => import("../common/views/ClubNotFoundView.vue"),

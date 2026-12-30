@@ -97,6 +97,8 @@
       <p class="text-lg text-gray-300">Free for your whole club.</p>
       <v-btn class="px-4 py-2 text-lg" @click="getStarted">Start your club</v-btn>
     </section>
+
+    <CreditsLink />
   </div>
 </template>
 
@@ -115,6 +117,7 @@ import {
   DAILY_GAME_NAME,
   dailyGameClubTypes,
 } from "@/common/clubType";
+import CreditsLink from "@/common/components/CreditsLink.vue";
 import { useAuthStore } from "@/stores/auth";
 
 const dailyGames = dailyGameClubTypes().flatMap((clubType) => {

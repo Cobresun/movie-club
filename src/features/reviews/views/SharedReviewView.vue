@@ -131,6 +131,7 @@
       </div>
     </div>
 
+    <CreditsLink />
     <SharedPageCtaBanner source="review" />
   </div>
 </template>
@@ -144,6 +145,7 @@ import ReviewFactCard from "../components/ReviewFactCard.vue";
 import { computeReviewFact } from "../reviewFacts";
 import { SHARED_REVIEW_LAYOUTS } from "../sharedReviewLayouts";
 import { workTitle } from "@/common/clubType";
+import CreditsLink from "@/common/components/CreditsLink.vue";
 import SharedPageCtaBanner from "@/common/components/SharedPageCtaBanner.vue";
 import SharedPageHeader from "@/common/components/SharedPageHeader.vue";
 import VAvatar from "@/common/components/VAvatar.vue";
