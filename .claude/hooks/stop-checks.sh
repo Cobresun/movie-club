@@ -57,7 +57,15 @@ done
 
 unit_budget=${UNIT_BUDGET:-95}
 unit_pid=""
-unit_log=$(mktemp)
+unit_log=""
+# Claude's hook timeout or a signal can end the hook early: don't leave the log
+# or vitest's process group behind.
+cleanup() {
+  [ -n "$unit_pid" ] && kill -0 "$unit_pid" 2>/dev/null && kill -- "-$unit_pid" 2>/dev/null
+  [ -n "$unit_log" ] && rm -f "$unit_log"
+}
+trap cleanup EXIT
+trap 'exit 1' INT TERM HUP
 unit_ok="$(git rev-parse --git-dir)/claude-unit-tests-passed"
 unit_key=""
 if [ ${#code[@]} -gt 0 ]; then
@@ -70,6 +78,7 @@ if [ ${#code[@]} -gt 0 ]; then
   if [ "$(cat "$unit_ok" 2>/dev/null)" != "$unit_key" ]; then
     # Its own process group (job control), so the budget can stop vitest's
     # workers and not just npx. `timeout` is not on macOS.
+    unit_log=$(mktemp)
     set -m
     npx vitest related --run --project client --project server --passWithNoTests \
       --reporter=dot "${code[@]}" >"$unit_log" 2>&1 &
@@ -108,7 +117,6 @@ if [ -n "$unit_pid" ]; then
     report+=$'\n\n$ npx vitest related --run --project client --project server <changed files>\n'"$(tail -n 80 "$unit_log")"
   fi
 fi
-rm -f "$unit_log"
 
 if [ -z "$report" ]; then
   [ -z "$unit_note" ] && exit 0

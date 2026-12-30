@@ -38,7 +38,7 @@ Where a correction can be checked mechanically, `npm run lint` checks it: the `r
 
 A change is done, and ready for review, when:
 
-- `npm run lint`, `npm run type-check` and `npm test` pass on the branch with `main` merged in.
+- `npm run format:check`, `npm run lint`, `npm run type-check` and `npm test` pass on the branch with `main` merged in.
 - Anything a user can see has been seen working in the real app, on the local stack, with screenshots (and a recording for interaction, motion or a flow) in the PR. The `verify` skill (`.claude/skills/verify/`) does this.
 - The PR's Verified section (`.github/pull_request_template.md`) lists the commands run, their results and that proof, or says why there is no visible change.
 

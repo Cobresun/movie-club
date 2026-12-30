@@ -71,6 +71,8 @@ for attempt in 1 2 3 4; do
   mkdir -p "$dest"
   cp "${files[@]}" "$dest/"
   git add "$dest"
+  # The same files are already published (a re-run): just print the Markdown.
+  git diff --cached --quiet && break
   git -c user.name="${GIT_AUTHOR_NAME:-Claude}" -c user.email="${GIT_AUTHOR_EMAIL:-noreply@anthropic.com}" \
     commit -qm "Proof for #$pr at $sha"
   if git push -q origin HEAD:refs/heads/pr-assets; then

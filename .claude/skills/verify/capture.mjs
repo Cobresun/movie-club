@@ -109,19 +109,30 @@ export async function capture(name, scene, options = {}) {
         await page.screenshot({ path: file, ...shotOptions });
         files.push(file);
       };
+      let sceneFailed = false;
       try {
         await scene({ page, viewport, shot });
+      } catch (error) {
+        sceneFailed = true;
+        throw error;
       } finally {
-        const video = page.video();
-        await context.close();
-        const webm = join(outDir, `${viewport}.webm`);
-        await video?.saveAs(webm);
-        await video?.delete();
-        if (ffmpeg) {
-          convert(webm, join(outDir, viewport));
-          files.push(join(outDir, `${viewport}.gif`), join(outDir, `${viewport}.mp4`));
-        } else {
-          files.push(webm);
+        // Save the recording even when the scene failed, but never let a video
+        // or ffmpeg error replace the scene's own.
+        try {
+          const video = page.video();
+          await context.close();
+          const webm = join(outDir, `${viewport}.webm`);
+          await video?.saveAs(webm);
+          await video?.delete();
+          if (ffmpeg) {
+            convert(webm, join(outDir, viewport));
+            files.push(join(outDir, `${viewport}.gif`), join(outDir, `${viewport}.mp4`));
+          } else {
+            files.push(webm);
+          }
+        } catch (error) {
+          if (!sceneFailed) throw error;
+          console.error(`Saving the ${viewport} recording failed too: ${error.message}`);
         }
       }
     }
