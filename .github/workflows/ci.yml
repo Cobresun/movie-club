@@ -1,8 +1,9 @@
 name: CI
 
-# Runs the repository quality gates (type-check, lint, test). Migrating the DB
-# and building the site is deploy.yml's job; both run in Actions, where this
-# public repo's minutes are free, rather than on Netlify's build budget.
+# Runs the repository quality gates (format, type-check, lint, tests and
+# coverage). Migrating the DB and building the site is deploy.yml's job; both
+# run in Actions, where this public repo's minutes are free, rather than on
+# Netlify's build budget.
 on:
   pull_request:
   push:
@@ -13,8 +14,20 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
+permissions:
+  contents: read
+
+# The test jobs each record coverage for the code their projects reach, without
+# thresholds: unit tests alone cover ~72% of lines, because the backend is
+# covered by the integration project. `checks` merges both reports and enforces
+# the global thresholds in vite.config.ts on the whole.
+env:
+  NO_THRESHOLDS: >-
+    --coverage.thresholds.statements=0 --coverage.thresholds.branches=0
+    --coverage.thresholds.functions=0 --coverage.thresholds.lines=0
+
 jobs:
-  checks:
+  static:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -22,6 +35,7 @@ jobs:
           # `npm run lint` compares the PR's migrations with origin/main's
           # (lint/migrations.mjs)
           fetch-depth: 0
+          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -34,8 +48,90 @@ jobs:
           # The checkout is the PR merged with main, which always has main's
           # migrations; the deploy preview builds the PR's own commit.
           LINT_HEAD_REF: ${{ github.event.pull_request.head.sha }}
+
+  unit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      # The same projects as `npm run test:unit`.
+      - run: >-
+          npx vitest run --project client --project server
+          --coverage $NO_THRESHOLDS --reporter=default
+          --reporter=blob --outputFile.blob=.vitest-reports/unit.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: vitest-unit
+          path: .vitest-reports/
+          include-hidden-files: true
+          retention-days: 1
+
+  integration:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
       # The `integration` Vitest project starts a CockroachDB container with
-      # testcontainers, so this step needs a Docker daemon. GitHub-hosted
-      # `ubuntu-latest` runners ship one; a self-hosted runner would need it
-      # installed, or `npm run test:unit` in its place.
-      - run: npm test
+      # testcontainers, so this job needs a Docker daemon. GitHub-hosted
+      # `ubuntu-latest` runners ship one. The same project as
+      # `npm run test:integration`.
+      #
+      # Coverage leaves out .vue files: this project's node environment
+      # compiles them for SSR, with a different statement map from the client
+      # project's, and merging the two would count every component twice.
+      # With them out, the merged totals match `npm run coverage`.
+      - run: >-
+          npx vitest run --project integration
+          --coverage $NO_THRESHOLDS --coverage.include='src/**/*.ts'
+          --coverage.include='lib/**/*.ts' --coverage.include='netlify/functions/**/*.ts'
+          --reporter=default
+          --reporter=blob --outputFile.blob=.vitest-reports/integration.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: vitest-integration
+          path: .vitest-reports/
+          include-hidden-files: true
+          retention-days: 1
+
+  # The Main ruleset's only required status check. It must keep this name, and
+  # must run when a job it needs fails: a required check that is skipped counts
+  # as passing. Hence `!cancelled()` and the explicit result check.
+  checks:
+    needs: [static, unit, integration]
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Every job passed
+        env:
+          RESULTS: ${{ toJSON(needs.*.result) }}
+        run: |
+          echo "$RESULTS"
+          [ "$(jq -r 'map(select(. != "success")) | length' <<<"$RESULTS")" = 0 ]
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: vitest-*
+          path: .vitest-reports/
+          merge-multiple: true
+      # Same coverage as `npm run coverage`, which runs every project in one
+      # process, and fails the job below the thresholds.
+      - run: npx vitest run --merge-reports=.vitest-reports --coverage --reporter=dot
