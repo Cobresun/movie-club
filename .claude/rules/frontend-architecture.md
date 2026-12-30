@@ -49,5 +49,5 @@ Components never fetch directly. Response types come from `lib/types/`, the same
   - Keep an item whose real id arrives with the response visibly pending.
   - Close the modal or navigate when the user acts, not in `onSuccess`. Failures come back as a toast.
   - Write what the response already told you into the cache, then invalidate in the background.
-- **Don't add `staleTime` for freshness.** Scores, lists, comments and awards are collaborative. `src/main.ts` revalidates by a per-session fetch counter so a hard refresh refetches; read its comment before changing defaults. `staleTime: Infinity` is for immutable per-id data only.
+- **Don't add `staleTime` for freshness.** Scores, lists, comments and awards are collaborative. `src/common/pageSession.ts` revalidates by a per-session fetch counter, which a reload and a return to the page (`useRevalidateOnReturn`, the only refresh a home-screen app on iOS gets) both start afresh; read its comment before changing defaults. `staleTime: Infinity` is for immutable per-id data only.
 - **Validate in the client to the server's limits**, with Zod, including anything read from `localStorage`. A silent 400 is a bug.
