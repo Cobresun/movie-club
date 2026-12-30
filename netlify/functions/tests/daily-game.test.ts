@@ -616,7 +616,11 @@ describe("POST /api/daily-game/:clubType/:date/result", () => {
     expect(stats?.players.current).toBe(2);
     expect(stats?.games.current).toBe(2);
     expect(stats?.solves).toStrictEqual({ numerator: 1, denominator: 2 });
-    expect(stats?.averageGuesses).toBe(2);
+    expect(stats?.hinted).toStrictEqual({ numerator: 1, denominator: 2 });
+    expect(stats?.guesses).toStrictEqual([
+      { guesses: 2, solved: 1, gaveUp: 0 },
+      { guesses: 4, solved: 0, gaveUp: 1 },
+    ]);
     expect(stats?.returning).toStrictEqual({ numerator: 0, denominator: 2 });
     expect(stats?.puzzles.find((day) => day.date === today())).toStrictEqual({
       date: today(),
@@ -624,7 +628,8 @@ describe("POST /api/daily-game/:clubType/:date/result", () => {
       answer: answer?.title,
       players: 2,
       solved: 1,
-      averageGuesses: 2,
+      medianGuesses: 2,
+      hinted: 1,
     });
   });
 

@@ -81,12 +81,9 @@
 
         <AcquisitionWidget :acquisition="dashboard.acquisition" :range="dashboard.range" />
 
-        <DailyGameWidget
-          v-for="game in dailyGames"
-          :key="game.clubType"
-          :name="game.name"
-          :noun="game.noun"
-          :stats="game.stats"
+        <DailyGameSection
+          v-if="dailyGames.length > 0"
+          :games="dailyGames"
           :range="dashboard.range"
         />
 
@@ -135,13 +132,14 @@ import AcquisitionWidget from "../components/AcquisitionWidget.vue";
 import AdminDashboardSkeleton from "../components/AdminDashboardSkeleton.vue";
 import ClubStatusWidget from "../components/ClubStatusWidget.vue";
 import ClubsWidget from "../components/ClubsWidget.vue";
-import DailyGameWidget from "../components/DailyGameWidget.vue";
+import DailyGameSection from "../components/dailyGame/DailyGameSection.vue";
 import FeedWidget from "../components/FeedWidget.vue";
 import PeopleWidget from "../components/PeopleWidget.vue";
 import PulseTile from "../components/PulseTile.vue";
 import RateTile from "../components/RateTile.vue";
 import TrendsWidget from "../components/TrendsWidget.vue";
 import WorksWidget from "../components/WorksWidget.vue";
+import { type DailyGameMode } from "../dailyGameMetrics";
 import { formatRelativeTime, rateFraction, ratePercent } from "../formatMetrics";
 import { RANGE_OPTIONS, rangePrevious, rangeWithin } from "../ranges";
 import { clubTypeConfig, dailyGameClubTypes } from "@/common/clubType";
@@ -174,12 +172,12 @@ const isUnauthorized = computed(
   () => isHttpError(error.value) && error.value.response?.status === 401,
 );
 
-const dailyGames = computed(() =>
+const dailyGames = computed((): DailyGameMode[] =>
   dailyGameClubTypes().flatMap((clubType) => {
     const { dailyGame, workType } = clubTypeConfig(clubType);
     const stats = dashboard.value?.dailyGames.find((game) => game.workType === workType);
     return isDefined(dailyGame) && isDefined(stats)
-      ? [{ clubType, name: dailyGame.name, noun: dailyGame.noun, stats }]
+      ? [{ clubType, name: dailyGame.name, mode: dailyGame.mode, stats }]
       : [];
   }),
 );
