@@ -14,7 +14,6 @@ import ListRepository from "../repositories/ListRepository";
 import SettingsRepository from "../repositories/SettingsRepository";
 import UserRepository from "../repositories/UserRepository";
 import WorkRepository from "../repositories/WorkRepository";
-import { db } from "../utils/database";
 import { toUserListItemsWithSource } from "../utils/listItems";
 import { parseBody } from "../utils/parseBody";
 import { getProvider, providerForClub } from "../utils/providers";
@@ -108,10 +107,7 @@ router.post("/", loggedIn, async ({ event, userId }, res) => {
   await SettingsRepository.createDefaultSettings(newClub.id);
 
   if (personal) {
-    await db
-      .insertInto("club_member")
-      .values({ club_id: newClub.id, user_id: userId, role: "admin" })
-      .execute();
+    await ClubRepository.addMember(newClub.id, userId, "admin");
     return res(ok<CreatedClubResponse>({ clubId: newClub.id, slug: newClub.slug }));
   }
 
@@ -120,14 +116,8 @@ router.post("/", loggedIn, async ({ event, userId }, res) => {
   const memberPromises = members.map(async (email, index) => {
     try {
       const user = await UserRepository.getByEmail(email);
-      await db
-        .insertInto("club_member")
-        .values({
-          club_id: newClub.id,
-          user_id: user.id,
-          role: index === 0 ? "admin" : "member", // until better roles this makes the first member an admin
-        })
-        .execute();
+      // Until there are better roles, the first member is the admin.
+      await ClubRepository.addMember(newClub.id, user.id, index === 0 ? "admin" : "member");
     } catch (error) {
       hasErrors = true;
       console.log(`Failed to add member ${email}: ${String(error)}`);

@@ -4,10 +4,9 @@ import { selectBestVolume } from "../../lib/bookMatching";
 import { hasValue } from "../../lib/checks/checks.js";
 import { type GoogleBooksVolume } from "../../lib/types/book";
 import { WorkType } from "../../lib/types/generated/db.js";
+import { OPEN_LIBRARY_ID_PATTERN } from "../../netlify/functions/repositories/BookDetailsRepository";
 import { db } from "../../netlify/functions/utils/database";
-import bookProvider, {
-  OPEN_LIBRARY_ID_PATTERN,
-} from "../../netlify/functions/utils/providers/bookProvider";
+import bookProvider from "../../netlify/functions/utils/providers/bookProvider";
 import { searchGoogleBooksVolumes } from "../../netlify/functions/utils/providers/googleBooks";
 
 /**
