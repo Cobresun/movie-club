@@ -44,7 +44,7 @@ Every element a user can act on has a role and an accessible name. Specs query b
 - Any other route can still be indexed, under the site-wide title. One a search result should never lead to (member, account and share pages) needs its own `noindex` header in `netlify.toml`.
 - A view rendered there runs in Node: no `window` or `document` and no `useAuthStore()` during setup.
 - Clubs are readable by anyone who has the address, so marketing copy says invite-only, not private.
-- `LetterboxdAlternativeView.vue` states facts about Letterboxd and about what Movie Club lacks (importing, for one). A change that makes one untrue updates the page.
+- `LetterboxdAlternativeView.vue` states facts about Letterboxd and about Movie Club (what the Letterboxd import brings in, for one), and the descriptions in `features/clubs/seo.ts` name every club type. A change that makes one untrue updates them.
 
 ## Service layer
 

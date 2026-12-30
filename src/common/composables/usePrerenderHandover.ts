@@ -16,7 +16,11 @@ export function usePrerenderHandover(isPageShown: MaybeRefOrGetter<boolean>) {
     if (prerendered === null) return;
     // A navigation that fails (its chunk didn't load) has nothing to show
     // instead, so the prerendered page stays.
-    await router.isReady();
+    try {
+      await router.isReady();
+    } catch {
+      return;
+    }
     await watchUntil(
       () => toValue(isPageShown),
       (shown) => shown,

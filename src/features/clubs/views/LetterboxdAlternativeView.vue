@@ -44,9 +44,7 @@
           </tbody>
         </table>
       </div>
-      <p class="mt-3 text-sm text-gray-400">
-        Letterboxd details checked in December 2026. Movie Club is not affiliated with Letterboxd.
-      </p>
+      <p class="mt-3 text-sm text-gray-400">Movie Club is not affiliated with Letterboxd.</p>
     </section>
 
     <section aria-labelledby="group-heading" class="mx-auto max-w-5xl py-12 text-left">
@@ -65,15 +63,14 @@
       </div>
     </section>
 
-    <section aria-labelledby="stay-heading" class="mx-auto max-w-3xl py-12 text-left">
-      <h2 id="stay-heading" class="mb-4 text-3xl leading-tight font-bold md:text-4xl">
-        When Letterboxd is the better choice
+    <section aria-labelledby="diary-heading" class="mx-auto max-w-3xl py-12 text-left">
+      <h2 id="diary-heading" class="mb-4 text-3xl leading-tight font-bold md:text-4xl">
+        Keep a diary of your own, too
       </h2>
       <p class="text-lg leading-relaxed text-gray-300">
-        Stay on Letterboxd if you want a personal diary of every film you watch, reviews from people
-        all over the world, or a native phone app. Movie Club is built for a small group of friends
-        who watch together and want to compare scores. You can also use both: Letterboxd for your
-        own log, Movie Club for your group.
+        Choose “Just me” when you start and you get a diary: your own scores, lists, stats and
+        Wrapped. A movie diary can import your Letterboxd export, with your ratings, reviews, the
+        day you watched each film and your watchlist, so you don’t start from zero.
       </p>
     </section>
 
@@ -127,7 +124,7 @@ const COMPARISON = [
   },
   {
     topic: "Built around",
-    movieClub: "What your club watches together",
+    movieClub: "What your club watches together, or a diary of your own",
     letterboxd: "Your own profile and film diary",
   },
   {
@@ -191,12 +188,12 @@ const QUESTIONS = [
   {
     question: "Can I import my Letterboxd history?",
     answer:
-      "Not at the moment. Most of the fun starts with the next thing you watch together, but you can also add films you’ve already seen and set the date you watched them.",
+      "Yes, into a movie diary. Export your data from Letterboxd and choose the file: your ratings, reviews, watch dates and watchlist come with it, and you see what was found before anything is added.",
   },
   {
     question: "Can I use both?",
     answer:
-      "Yes. Keep Letterboxd as your personal diary and use Movie Club for whatever your group is watching.",
+      "Yes. Nothing you do here changes your Letterboxd account, and importing again later brings in only what’s new.",
   },
   {
     question: "Does everyone need an account?",
