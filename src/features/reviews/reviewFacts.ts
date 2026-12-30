@@ -2,8 +2,8 @@ import { hasElements, hasValue, isDefined } from "../../../lib/checks/checks.js"
 import { WorkType } from "../../../lib/types/generated/db";
 import { type DetailedReviewListItem } from "../../../lib/types/lists";
 import { CLUB_TYPE_CONFIG, isScoredUnit } from "@/common/clubType";
-import { asVideoGame, videoGameReleaseYear } from "@/common/clubType/videoGame/data";
 import { asAlbum } from "@/common/clubType/album/data";
+import { asVideoGame, videoGameReleaseYear } from "@/common/clubType/videoGame/data";
 import { utcYear } from "@/common/dates";
 import { asBook, asMovie, formatRuntime } from "@/common/workDisplay";
 

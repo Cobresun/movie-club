@@ -13,6 +13,7 @@ export const albumClubConfig: ClubTypeConfig = {
   workType: WorkType.ALBUM,
   icon: "album",
   label: "Album club",
+  diaryLabel: "Listening diary",
   pluralLabel: "Albums",
   noun: "album",
   finishedVerb: "listened",

@@ -53,7 +53,6 @@ export interface GameData extends WorkStatsBase {
   externalData?: VideoGameDataSummary;
 }
 
-
 export interface AlbumData extends WorkStatsBase {
   type: WorkType.ALBUM;
   // Optional, as for books: a scored album counts before its metadata caches.
