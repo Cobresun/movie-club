@@ -20,12 +20,13 @@ async function renderView(view: Component): Promise<string> {
   const app = createSSRApp(view);
   registerGlobalComponents(app);
   // Only resolves links. The app's own router needs a browser to be created,
-  // and a link by a name missing here fails the build.
+  // and a link by a name missing here is left out of the page.
   app.use(
     createRouter({
       history: createMemoryHistory(),
       routes: [
         { path: "/play", name: "DailyGames", component: {} },
+        { path: "/credits", name: "Credits", component: {} },
         { path: "/:path(.*)*", component: {} },
       ],
     }),
