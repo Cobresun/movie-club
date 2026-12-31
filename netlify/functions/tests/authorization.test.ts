@@ -9,7 +9,7 @@ import { type Handler } from "@netlify/functions";
 import { readdirSync } from "node:fs";
 import path from "node:path";
 
-import { isRecord } from "../../../lib/checks/checks";
+import { isRecord, isString } from "../../../lib/checks/checks";
 import { type RouteEntry, Router } from "../utils/router";
 import { FIXTURE_USERS, signIn, type TestSession } from "./helpers/auth";
 import { createAwardsYear, createClub, type SeededClub } from "./helpers/factories";
@@ -92,7 +92,7 @@ function answersHttp(file: string, module: unknown): module is Record<string, un
   const scheduled =
     path.basename(file).startsWith("scheduled-") &&
     isRecord(module.config) &&
-    typeof module.config.schedule === "string";
+    isString(module.config.schedule);
   return "handler" in module || ("default" in module && !scheduled);
 }
 

@@ -3,30 +3,22 @@
  * own profile: their clubs and display name. The avatar routes are tested in
  * `member-avatar.test.ts`.
  */
-import { type ClubPreview, DEFAULT_CLUB_SETTINGS, type Member } from "../../../lib/types/club";
+import { type ClubPreview, DEFAULT_CLUB_SETTINGS } from "../../../lib/types/club";
 import { ClubType, WorkType } from "../../../lib/types/generated/db";
 import { type MemberScoredWork } from "../../../lib/types/lists";
-import { handler as clubHandler } from "../club/index";
 import { handler } from "../member";
-import { signIn, type TestSession } from "./helpers/auth";
+import { signIn } from "./helpers/auth";
 import {
   addReviewedWork,
   createClub,
   joinClub,
   leaveClub,
+  profileIn,
   scoreWork,
-  type SeededClub,
 } from "./helpers/factories";
 import { requester } from "./helpers/http";
 
 const api = requester(handler);
-const clubApi = requester(clubHandler);
-
-/** The profile a club sees for `session` — how a client observes their name. */
-async function profileIn(club: SeededClub, session: TestSession) {
-  const members = await clubApi.get<Member[]>(`/api/club/${club.slug}/members`);
-  return members.body.find((member) => member.id === session.userId);
-}
 
 describe("GET /api/member/clubs", () => {
   it("returns a preview of every club the user belongs to", async () => {
@@ -109,8 +101,8 @@ describe("GET /api/member/scores", () => {
     const alice = await signIn("alice");
     const bob = await signIn("bob");
     const club = await createClub(alice, { members: [alice, bob] });
-    const scored = await addReviewedWork(club, alice, { externalId: null });
-    const unscored = await addReviewedWork(club, alice, { externalId: null });
+    const scored = await addReviewedWork(club, alice, { withoutExternalId: true });
+    const unscored = await addReviewedWork(club, alice, { withoutExternalId: true });
     await scoreWork(club, alice, scored.id, 7);
     await scoreWork(club, bob, unscored.id, 2);
 
@@ -124,7 +116,7 @@ describe("GET /api/member/scores", () => {
     const bob = await signIn("bob");
     const club = await createClub(alice, { members: [alice] });
     await joinClub(club, bob, alice);
-    const work = await addReviewedWork(club, alice, { externalId: null });
+    const work = await addReviewedWork(club, alice, { withoutExternalId: true });
     await scoreWork(club, bob, work.id, 9);
     await leaveClub(club, bob);
 

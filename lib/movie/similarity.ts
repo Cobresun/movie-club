@@ -22,7 +22,7 @@ const MOVIE_FIELD_WEIGHTS = {
   language: 0.5,
 } as const;
 
-export type MovieScorer = (target: MovieDataSummary, candidate: MovieDataSummary) => number;
+type MovieScorer = (target: MovieDataSummary, candidate: MovieDataSummary) => number;
 
 function names(people: readonly { name: string }[]): string[] {
   return people.map((person) => person.name);

@@ -1,5 +1,4 @@
 import { type Config } from "@netlify/functions";
-import { z } from "zod";
 
 import { isDefined } from "../../lib/checks/checks.js";
 import { upcomingPuzzleDates } from "../../lib/dailyGame.js";
@@ -13,10 +12,7 @@ import {
 } from "./utils/dailyGame";
 import { allProviders } from "./utils/providers";
 import { type DailyGame, type MediaProvider } from "./utils/providers/types";
-
-const ScheduledFunctionPayloadSchema = z.object({
-  next_run: z.string(),
-});
+import { scheduledPayloadSchema } from "./utils/scheduledPayload";
 
 /**
  * New works cached per run and game. Each one is a source round trip plus its
@@ -101,7 +97,7 @@ async function runGame(
 export default async (req: Request) => {
   try {
     const body: unknown = await req.json();
-    const { next_run } = ScheduledFunctionPayloadSchema.parse(body);
+    const { next_run } = scheduledPayloadSchema.parse(body);
 
     console.log("🎬 Starting daily game catalog top-up...");
     console.log(`Next scheduled run: ${next_run}`);

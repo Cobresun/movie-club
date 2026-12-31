@@ -76,7 +76,7 @@ describe("POST /api/club", () => {
     const alice = await signIn("alice");
 
     const res = await api.post<{ clubId: string; slug: string }>("/api/club", {
-      body: { name: "The Late Night Crew", members: [alice.email] },
+      body: { name: "The Late Night Crew", type: ClubType.MOVIE, members: [alice.email] },
       as: alice,
     });
 
@@ -97,14 +97,12 @@ describe("POST /api/club", () => {
     const alice = await signIn("alice");
 
     const res = await api.post<{ slug: string }>("/api/club", {
-      body: { name: "List Club", members: [alice.email] },
+      body: { name: "List Club", type: ClubType.MOVIE, members: [alice.email] },
       as: alice,
     });
 
     const lists = await api.get<ClubListSummary[]>(`/api/club/${res.body.slug}/list`);
-    expect(lists.body).toStrictEqual([
-      { id: lists.body[0].id, title: "Watch List", systemType: null, itemCount: 0 },
-    ]);
+    expect(lists.body).toStrictEqual([{ id: lists.body[0].id, title: "Watch List", itemCount: 0 }]);
     expect(lists.body[0].id).toBeTypeOf("string");
 
     const club = await api.get<ClubPreview>(`/api/club/${res.body.slug}`);
@@ -128,7 +126,7 @@ describe("POST /api/club", () => {
     const alice = await signIn("alice");
 
     const res = await api.post<{ slug: string }>("/api/club", {
-      body: { name: "Settings Club", members: [alice.email] },
+      body: { name: "Settings Club", type: ClubType.MOVIE, members: [alice.email] },
       as: alice,
     });
 
@@ -141,7 +139,7 @@ describe("POST /api/club", () => {
     const bob = await signIn("bob");
 
     const res = await api.post<{ slug: string }>("/api/club", {
-      body: { name: "Crew", members: [alice.email, bob.email] },
+      body: { name: "Crew", type: ClubType.MOVIE, members: [alice.email, bob.email] },
       as: alice,
     });
 
@@ -160,7 +158,7 @@ describe("POST /api/club", () => {
     await createClub(alice, { name: "Duplicate" });
 
     const res = await api.post<{ slug: string }>("/api/club", {
-      body: { name: "Duplicate", members: [alice.email] },
+      body: { name: "Duplicate", type: ClubType.MOVIE, members: [alice.email] },
       as: alice,
     });
 
@@ -168,29 +166,58 @@ describe("POST /api/club", () => {
     expect((await api.get(`/api/club/${res.body.slug}`)).statusCode).toBe(200);
   });
 
-  it("reports failure but still creates the club when a member email is unknown", async () => {
+  it("creates no club when a member email is unknown", async () => {
     const alice = await signIn("alice");
 
     const res = await api.post("/api/club", {
-      body: { name: "Ghost Club", members: ["nobody@movie.club"] },
+      body: {
+        name: "Ghost Club",
+        type: ClubType.MOVIE,
+        members: [alice.email, "nobody@movie.club"],
+      },
       as: alice,
     });
 
     expect(res.statusCode).toBe(400);
-    const club = await api.get<ClubPreview>("/api/club/ghost-club");
-    expect(club.statusCode).toBe(200);
-    expect(club.body.clubName).toBe("Ghost Club");
+    expect((await api.get("/api/club/ghost-club")).statusCode).toBe(404);
+  });
+
+  it("trims the name", async () => {
+    const alice = await signIn("alice");
+
+    const res = await api.post<{ slug: string }>("/api/club", {
+      body: { name: "  Night Owls  ", type: ClubType.MOVIE, members: [alice.email] },
+      as: alice,
+    });
+
+    const club = await api.get<ClubPreview>(`/api/club/${res.body.slug}`);
+    expect(club.body.clubName).toBe("Night Owls");
+  });
+
+  it.each([
+    ["an empty name", { name: "", type: ClubType.MOVIE, members: [] }],
+    ["a name that is only whitespace", { name: "   ", type: ClubType.MOVIE, members: [] }],
+    ["a name over 100 characters", { name: "x".repeat(101), type: ClubType.MOVIE, members: [] }],
+    ["no club type", { name: "Typeless", members: [] }],
+  ])("returns 400 for %s", async (_label, body) => {
+    const alice = await signIn("alice");
+
+    const res = await api.post("/api/club", { body, as: alice });
+
+    expect(res.statusCode).toBe(400);
   });
 
   it("returns 401 when the request has no session", async () => {
-    const res = await api.post("/api/club", { body: { name: "Anon Club", members: [] } });
+    const res = await api.post("/api/club", {
+      body: { name: "Anon Club", type: ClubType.MOVIE, members: [] },
+    });
 
     expect(res.statusCode).toBe(401);
   });
 
   it("returns 401 when the session cookie is not a real session", async () => {
     const res = await api.post("/api/club", {
-      body: { name: "Forged", members: [] },
+      body: { name: "Forged", type: ClubType.MOVIE, members: [] },
       headers: { cookie: "better-auth.session_token=not-a-real-token" },
     });
 
@@ -409,6 +436,23 @@ describe("/api/club/:clubSlug/nextWork", () => {
     expect(after.body.workId).toBe(second.id);
   });
 
+  it("returns 404 for a work belonging to another club", async () => {
+    const alice = await signIn("alice");
+    const bob = await signIn("bob");
+    const club = await createClub(alice);
+    const otherClub = await createClub(bob);
+    const work = await addWork(otherClub, bob);
+
+    const res = await api.put(`/api/club/${club.slug}/nextWork`, {
+      body: { workId: work.id },
+      as: alice,
+    });
+
+    expect(res.statusCode).toBe(404);
+    const after = await api.get<NextWorkResponse>(`/api/club/${club.slug}/nextWork`);
+    expect(after.body.workId).toBeUndefined();
+  });
+
   it("clears the next work", async () => {
     const alice = await signIn("alice");
     const club = await createClub(alice);
@@ -465,14 +509,14 @@ describe("GET /api/club/:clubSlug/work/:workId/details", () => {
     ]);
     expect(res.body.actors).toStrictEqual([
       { name: "Lead 550", character: "Hero 550", profilePath: "/lead-550.jpg" },
-      { name: "Support 550", character: "Sidekick 550", profilePath: null },
+      { name: "Support 550", character: "Sidekick 550" },
     ]);
   });
 
   it("returns null for a work with no external id", async () => {
     const alice = await signIn("alice");
     const club = await createClub(alice);
-    const work = await addWork(club, alice, { externalId: null });
+    const work = await addWork(club, alice, { withoutExternalId: true });
 
     const res = await api.get(`/api/club/${club.slug}/work/${work.id}/details`);
 

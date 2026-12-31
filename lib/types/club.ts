@@ -44,7 +44,7 @@ export interface InviteTokenResponse {
   token: string;
 }
 
-export const clubSettingsSchema = z.object({
+const clubSettingsSchema = z.object({
   features: z.object({
     awards: z.boolean(),
     funFacts: z.boolean(),

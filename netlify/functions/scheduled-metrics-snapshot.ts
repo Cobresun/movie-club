@@ -1,11 +1,7 @@
 import { type Config } from "@netlify/functions";
-import { z } from "zod";
 
-import MetricsRepository from "./repositories/MetricsRepository.js";
-
-const ScheduledFunctionPayloadSchema = z.object({
-  next_run: z.string(),
-});
+import MetricsService from "./services/MetricsService.js";
+import { scheduledPayloadSchema } from "./utils/scheduledPayload";
 
 /**
  * Records a daily snapshot of site-wide metrics into `metric_snapshot`.
@@ -20,12 +16,12 @@ const ScheduledFunctionPayloadSchema = z.object({
 const scheduledMetricsSnapshot = async (req: Request) => {
   try {
     const body: unknown = await req.json();
-    const { next_run } = ScheduledFunctionPayloadSchema.parse(body);
+    const { next_run } = scheduledPayloadSchema.parse(body);
 
     console.log("📊 Capturing daily metrics snapshot...");
     console.log(`Next scheduled run: ${next_run}`);
 
-    const { capturedOn, metrics } = await MetricsRepository.captureSnapshot();
+    const { capturedOn, metrics } = await MetricsService.captureSnapshot();
 
     console.log(`\n✅ Snapshot stored for ${capturedOn}`);
     console.log(

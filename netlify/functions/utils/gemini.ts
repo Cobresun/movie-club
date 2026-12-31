@@ -1,7 +1,7 @@
 import axios, { isAxiosError, type AxiosResponse } from "axios";
 import { z } from "zod";
 
-import { hasValue } from "../../../lib/checks/checks.js";
+import { hasValue, isDefined } from "../../../lib/checks/checks.js";
 
 const GEMINI_API_BASE = "https://generativelanguage.googleapis.com/v1beta/models";
 
@@ -94,7 +94,7 @@ function postModel(
     responseMimeType: "application/json",
     responseSchema: options.responseSchema,
   };
-  if (config.thinkingLevel !== undefined) {
+  if (isDefined(config.thinkingLevel)) {
     generationConfig.thinkingConfig = { thinkingLevel: config.thinkingLevel };
   }
 
@@ -116,7 +116,7 @@ async function post(
     });
   } catch (error) {
     const delay = RETRY_DELAYS_MS[attempt];
-    if (isAxiosError(error) && error.response?.status === 503 && delay !== undefined) {
+    if (isAxiosError(error) && error.response?.status === 503 && isDefined(delay)) {
       await new Promise((resolve) => {
         setTimeout(resolve, delay);
       });
@@ -133,7 +133,7 @@ function toGeminiError(error: unknown): Error {
   if (!isAxiosError(error)) {
     return error instanceof Error ? error : new Error(String(error));
   }
-  if (error.response === undefined) {
+  if (!isDefined(error.response)) {
     return new Error(`Gemini request failed: ${error.message}`);
   }
   const parsed = geminiErrorSchema.safeParse(error.response.data);

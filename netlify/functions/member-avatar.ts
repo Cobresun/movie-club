@@ -27,7 +27,10 @@ async function extractUploadedFile(event: HandlerEvent): Promise<Buffer | undefi
     body,
   });
 
-  const formData = await request.formData();
+  // A body that isn't the multipart form its header claims is the client's mistake.
+  const formData = await request.formData().catch(() => undefined);
+  if (!isDefined(formData)) return undefined;
+
   const files: File[] = [];
   formData.forEach((value) => {
     if (value instanceof File) files.push(value);
@@ -40,44 +43,31 @@ async function extractUploadedFile(event: HandlerEvent): Promise<Buffer | undefi
 }
 
 router.post("/", loggedIn, async (req, res) => {
-  try {
-    const avatarFile = await extractUploadedFile(req.event);
-    if (!isDefined(avatarFile)) return res(badRequest("No file uploaded"));
+  const avatarFile = await extractUploadedFile(req.event);
+  if (!isDefined(avatarFile)) return res(badRequest("No file uploaded"));
 
-    const user = await UserRepository.getUserById(req.userId);
-    const { url, id } = await ImageRepository.upload(avatarFile);
+  const user = await UserRepository.getUserById(req.userId);
+  const { url, id } = await ImageRepository.upload(avatarFile);
 
-    // Delete old asset
-    if (isDefined(user.image_id)) {
-      await ImageRepository.destroy(user.image_id);
-    }
-
-    await UserRepository.updateImage(req.userId, url, id);
-
-    return res(ok());
-  } catch (error) {
-    console.error("Error updating avatar:", error);
-    return res(badRequest("Error updating avatar"));
+  if (isDefined(user.image_id)) {
+    await ImageRepository.destroy(user.image_id);
   }
+
+  await UserRepository.updateImage(req.userId, url, id);
+
+  return res(ok());
 });
 
 router.delete("/", loggedIn, async (req, res) => {
-  try {
-    const user = await UserRepository.getUserById(req.userId);
+  const user = await UserRepository.getUserById(req.userId);
 
-    // Delete the image from Cloudinary if it exists
-    if (isDefined(user.image_id)) {
-      await ImageRepository.destroy(user.image_id);
-    }
-
-    // Clear the image URL and ID from the database
-    await UserRepository.updateImage(req.userId, null, null);
-
-    return res(ok());
-  } catch (error) {
-    console.error("Error deleting avatar:", error);
-    return res(badRequest("Error deleting avatar"));
+  if (isDefined(user.image_id)) {
+    await ImageRepository.destroy(user.image_id);
   }
+
+  await UserRepository.clearImage(req.userId);
+
+  return res(ok());
 });
 
 const handler: Handler = (event: HandlerEvent, context: HandlerContext) =>

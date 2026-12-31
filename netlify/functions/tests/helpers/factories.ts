@@ -1,7 +1,7 @@
 import { stepFrom } from "../../../../lib/awards";
-import { ensure } from "../../../../lib/checks/checks";
+import { ensure, isDefined } from "../../../../lib/checks/checks";
 import { type AwardsStep, type ClubAwards } from "../../../../lib/types/awards";
-import { type ClubPreview } from "../../../../lib/types/club";
+import { type ClubPreview, type Member } from "../../../../lib/types/club";
 import { ClubType, WorkType } from "../../../../lib/types/generated/db";
 import { type ClubListSummary, type DetailedWorkListItem } from "../../../../lib/types/lists";
 import { handler as clubHandler } from "../../club/index";
@@ -18,8 +18,8 @@ import { makeEvent, requester } from "./http";
  * path shows up as a failing test rather than as a fixture quietly papering
  * over it.
  *
- * One exception is marked below — expiring an invite has no endpoint at all —
- * and it is the only direct database write left in the suite.
+ * The one exception is `expireInvite()`, at the bottom: no endpoint can expire
+ * an invite.
  */
 
 const api = requester(clubHandler);
@@ -123,11 +123,17 @@ export async function leaveClub(club: { slug: string }, session: TestSession) {
   assertOk(`${session.email} leaving "${club.slug}"`, left);
 }
 
+/** The profile a club sees for `session`, which is how a client observes it. */
+export async function profileIn(club: { slug: string }, session: TestSession) {
+  const members = await api.get<Member[]>(`/api/club/${club.slug}/members`);
+  return members.body.find((member) => member.id === session.userId);
+}
+
 /** A minimal multipart/form-data body carrying one file field, or a text field instead. */
 export function multipartAvatar(fields: { file?: string; note?: string } = { file: "avatar.png" }) {
   const boundary = "----movieclubtestboundary";
   const parts = [`--${boundary}`];
-  if (fields.file !== undefined) {
+  if (isDefined(fields.file)) {
     parts.push(
       `Content-Disposition: form-data; name="file"; filename="${fields.file}"`,
       "Content-Type: image/png",
@@ -186,8 +192,9 @@ export async function addWork(
     listId?: string;
     title?: string;
     type?: WorkType;
-    /** `null` adds a work with no external id, so it carries no metadata. */
-    externalId?: string | null;
+    externalId?: string;
+    /** Adds a work with no external id, so it carries no metadata. */
+    withoutExternalId?: boolean;
     imageUrl?: string;
     addedDate?: Date;
   } = {},
@@ -195,15 +202,17 @@ export async function addWork(
   const listId = options.listId ?? club.listId;
   const type = options.type ?? WorkType.MOVIE;
   const externalId =
-    options.externalId === null ? undefined : (options.externalId ?? String(1000 + (counter += 1)));
+    options.withoutExternalId === true
+      ? undefined
+      : (options.externalId ?? String(1000 + (counter += 1)));
   const title = options.title ?? `Work ${externalId ?? unique()}`;
 
   const added = await api.post(`/api/club/${club.slug}/list/${listId}/items`, {
     body: {
       type,
       title,
-      ...(externalId === undefined ? {} : { externalId }),
-      ...(options.imageUrl === undefined ? {} : { imageUrl: options.imageUrl }),
+      ...(isDefined(externalId) ? { externalId } : {}),
+      ...(isDefined(options.imageUrl) ? { imageUrl: options.imageUrl } : {}),
     },
     as: session,
   });
@@ -371,8 +380,6 @@ export async function rankAward(
   });
   assertOk(`${session.email} ranking "${awardTitle}"`, ranked);
 }
-
-// --- The one state no endpoint can produce -------------------------------
 
 /**
  * Backdate an invite so it is already expired.

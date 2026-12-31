@@ -1,3 +1,5 @@
+import { z } from "zod";
+
 const CRAWLER_USER_AGENTS = [
   "Twitterbot",
   "facebookexternalhit",
@@ -10,32 +12,12 @@ const CRAWLER_USER_AGENTS = [
   "crawler",
 ];
 
-interface ReviewData {
-  reviews: {
-    user_id: string;
-    score: number;
-    created_date: string;
-  }[];
-  members: {
-    id: string;
-    name: string;
-    image: string;
-  }[];
-  work: {
-    id: string;
-    title: string;
-    type: string;
-    imageUrl?: string;
-    externalId?: string;
-    externalData?: {
-      poster_path?: string;
-      backdrop_path?: string;
-      tagline?: string;
-      vote_average?: number;
-    };
-  };
-  clubName: string;
-}
+/** What this page reads of the `/shared` response. */
+const reviewDataSchema = z.object({
+  reviews: z.array(z.object({ score: z.number() })),
+  work: z.object({ title: z.string() }),
+  clubName: z.string(),
+});
 
 function isCrawler(userAgent: string): boolean {
   const ua = userAgent.toLowerCase();
@@ -44,7 +26,7 @@ function isCrawler(userAgent: string): boolean {
 
 function generateOGImageUrl(origin: string, clubSlug: string, workId: string): string {
   // Use the OG image generation function
-  // This will redirect to TMDB poster or generate SVG
+  // This will redirect to the work's image or generate SVG
   return `${origin}/api/og-image?clubSlug=${clubSlug}&workId=${workId}`;
 }
 
@@ -111,21 +93,6 @@ function escapeHtml(text: string): string {
   return text.replace(/[&<>"']/g, (m) => map[m]);
 }
 
-function isReviewData(value: unknown): value is ReviewData {
-  if (typeof value !== "object" || value === null) return false;
-  if (!("reviews" in value) || !Array.isArray(value.reviews)) return false;
-  if (
-    !("work" in value) ||
-    typeof value.work !== "object" ||
-    value.work === null ||
-    !("title" in value.work) ||
-    typeof value.work.title !== "string"
-  ) {
-    return false;
-  }
-  return "clubName" in value && typeof value.clubName === "string";
-}
-
 export default async (request: Request): Promise<Response | undefined> => {
   const userAgent = request.headers.get("user-agent") ?? "";
 
@@ -156,13 +123,14 @@ export default async (request: Request): Promise<Response | undefined> => {
       return undefined; // Pass through on error
     }
 
-    const data: unknown = await response.json();
-    if (!isReviewData(data)) {
+    const parsed = reviewDataSchema.safeParse(await response.json());
+    if (!parsed.success) {
       return undefined;
     }
+    const { data } = parsed;
 
     // Calculate average score
-    const scores = data.reviews.map((r) => r.score).filter((s) => !isNaN(s) && s > 0);
+    const scores = data.reviews.map((r) => r.score);
     const avgScore =
       scores.length > 0 ? (scores.reduce((a, b) => a + b, 0) / scores.length).toFixed(1) : "N/A";
 

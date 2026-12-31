@@ -8,6 +8,7 @@ import {
 } from "../../../../lib/types/lists";
 import { type SimilarWork } from "../../../../lib/types/recommendations";
 import { type CastMember } from "../../../../lib/types/tmdb";
+import { type CatalogCandidate } from "../catalogCandidate";
 
 /** Coerce a nullable Int8/decimal column (string | null) to number | undefined. */
 export function numOrUndefined(value: string | null): number | undefined {
@@ -19,12 +20,6 @@ export interface RefreshResult {
   processed: number;
   updated: number;
   errors: { externalId: string; error: string }[];
-}
-
-/** A work the source puts forward for a daily game's catalog. */
-export interface CatalogCandidate {
-  externalId: string;
-  title: string;
 }
 
 /** A game's guessable works: the catalog's works whose details are cached. */

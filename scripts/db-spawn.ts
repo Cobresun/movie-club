@@ -1,13 +1,21 @@
 #!/usr/bin/env tsx
 
+import { CockroachDialect } from "@cubos/kysely-cockroach";
 import { execSync } from "child_process";
 import { readFileSync, writeFileSync } from "fs";
+import { Kysely } from "kysely";
 import { join } from "path";
 import { Pool } from "pg";
 import * as readline from "readline/promises";
 import { z } from "zod";
 
-import { ensure, hasValue } from "../lib/checks/checks.js";
+import { hasValue, isDefined } from "../lib/checks/checks.js";
+import {
+  buildConnectionString,
+  parseConnectionString,
+} from "../netlify/functions/utils/connectionString.js";
+import { PROTECTED_DATABASES } from "../netlify/functions/utils/protectedDatabases.js";
+import { listSnapshots, snapshotBucketUri } from "./snapshots.js";
 
 interface SpawnOptions {
   sourceDb: string;
@@ -30,50 +38,6 @@ const dbMetadataSchema = z.object({
   branch: z.string(),
 });
 
-const PROTECTED_DATABASES = ["dev", "prod", "defaultdb", "postgres", "system"];
-const S3_BUCKET = ensure(
-  process.env.COCKROACH_BACKUP_BUCKET_NAME,
-  "COCKROACH_BACKUP_BUCKET_NAME environment variable is not set",
-);
-
-/**
- * Parses a PostgreSQL connection string and returns its components
- */
-function parseConnectionString(connString: string): {
-  user: string;
-  password: string;
-  host: string;
-  port: string;
-  database: string;
-  sslmode: string;
-} {
-  const url = new URL(connString);
-  const params = new URLSearchParams(url.search);
-
-  return {
-    user: url.username,
-    password: decodeURIComponent(url.password),
-    host: url.hostname,
-    port: url.port !== "" ? url.port : "26257",
-    database: url.pathname.slice(1), // Remove leading slash
-    sslmode: params.get("sslmode") ?? "verify-full",
-  };
-}
-
-/**
- * Builds a new connection string with a different database name
- */
-function buildConnectionString(
-  base: ReturnType<typeof parseConnectionString>,
-  newDatabase: string,
-): string {
-  const password = encodeURIComponent(base.password);
-  return `postgresql://${base.user}:${password}@${base.host}:${base.port}/${newDatabase}?sslmode=${base.sslmode}`;
-}
-
-/**
- * Validates database name (no special chars, reasonable length)
- */
 function validateDatabaseName(name: string): void {
   if (PROTECTED_DATABASES.includes(name)) {
     throw new Error(
@@ -92,51 +56,18 @@ function validateDatabaseName(name: string): void {
   }
 }
 
-/**
- * Checks if a database exists
- */
 async function databaseExists(pool: Pool, dbName: string): Promise<boolean> {
-  const result = await pool.query("SELECT 1 FROM pg_database WHERE datname = $1", [dbName]);
-  return result.rowCount !== null && result.rowCount > 0;
+  const db = new Kysely<{ pg_database: { datname: string } }>({
+    dialect: new CockroachDialect({ pool }),
+  });
+  const existing = await db
+    .selectFrom("pg_database")
+    .select("datname")
+    .where("datname", "=", dbName)
+    .executeTakeFirst();
+  return isDefined(existing);
 }
 
-/**
- * Builds S3 URI with AWS credentials from environment variables
- */
-function buildS3Uri(bucket: string): string {
-  const accessKey = ensure(
-    process.env.AWS_ACCESS_KEY_COCKROACH_BACKUP,
-    "AWS_ACCESS_KEY_COCKROACH_BACKUP is not set",
-  );
-  const secretKey = ensure(
-    process.env.AWS_SECRET_ACCESS_KEY_COCKROACH_BACKUP,
-    "AWS_SECRET_ACCESS_KEY_COCKROACH_BACKUP is not set",
-  );
-
-  const encodedSecret = encodeURIComponent(secretKey);
-  return `s3://${bucket}?AWS_ACCESS_KEY_ID=${accessKey}&AWS_SECRET_ACCESS_KEY=${encodedSecret}`;
-}
-
-/**
- * Finds the latest snapshot in S3
- */
-async function findLatestSnapshot(pool: Pool, s3Uri: string): Promise<string | undefined> {
-  try {
-    const result = await pool.query<{ path: string }>(`SHOW BACKUPS IN '${s3Uri}'`);
-    const snapshots = result.rows.map((row) => row.path);
-    return snapshots.at(-1); // Latest is last
-  } catch (error) {
-    // If no backups exist, return undefined
-    if (error instanceof Error && error.message.includes("no backup")) {
-      return undefined;
-    }
-    throw error;
-  }
-}
-
-/**
- * Restores database from S3 snapshot
- */
 async function restoreFromSnapshot(
   pool: Pool,
   sourceDb: string,
@@ -155,9 +86,6 @@ async function restoreFromSnapshot(
   console.log(`✓ Database restored: ${targetDb}`);
 }
 
-/**
- * Adds metadata comment to database
- */
 async function addDatabaseMetadata(
   pool: Pool,
   dbName: string,
@@ -167,9 +95,6 @@ async function addDatabaseMetadata(
   await pool.query(`COMMENT ON DATABASE ${dbName} IS '${comment}'`);
 }
 
-/**
- * Main spawn function
- */
 async function spawnDatabase(options: SpawnOptions): Promise<string> {
   const { sourceDb, targetDb, metadata: metadataArg, replace = false } = options;
 
@@ -200,9 +125,9 @@ async function spawnDatabase(options: SpawnOptions): Promise<string> {
       }
     }
 
-    const s3Uri = buildS3Uri(S3_BUCKET);
+    const s3Uri = snapshotBucketUri();
 
-    const latestSnapshot = await findLatestSnapshot(adminPool, s3Uri);
+    const latestSnapshot = (await listSnapshots(adminPool, s3Uri)).at(-1);
     if (!hasValue(latestSnapshot)) {
       throw new Error(
         `No snapshots found for database '${sourceDb}' in S3.\n` +
@@ -241,9 +166,6 @@ async function spawnDatabase(options: SpawnOptions): Promise<string> {
   }
 }
 
-/**
- * Gets the current username from git config or environment
- */
 function getUsername(): string {
   try {
     const gitUser = execSync("git config user.name", { encoding: "utf8" })
@@ -255,15 +177,11 @@ function getUsername(): string {
     // Git config not available
   }
 
-  // Fallback to environment
   const user = process.env.USER;
   const username = process.env.USERNAME;
   return hasValue(user) ? user : hasValue(username) ? username : "unknown";
 }
 
-/**
- * Prompts user for input
- */
 async function prompt(question: string): Promise<string> {
   const rl = readline.createInterface({
     input: process.stdin,
@@ -275,16 +193,12 @@ async function prompt(question: string): Promise<string> {
   return answer.trim();
 }
 
-/**
- * Updates local .env file with new DATABASE_URL
- */
 function updateEnvFile(newDatabaseUrl: string): void {
   const envPath = join(process.cwd(), ".env");
 
   try {
     const envContent = readFileSync(envPath, "utf8");
 
-    // Replace DATABASE_URL line
     const lines = envContent.split("\n");
     const updatedLines = lines.map((line) => {
       if (line.startsWith("DATABASE_URL=")) {
@@ -300,9 +214,6 @@ function updateEnvFile(newDatabaseUrl: string): void {
   }
 }
 
-/**
- * CLI entry point
- */
 async function main() {
   const args = process.argv.slice(2);
 
@@ -370,7 +281,6 @@ async function main() {
   }
 }
 
-// Run if called directly
 if (import.meta.url === `file://${process.argv[1]}`) {
   await main();
 }

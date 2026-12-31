@@ -12,6 +12,7 @@ import VideoGameDetailsRepository, {
   type VideoGameData,
   type VideoGameSummaryRow,
 } from "../../repositories/VideoGameDetailsRepository";
+import { toIsoDate } from "../calendarDays";
 import { funFactsPrompt } from "./funFactsPrompt";
 import {
   getIgdbGames,
@@ -48,7 +49,7 @@ function toVideoGameDataSummary(row: VideoGameSummaryRow): VideoGameDataSummary 
   return {
     kind: "videoGame",
     title: row.title ?? "",
-    releaseDate: row.first_release_date?.toISOString().slice(0, 10),
+    releaseDate: isDefined(row.first_release_date) ? toIsoDate(row.first_release_date) : undefined,
     genres: row.genres ?? [],
     platforms: row.platforms ?? [],
     developers: row.developers ?? [],

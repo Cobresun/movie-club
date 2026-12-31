@@ -44,7 +44,7 @@ describe("POST /api/club/:clubSlug/reviews", () => {
   it("records the member's score for a work on the reviews list", async () => {
     const alice = await signIn("alice");
     const club = await createClub(alice);
-    const work = await addReviewedWork(club, alice, { externalId: null });
+    const work = await addReviewedWork(club, alice, { withoutExternalId: true });
 
     const res = await api.post(`/api/club/${club.slug}/reviews`, {
       body: { workId: work.id, score: 8.5 },
@@ -59,7 +59,7 @@ describe("POST /api/club/:clubSlug/reviews", () => {
   it("rejects a work that is not on the reviews list", async () => {
     const alice = await signIn("alice");
     const club = await createClub(alice);
-    const work = await addWork(club, alice, { externalId: null });
+    const work = await addWork(club, alice, { withoutExternalId: true });
 
     const res = await api.post<{ error: string }>(`/api/club/${club.slug}/reviews`, {
       body: { workId: work.id, score: 5 },
@@ -90,7 +90,7 @@ describe("POST /api/club/:clubSlug/reviews", () => {
   ])("returns 400 for %s", async (_label, score) => {
     const alice = await signIn("alice");
     const club = await createClub(alice);
-    const work = await addReviewedWork(club, alice, { externalId: null });
+    const work = await addReviewedWork(club, alice, { withoutExternalId: true });
 
     const res = await api.post(`/api/club/${club.slug}/reviews`, {
       body: { workId: work.id, score },
@@ -114,7 +114,7 @@ describe("POST /api/club/:clubSlug/reviews", () => {
     const alice = await signIn("alice");
     const bob = await signIn("bob");
     const club = await createClub(alice, { members: [alice] });
-    const work = await addReviewedWork(club, alice, { externalId: null });
+    const work = await addReviewedWork(club, alice, { withoutExternalId: true });
 
     const res = await api.post(`/api/club/${club.slug}/reviews`, {
       body: { workId: work.id, score: 5 },
@@ -123,13 +123,29 @@ describe("POST /api/club/:clubSlug/reviews", () => {
 
     expect(res.statusCode).toBe(401);
   });
+
+  it("returns 404 for a work belonging to another club", async () => {
+    const alice = await signIn("alice");
+    const bob = await signIn("bob");
+    const club = await createClub(alice);
+    const otherClub = await createClub(bob);
+    const work = await addReviewedWork(otherClub, bob, { withoutExternalId: true });
+
+    const res = await api.post(`/api/club/${club.slug}/reviews`, {
+      body: { workId: work.id, score: 1 },
+      as: alice,
+    });
+
+    expect(res.statusCode).toBe(404);
+    expect((await scoresOf(otherClub, work.id, bob)).body).toStrictEqual({});
+  });
 });
 
 describe("PUT /api/club/:clubSlug/reviews/:reviewId", () => {
   it("updates the author's own score", async () => {
     const alice = await signIn("alice");
     const club = await createClub(alice);
-    const work = await addReviewedWork(club, alice, { externalId: null });
+    const work = await addReviewedWork(club, alice, { withoutExternalId: true });
     await scoreWork(club, alice, work.id, 4);
     const reviewId = (await scoresOf(club, work.id, alice)).body[alice.userId].id;
 
@@ -147,7 +163,7 @@ describe("PUT /api/club/:clubSlug/reviews/:reviewId", () => {
     const alice = await signIn("alice");
     const carol = await signIn("carol");
     const club = await createClub(alice, { members: [alice, carol] });
-    const work = await addReviewedWork(club, alice, { externalId: null });
+    const work = await addReviewedWork(club, alice, { withoutExternalId: true });
     await scoreWork(club, carol, work.id, 4);
     const reviewId = (await scoresOf(club, work.id, alice)).body[carol.userId].id;
 
@@ -156,7 +172,7 @@ describe("PUT /api/club/:clubSlug/reviews/:reviewId", () => {
       as: alice,
     });
 
-    expect(res.statusCode).toBe(400);
+    expect(res.statusCode).toBe(401);
     expect(res.body.error).toBe("You are not allowed to edit this review");
     const scores = await scoresOf(club, work.id, alice);
     expect(scores.body[carol.userId].score).toBe(4);
@@ -166,7 +182,7 @@ describe("PUT /api/club/:clubSlug/reviews/:reviewId", () => {
     const alice = await signIn("alice");
     const club = await createClub(alice);
     const otherClub = await createClub(alice);
-    const work = await addReviewedWork(otherClub, alice, { externalId: null });
+    const work = await addReviewedWork(otherClub, alice, { withoutExternalId: true });
     await scoreWork(otherClub, alice, work.id, 4);
     const reviewId = (await scoresOf(otherClub, work.id, alice)).body[alice.userId].id;
 
@@ -185,7 +201,7 @@ describe("PUT /api/club/:clubSlug/reviews/:reviewId", () => {
   it("returns 400 without a body", async () => {
     const alice = await signIn("alice");
     const club = await createClub(alice);
-    const work = await addReviewedWork(club, alice, { externalId: null });
+    const work = await addReviewedWork(club, alice, { withoutExternalId: true });
     await scoreWork(club, alice, work.id, 4);
     const reviewId = (await scoresOf(club, work.id, alice)).body[alice.userId].id;
 
@@ -208,7 +224,7 @@ describe("DELETE /api/club/:clubSlug/reviews/:reviewId", () => {
     const alice = await signIn("alice");
     const bob = await signIn("bob");
     const club = await createClub(alice, { members: [alice, bob] });
-    const work = await addReviewedWork(club, alice, { externalId: null });
+    const work = await addReviewedWork(club, alice, { withoutExternalId: true });
     await scoreWork(club, alice, work.id, 9);
     await scoreWork(club, bob, work.id, 5);
 
@@ -227,7 +243,7 @@ describe("DELETE /api/club/:clubSlug/reviews/:reviewId", () => {
   it("keeps the work on the reviews list once its only score is removed", async () => {
     const alice = await signIn("alice");
     const club = await createClub(alice);
-    const work = await addReviewedWork(club, alice, { externalId: null });
+    const work = await addReviewedWork(club, alice, { withoutExternalId: true });
     await scoreWork(club, alice, work.id, 7);
 
     await api.delete(`/api/club/${club.slug}/reviews/${await reviewIdOf(club, work.id, alice)}`, {
@@ -242,7 +258,7 @@ describe("DELETE /api/club/:clubSlug/reviews/:reviewId", () => {
     const alice = await signIn("alice");
     const bob = await signIn("bob");
     const club = await createClub(alice, { members: [alice, bob] });
-    const work = await addReviewedWork(club, alice, { externalId: null });
+    const work = await addReviewedWork(club, alice, { withoutExternalId: true });
     await scoreWork(club, alice, work.id, 9);
 
     const res = await api.delete(
@@ -258,7 +274,7 @@ describe("DELETE /api/club/:clubSlug/reviews/:reviewId", () => {
     const alice = await signIn("alice");
     const carol = await signIn("carol");
     const club = await createClub(alice, { members: [alice] });
-    const work = await addReviewedWork(club, alice, { externalId: null });
+    const work = await addReviewedWork(club, alice, { withoutExternalId: true });
     await scoreWork(club, alice, work.id, 9);
 
     const res = await api.delete(
@@ -273,7 +289,7 @@ describe("DELETE /api/club/:clubSlug/reviews/:reviewId", () => {
     const alice = await signIn("alice");
     const club = await createClub(alice);
     const otherClub = await createClub(alice);
-    const work = await addReviewedWork(otherClub, alice, { externalId: null });
+    const work = await addReviewedWork(otherClub, alice, { withoutExternalId: true });
     await scoreWork(otherClub, alice, work.id, 9);
 
     const res = await api.delete(
@@ -300,7 +316,7 @@ describe("GET /api/club/:clubSlug/reviews/:workId/scores", () => {
     const alice = await signIn("alice");
     const carol = await signIn("carol");
     const club = await createClub(alice, { members: [alice, carol] });
-    const work = await addReviewedWork(club, alice, { externalId: null });
+    const work = await addReviewedWork(club, alice, { withoutExternalId: true });
     await scoreWork(club, alice, work.id, 7);
     await scoreWork(club, carol, work.id, 5);
 
@@ -315,7 +331,7 @@ describe("GET /api/club/:clubSlug/reviews/:workId/scores", () => {
   it("returns an empty map before anyone has scored", async () => {
     const alice = await signIn("alice");
     const club = await createClub(alice);
-    const work = await addReviewedWork(club, alice, { externalId: null });
+    const work = await addReviewedWork(club, alice, { withoutExternalId: true });
 
     const res = await scoresOf(club, work.id, alice);
 
@@ -334,7 +350,7 @@ describe("GET /api/club/:clubSlug/reviews/cast", () => {
     expect(res.statusCode).toBe(200);
     expect(res.body["77"]).toStrictEqual([
       { name: "Lead 77", character: "Hero 77", profilePath: "/lead-77.jpg" },
-      { name: "Support 77", character: "Sidekick 77", profilePath: null },
+      { name: "Support 77", character: "Sidekick 77" },
     ]);
   });
 
@@ -352,7 +368,7 @@ describe("comments on a reviewed work", () => {
   it("returns comments oldest first with their author's profile", async () => {
     const alice = await signIn("alice");
     const club = await createClub(alice);
-    const work = await addReviewedWork(club, alice, { externalId: null });
+    const work = await addReviewedWork(club, alice, { withoutExternalId: true });
     await addComment(club, alice, work.id, "First");
     await addComment(club, alice, work.id, "Second", true);
 
@@ -369,7 +385,7 @@ describe("comments on a reviewed work", () => {
   it("adds a comment", async () => {
     const alice = await signIn("alice");
     const club = await createClub(alice);
-    const work = await addReviewedWork(club, alice, { externalId: null });
+    const work = await addReviewedWork(club, alice, { withoutExternalId: true });
 
     const res = await api.post(`/api/club/${club.slug}/reviews/${work.id}/comments`, {
       body: { content: "Loved the third act", spoiler: true },
@@ -388,7 +404,7 @@ describe("comments on a reviewed work", () => {
   it("defaults spoiler to false", async () => {
     const alice = await signIn("alice");
     const club = await createClub(alice);
-    const work = await addReviewedWork(club, alice, { externalId: null });
+    const work = await addReviewedWork(club, alice, { withoutExternalId: true });
 
     await api.post(`/api/club/${club.slug}/reviews/${work.id}/comments`, {
       body: { content: "No spoilers here" },
@@ -402,7 +418,7 @@ describe("comments on a reviewed work", () => {
   it("adds a comment that is only a GIF", async () => {
     const alice = await signIn("alice");
     const club = await createClub(alice);
-    const work = await addReviewedWork(club, alice, { externalId: null });
+    const work = await addReviewedWork(club, alice, { withoutExternalId: true });
 
     const res = await api.post(`/api/club/${club.slug}/reviews/${work.id}/comments`, {
       body: { content: "", gifId: "xT9IgG50Fb7Mi0prBC" },
@@ -423,7 +439,7 @@ describe("comments on a reviewed work", () => {
   ])("returns 400 for %s", async (_label, body) => {
     const alice = await signIn("alice");
     const club = await createClub(alice);
-    const work = await addReviewedWork(club, alice, { externalId: null });
+    const work = await addReviewedWork(club, alice, { withoutExternalId: true });
 
     const res = await api.post(`/api/club/${club.slug}/reviews/${work.id}/comments`, {
       body,
@@ -434,10 +450,43 @@ describe("comments on a reviewed work", () => {
     expect((await commentsOn(club, work.id, alice)).body).toStrictEqual([]);
   });
 
+  it("returns 404 when commenting on a work belonging to another club", async () => {
+    const alice = await signIn("alice");
+    const bob = await signIn("bob");
+    const club = await createClub(alice);
+    const otherClub = await createClub(bob);
+    const work = await addReviewedWork(otherClub, bob, { withoutExternalId: true });
+
+    const res = await api.post(`/api/club/${club.slug}/reviews/${work.id}/comments`, {
+      body: { content: "Not my club" },
+      as: alice,
+    });
+
+    expect(res.statusCode).toBe(404);
+    expect((await commentsOn(club, work.id, alice)).body).toStrictEqual([]);
+  });
+
+  it("cannot edit or delete a comment through another club", async () => {
+    const alice = await signIn("alice");
+    const club = await createClub(alice);
+    const otherClub = await createClub(alice);
+    const work = await addReviewedWork(otherClub, alice, { withoutExternalId: true });
+    await addComment(otherClub, alice, work.id, "Original");
+    const [{ id }] = (await commentsOn(otherClub, work.id, alice)).body;
+    const path = `/api/club/${club.slug}/reviews/${work.id}/comments/${id}`;
+
+    const edited = await api.put(path, { body: { content: "Changed" }, as: alice });
+    const deleted = await api.delete(path, { as: alice });
+
+    expect([edited.statusCode, deleted.statusCode]).toStrictEqual([400, 400]);
+    const comments = await commentsOn(otherClub, work.id, alice);
+    expect(comments.body.map((comment) => comment.content)).toStrictEqual(["Original"]);
+  });
+
   it("lets the author edit their comment", async () => {
     const alice = await signIn("alice");
     const club = await createClub(alice);
-    const work = await addReviewedWork(club, alice, { externalId: null });
+    const work = await addReviewedWork(club, alice, { withoutExternalId: true });
     const commentId = await addComment(club, alice, work.id, "Typo");
 
     const res = await api.put(`/api/club/${club.slug}/reviews/${work.id}/comments/${commentId}`, {
@@ -453,7 +502,7 @@ describe("comments on a reviewed work", () => {
   it("removes the GIF when an edit leaves it out", async () => {
     const alice = await signIn("alice");
     const club = await createClub(alice);
-    const work = await addReviewedWork(club, alice, { externalId: null });
+    const work = await addReviewedWork(club, alice, { withoutExternalId: true });
     await api.post(`/api/club/${club.slug}/reviews/${work.id}/comments`, {
       body: { content: "Look", gifId: "xT9IgG50Fb7Mi0prBC" },
       as: alice,
@@ -475,7 +524,7 @@ describe("comments on a reviewed work", () => {
     const alice = await signIn("alice");
     const carol = await signIn("carol");
     const club = await createClub(alice, { members: [alice, carol] });
-    const work = await addReviewedWork(club, alice, { externalId: null });
+    const work = await addReviewedWork(club, alice, { withoutExternalId: true });
     const commentId = await addComment(club, carol, work.id, "Carol's take");
 
     const res = await api.put<{ error: string }>(
@@ -492,7 +541,7 @@ describe("comments on a reviewed work", () => {
   it("returns 400 when editing a comment that does not exist", async () => {
     const alice = await signIn("alice");
     const club = await createClub(alice);
-    const work = await addReviewedWork(club, alice, { externalId: null });
+    const work = await addReviewedWork(club, alice, { withoutExternalId: true });
 
     const res = await api.put(`/api/club/${club.slug}/reviews/${work.id}/comments/999999`, {
       body: { content: "Ghost" },
@@ -505,7 +554,7 @@ describe("comments on a reviewed work", () => {
   it("lets the author delete their comment", async () => {
     const alice = await signIn("alice");
     const club = await createClub(alice);
-    const work = await addReviewedWork(club, alice, { externalId: null });
+    const work = await addReviewedWork(club, alice, { withoutExternalId: true });
     const commentId = await addComment(club, alice, work.id, "Delete me");
 
     const res = await api.delete(
@@ -521,7 +570,7 @@ describe("comments on a reviewed work", () => {
     const alice = await signIn("alice");
     const carol = await signIn("carol");
     const club = await createClub(alice, { members: [alice, carol] });
-    const work = await addReviewedWork(club, alice, { externalId: null });
+    const work = await addReviewedWork(club, alice, { withoutExternalId: true });
     const commentId = await addComment(club, carol, work.id, "Carol's take");
 
     const res = await api.delete<{ error: string }>(
@@ -537,7 +586,7 @@ describe("comments on a reviewed work", () => {
   it("returns 400 when deleting a comment that does not exist", async () => {
     const alice = await signIn("alice");
     const club = await createClub(alice);
-    const work = await addReviewedWork(club, alice, { externalId: null });
+    const work = await addReviewedWork(club, alice, { withoutExternalId: true });
 
     const res = await api.delete(`/api/club/${club.slug}/reviews/${work.id}/comments/999999`, {
       as: alice,
@@ -550,7 +599,7 @@ describe("comments on a reviewed work", () => {
     const alice = await signIn("alice");
     const bob = await signIn("bob");
     const club = await createClub(alice, { members: [alice] });
-    const work = await addReviewedWork(club, alice, { externalId: null });
+    const work = await addReviewedWork(club, alice, { withoutExternalId: true });
 
     const res = await api.get(`/api/club/${club.slug}/reviews/${work.id}/comments`, { as: bob });
 
@@ -567,11 +616,12 @@ describe("POST /api/club/:clubSlug/reviews/:workId/discussion-questions", () => 
       externalId: "120",
     });
 
-    let prompt = "";
+    // Asks about the work the prompt names, so the answer shows what was asked.
     server.use(
       http.post("https://generativelanguage.googleapis.com/*", async ({ request }) => {
-        prompt = await request.text();
-        return HttpResponse.json(geminiJsonResponse({ questions: ["Why the eagles?"] }));
+        const prompt = await request.text();
+        const named = /The Lord of the Rings \(\d{4}\)/u.exec(prompt)?.[0] ?? "an unnamed work";
+        return HttpResponse.json(geminiJsonResponse({ questions: [`Why did ${named} end so?`] }));
       }),
     );
 
@@ -581,10 +631,9 @@ describe("POST /api/club/:clubSlug/reviews/:workId/discussion-questions", () => 
     );
 
     expect(res.statusCode).toBe(200);
-    expect(res.body.questions).toStrictEqual(["Why the eagles?"]);
-    // The prompt is built server-side from the stored work, including the
-    // release year from the cached TMDB details — a client cannot poison it.
-    expect(prompt).toContain("The Lord of the Rings (2001)");
+    // The prompt is built server-side from the stored work and the release year
+    // in its cached TMDB details, so a client cannot poison it.
+    expect(res.body.questions).toStrictEqual(["Why did The Lord of the Rings (2001) end so?"]);
   });
 
   it("returns 400 for a work that is not in the club", async () => {
@@ -603,7 +652,7 @@ describe("POST /api/club/:clubSlug/reviews/:workId/discussion-questions", () => 
   it("returns 500 when Gemini returns a payload the schema rejects", async () => {
     const alice = await signIn("alice");
     const club = await createClub(alice);
-    const work = await addReviewedWork(club, alice, { externalId: null });
+    const work = await addReviewedWork(club, alice, { withoutExternalId: true });
     server.use(
       http.post("https://generativelanguage.googleapis.com/*", () =>
         HttpResponse.json(geminiJsonResponse({ questions: [42] })),
@@ -661,7 +710,7 @@ describe("POST /api/club/:clubSlug/reviews/:workId/fun-facts", () => {
   it("returns 500 when Gemini labels a fact with a kind the schema rejects", async () => {
     const alice = await signIn("alice");
     const club = await createClub(alice);
-    const work = await addReviewedWork(club, alice, { externalId: null });
+    const work = await addReviewedWork(club, alice, { withoutExternalId: true });
     server.use(
       http.post("https://generativelanguage.googleapis.com/*", () =>
         HttpResponse.json(geminiJsonResponse({ facts: [{ kind: "rumour", text: "Maybe" }] })),
@@ -738,7 +787,7 @@ describe("GET /api/club/:clubSlug/reviews/:workId/shared", () => {
   it("omits external metadata for a work with no external id", async () => {
     const alice = await signIn("alice");
     const club = await createClub(alice);
-    const work = await addReviewedWork(club, alice, { externalId: null });
+    const work = await addReviewedWork(club, alice, { withoutExternalId: true });
 
     const res = await api.get<SharedReviewResponse>(
       `/api/club/${club.slug}/reviews/${work.id}/shared`,
@@ -754,6 +803,20 @@ describe("GET /api/club/:clubSlug/reviews/:workId/shared", () => {
     const club = await createClub(alice);
 
     const res = await api.get<{ error: string }>(`/api/club/${club.slug}/reviews/999999/shared`);
+
+    expect(res.statusCode).toBe(400);
+    expect(res.body.error).toBe("Work not found");
+  });
+
+  it("returns 400 for a work belonging to another club", async () => {
+    const alice = await signIn("alice");
+    const club = await createClub(alice);
+    const otherClub = await createClub(alice);
+    const work = await addReviewedWork(otherClub, alice, { withoutExternalId: true });
+
+    const res = await api.get<{ error: string }>(
+      `/api/club/${club.slug}/reviews/${work.id}/shared`,
+    );
 
     expect(res.statusCode).toBe(400);
     expect(res.body.error).toBe("Work not found");

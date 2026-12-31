@@ -1,5 +1,3 @@
-import { z } from "zod";
-
 import {
   badRequest,
   internalServerError,
@@ -10,13 +8,7 @@ import {
   svg,
   unauthorized,
 } from "../responses";
-
-const errorBodySchema = z.object({ error: z.string() });
-
-function parseErrorBody(body: string | undefined): { error: string } {
-  const raw: unknown = JSON.parse(body ?? "{}");
-  return errorBodySchema.parse(raw);
-}
+import { parseErrorBody } from "./parseErrorBody";
 
 describe("ok", () => {
   it("returns status 200", () => {
@@ -46,12 +38,8 @@ describe("svg", () => {
     expect(svg("<svg/>").headers?.["Content-Type"]).toBe("image/svg+xml");
   });
 
-  it("uses a default immutable Cache-Control when none supplied", () => {
+  it("sets an immutable Cache-Control", () => {
     expect(svg("<svg/>").headers?.["Cache-Control"]).toBe("public, max-age=31536000, immutable");
-  });
-
-  it("uses the provided Cache-Control value", () => {
-    expect(svg("<svg/>", "no-cache").headers?.["Cache-Control"]).toBe("no-cache");
   });
 
   it("passes through the body", () => {
@@ -68,12 +56,8 @@ describe("redirect", () => {
     expect(redirect("/home").headers?.Location).toBe("/home");
   });
 
-  it("uses the default Cache-Control when none supplied", () => {
+  it("lets the redirect be cached for a day", () => {
     expect(redirect("/home").headers?.["Cache-Control"]).toBe("public, max-age=86400");
-  });
-
-  it("uses the provided Cache-Control value", () => {
-    expect(redirect("/home", "no-store").headers?.["Cache-Control"]).toBe("no-store");
   });
 
   it("sets body to empty string", () => {
@@ -153,11 +137,6 @@ describe("methodNotAllowed", () => {
   it("includes a default error message", () => {
     const parsed = parseErrorBody(methodNotAllowed().body);
     expect(parsed.error).toBe("Method not allowed");
-  });
-
-  it("includes a custom message when provided", () => {
-    const parsed = parseErrorBody(methodNotAllowed("PATCH not supported").body);
-    expect(parsed.error).toBe("PATCH not supported");
   });
 });
 

@@ -1,13 +1,9 @@
 import { toMovieDataSummary } from "../movieProvider";
 
-// ---------------------------------------------------------------------------
-// Fixtures
-// ---------------------------------------------------------------------------
-
 /**
- * The aggregate `movie_details` row shape `toMovieDataSummary` consumes. We
- * derive it from the function's own parameter type so the fixture stays honest
- * without `as` casts — if the query's select list changes, this stops compiling.
+ * The aggregate `movie_details` row `toMovieDataSummary` consumes, taken from
+ * its parameter type so a change to the query's select list stops this
+ * compiling.
  */
 type MovieRowLike = Parameters<typeof toMovieDataSummary>[0];
 
@@ -36,10 +32,6 @@ function makeMovieRow(overrides: Partial<MovieRowLike> = {}): MovieRowLike {
     ...overrides,
   };
 }
-
-// ---------------------------------------------------------------------------
-// toMovieDataSummary — discriminant & scalar mapping
-// ---------------------------------------------------------------------------
 
 describe("toMovieDataSummary — field mapping", () => {
   it("tags the result with the movie discriminant", () => {
@@ -132,10 +124,6 @@ describe("toMovieDataSummary — field mapping", () => {
     expect(result.status).toBeUndefined();
   });
 });
-
-// ---------------------------------------------------------------------------
-// toMovieDataSummary — array handling
-// ---------------------------------------------------------------------------
 
 describe("toMovieDataSummary — array handling", () => {
   it("includes genres when present", () => {

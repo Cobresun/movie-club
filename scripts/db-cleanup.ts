@@ -4,7 +4,7 @@ import { readFileSync, writeFileSync } from "fs";
 import { join } from "path";
 import * as readline from "readline/promises";
 
-import { hasValue } from "../lib/checks/checks.js";
+import { hasValue, isDefined } from "../lib/checks/checks.js";
 import DatabaseCleanupRepository from "../netlify/functions/repositories/DatabaseCleanupRepository.js";
 
 interface CleanupOptions {
@@ -15,9 +15,6 @@ interface CleanupOptions {
   dryRun?: boolean;
 }
 
-/**
- * Prompts user for confirmation
- */
 async function confirm(question: string): Promise<boolean> {
   const rl = readline.createInterface({
     input: process.stdin,
@@ -30,23 +27,20 @@ async function confirm(question: string): Promise<boolean> {
   return answer.toLowerCase() === "yes" || answer.toLowerCase() === "y";
 }
 
-/**
- * Cleans up databases based on options
- */
 async function cleanupDatabases(options: CleanupOptions): Promise<void> {
   const databases = await DatabaseCleanupRepository.listDatabases();
   let toDelete: typeof databases = [];
 
   if (hasValue(options.databaseName)) {
     const db = databases.find((d) => d.name === options.databaseName);
-    if (db === undefined) {
+    if (!isDefined(db)) {
       throw new Error(`Database not found: ${options.databaseName}`);
     }
     toDelete = [db];
   } else if (hasValue(options.pattern)) {
     const regex = new RegExp(options.pattern);
     toDelete = databases.filter((db) => regex.test(db.name));
-  } else if (typeof options.olderThanDays === "number") {
+  } else if (isDefined(options.olderThanDays)) {
     toDelete = await DatabaseCleanupRepository.listDatabasesOlderThan(options.olderThanDays);
   } else {
     throw new Error("Must specify --name, --pattern, or --older-than option");
@@ -102,9 +96,6 @@ async function cleanupDatabases(options: CleanupOptions): Promise<void> {
   console.log(`\n✓ Successfully deleted ${deletedCount} database(s)`);
 }
 
-/**
- * Restores local .env to use dev database
- */
 function restoreEnvToDev(): void {
   const envPath = join(process.cwd(), ".env");
 
@@ -131,9 +122,6 @@ function restoreEnvToDev(): void {
   }
 }
 
-/**
- * CLI entry point
- */
 async function main() {
   const args = process.argv.slice(2);
 
@@ -160,12 +148,12 @@ async function main() {
   };
 
   const patternIndex = args.indexOf("--pattern");
-  if (patternIndex !== -1 && args[patternIndex + 1]) {
+  if (patternIndex !== -1 && hasValue(args[patternIndex + 1])) {
     options.pattern = args[patternIndex + 1];
   }
 
   const olderThanIndex = args.indexOf("--older-than");
-  if (olderThanIndex !== -1 && args[olderThanIndex + 1]) {
+  if (olderThanIndex !== -1 && hasValue(args[olderThanIndex + 1])) {
     options.olderThanDays = parseInt(args[olderThanIndex + 1], 10);
     if (isNaN(options.olderThanDays)) {
       console.error("Error: --older-than must be a number");
@@ -174,11 +162,7 @@ async function main() {
   }
 
   if (args.length > 0 && !args[0].startsWith("--")) {
-    const [featureName] = args;
-
-    // Try to match dev_{username}_{feature} pattern
-    // For simplicity, just use the provided name
-    options.databaseName = featureName.startsWith("dev_") ? featureName : featureName;
+    options.databaseName = args[0];
   }
 
   if (args.includes("--restore-env")) {

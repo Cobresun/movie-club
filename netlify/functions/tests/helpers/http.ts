@@ -5,7 +5,7 @@ import {
   type HandlerResponse,
 } from "@netlify/functions";
 
-import { ensure } from "../../../../lib/checks/checks";
+import { ensure, hasValue, isDefined, isString } from "../../../../lib/checks/checks";
 import { type TestSession } from "./auth";
 
 /** A stub HandlerContext — Netlify's context carries nothing the routers read. */
@@ -59,12 +59,11 @@ export function makeEvent(
 ): HandlerEvent {
   const query = options.query ?? {};
   const rawQuery = new URLSearchParams(query).toString();
-  const body =
-    options.body === undefined
-      ? null
-      : typeof options.body === "string"
-        ? options.body
-        : JSON.stringify(options.body);
+  const body = !isDefined(options.body)
+    ? null
+    : isString(options.body)
+      ? options.body
+      : JSON.stringify(options.body);
 
   return {
     rawUrl: `https://localhost${options.path}${rawQuery ? `?${rawQuery}` : ""}`,
@@ -101,7 +100,7 @@ function asBody<T>(value: string | undefined): T {
 }
 
 function parseBody<T>(raw: string | undefined, isJson: boolean): T {
-  if (!isJson || raw === undefined || raw === "") {
+  if (!isJson || !hasValue(raw)) {
     return asBody<T>(raw);
   }
   try {

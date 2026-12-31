@@ -43,7 +43,7 @@ export interface DailyGamePuzzle {
 }
 
 /** One day's puzzle as the archive lists it — never with its answer. */
-export interface DailyGameArchiveEntry {
+interface DailyGameArchiveEntry {
   date: string;
   puzzle: number;
 }

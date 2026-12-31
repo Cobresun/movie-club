@@ -11,8 +11,6 @@ import {
 // a test that restates a constant just has to be edited whenever the constant
 // changes. The behaviour they drive is covered through validateSlugFormat.
 
-// ---------- generateSlugFromName ----------
-
 describe("generateSlugFromName", () => {
   it("lowercases the name", () => {
     expect(generateSlugFromName("MyClub")).toBe("myclub");
@@ -44,12 +42,10 @@ describe("generateSlugFromName", () => {
   });
 
   it("prepends 'club-' when the resulting slug is shorter than 3 characters", () => {
-    // Single character name
     expect(generateSlugFromName("ab")).toBe("club-ab");
   });
 
   it("handles a name that reduces to less than 3 chars after cleaning", () => {
-    // Only special chars + 1 letter
     expect(generateSlugFromName("!a!")).toBe("club-a");
   });
 
@@ -58,18 +54,14 @@ describe("generateSlugFromName", () => {
   });
 
   it("removes non-ASCII characters", () => {
-    // Accented characters should be stripped
     const result = generateSlugFromName("café");
     expect(result).toBe("caf");
   });
 });
 
-// ---------- generateUniqueSlug ----------
-
 describe("generateUniqueSlug", () => {
   it("appends a 6-character hex suffix separated by hyphen", () => {
     const result = generateUniqueSlug("my-club");
-    // pattern: base-XXXXXX where X is hex
     expect(result).toMatch(/^my-club-[0-9a-f]{6}$/u);
   });
 
@@ -88,8 +80,6 @@ describe("generateUniqueSlug", () => {
   });
 });
 
-// ---------- validateSlugFormat ----------
-
 describe("validateSlugFormat", () => {
   it("accepts a valid slug", () => {
     expect(validateSlugFormat("my-club")).toBe(true);
@@ -100,7 +90,6 @@ describe("validateSlugFormat", () => {
   });
 
   it("accepts a slug at minimum length (3)", () => {
-    // "a0a" — starts and ends with alphanumeric, 3 chars
     expect(validateSlugFormat("a0a")).toBe(true);
   });
 
@@ -133,37 +122,14 @@ describe("validateSlugFormat", () => {
   });
 
   it("accepts a 50-character slug", () => {
-    // 50 chars: starts with 'a', ends with 'a', all alphanumeric in between
     const slug = `a${"b".repeat(48)}a`;
     expect(validateSlugFormat(slug)).toBe(true);
   });
 });
 
-// ---------- isReservedSlug ----------
-
 describe("isReservedSlug", () => {
-  it("identifies 'new' as reserved", () => {
+  it("identifies a reserved word", () => {
     expect(isReservedSlug("new")).toBe(true);
-  });
-
-  it("identifies 'join' as reserved", () => {
-    expect(isReservedSlug("join")).toBe(true);
-  });
-
-  it("identifies 'api' as reserved", () => {
-    expect(isReservedSlug("api")).toBe(true);
-  });
-
-  it("identifies 'auth' as reserved", () => {
-    expect(isReservedSlug("auth")).toBe(true);
-  });
-
-  it("identifies 'login' as reserved", () => {
-    expect(isReservedSlug("login")).toBe(true);
-  });
-
-  it("identifies 'profile' as reserved", () => {
-    expect(isReservedSlug("profile")).toBe(true);
   });
 
   it("is case-insensitive — 'NEW' is reserved", () => {
@@ -174,8 +140,6 @@ describe("isReservedSlug", () => {
     expect(isReservedSlug("my-film-club")).toBe(false);
   });
 });
-
-// ---------- validateSlug ----------
 
 describe("validateSlug", () => {
   it("returns undefined for a valid, non-reserved slug", () => {

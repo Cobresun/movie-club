@@ -66,7 +66,7 @@ router.get("/", async ({ clubId }, res) => {
       lists.map((row) => ({
         id: row.id,
         title: row.title,
-        systemType: row.system_type,
+        systemType: row.system_type ?? undefined,
         itemCount: Number(row.item_count),
       })),
     ),
@@ -98,7 +98,7 @@ router.post("/", secured, async ({ clubId, event }, res) => {
     ok<ClubListSummary>({
       id: created.id,
       title: created.title,
-      systemType: created.system_type,
+      systemType: created.system_type ?? undefined,
       itemCount: 0,
     }),
   );
@@ -114,8 +114,7 @@ router.post("/", secured, async ({ clubId, event }, res) => {
 // ---------------------------------------------------------------------------
 
 // All items across the club's user lists in one request, tagged with their
-// source list. Replaces the frontend's one-request-per-list fan-out (each of
-// which paid its own function invocation + middleware queries).
+// source list.
 router.get("/all-items", async ({ clubId }, res) => {
   const items = await ListRepository.getAllUserListItems(clubId);
   return res(ok<UserListItemWithSource[]>(await toUserListItemsWithSource(items)));
@@ -146,8 +145,8 @@ router.get("/streaming-services", async ({ clubId, event }, res) => {
   return res(ok<StreamingServicesByExternalId>(Object.fromEntries(services)));
 });
 
-router.get("/:listId", validListId, async ({ listId }, res) => {
-  const items = await ListRepository.getListItems(listId);
+router.get("/:listId", validListId, async ({ clubId, listId }, res) => {
+  const items = await ListRepository.getListItems(clubId, listId);
   const externalData = await getExternalSummariesForWorks(
     items.map((item) => ({ externalId: item.external_id, type: item.type })),
   );
@@ -164,14 +163,14 @@ router.put(
   "/:listId",
   validListId,
   secured<ListRequest>,
-  async ({ listId, listSystemType, event }, res) => {
-    if (listSystemType !== null) {
+  async ({ clubId, listId, listSystemType, event }, res) => {
+    if (isDefined(listSystemType)) {
       return res(badRequest("Cannot rename a system list"));
     }
     const body = parseBody(event, renameSchema, res);
     if (isRouterResponse(body)) return body;
 
-    await ListRepository.renameList(listId, body.title);
+    await ListRepository.renameList(clubId, listId, body.title);
     return res(ok());
   },
 );
@@ -180,11 +179,11 @@ router.delete(
   "/:listId",
   validListId,
   secured<ListRequest>,
-  async ({ listId, listSystemType }, res) => {
-    if (listSystemType !== null) {
+  async ({ clubId, listId, listSystemType }, res) => {
+    if (isDefined(listSystemType)) {
       return res(badRequest("Cannot delete a system list"));
     }
-    await ListRepository.deleteList(listId);
+    await ListRepository.deleteList(clubId, listId);
     return res(ok());
   },
 );
@@ -204,8 +203,8 @@ router.post(
     const work = await WorkRepository.insert(clubId, body);
 
     // Caching is best-effort and a no-op when the details are already cached:
-    // a provider outage must not fail the add, since the scheduled refresh
-    // (movies) or a later add fills the details in.
+    // a provider outage must not fail the add, since a later add fills the
+    // details in.
     if (hasValue(body.externalId)) {
       try {
         await getProvider(body.type).fetchAndCacheDetails(body.externalId);
@@ -218,7 +217,7 @@ router.post(
 
     // Single INSERT ... SELECT computes the position and detects "already in
     // list" via the (list_id, work_id) unique constraint in one round trip.
-    const inserted = await ListRepository.insertItemInList(listId, work.id, userId);
+    const inserted = await ListRepository.insertItemInList(clubId, listId, work.id, userId);
     if (!inserted) {
       return res(badRequest(BadRequest.ItemInList));
     }
@@ -254,6 +253,11 @@ router.post(
   },
 );
 
+/** The database refusing to delete a work that is still on another list. */
+const stillListedErrorSchema = z.object({
+  constraint: z.literal("fk_work_list_item_work_id"),
+});
+
 router.delete(
   "/:listId/items/:workId",
   validListId,
@@ -261,26 +265,21 @@ router.delete(
   async ({ listId, clubId, params }, res) => {
     const workId = requireParam(params, "workId", res);
     if (isRouterResponse(workId)) return workId;
-    const exists = await ListRepository.isItemInList(listId, workId);
+    const exists = await ListRepository.isItemInList(clubId, listId, workId);
     if (!exists) {
       // A child work (a TV episode) is on the list only through its parent:
       // taking it off the list deletes it, and with it every score it has.
-      if (await ListRepository.isOnList(listId, workId)) {
+      if (await ListRepository.isOnList(clubId, listId, workId)) {
         await WorkRepository.delete(clubId, workId);
         return res(ok());
       }
-      return res(badRequest("This movie does not exist in the list"));
+      return res(badRequest("This work does not exist in the list"));
     }
-    await ListRepository.deleteItemFromList(listId, workId);
+    await ListRepository.deleteItemFromList(clubId, listId, workId);
     try {
       await WorkRepository.delete(clubId, workId);
     } catch (e) {
-      if (
-        typeof e !== "object" ||
-        e === null ||
-        !("constraint" in e) ||
-        e.constraint !== "fk_work_list_item_work_id"
-      ) {
+      if (!stillListedErrorSchema.safeParse(e).success) {
         return res(internalServerError("Failed to delete work"));
       }
     }
@@ -296,11 +295,11 @@ router.put(
   "/:listId/reorder",
   validListId,
   secured<ListRequest>,
-  async ({ listId, event }, res) => {
+  async ({ clubId, listId, event }, res) => {
     const body = parseBody(event, reorderSchema, res);
     if (isRouterResponse(body)) return body;
 
-    await ListRepository.reorderList(listId, body.workIds);
+    await ListRepository.reorderList(clubId, listId, body.workIds);
     return res(ok());
   },
 );
@@ -313,17 +312,17 @@ router.put(
   "/:listId/items/:workId/added-date",
   validListId,
   secured<ListRequest>,
-  async ({ listId, params, event }, res) => {
+  async ({ clubId, listId, params, event }, res) => {
     const workId = requireParam(params, "workId", res);
     if (isRouterResponse(workId)) return workId;
     const body = parseBody(event, updateAddedDateSchema, res);
     if (isRouterResponse(body)) return body;
 
-    const exists = await ListRepository.isItemInList(listId, workId);
+    const exists = await ListRepository.isItemInList(clubId, listId, workId);
     if (!exists) {
       return res(badRequest("This work does not exist in the list"));
     }
-    await ListRepository.updateAddedDate(listId, workId, new Date(body.addedDate));
+    await ListRepository.updateAddedDate(clubId, listId, workId, new Date(body.addedDate));
     return res(ok());
   },
 );
@@ -345,8 +344,8 @@ router.put(
 
     const { userId } = body;
     const [exists, isMember] = await Promise.all([
-      ListRepository.isItemInList(listId, workId),
-      userId === undefined || ClubRepository.isUserInClub(clubId, userId),
+      ListRepository.isItemInList(clubId, listId, workId),
+      !isDefined(userId) || ClubRepository.isUserInClub(clubId, userId),
     ]);
     if (!exists) {
       return res(badRequest("This work does not exist in the list"));
@@ -354,7 +353,7 @@ router.put(
     if (!isMember) {
       return res(badRequest("That user is not a member of this club"));
     }
-    await ListRepository.updateAddedBy(listId, workId, userId);
+    await ListRepository.updateAddedBy(clubId, listId, workId, userId);
     return res(ok());
   },
 );
@@ -373,8 +372,10 @@ router.post(
     const body = parseBody(event, moveSchema, res);
     if (isRouterResponse(body)) return body;
 
-    // Destination ownership is validated inside the move transaction (the
-    // destination row is fetched there anyway), saving a separate round trip.
+    const exists = await ListRepository.isItemInList(clubId, listId, workId);
+    if (!exists) {
+      return res(badRequest("This work does not exist in the list"));
+    }
     const moved = await ListRepository.moveItem(listId, body.destinationListId, workId, clubId);
     if (!moved) {
       return res(badRequest("Destination list not found"));

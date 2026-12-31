@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import { stepChangeError } from "../../../../lib/awards";
+import { isDefined } from "../../../../lib/checks/checks";
 import { AwardsStep } from "../../../../lib/types/awards";
 import AwardsRepository, { reject } from "../../repositories/AwardsRepository";
 import UserRepository from "../../repositories/UserRepository";
@@ -27,7 +28,7 @@ router.put("/", secured<ClubAwardRequest>, async ({ event, clubId, year }, res) 
 
   const rejection = await AwardsRepository.updateByYear(clubId, year, (currentData) => {
     const error = stepChangeError(currentData, step, memberIds);
-    return error === undefined ? { ...currentData, step } : reject(error);
+    return isDefined(error) ? reject(error) : { ...currentData, step };
   });
   if (rejection) return res(badRequest(rejection.rejected));
 

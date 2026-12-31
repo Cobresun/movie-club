@@ -63,7 +63,7 @@ class WorkRepository {
       .selectFrom("work")
       .where("id", "=", workId)
       .where("club_id", "=", clubId)
-      .select(["title", "type", "external_id"])
+      .select(["id", "title", "type", "image_url", "external_id"])
       .executeTakeFirst();
   }
 

@@ -1,7 +1,6 @@
 /**
  * Tests for lib/googleBooks.ts — the pure normalizers shared by the frontend
- * book search/browse code and the backend book provider (#396, the
- * OpenLibrary → Google Books migration).
+ * book search/browse code and the backend book provider.
  */
 
 import {
@@ -13,8 +12,6 @@ import {
   stripHtml,
 } from "../googleBooks";
 import { type GoogleBooksVolume } from "../types/book";
-
-// ─── secureImageUrl ───────────────────────────────────────────────────────────
 
 describe("secureImageUrl", () => {
   it("upgrades the http URLs the API returns to https", () => {
@@ -39,8 +36,6 @@ describe("secureImageUrl", () => {
     );
   });
 });
-
-// ─── bestCoverUrl ─────────────────────────────────────────────────────────────
 
 describe("bestCoverUrl", () => {
   it("returns undefined when the volume has no images", () => {
@@ -89,8 +84,6 @@ describe("bestCoverUrl", () => {
   });
 });
 
-// ─── parsePublishedYear ───────────────────────────────────────────────────────
-
 describe("parsePublishedYear", () => {
   it("returns undefined when the volume has no published date", () => {
     expect(parsePublishedYear(undefined)).toBeUndefined();
@@ -110,8 +103,6 @@ describe("parsePublishedYear", () => {
     expect(parsePublishedYear("August 1965")).toBeUndefined();
   });
 });
-
-// ─── stripHtml ────────────────────────────────────────────────────────────────
 
 describe("stripHtml", () => {
   it("leaves plain text untouched", () => {
@@ -149,8 +140,6 @@ describe("stripHtml", () => {
   });
 });
 
-// ─── sortVolumesByPopularity ──────────────────────────────────────────────────
-
 function volume(id: string, ratingsCount?: number): GoogleBooksVolume {
   return { id, volumeInfo: { title: id, ratingsCount } };
 }
@@ -182,8 +171,6 @@ describe("sortVolumesByPopularity", () => {
     expect(volumes.map((v) => v.id)).toStrictEqual(["a", "b"]);
   });
 });
-
-// ─── splitCategories ──────────────────────────────────────────────────────────
 
 describe("splitCategories", () => {
   it("returns nothing for a volume with no categories", () => {

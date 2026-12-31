@@ -5,6 +5,14 @@ import { type DB, WorkListSystemType, type WorkType } from "../../../lib/types/g
 import { type ImportItem } from "../../../lib/types/lists";
 import { db } from "../utils/database";
 
+/** The ids of a club's lists, to scope a query on rows that name only their list. */
+export const clubListIds = (clubId: string) =>
+  db.selectFrom("work_list").select("id").where("club_id", "=", clubId);
+
+/** `listId` if it is one of the club's lists; no row otherwise. */
+export const clubListId = (clubId: string, listId: string) =>
+  clubListIds(clubId).where("id", "=", listId);
+
 function userListItemsQuery(clubId: string) {
   return db
     .selectFrom("work_list_item")
@@ -32,10 +40,15 @@ function userListItemsQuery(clubId: string) {
  * A list's reviews of a work and of the work's children: a review references
  * its work and its list separately, so leaving the list does not cascade.
  */
-async function deleteReviewsOfItem(trx: Transaction<DB>, listId: string, workId: string) {
+async function deleteReviewsOfItem(
+  trx: Transaction<DB>,
+  clubId: string,
+  listId: string,
+  workId: string,
+) {
   await trx
     .deleteFrom("review")
-    .where("list_id", "=", listId)
+    .where("list_id", "=", clubListId(clubId, listId))
     .where((eb) =>
       eb.or([
         eb("work_id", "=", workId),
@@ -58,12 +71,12 @@ class ListRepository {
       .leftJoin("work_list_item", "work_list_item.list_id", "work_list.id")
       .where("work_list.club_id", "=", clubId)
       .where("work_list.system_type", "is", null)
-      .select([
+      .select((eb) => [
         "work_list.id",
         "work_list.title",
         "work_list.system_type",
         "work_list.position",
-        sql<string>`COUNT(work_list_item.work_id)`.as("item_count"),
+        eb.fn.count<string>("work_list_item.work_id").as("item_count"),
       ])
       .groupBy(["work_list.id", "work_list.title", "work_list.system_type", "work_list.position"])
       .orderBy("work_list.position", "asc")
@@ -85,7 +98,9 @@ class ListRepository {
       const max = await trx
         .selectFrom("work_list")
         .where("club_id", "=", clubId)
-        .select(sql<number>`COALESCE(MAX(position), -1) + 1`.as("next_position"))
+        .select((eb) =>
+          eb(eb.fn.coalesce(eb.fn.max("position"), eb.lit(-1)), "+", "1").as("next_position"),
+        )
         .executeTakeFirstOrThrow();
 
       return trx
@@ -96,36 +111,23 @@ class ListRepository {
     });
   }
 
-  async renameList(listId: string, title: string) {
-    return db.updateTable("work_list").set({ title }).where("id", "=", listId).execute();
+  async renameList(clubId: string, listId: string, title: string) {
+    return db
+      .updateTable("work_list")
+      .set({ title })
+      .where("id", "=", listId)
+      .where("club_id", "=", clubId)
+      .execute();
   }
 
-  async deleteList(listId: string) {
+  async deleteList(clubId: string, listId: string) {
     // The fk_work_list_item_list_id constraint cascades work_list_item rows.
     // system_type IS NULL ensures system lists (reviews, etc.) are never deleted.
     return db
       .deleteFrom("work_list")
       .where("id", "=", listId)
+      .where("club_id", "=", clubId)
       .where("system_type", "is", null)
-      .execute();
-  }
-
-  /**
-   * Creates the default lists for a brand-new club: one user-facing
-   * "Watch List" plus the invisible system lists used by the reviews and
-   * awards features.
-   */
-  async createListsForClub(clubId: string, defaultListTitle: string) {
-    return db
-      .insertInto("work_list")
-      .values([
-        { club_id: clubId, title: defaultListTitle },
-        {
-          club_id: clubId,
-          title: "Reviews",
-          system_type: WorkListSystemType.REVIEWS,
-        },
-      ])
       .execute();
   }
 
@@ -145,15 +147,15 @@ class ListRepository {
     return this.getSystemListId(clubId, WorkListSystemType.REVIEWS);
   }
 
-  // -- List item operations (now keyed by listId) -----------------------
+  // -- List item operations ---------------------------------------------
 
   // Returns media-agnostic work + list-item columns. Type-specific metadata
   // (movie_details, book_details, …) is layered on by the caller via the
   // appropriate MediaProvider.getExternalData, keyed by external_id.
-  async getListItems(listId: string) {
+  async getListItems(clubId: string, listId: string) {
     return db
       .selectFrom("work_list_item")
-      .where("work_list_item.list_id", "=", listId)
+      .where("work_list_item.list_id", "=", clubListId(clubId, listId))
       .innerJoin("work", "work.id", "work_list_item.work_id")
       .select([
         "work.id",
@@ -201,7 +203,7 @@ class ListRepository {
   }
 
   /** Whether `workId` is on the list, either itself or through its parent. */
-  async isOnList(listId: string, workId: string) {
+  async isOnList(clubId: string, listId: string, workId: string) {
     return isDefined(
       await db
         .selectFrom("work")
@@ -214,39 +216,44 @@ class ListRepository {
           ),
         )
         .where("work.id", "=", workId)
-        .where("work_list_item.list_id", "=", listId)
+        .where("work_list_item.list_id", "=", clubListId(clubId, listId))
         .select("work_list_item.list_id")
         .executeTakeFirst(),
     );
   }
 
-  async isItemInList(listId: string, workId: string) {
+  async isItemInList(clubId: string, listId: string, workId: string) {
     return !!(await db
       .selectFrom("work_list_item")
       .select("list_id")
       .where("work_id", "=", workId)
-      .where("list_id", "=", listId)
+      .where("list_id", "=", clubListId(clubId, listId))
       .executeTakeFirst());
   }
 
   /**
    * Append a work to a list in a single statement: the INSERT ... SELECT
    * computes the next position, and the (list_id, work_id) unique constraint
-   * turns a duplicate into a no-op. Returns false when the work was already
-   * on the list (nothing inserted).
+   * turns a duplicate into a no-op. Returns false when nothing was inserted:
+   * the work was already on the list, or the club has no such list.
    */
-  async insertItemInList(listId: string, workId: string, userId: string) {
+  async insertItemInList(clubId: string, listId: string, workId: string, userId: string) {
     const result = await db
       .insertInto("work_list_item")
       .columns(["list_id", "work_id", "position", "added_by_user_id"])
       .expression((eb) =>
         eb
-          .selectFrom("work_list_item")
-          .where("list_id", "=", listId)
+          .selectFrom("work_list")
+          .leftJoin("work_list_item", "work_list_item.list_id", "work_list.id")
+          .where("work_list.id", "=", listId)
+          .where("work_list.club_id", "=", clubId)
+          .groupBy("work_list.id")
           .select([
-            eb.val(listId).as("list_id"),
+            "work_list.id as list_id",
             eb.val(workId).as("work_id"),
-            sql<number>`COALESCE(MAX(position), 0) + 1`.as("position"),
+            eb(eb.fn.coalesce(eb.fn.max("work_list_item.position"), eb.lit(0)), "+", "1").as(
+              "position",
+            ),
             eb.val(userId).as("added_by_user_id"),
           ]),
       )
@@ -274,6 +281,12 @@ class ListRepository {
       ...new Map(items.map(({ work }) => [workKey(work.type, work.externalId), work])).values(),
     ];
     return db.transaction().execute(async (trx) => {
+      await trx
+        .selectFrom("work_list")
+        .select("id")
+        .where("id", "=", listId)
+        .where("club_id", "=", clubId)
+        .executeTakeFirstOrThrow();
       const saved = await trx
         .insertInto("work")
         .values(
@@ -355,13 +368,13 @@ class ListRepository {
   }
 
   /** Take a work off a list, along with the list's reviews of it and of its children. */
-  async deleteItemFromList(listId: string, workId: string) {
+  async deleteItemFromList(clubId: string, listId: string, workId: string) {
     return db.transaction().execute(async (trx) => {
-      await deleteReviewsOfItem(trx, listId, workId);
+      await deleteReviewsOfItem(trx, clubId, listId, workId);
       await trx
         .deleteFrom("work_list_item")
         .where("work_id", "=", workId)
-        .where("list_id", "=", listId)
+        .where("list_id", "=", clubListId(clubId, listId))
         .execute();
     });
   }
@@ -370,7 +383,7 @@ class ListRepository {
    * Move a work from one list to another atomically. Used by the "move to..."
    * UI and by the review flow (which moves from any source list into the
    * `reviews` system list). The destination insert is a no-op if the work is
-   * already on the target list, so a movie can safely be on multiple lists.
+   * already on the target list, so a work can safely be on multiple lists.
    *
    * The original "added by" user and "time added" are carried forward to the
    * destination so attribution survives a move rather than resetting to the
@@ -381,10 +394,8 @@ class ListRepository {
    * default) rather than carry the source list's added-date forward, which
    * would back-date the review.
    *
-   * The destination lookup doubles as the club-ownership check (the caller's
-   * club id must match), so callers don't need a separate validation query.
-   * Returns false — without moving anything — when the destination list does
-   * not exist in this club.
+   * Returns false, without moving anything, when the destination list does not
+   * exist in this club or the work is not on the club's source list.
    */
   async moveItem(sourceListId: string, destinationListId: string, workId: string, clubId: string) {
     return db.transaction().execute(async (trx) => {
@@ -392,11 +403,13 @@ class ListRepository {
         trx
           .selectFrom("work_list_item")
           .where("list_id", "=", destinationListId)
-          .select(sql<number>`COALESCE(MAX(position), 0) + 1`.as("next_position"))
+          .select((eb) =>
+            eb(eb.fn.coalesce(eb.fn.max("position"), eb.lit(0)), "+", "1").as("next_position"),
+          )
           .executeTakeFirstOrThrow(),
         trx
           .selectFrom("work_list_item")
-          .where("list_id", "=", sourceListId)
+          .where("list_id", "=", clubListId(clubId, sourceListId))
           .where("work_id", "=", workId)
           .select(["added_by_user_id", "time_added"])
           .executeTakeFirst(),
@@ -408,7 +421,7 @@ class ListRepository {
           .executeTakeFirst(),
       ]);
 
-      if (!isDefined(destination)) {
+      if (!isDefined(destination) || !isDefined(source)) {
         return false;
       }
 
@@ -420,15 +433,13 @@ class ListRepository {
           list_id: destinationListId,
           work_id: workId,
           position: max.next_position,
-          added_by_user_id: source?.added_by_user_id ?? null,
-          ...(isDefined(source?.time_added) && !isMoveIntoReviews
-            ? { time_added: source.time_added }
-            : {}),
+          added_by_user_id: source.added_by_user_id,
+          ...(isMoveIntoReviews ? {} : { time_added: source.time_added }),
         })
         .onConflict((oc) => oc.columns(["list_id", "work_id"]).doNothing())
         .execute();
 
-      await deleteReviewsOfItem(trx, sourceListId, workId);
+      await deleteReviewsOfItem(trx, clubId, sourceListId, workId);
       await trx
         .deleteFrom("work_list_item")
         .where("list_id", "=", sourceListId)
@@ -486,10 +497,10 @@ class ListRepository {
   // list and is reordering only the visible subset). This method assigns the
   // reordered items to the same position slots they previously occupied, so
   // non-reordered items keep their positions.
-  async reorderList(listId: string, workIds: string[]) {
+  async reorderList(clubId: string, listId: string, workIds: string[]) {
     const currentPositions = await db
       .selectFrom("work_list_item")
-      .where("list_id", "=", listId)
+      .where("list_id", "=", clubListId(clubId, listId))
       .where("work_id", "in", workIds)
       .select(["work_id", "position"])
       .execute();
@@ -508,39 +519,27 @@ class ListRepository {
       .set({
         position: sql`CASE work_id ${sql.join(whenClauses, sql` `)} END`,
       })
-      .where("list_id", "=", listId)
+      .where("list_id", "=", clubListId(clubId, listId))
       .where("work_id", "in", validWorkIds)
       .execute();
   }
 
-  async updateAddedDate(listId: string, workId: string, addedDate: Date) {
+  async updateAddedDate(clubId: string, listId: string, workId: string, addedDate: Date) {
     return db
       .updateTable("work_list_item")
       .set("time_added", addedDate)
       .where("work_id", "=", workId)
-      .where("list_id", "=", listId)
+      .where("list_id", "=", clubListId(clubId, listId))
       .execute();
   }
 
-  async updateAddedBy(listId: string, workId: string, userId?: string) {
+  async updateAddedBy(clubId: string, listId: string, workId: string, userId?: string) {
     return db
       .updateTable("work_list_item")
       .set("added_by_user_id", userId ?? null)
       .where("work_id", "=", workId)
-      .where("list_id", "=", listId)
+      .where("list_id", "=", clubListId(clubId, listId))
       .execute();
-  }
-
-  // -- Misc -------------------------------------------------------------
-
-  // Media-agnostic work columns for a single work. Callers enrich with
-  // MediaProvider.getExternalData using the returned `type` + `external_id`.
-  async getWorkDetails(workId: string) {
-    return db
-      .selectFrom("work")
-      .where("work.id", "=", workId)
-      .select(["work.id", "work.title", "work.type", "work.image_url", "work.external_id"])
-      .executeTakeFirst();
   }
 }
 

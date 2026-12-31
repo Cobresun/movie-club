@@ -7,6 +7,7 @@
  * absolute user counts depend on which files ran first.
  */
 
+import { isDefined } from "../../../lib/checks/checks";
 import { SIGNUP_CAMPAIGN_COOKIE, SIGNUP_SOURCE_COOKIE } from "../../../lib/signupSource";
 import { SignupSource } from "../../../lib/types/generated/db";
 import { type AdminDashboard, type SnapshotHistoryPoint } from "../../../lib/types/metrics";
@@ -32,7 +33,7 @@ let admin: TestSession;
 const dashboard = async (range?: string) => {
   const res = await api.get<AdminDashboard>("/api/admin/metrics", {
     as: admin,
-    ...(range === undefined ? {} : { query: { range } }),
+    ...(isDefined(range) ? { query: { range } } : {}),
   });
   expect(res.statusCode).toBe(200);
   return res.body;
@@ -98,10 +99,8 @@ describe("GET /api/admin/metrics", () => {
   });
 
   it("counts a club in every window it was active in", async () => {
-    // A club active in two windows belongs in both. Counting several windows
-    // with `count(DISTINCT …) FILTER` in one SELECT gets this wrong on
-    // CockroachDB (see .claude/rules/database.md); this fixture is too small to
-    // trigger that locally, but it pins down the answer the fix must give.
+    // Several `count(DISTINCT …) FILTER` windows in one SELECT miscount on
+    // CockroachDB (database.md); this pins the right answer.
     const daysAgo = (days: number) => new Date(Date.now() - days * DAY_MS);
     const steady = await createClub(admin);
     const lapsed = await createClub(admin);
@@ -128,8 +127,8 @@ describe("GET /api/admin/metrics", () => {
 
     const { pulse } = await dashboard("all");
 
-    expect(pulse.reviews).toStrictEqual({ current: 1, previous: null });
-    expect(pulse.activeClubs.previous).toBeNull();
+    expect(pulse.reviews).toStrictEqual({ current: 1 });
+    expect(pulse.activeClubs.previous).toBeUndefined();
   });
 
   it("falls back to 30 days for a range it does not recognise", async () => {
@@ -265,7 +264,7 @@ describe("GET /api/admin/metrics", () => {
 
     expect(clubs.busiest.map((club) => club.name)).toStrictEqual(["Busy Club", "Light Club"]);
     expect(clubs.busiest[0]).toMatchObject({ reviews: 3, memberNames: ["Alice", "Bob"] });
-    expect(clubs.busiest[0].lastActiveAt).not.toBeNull();
+    expect(clubs.busiest[0].lastActiveAt).toBeDefined();
     expect(clubs.newest.map((club) => club.name).sort()).toStrictEqual(["Busy Club", "Light Club"]);
 
     expect(people.mostActive.map((person) => person.name)).toStrictEqual(["Alice", "Bob"]);
@@ -281,7 +280,7 @@ describe("GET /api/admin/metrics", () => {
     const { feed } = await dashboard("7d");
 
     expect(feed).toStrictEqual([
-      expect.objectContaining({ kind: "comment", workTitle: "Arrival", score: null }),
+      expect.objectContaining({ kind: "comment", workTitle: "Arrival" }),
       expect.objectContaining({
         kind: "review",
         userName: "Alice",
@@ -291,6 +290,7 @@ describe("GET /api/admin/metrics", () => {
         score: 8.5,
       }),
     ]);
+    expect(feed[0]).not.toHaveProperty("score");
   });
 });
 
@@ -325,7 +325,8 @@ describe("GET /api/admin/metrics/history", () => {
 });
 
 describe("signup acquisition", () => {
-  const channel = async (source: SignupSource | null) =>
+  /** The row for `source`; without one, the signups no channel was recorded for. */
+  const channel = async (source?: SignupSource) =>
     (await dashboard()).acquisition.channels.find((row) => row.source === source) ?? {
       source,
       signups: 0,
@@ -353,13 +354,13 @@ describe("signup acquisition", () => {
   });
 
   it("counts a signup with no recognisable channel as not recorded", async () => {
-    const before = await channel(null);
+    const before = await channel();
 
     await signUpNewUser("mystery@movie.club", "Mystery", {
       cookie: `${SIGNUP_SOURCE_COOKIE}=carrier-pigeon`,
     });
 
-    expect((await channel(null)).signups).toBe(before.signups + 1);
+    expect((await channel()).signups).toBe(before.signups + 1);
   });
 
   it("names the referrer a referral signup was tagged with", async () => {

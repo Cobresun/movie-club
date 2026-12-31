@@ -1,3 +1,4 @@
+import { isDefined } from "../../../../lib/checks/checks";
 import { handler as authHandler } from "../../auth";
 import { handler as memberHandler } from "../../member";
 import { handler as memberAvatarHandler } from "../../member-avatar";
@@ -36,7 +37,7 @@ export const FIXTURE_USERS = {
   erin: { email: "erin@movie.club", name: "Erin" },
 } as const;
 
-export type FixtureUser = keyof typeof FIXTURE_USERS;
+type FixtureUser = keyof typeof FIXTURE_USERS;
 
 export interface TestSession {
   userId: string;
@@ -54,23 +55,23 @@ export interface TestSession {
 const sessions = new Map<string, { session: TestSession; expiresAt: Date }>();
 
 /** Collapse a Set-Cookie list into the `cookie` header a browser would send back. */
-function toCookieHeader(setCookies: string[]): string {
+export function toCookieHeader(setCookies: string[]): string {
   return setCookies.map((setCookie) => setCookie.split(";")[0]).join("; ");
 }
 
 /**
- * Pull the verification link out of the email BetterAuth just sent and follow
- * it, which is what confirms the address. Returns the path + query so the
- * request goes back through the auth handler rather than over the network.
+ * Follow the link in the verification email BetterAuth just sent, which is what
+ * confirms the address. The request goes through the auth handler rather than
+ * over the network.
  */
-async function confirmEmailAddress(email: string) {
+export async function followVerificationLink(email: string) {
   const message = lastEmailTo(email);
   if (!message) {
     throw new Error(`No verification email was sent to ${email}`);
   }
 
   const link = /href="(?<href>[^"]*verify-email[^"]*)"/u.exec(message.html)?.[1];
-  if (link === undefined) {
+  if (!isDefined(link)) {
     throw new Error(`The email sent to ${email} carried no verification link`);
   }
 
@@ -81,6 +82,7 @@ async function confirmEmailAddress(email: string) {
   if (verified.statusCode >= 400) {
     throw new Error(`Verifying ${email} failed: ${verified.statusCode} ${verified.raw ?? ""}`);
   }
+  return verified;
 }
 
 async function signUp(email: string, name: string, headers: Record<string, string> = {}) {
@@ -91,7 +93,7 @@ async function signUp(email: string, name: string, headers: Record<string, strin
   if (response.statusCode >= 400) {
     throw new Error(`Signing up ${email} failed: ${response.statusCode} ${response.raw ?? ""}`);
   }
-  await confirmEmailAddress(email);
+  await followVerificationLink(email);
 }
 
 async function signInRequest(email: string) {

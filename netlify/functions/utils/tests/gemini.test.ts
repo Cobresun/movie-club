@@ -28,8 +28,6 @@ afterEach(() => {
   vi.unstubAllEnvs();
 });
 
-// ─── helpers ──────────────────────────────────────────────────────────────────
-
 const GEMINI_OVERLOADED = {
   error: {
     code: 503,
@@ -70,8 +68,6 @@ function callGenerateJson(prompt = "Generate discussion prompts for Inception.")
 function respondWith(body: JsonBodyType) {
   server.use(http.post(GEMINI_URL, () => HttpResponse.json(body)));
 }
-
-// ─── generateJson ─────────────────────────────────────────────────────────────
 
 describe("generateJson", () => {
   it("returns the parsed payload from a well-formed Gemini response", async () => {

@@ -116,7 +116,7 @@ export const authOptions = {
           const landing = parseSignupSourceCookie(
             context?.getCookie(SIGNUP_SOURCE_COOKIE) ?? undefined,
           );
-          if (landing === undefined) {
+          if (!isDefined(landing)) {
             return;
           }
           const campaign = parseCampaign(context?.getCookie(SIGNUP_CAMPAIGN_COOKIE));

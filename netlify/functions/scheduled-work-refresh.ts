@@ -1,11 +1,7 @@
 import { type Config } from "@netlify/functions";
-import { z } from "zod";
 
 import { allProviders } from "./utils/providers";
-
-const ScheduledFunctionPayloadSchema = z.object({
-  next_run: z.string(),
-});
+import { scheduledPayloadSchema } from "./utils/scheduledPayload";
 
 // Refreshed works per provider per run (oldest cached details first).
 export const BATCH_SIZE = 50;
@@ -18,17 +14,13 @@ export const BATCH_SIZE = 50;
 const scheduledWorkRefresh = async (req: Request) => {
   try {
     const body: unknown = await req.json();
-    const { next_run } = ScheduledFunctionPayloadSchema.parse(body);
+    const { next_run } = scheduledPayloadSchema.parse(body);
 
     console.log("🔄 Starting scheduled work data refresh...");
     console.log(`Next scheduled run: ${next_run}`);
 
-    const totals = {
-      processed: 0,
-      updated: 0,
-      skipped: 0,
-      errors: [] as { type: string; externalId: string; error: string }[],
-    };
+    const errors: { type: string; externalId: string; error: string }[] = [];
+    const totals = { processed: 0, updated: 0, skipped: 0, errors };
 
     for (const provider of allProviders()) {
       console.log(`\n— Refreshing ${provider.type} works —`);

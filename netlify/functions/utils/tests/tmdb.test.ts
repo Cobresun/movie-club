@@ -9,6 +9,7 @@
  */
 import { HttpResponse, http } from "msw";
 
+import { isDefined } from "../../../../lib/checks/checks";
 import { WorkType } from "../../../../lib/types/generated/db";
 import { type TMDBMovieData } from "../../../../lib/types/movie";
 import { TMDB_IMAGE_BASE_URL, tmdbMovie } from "../../tests/fixtures/external";
@@ -38,7 +39,7 @@ function movieWork(externalId?: string) {
     type: WorkType.MOVIE,
     title: "Inception",
     createdDate: "2024-01-01",
-    ...(externalId === undefined ? {} : { externalId }),
+    ...(isDefined(externalId) ? { externalId } : {}),
   };
 }
 
@@ -50,10 +51,6 @@ beforeEach(() => {
 afterEach(() => {
   vi.unstubAllEnvs();
 });
-
-// ---------------------------------------------------------------------------
-// getTMDBMovieData
-// ---------------------------------------------------------------------------
 
 describe("getTMDBMovieData", () => {
   it("returns the TMDB body for the requested movie", async () => {
@@ -82,10 +79,6 @@ describe("getTMDBMovieData", () => {
     await expect(getTMDBMovieData(27205)).rejects.toThrow("Network error");
   });
 });
-
-// ---------------------------------------------------------------------------
-// getDetailedMovie
-// ---------------------------------------------------------------------------
 
 describe("getDetailedMovie", () => {
   it("returns an empty array when called with no movies", async () => {
@@ -123,7 +116,7 @@ describe("getDetailedMovie", () => {
     expect(actors?.[0]?.name).toBe("Lead 27205");
     expect(actors?.[0]?.profilePath).toBe("/lead-27205.jpg");
     expect(actors?.[1]?.name).toBe("Support 27205");
-    expect(actors?.[1]?.profilePath).toBeNull();
+    expect(actors?.[1]?.profilePath).toBeUndefined();
   });
 
   it("filters crew to only Directors", async () => {
@@ -193,10 +186,6 @@ describe("getDetailedMovie", () => {
     expect(result[0]?.movieData.directors).toStrictEqual([]);
   });
 });
-
-// ---------------------------------------------------------------------------
-// getDetailedWorks
-// ---------------------------------------------------------------------------
 
 describe("getDetailedWorks", () => {
   it("returns an empty array when called with no works", async () => {

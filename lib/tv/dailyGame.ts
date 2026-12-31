@@ -39,7 +39,7 @@ const languages = (show: TvDataSummary) =>
 /** The decade a show premiered in, however long it ran. */
 const decades = (show: TvDataSummary) => decadeTags(tvAirYear(show));
 
-export function makeTvClues(pool: readonly TvDataSummary[]) {
+function makeTvClues(pool: readonly TvDataSummary[]) {
   const networkPoints = rarityPoints(pool, (show) => show.networks, NETWORK_POINTS);
   const genrePoints = rarityPoints(pool, (show) => show.genres, GENRE_POINTS);
   const languagePoints = rarityPoints(pool, languages, LANGUAGE_POINTS);

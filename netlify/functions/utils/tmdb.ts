@@ -126,7 +126,7 @@ export async function getDetailedMovie<T extends BaseMovie>(
       const actors = cast.map((c) => ({
         name: c.name,
         character: c.character,
-        profilePath: c.profile_path ?? null,
+        profilePath: c.profile_path ?? undefined,
       }));
 
       const movieData: DetailedMovieData = {
@@ -144,7 +144,7 @@ export async function getDetailedMovie<T extends BaseMovie>(
         budget: tmdbData.budget,
         directors: (tmdbData.credits?.crew ?? [])
           .filter((c) => c.job === "Director")
-          .map((c) => ({ name: c.name, profilePath: c.profile_path ?? null })),
+          .map((c) => ({ name: c.name, profilePath: c.profile_path ?? undefined })),
         genres: tmdbData.genres.map((g) => g.name),
         homepage: tmdbData.homepage,
         id: tmdbData.id,

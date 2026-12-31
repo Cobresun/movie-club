@@ -26,7 +26,7 @@ export interface GoogleBooksImageLinks {
   extraLarge?: string;
 }
 
-export interface GoogleBooksVolumeInfo {
+interface GoogleBooksVolumeInfo {
   title?: string;
   subtitle?: string;
   authors?: string[];

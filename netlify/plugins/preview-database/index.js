@@ -170,7 +170,7 @@ function saveHashToFile(hash, reviewId) {
 /**
  * Restores migration hash from cached file
  * @param {string} reviewId - The PR review ID
- * @returns {string | null} The cached hash, or null if not found
+ * @returns {string | undefined} The cached hash, or undefined if not found
  */
 function restoreHashFromFile(reviewId) {
   const hashFile = path.join(process.cwd(), ".netlify-cache", `pr-${reviewId}-hash.txt`);
@@ -180,11 +180,11 @@ function restoreHashFromFile(reviewId) {
       return readFileSync(hashFile, "utf-8").trim();
     } catch (error) {
       console.warn("Warning: Could not read cached hash file:", error.message);
-      return null;
+      return undefined;
     }
   }
 
-  return null;
+  return undefined;
 }
 
 /**
@@ -276,7 +276,7 @@ const onPreBuild = async ({ utils, inputs }) => {
 
     const restoredFile = await utils.cache.restore(hashFile);
     const cachedHash =
-      restoredFile !== false && restoredFile !== null ? restoreHashFromFile(REVIEW_ID) : null;
+      restoredFile !== false && restoredFile !== null ? restoreHashFromFile(REVIEW_ID) : undefined;
 
     if (hasValue(cachedHash)) {
       console.log(`✓ Found cached hash: ${cachedHash.substring(0, 12)}...`);

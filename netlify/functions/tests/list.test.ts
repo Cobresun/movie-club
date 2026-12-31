@@ -53,8 +53,8 @@ describe("GET /api/club/:clubSlug/list", () => {
 
     expect(res.statusCode).toBe(200);
     expect(res.body).toStrictEqual([
-      { id: club.listId, title: "Watch List", systemType: null, itemCount: 1 },
-      { id: shortlist, title: "Shortlist", systemType: null, itemCount: 0 },
+      { id: club.listId, title: "Watch List", itemCount: 1 },
+      { id: shortlist, title: "Shortlist", itemCount: 0 },
     ]);
   });
 
@@ -80,7 +80,8 @@ describe("POST /api/club/:clubSlug/list", () => {
     });
 
     expect(res.statusCode).toBe(200);
-    expect(res.body).toMatchObject({ title: "Halloween", systemType: null, itemCount: 0 });
+    expect(res.body).toMatchObject({ title: "Halloween", itemCount: 0 });
+    expect(res.body).not.toHaveProperty("systemType");
     const lists = await listsOf(club.slug);
     expect(lists.body.map((list) => list.title)).toStrictEqual([
       "Watch List",
@@ -163,7 +164,7 @@ describe("GET /api/club/:clubSlug/list/:listId", () => {
     const alice = await signIn("alice");
     const club = await createClub(alice);
     await addWork(club, alice, { title: "Star Wars", externalId: "11" });
-    await addWork(club, alice, { title: "Untracked", externalId: null });
+    await addWork(club, alice, { title: "Untracked", withoutExternalId: true });
 
     const res = await itemsOf(club.slug, club.listId);
 
@@ -183,7 +184,7 @@ describe("GET /api/club/:clubSlug/list/:listId", () => {
     const bob = await signIn("bob");
     const club = await createClub(alice, { members: [alice, bob] });
     const addedDate = new Date("2024-03-04T05:06:07.000Z");
-    await addWork(club, bob, { externalId: null, addedDate });
+    await addWork(club, bob, { withoutExternalId: true, addedDate });
 
     const res = await itemsOf(club.slug, club.listId);
 
@@ -207,9 +208,13 @@ describe("GET /api/club/:clubSlug/list/all-items", () => {
     const alice = await signIn("alice");
     const club = await createClub(alice);
     const shortlist = await createList(club, alice, "Shortlist");
-    await addWork(club, alice, { title: "On Watch List", externalId: null });
-    await addWork(club, alice, { title: "On Shortlist", externalId: null, listId: shortlist });
-    await addReviewedWork(club, alice, { title: "Reviewed", externalId: null });
+    await addWork(club, alice, { title: "On Watch List", withoutExternalId: true });
+    await addWork(club, alice, {
+      title: "On Shortlist",
+      withoutExternalId: true,
+      listId: shortlist,
+    });
+    await addReviewedWork(club, alice, { title: "Reviewed", withoutExternalId: true });
 
     const res = await api.get<(DetailedWorkListItem & { sourceListTitle: string })[]>(
       `/api/club/${club.slug}/list/all-items`,
@@ -229,7 +234,7 @@ describe("GET /api/club/:clubSlug/list/cast-names", () => {
     const club = await createClub(alice);
     await addWork(club, alice, { title: "Star Wars", externalId: "11" });
     await addReviewedWork(club, alice, { title: "Forrest Gump", externalId: "13" });
-    await addWork(club, alice, { title: "Untracked", externalId: null });
+    await addWork(club, alice, { title: "Untracked", withoutExternalId: true });
 
     const res = await api.get<CastNamesByExternalId>(`/api/club/${club.slug}/list/cast-names`);
 
@@ -376,7 +381,7 @@ describe("DELETE /api/club/:clubSlug/list/:listId", () => {
   it("deletes a user list and everything on it", async () => {
     const alice = await signIn("alice");
     const club = await createClub(alice);
-    await addWork(club, alice, { externalId: null });
+    await addWork(club, alice, { withoutExternalId: true });
 
     const res = await api.delete(`/api/club/${club.slug}/list/${club.listId}`, { as: alice });
 
@@ -582,7 +587,7 @@ describe("DELETE /api/club/:clubSlug/list/:listId/items/:workId", () => {
   it("removes the item and deletes the now-orphaned work", async () => {
     const alice = await signIn("alice");
     const club = await createClub(alice);
-    const work = await addWork(club, alice, { externalId: null });
+    const work = await addWork(club, alice, { withoutExternalId: true });
 
     const res = await api.delete(`/api/club/${club.slug}/list/${club.listId}/items/${work.id}`, {
       as: alice,
@@ -629,7 +634,7 @@ describe("DELETE /api/club/:clubSlug/list/:listId/items/:workId", () => {
     const alice = await signIn("alice");
     const club = await createClub(alice);
     const other = await createList(club, alice, "Other");
-    const work = await addWork(club, alice, { externalId: null, listId: other });
+    const work = await addWork(club, alice, { withoutExternalId: true, listId: other });
 
     const res = await api.delete<{ error: string }>(
       `/api/club/${club.slug}/list/${club.listId}/items/${work.id}`,
@@ -637,7 +642,7 @@ describe("DELETE /api/club/:clubSlug/list/:listId/items/:workId", () => {
     );
 
     expect(res.statusCode).toBe(400);
-    expect(res.body.error).toBe("This movie does not exist in the list");
+    expect(res.body.error).toBe("This work does not exist in the list");
   });
 });
 
@@ -646,9 +651,9 @@ describe("PUT /api/club/:clubSlug/list/:listId/reorder", () => {
     const alice = await signIn("alice");
     const club = await createClub(alice);
     const works = [
-      await addWork(club, alice, { title: "A", externalId: null }),
-      await addWork(club, alice, { title: "B", externalId: null }),
-      await addWork(club, alice, { title: "C", externalId: null }),
+      await addWork(club, alice, { title: "A", withoutExternalId: true }),
+      await addWork(club, alice, { title: "B", withoutExternalId: true }),
+      await addWork(club, alice, { title: "C", withoutExternalId: true }),
     ];
 
     const res = await api.put(`/api/club/${club.slug}/list/${club.listId}/reorder`, {
@@ -665,9 +670,9 @@ describe("PUT /api/club/:clubSlug/list/:listId/reorder", () => {
     const alice = await signIn("alice");
     const club = await createClub(alice);
     const works = [
-      await addWork(club, alice, { title: "A", externalId: null }),
-      await addWork(club, alice, { title: "B", externalId: null }),
-      await addWork(club, alice, { title: "C", externalId: null }),
+      await addWork(club, alice, { title: "A", withoutExternalId: true }),
+      await addWork(club, alice, { title: "B", withoutExternalId: true }),
+      await addWork(club, alice, { title: "C", withoutExternalId: true }),
     ];
 
     await api.put(`/api/club/${club.slug}/list/${club.listId}/reorder`, {
@@ -700,7 +705,7 @@ describe("PUT /api/club/:clubSlug/list/:listId/items/:workId/added-date", () => 
   it("updates the item's added date", async () => {
     const alice = await signIn("alice");
     const club = await createClub(alice);
-    const work = await addWork(club, alice, { externalId: null });
+    const work = await addWork(club, alice, { withoutExternalId: true });
 
     const res = await api.put(
       `/api/club/${club.slug}/list/${club.listId}/items/${work.id}/added-date`,
@@ -715,7 +720,7 @@ describe("PUT /api/club/:clubSlug/list/:listId/items/:workId/added-date", () => 
   it("returns 400 for a date that is not an ISO datetime with an offset", async () => {
     const alice = await signIn("alice");
     const club = await createClub(alice);
-    const work = await addWork(club, alice, { externalId: null });
+    const work = await addWork(club, alice, { withoutExternalId: true });
 
     const res = await api.put(
       `/api/club/${club.slug}/list/${club.listId}/items/${work.id}/added-date`,
@@ -729,7 +734,7 @@ describe("PUT /api/club/:clubSlug/list/:listId/items/:workId/added-date", () => 
     const alice = await signIn("alice");
     const club = await createClub(alice);
     const other = await createList(club, alice, "Other");
-    const work = await addWork(club, alice, { externalId: null, listId: other });
+    const work = await addWork(club, alice, { withoutExternalId: true, listId: other });
 
     const res = await api.put<{ error: string }>(
       `/api/club/${club.slug}/list/${club.listId}/items/${work.id}/added-date`,
@@ -746,7 +751,7 @@ describe("PUT /api/club/:clubSlug/list/:listId/items/:workId/added-by", () => {
     const alice = await signIn("alice");
     const bob = await signIn("bob");
     const club = await createClub(alice, { members: [alice, bob] });
-    const work = await addWork(club, alice, { externalId: null });
+    const work = await addWork(club, alice, { withoutExternalId: true });
 
     const res = await api.put(
       `/api/club/${club.slug}/list/${club.listId}/items/${work.id}/added-by`,
@@ -761,7 +766,7 @@ describe("PUT /api/club/:clubSlug/list/:listId/items/:workId/added-by", () => {
   it("clears the attribution when userId is omitted", async () => {
     const alice = await signIn("alice");
     const club = await createClub(alice);
-    const work = await addWork(club, alice, { externalId: null });
+    const work = await addWork(club, alice, { withoutExternalId: true });
 
     const res = await api.put(
       `/api/club/${club.slug}/list/${club.listId}/items/${work.id}/added-by`,
@@ -776,7 +781,7 @@ describe("PUT /api/club/:clubSlug/list/:listId/items/:workId/added-by", () => {
     const alice = await signIn("alice");
     const bob = await signIn("bob");
     const club = await createClub(alice, { members: [alice] });
-    const work = await addWork(club, alice, { externalId: null });
+    const work = await addWork(club, alice, { withoutExternalId: true });
 
     const res = await api.put<{ error: string }>(
       `/api/club/${club.slug}/list/${club.listId}/items/${work.id}/added-by`,
@@ -792,7 +797,7 @@ describe("PUT /api/club/:clubSlug/list/:listId/items/:workId/added-by", () => {
     const alice = await signIn("alice");
     const club = await createClub(alice);
     const other = await createList(club, alice, "Other");
-    const work = await addWork(club, alice, { externalId: null, listId: other });
+    const work = await addWork(club, alice, { withoutExternalId: true, listId: other });
 
     const res = await api.put<{ error: string }>(
       `/api/club/${club.slug}/list/${club.listId}/items/${work.id}/added-by`,
@@ -807,7 +812,7 @@ describe("PUT /api/club/:clubSlug/list/:listId/items/:workId/added-by", () => {
     const alice = await signIn("alice");
     const bob = await signIn("bob");
     const club = await createClub(alice);
-    const work = await addWork(club, alice, { externalId: null });
+    const work = await addWork(club, alice, { withoutExternalId: true });
 
     const res = await api.put(
       `/api/club/${club.slug}/list/${club.listId}/items/${work.id}/added-by`,
@@ -825,7 +830,7 @@ describe("POST /api/club/:clubSlug/list/:listId/items/:workId/move", () => {
     const club = await createClub(alice, { members: [alice, bob] });
     const destination = await createList(club, alice, "Destination");
     const addedDate = new Date("2021-05-06T07:08:09.000Z");
-    const work = await addWork(club, bob, { title: "Moved", externalId: null, addedDate });
+    const work = await addWork(club, bob, { title: "Moved", withoutExternalId: true, addedDate });
 
     const res = await api.post(`/api/club/${club.slug}/list/${club.listId}/items/${work.id}/move`, {
       body: { destinationListId: destination },
@@ -847,7 +852,7 @@ describe("POST /api/club/:clubSlug/list/:listId/items/:workId/move", () => {
     const alice = await signIn("alice");
     const club = await createClub(alice);
     const longAgo = new Date("2015-01-01T00:00:00.000Z");
-    const work = await addWork(club, alice, { externalId: null, addedDate: longAgo });
+    const work = await addWork(club, alice, { withoutExternalId: true, addedDate: longAgo });
 
     const res = await api.post(`/api/club/${club.slug}/list/${club.listId}/items/${work.id}/move`, {
       body: { destinationListId: club.reviewsListId },
@@ -862,7 +867,7 @@ describe("POST /api/club/:clubSlug/list/:listId/items/:workId/move", () => {
   it("leaves the work's scores behind when it moves off the reviews list", async () => {
     const alice = await signIn("alice");
     const club = await createClub(alice);
-    const work = await addReviewedWork(club, alice, { externalId: null });
+    const work = await addReviewedWork(club, alice, { withoutExternalId: true });
     await scoreWork(club, alice, work.id, 8);
     const move = (from: string, to: string) =>
       api.post(`/api/club/${club.slug}/list/${from}/items/${work.id}/move`, {
@@ -877,11 +882,30 @@ describe("POST /api/club/:clubSlug/list/:listId/items/:workId/move", () => {
     expect(reviews.body.map((review) => review.scores)).toStrictEqual([{}]);
   });
 
+  it("returns 400 for a work belonging to another club", async () => {
+    const alice = await signIn("alice");
+    const bob = await signIn("bob");
+    const club = await createClub(alice);
+    const otherClub = await createClub(bob);
+    const destination = await createList(club, alice, "Destination");
+    const work = await addWork(otherClub, bob, { withoutExternalId: true });
+
+    const res = await api.post<{ error: string }>(
+      `/api/club/${club.slug}/list/${club.listId}/items/${work.id}/move`,
+      { body: { destinationListId: destination }, as: alice },
+    );
+
+    expect(res.statusCode).toBe(400);
+    expect(res.body.error).toBe("This work does not exist in the list");
+    expect((await itemsOf(club.slug, destination)).body).toStrictEqual([]);
+    expect((await itemsOf(otherClub.slug, otherClub.listId)).body).toHaveLength(1);
+  });
+
   it("returns 400 when the destination belongs to another club", async () => {
     const alice = await signIn("alice");
     const club = await createClub(alice);
     const otherClub = await createClub(alice);
-    const work = await addWork(club, alice, { externalId: null });
+    const work = await addWork(club, alice, { withoutExternalId: true });
 
     const res = await api.post<{ error: string }>(
       `/api/club/${club.slug}/list/${club.listId}/items/${work.id}/move`,
@@ -898,7 +922,7 @@ describe("POST /api/club/:clubSlug/list/:listId/items/:workId/move", () => {
   it("returns 400 without a body", async () => {
     const alice = await signIn("alice");
     const club = await createClub(alice);
-    const work = await addWork(club, alice, { externalId: null });
+    const work = await addWork(club, alice, { withoutExternalId: true });
 
     const res = await api.post(`/api/club/${club.slug}/list/${club.listId}/items/${work.id}/move`, {
       as: alice,
@@ -934,7 +958,7 @@ describe("GET /api/club/:clubSlug/list/reviews", () => {
     const alice = await signIn("alice");
     const bob = await signIn("bob");
     const club = await createClub(alice, { members: [alice, bob] });
-    const work = await addWork(club, bob, { title: "Bob's Pick", externalId: null });
+    const work = await addWork(club, bob, { title: "Bob's Pick", withoutExternalId: true });
     await api.post(`/api/club/${club.slug}/list/${club.listId}/items/${work.id}/move`, {
       body: { destinationListId: club.reviewsListId },
       as: alice,
@@ -949,7 +973,7 @@ describe("GET /api/club/:clubSlug/list/reviews", () => {
     const alice = await signIn("alice");
     const bob = await signIn("bob");
     const club = await createClub(alice, { members: [alice, bob] });
-    const work = await addReviewedWork(club, alice, { externalId: null });
+    const work = await addReviewedWork(club, alice, { withoutExternalId: true });
     await scoreWork(club, alice, work.id, 9);
     await scoreWork(club, bob, work.id, 1);
 
@@ -965,7 +989,7 @@ describe("GET /api/club/:clubSlug/list/reviews", () => {
     const alice = await signIn("alice");
     const bob = await signIn("bob");
     const club = await createClub(alice, { members: [alice, bob] });
-    const work = await addReviewedWork(club, alice, { externalId: null });
+    const work = await addReviewedWork(club, alice, { withoutExternalId: true });
     await scoreWork(club, bob, work.id, 4);
 
     await leaveClub(club, bob);
@@ -979,7 +1003,7 @@ describe("GET /api/club/:clubSlug/list/reviews", () => {
   it("returns an empty scores map for a work nobody has scored", async () => {
     const alice = await signIn("alice");
     const club = await createClub(alice);
-    await addReviewedWork(club, alice, { externalId: null });
+    await addReviewedWork(club, alice, { withoutExternalId: true });
 
     const res = await api.get<DetailedReviewListItem[]>(`/api/club/${club.slug}/list/reviews`);
 
@@ -989,8 +1013,8 @@ describe("GET /api/club/:clubSlug/list/reviews", () => {
   it("returns the most recently added work first", async () => {
     const alice = await signIn("alice");
     const club = await createClub(alice);
-    const older = await addReviewedWork(club, alice, { title: "Older", externalId: null });
-    const newer = await addReviewedWork(club, alice, { title: "Newer", externalId: null });
+    const older = await addReviewedWork(club, alice, { title: "Older", withoutExternalId: true });
+    const newer = await addReviewedWork(club, alice, { title: "Newer", withoutExternalId: true });
     await setAddedDate(club, alice, club.reviewsListId, older.id, new Date("2020-01-01T00:00:00Z"));
     await setAddedDate(club, alice, club.reviewsListId, newer.id, new Date("2024-01-01T00:00:00Z"));
 

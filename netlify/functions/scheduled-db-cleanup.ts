@@ -1,11 +1,7 @@
 import { type Config } from "@netlify/functions";
-import { z } from "zod";
 
 import DatabaseCleanupRepository from "./repositories/DatabaseCleanupRepository.js";
-
-const ScheduledFunctionPayloadSchema = z.object({
-  next_run: z.string(),
-});
+import { scheduledPayloadSchema } from "./utils/scheduledPayload";
 
 /**
  * Scheduled function to clean up stale preview databases
@@ -14,7 +10,7 @@ const ScheduledFunctionPayloadSchema = z.object({
 const scheduledDatabaseCleanup = async (req: Request) => {
   try {
     const body: unknown = await req.json();
-    const { next_run } = ScheduledFunctionPayloadSchema.parse(body);
+    const { next_run } = scheduledPayloadSchema.parse(body);
 
     console.log("🧹 Starting scheduled database cleanup...");
     console.log(`Next scheduled run: ${next_run}`);

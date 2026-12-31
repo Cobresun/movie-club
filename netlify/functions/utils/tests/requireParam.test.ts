@@ -1,14 +1,6 @@
-import { z } from "zod";
-
 import { requireParam } from "../requireParam";
 import { createRouterResponse, isRouterResponse } from "../router";
-
-const errorBodySchema = z.object({ error: z.string() });
-
-function parseErrorBody(body: string | undefined): { error: string } {
-  const raw: unknown = JSON.parse(body ?? "{}");
-  return errorBodySchema.parse(raw);
-}
+import { parseErrorBody } from "./parseErrorBody";
 
 describe("requireParam", () => {
   const res = createRouterResponse;

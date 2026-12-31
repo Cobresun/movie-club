@@ -9,25 +9,16 @@
  */
 import { http, HttpResponse } from "msw";
 
-import { type Member } from "../../../lib/types/club";
-import { handler as clubHandler } from "../club/index";
 import { handler } from "../member-avatar";
-import { signIn, type TestSession } from "./helpers/auth";
-import { createClub, multipartAvatar, type SeededClub, uploadAvatar } from "./helpers/factories";
+import { signIn } from "./helpers/auth";
+import { createClub, multipartAvatar, profileIn, uploadAvatar } from "./helpers/factories";
 import { makeEvent, requester } from "./helpers/http";
 import { CLOUDINARY_DESTROY, CLOUDINARY_UPLOAD, failOnRequest, server } from "./setup/externalApis";
 
 const api = requester(handler);
-const clubApi = requester(clubHandler);
 
 const AVATAR_URL = "https://res.cloudinary.com/test-cloud/image/upload/avatar.jpg";
 const REPLACEMENT_AVATAR_URL = "https://res.cloudinary.com/test-cloud/image/upload/second.jpg";
-
-/** The profile a club sees for `session` — how a client observes the avatar. */
-async function profileIn(club: SeededClub, session: TestSession) {
-  const members = await clubApi.get<Member[]>(`/api/club/${club.slug}/members`);
-  return members.body.find((member) => member.id === session.userId);
-}
 
 describe("POST /api/member/avatar", () => {
   it("stores the uploaded file and shows it on the profile", async () => {
@@ -75,6 +66,40 @@ describe("POST /api/member/avatar", () => {
 
     expect(res.statusCode).toBe(200);
     await expect(profileIn(club, alice)).resolves.toMatchObject({ image: AVATAR_URL });
+  });
+
+  it("keeps the current avatar when the upload fails", async () => {
+    const alice = await signIn("alice");
+    const club = await createClub(alice);
+    await uploadAvatar(alice);
+
+    server.use(
+      http.post(CLOUDINARY_UPLOAD, () =>
+        HttpResponse.json({ error: { message: "Upload failed" } }, { status: 500 }),
+      ),
+    );
+    failOnRequest("post", CLOUDINARY_DESTROY);
+
+    const res = await uploadAvatar(alice);
+
+    expect(res.statusCode).toBe(500);
+    await expect(profileIn(club, alice)).resolves.toMatchObject({ image: AVATAR_URL });
+  });
+
+  it("returns 400 when the body is not the form its header claims", async () => {
+    const alice = await signIn("alice");
+
+    const res = await api.send(
+      makeEvent({
+        path: "/api/member/avatar",
+        httpMethod: "POST",
+        body: "not a form",
+        as: alice,
+        headers: { "Content-Type": "multipart/form-data; boundary=missing" },
+      }),
+    );
+
+    expect(res.statusCode).toBe(400);
   });
 
   it("returns 400 when the request carries no file", async () => {

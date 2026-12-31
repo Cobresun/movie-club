@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { hasValue, isDefined } from "./checks/checks.js";
 import { SignupSource } from "./types/generated/db";
 
 /**
@@ -10,7 +11,7 @@ import { SignupSource } from "./types/generated/db";
  */
 export const SIGNUP_SOURCE_COOKIE = "mc_signup_source";
 
-export const signupSourceSchema = z.enum(SignupSource);
+const signupSourceSchema = z.enum(SignupSource);
 
 /**
  * Where a visit came from, as remembered for the sign-up that may follow.
@@ -20,7 +21,7 @@ export const signupSourceSchema = z.enum(SignupSource);
  */
 export interface LandingSource {
   source: SignupSource;
-  detail: string | null;
+  detail?: string;
 }
 
 /**
@@ -30,19 +31,19 @@ export interface LandingSource {
  */
 const DETAIL_PATTERN = /^[a-z0-9][a-z0-9._-]{0,63}$/;
 
-function normaliseDetail(raw: string | null | undefined): string | null {
+function normaliseDetail(raw: string | null | undefined): string | undefined {
   const detail = raw?.trim().toLowerCase();
-  return detail !== undefined && DETAIL_PATTERN.test(detail) ? detail : null;
+  return isDefined(detail) && DETAIL_PATTERN.test(detail) ? detail : undefined;
 }
 
 /** `source` alone, or `source:detail`; both halves are cookie-safe by construction. */
 export function formatSignupSourceCookie({ source, detail }: LandingSource): string {
-  return detail === null ? source : `${source}:${detail}`;
+  return isDefined(detail) ? `${source}:${detail}` : source;
 }
 
 /** The inverse of {@link formatSignupSourceCookie}; undefined for anything it would not have written. */
 export function parseSignupSourceCookie(value: string | undefined): LandingSource | undefined {
-  if (value === undefined) {
+  if (!isDefined(value)) {
     return undefined;
   }
   const [rawSource, rawDetail] = value.split(":", 2);
@@ -50,7 +51,7 @@ export function parseSignupSourceCookie(value: string | undefined): LandingSourc
   if (!source.success) {
     return undefined;
   }
-  const detail = source.data === SignupSource.REFERRAL ? normaliseDetail(rawDetail) : null;
+  const detail = source.data === SignupSource.REFERRAL ? normaliseDetail(rawDetail) : undefined;
   return { source: source.data, detail };
 }
 
@@ -63,7 +64,7 @@ export const SIGNUP_CAMPAIGN_COOKIE = "mc_signup_campaign";
 
 const campaignTag = z.string().regex(/^[\w.-]{1,64}$/);
 
-export const signupCampaignSchema = z.object({
+const signupCampaignSchema = z.object({
   utmSource: campaignTag,
   utmCampaign: campaignTag.optional(),
 });
@@ -83,13 +84,13 @@ export function serializeCampaign(campaign: SignupCampaign): string {
 }
 
 export function parseCampaign(value: string | null | undefined): SignupCampaign | undefined {
-  if (value === null || value === undefined) {
+  if (!isDefined(value)) {
     return undefined;
   }
   const [utmSource, utmCampaign = ""] = value.split("~");
   const parsed = signupCampaignSchema.safeParse({
     utmSource,
-    utmCampaign: utmCampaign === "" ? undefined : utmCampaign,
+    utmCampaign: hasValue(utmCampaign) ? utmCampaign : undefined,
   });
   return parsed.success ? parsed.data : undefined;
 }
@@ -106,7 +107,7 @@ const REFERRAL_PARAMS = ["ref", "utm_source"];
  */
 export function classifyLanding(landing: URL, referrer: string): LandingSource {
   if (landing.pathname.startsWith("/join-club/")) {
-    return { source: SignupSource.INVITE, detail: null };
+    return { source: SignupSource.INVITE };
   }
   // The shared pages' own calls to action tag themselves this way, so a click
   // from one into a fresh page load is still the share.
@@ -114,10 +115,10 @@ export function classifyLanding(landing: URL, referrer: string): LandingSource {
     landing.pathname.startsWith("/share/") ||
     landing.searchParams.get("utm_source") === "share"
   ) {
-    return { source: SignupSource.SHARE, detail: null };
+    return { source: SignupSource.SHARE };
   }
   const tag = REFERRAL_PARAMS.find((param) => landing.searchParams.has(param));
-  if (tag !== undefined) {
+  if (isDefined(tag)) {
     return {
       source: SignupSource.REFERRAL,
       detail: normaliseDetail(landing.searchParams.get(tag)),
@@ -129,5 +130,5 @@ export function classifyLanding(landing: URL, referrer: string): LandingSource {
       detail: normaliseDetail(new URL(referrer).hostname.replace(/^www\./, "")),
     };
   }
-  return { source: SignupSource.DIRECT, detail: null };
+  return { source: SignupSource.DIRECT };
 }

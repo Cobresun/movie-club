@@ -32,18 +32,6 @@ function run() {
   return refreshHandler(scheduledRequest({ next_run: "2026-01-01T00:00:00Z" }));
 }
 
-// `JSON.parse` typed to what the caller expects — mirrors helpers/http.ts.
-const parseJson: <T>(input: string) => T = JSON.parse;
-
-type RefreshBody = {
-  next_run: string;
-  processed: number;
-  updated: number;
-  skipped: number;
-  success: boolean;
-  errors: { type: string; externalId: string; error: string }[];
-};
-
 const metadataOf = async (club: SeededClub) => {
   const items = await api.get<DetailedWorkListItem[]>(`/api/club/${club.slug}/list/${club.listId}`);
   return items.body.map((item) => item.externalData);
@@ -196,16 +184,17 @@ describe("scheduled work refresh", () => {
       ),
     );
 
-    const first = parseJson<RefreshBody>(await (await run()).text());
-    const second = parseJson<RefreshBody>(await (await run()).text());
+    const first = await run();
+    const second = await run();
 
-    expect(first).toMatchObject({ processed: BATCH_SIZE, updated: 0, skipped: BATCH_SIZE });
-    expect(first.errors[0]).toStrictEqual({
+    const firstBody: unknown = await first.json();
+    expect(firstBody).toMatchObject({ processed: BATCH_SIZE, updated: 0, skipped: BATCH_SIZE });
+    expect(firstBody).toHaveProperty("errors.0", {
       type: "video_game",
       externalId: "1001",
       error: "IGDB no longer lists this game",
     });
-    expect(second).toMatchObject({ processed: BATCH_SIZE, updated: 1 });
+    await expect(second.json()).resolves.toMatchObject({ processed: BATCH_SIZE, updated: 1 });
     const metadata = await metadataOf(club);
     expect(metadata).toContainEqual(expect.objectContaining({ title: "Fresh Game" }));
     expect(metadata).toContainEqual(expect.objectContaining({ title: "Game 1001" }));
@@ -217,9 +206,9 @@ describe("scheduled work refresh", () => {
     await addWork(club, alice, { type: WorkType.VIDEO_GAME, externalId: "7346" });
     server.use(http.post(`${IGDB}/games`, () => new HttpResponse(null, { status: 500 })));
 
-    const body = parseJson<RefreshBody>(await (await run()).text());
+    const response = await run();
 
-    expect(body.errors).toStrictEqual([
+    await expect(response.json()).resolves.toHaveProperty("errors", [
       { type: "video_game", externalId: "7346", error: "IGDB /games query failed with HTTP 500" },
     ]);
   });
@@ -283,11 +272,14 @@ describe("scheduled work refresh", () => {
     );
 
     const response = await run();
-    const body = parseJson<RefreshBody>(await response.text());
 
-    expect(body).toMatchObject({ success: true, processed: 2, updated: 1, skipped: 1 });
-    expect(body.errors).toHaveLength(1);
-    expect(body.errors[0]).toMatchObject({ type: "movie", externalId: "42" });
+    await expect(response.json()).resolves.toMatchObject({
+      success: true,
+      processed: 2,
+      updated: 1,
+      skipped: 1,
+      errors: [{ type: "movie", externalId: "42" }],
+    });
   });
 
   it("reports success with nothing to do when no metadata is cached", async () => {

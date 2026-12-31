@@ -1,45 +1,5 @@
-import { type HandlerContext, type HandlerEvent } from "@netlify/functions";
-
+import { makeEvent, stubContext } from "../../tests/helpers/http";
 import { type Request, Router, createRouterResponse, isRouterResponse } from "../router";
-
-// ---------------------------------------------------------------------------
-// Helpers
-// ---------------------------------------------------------------------------
-
-function makeEvent(path: string, httpMethod: string, body: string | null = null): HandlerEvent {
-  return {
-    path,
-    httpMethod,
-    body,
-    headers: {},
-    multiValueHeaders: {},
-    queryStringParameters: null,
-    multiValueQueryStringParameters: null,
-    isBase64Encoded: false,
-    rawUrl: `http://localhost${path}`,
-    rawQuery: "",
-  };
-}
-
-const stubContext: HandlerContext = {
-  callbackWaitsForEmptyEventLoop: false,
-  functionName: "test",
-  functionVersion: "1",
-  invokedFunctionArn: "",
-  memoryLimitInMB: "128",
-  awsRequestId: "",
-  logGroupName: "",
-  logStreamName: "",
-  clientContext: undefined,
-  identity: undefined,
-  getRemainingTimeInMillis: () => 0,
-  // oxlint-disable-next-line typescript/no-deprecated -- required by HandlerContext; never used by routers
-  done: () => {},
-  // oxlint-disable-next-line typescript/no-deprecated -- required by HandlerContext; never used by routers
-  fail: () => {},
-  // oxlint-disable-next-line typescript/no-deprecated -- required by HandlerContext; never used by routers
-  succeed: () => {},
-};
 
 function makeRequest(
   path: string,
@@ -47,15 +7,11 @@ function makeRequest(
   params: Record<string, string> = {},
 ): Request {
   return {
-    event: makeEvent(path, httpMethod),
+    event: makeEvent({ path, httpMethod }),
     context: stubContext,
     params,
   };
 }
-
-// ---------------------------------------------------------------------------
-// isRouterResponse
-// ---------------------------------------------------------------------------
 
 describe("isRouterResponse", () => {
   it("returns true for an object produced by createRouterResponse", () => {
@@ -75,10 +31,6 @@ describe("isRouterResponse", () => {
     expect(isRouterResponse("hello")).toBe(false);
   });
 });
-
-// ---------------------------------------------------------------------------
-// Router — basic GET routing
-// ---------------------------------------------------------------------------
 
 describe("Router — GET route matching", () => {
   it("responds 200 when path and method match", async () => {
@@ -106,10 +58,6 @@ describe("Router — GET route matching", () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// Router — HTTP method routing
-// ---------------------------------------------------------------------------
-
 describe("Router — HTTP methods", () => {
   it("routes POST correctly", async () => {
     const router = new Router();
@@ -135,10 +83,6 @@ describe("Router — HTTP methods", () => {
     expect(result.statusCode).toBe(204);
   });
 });
-
-// ---------------------------------------------------------------------------
-// Router — path parameters
-// ---------------------------------------------------------------------------
 
 describe("Router — path parameters", () => {
   it("extracts a single path param and passes it to the handler", async () => {
@@ -169,10 +113,6 @@ describe("Router — path parameters", () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// Router — baseUrl
-// ---------------------------------------------------------------------------
-
 describe("Router — baseUrl prefix", () => {
   it("matches when path includes the base URL prefix", async () => {
     const router = new Router("/api");
@@ -190,10 +130,6 @@ describe("Router — baseUrl prefix", () => {
     expect(result.statusCode).toBe(404);
   });
 });
-
-// ---------------------------------------------------------------------------
-// Router — middleware chaining
-// ---------------------------------------------------------------------------
 
 describe("Router — middleware chaining", () => {
   it("passes transformed request through middleware chain", async () => {
@@ -242,10 +178,6 @@ describe("Router — middleware chaining", () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// Router — error handling
-// ---------------------------------------------------------------------------
-
 describe("Router — error handling", () => {
   it("returns 500 when a middleware throws an error", async () => {
     const router = new Router();
@@ -269,10 +201,6 @@ describe("Router — error handling", () => {
     expect(result.statusCode).toBe(500);
   });
 });
-
-// ---------------------------------------------------------------------------
-// Router — use() sub-routers
-// ---------------------------------------------------------------------------
 
 describe("Router — use() sub-routers", () => {
   it("delegates to a sub-router when path prefix matches", async () => {
@@ -324,10 +252,6 @@ describe("Router — use() sub-routers", () => {
     expect(capturedTag).toBe("enriched");
   });
 });
-
-// ---------------------------------------------------------------------------
-// Router — routeTable()
-// ---------------------------------------------------------------------------
 
 describe("Router — routeTable()", () => {
   it("lists its own routes and those of mounted routers once each", () => {

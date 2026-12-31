@@ -26,7 +26,7 @@ export function subscriptionServices(
 }
 
 /** Subscription service names by country, as cached with a work's details. */
-export const streamingServicesByRegionSchema = z.record(z.string(), z.array(z.string()));
+const streamingServicesByRegionSchema = z.record(z.string(), z.array(z.string()));
 
 export type StreamingServicesByRegion = z.infer<typeof streamingServicesByRegionSchema>;
 

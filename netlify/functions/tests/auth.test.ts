@@ -10,12 +10,13 @@
 
 import { Kysely } from "kysely";
 
+import { ClubType } from "../../../lib/types/generated/db";
 import RekeyCredentialAccountIds from "../../../migrations/schema/RekeyCredentialAccountIds";
 import { handler } from "../auth";
 import { handler as clubHandler } from "../club/index";
 import { handler as memberHandler } from "../member";
 import { db, dialect } from "../utils/database";
-import { AUTH_HEADERS } from "./helpers/auth";
+import { AUTH_HEADERS, followVerificationLink, toCookieHeader } from "./helpers/auth";
 import { requester } from "./helpers/http";
 import { lastEmailTo } from "./setup/externalApis";
 
@@ -40,22 +41,6 @@ function signInRequest(email: string, password = PASSWORD) {
     body: { email, password },
     headers: AUTH_HEADERS,
   });
-}
-
-/** Click the link out of the verification email, as a new user would. */
-async function followVerificationLink(email: string) {
-  const message = lastEmailTo(email);
-  if (!message) throw new Error(`No email was sent to ${email}`);
-  const link = /href="([^"]*verify-email[^"]*)"/.exec(message.html)?.[1];
-  if (link === undefined) throw new Error(`The email to ${email} carried no verification link`);
-  const url = new URL(link.replaceAll("&amp;", "&"));
-  return api.get(`${url.pathname}${url.search}`, { headers: AUTH_HEADERS });
-}
-
-function cookieFrom(response: { multiValueHeaders: Record<string, string[]> }) {
-  return (response.multiValueHeaders["Set-Cookie"] ?? [])
-    .map((setCookie) => setCookie.split(";")[0])
-    .join("; ");
 }
 
 describe("POST /api/auth/sign-up/email", () => {
@@ -123,7 +108,9 @@ describe("POST /api/auth/sign-in/email", () => {
     const email = freshEmail();
     await signUp(email);
     await followVerificationLink(email);
-    const cookie = cookieFrom(await signInRequest(email));
+    const cookie = toCookieHeader(
+      (await signInRequest(email)).multiValueHeaders["Set-Cookie"] ?? [],
+    );
 
     const session = await api.get<{ user: { email: string } }>("/api/auth/get-session", {
       headers: { ...AUTH_HEADERS, cookie },
@@ -133,7 +120,7 @@ describe("POST /api/auth/sign-in/email", () => {
 
     // The same cookie satisfies `loggedIn` on an ordinary club route.
     const clubs = await clubApi.post<{ slug: string }>("/api/club", {
-      body: { name: "Brand New Club", members: [email] },
+      body: { name: "Brand New Club", type: ClubType.MOVIE, members: [email] },
       headers: { cookie },
     });
     expect(clubs.statusCode).toBe(200);
@@ -208,7 +195,7 @@ describe("GET /api/auth/get-session", () => {
     const signedIn = await signInRequest(email);
     // The short-lived session_data cookie is long gone a day later; only the
     // session token is left for the browser to send.
-    const cookie = cookieFrom(signedIn)
+    const cookie = toCookieHeader(signedIn.multiValueHeaders["Set-Cookie"] ?? [])
       .split("; ")
       .filter((pair) => pair.startsWith("better-auth.session_token="))
       .join("; ");

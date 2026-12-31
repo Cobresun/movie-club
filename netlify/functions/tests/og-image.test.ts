@@ -15,7 +15,7 @@ describe("GET /api/og-image", () => {
     const alice = await signIn("alice");
     const club = await createClub(alice);
     const work = await addReviewedWork(club, alice, {
-      externalId: null,
+      withoutExternalId: true,
       imageUrl: "https://image.tmdb.org/t/p/w500/poster.jpg",
     });
 
@@ -31,7 +31,10 @@ describe("GET /api/og-image", () => {
     const alice = await signIn("alice");
     const bob = await signIn("bob");
     const club = await createClub(alice, { members: [alice, bob] });
-    const work = await addReviewedWork(club, alice, { title: "No Poster", externalId: null });
+    const work = await addReviewedWork(club, alice, {
+      title: "No Poster",
+      withoutExternalId: true,
+    });
     await scoreWork(club, alice, work.id, 8);
     await scoreWork(club, bob, work.id, 7);
 
@@ -46,10 +49,26 @@ describe("GET /api/og-image", () => {
     expect(res.body).toContain("from 2 ratings");
   });
 
+  it("counts a score of 0 towards the average", async () => {
+    const alice = await signIn("alice");
+    const bob = await signIn("bob");
+    const club = await createClub(alice, { members: [alice, bob] });
+    const work = await addReviewedWork(club, alice, { withoutExternalId: true });
+    await scoreWork(club, alice, work.id, 0);
+    await scoreWork(club, bob, work.id, 9);
+
+    const res = await api.get<string>("/api/og-image", {
+      query: { clubSlug: club.slug, workId: work.id },
+    });
+
+    expect(res.body).toContain("4.5");
+    expect(res.body).toContain("from 2 ratings");
+  });
+
   it("says N/A when nobody has scored the work", async () => {
     const alice = await signIn("alice");
     const club = await createClub(alice);
-    const work = await addReviewedWork(club, alice, { externalId: null });
+    const work = await addReviewedWork(club, alice, { withoutExternalId: true });
 
     const res = await api.get<string>("/api/og-image", {
       query: { clubSlug: club.slug, workId: work.id },
@@ -65,7 +84,7 @@ describe("GET /api/og-image", () => {
     const club = await createClub(alice);
     const work = await addReviewedWork(club, alice, {
       title: "Fish & <Chips>",
-      externalId: null,
+      withoutExternalId: true,
     });
 
     const res = await api.get<string>("/api/og-image", {
@@ -84,7 +103,7 @@ describe("GET /api/og-image", () => {
     });
 
     expect(res.statusCode).toBe(200);
-    expect(res.body).toContain("Movie Review");
+    expect(res.body).toContain("Movie Club");
     expect(res.body).toContain("N/A");
   });
 

@@ -10,7 +10,7 @@ export interface DetailedMovie extends BaseMovie {
   movieData: DetailedMovieData;
 }
 
-export interface TMDBGenre {
+interface TMDBGenre {
   id: number;
   name: string;
 }
@@ -34,7 +34,7 @@ export interface TMDBCrewMember {
   profile_path: string | null;
 }
 
-export interface TMDBCredits {
+interface TMDBCredits {
   cast: TMDBCastMember[];
   crew: TMDBCrewMember[];
 }
@@ -91,7 +91,7 @@ export interface MovieDataSummary {
    * so the review spotlight's "Familiar face" fact tracks recurring prominent
    * actors, not incidental bit-parts, without shipping per-actor popularity. */
   majorCastNames: string[];
-  directors: { name: string; profilePath: string | null }[];
+  directors: { name: string; profilePath?: string }[];
   genres: string[];
   production_companies: string[];
   production_countries: string[];
@@ -143,19 +143,19 @@ export interface DetailedMovieData extends MovieDataSummary {
   actors: CastMember[];
 }
 
-export interface ProductionCompany {
+interface ProductionCompany {
   id: number;
   logo_path: string;
   name: string;
   origin_country: string;
 }
 
-export interface ProductionCountry {
+interface ProductionCountry {
   iso_3166_1: string;
   name: string;
 }
 
-export interface Language {
+interface Language {
   english_name: string;
   iso_639_1: string;
   name: string;

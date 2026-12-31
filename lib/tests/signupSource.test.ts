@@ -66,9 +66,9 @@ describe("classifyLanding", () => {
   it("keeps a referral but drops a tag that isn't a short slug", () => {
     expect(classifyLanding(at("/?ref=<script>alert(1)</script>"), "")).toStrictEqual({
       source: SignupSource.REFERRAL,
-      detail: null,
+      detail: undefined,
     });
-    expect(classifyLanding(at(`/?ref=${"a".repeat(65)}`), "").detail).toBeNull();
+    expect(classifyLanding(at(`/?ref=${"a".repeat(65)}`), "").detail).toBeUndefined();
   });
 });
 
@@ -76,7 +76,7 @@ describe("parseSignupSourceCookie", () => {
   it("reads back a channel with or without a referrer name", () => {
     expect(parseSignupSourceCookie("invite")).toStrictEqual({
       source: SignupSource.INVITE,
-      detail: null,
+      detail: undefined,
     });
     expect(parseSignupSourceCookie("referral:birthdaybot")).toStrictEqual({
       source: SignupSource.REFERRAL,
@@ -87,7 +87,7 @@ describe("parseSignupSourceCookie", () => {
   it("ignores a name on any channel but referral, and rejects an unknown channel", () => {
     expect(parseSignupSourceCookie("invite:birthdaybot")).toStrictEqual({
       source: SignupSource.INVITE,
-      detail: null,
+      detail: undefined,
     });
     expect(parseSignupSourceCookie("carrier-pigeon")).toBeUndefined();
     expect(parseSignupSourceCookie(undefined)).toBeUndefined();

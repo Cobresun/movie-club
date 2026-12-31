@@ -43,7 +43,7 @@ export type WorkDataSummary =
 export interface ClubListSummary {
   id: string;
   title: string;
-  systemType: WorkListSystemType | null;
+  systemType?: WorkListSystemType;
   itemCount: number;
 }
 
@@ -63,7 +63,7 @@ export interface WorkListItem {
   addedBy?: string;
 }
 
-export interface ReviewListItem extends WorkListItem {
+interface ReviewListItem extends WorkListItem {
   scores: ReviewScores;
   /** The work this one is a child of (a TV episode's show). A child is on the
    * reviews list only through its parent, and its reviewed date is when it
@@ -179,7 +179,7 @@ export const MAX_IMPORT_BATCH = 50;
  * happened there. A score and a note are the member's own and go only to the
  * reviews list.
  */
-export const importItemSchema = z.object({
+const importItemSchema = z.object({
   /** Matched in the work's source, so it always has the source's id. */
   work: listInsertDtoSchema.required({ externalId: true }),
   /** When the work joined the list: when it was watched or read, for the reviews list. */

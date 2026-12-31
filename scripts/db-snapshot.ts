@@ -2,49 +2,11 @@
 
 import { Pool } from "pg";
 
-import { ensure, hasValue } from "../lib/checks/checks.js";
+import { hasValue } from "../lib/checks/checks.js";
+import { listSnapshots, S3_BUCKET, snapshotBucketUri } from "./snapshots.js";
 
-const S3_BUCKET = ensure(
-  process.env.COCKROACH_BACKUP_BUCKET_NAME,
-  "COCKROACH_BACKUP_BUCKET_NAME is not set",
-);
 const MAX_SNAPSHOTS = 5;
 
-/**
- * Builds S3 URI with AWS credentials from environment variables
- */
-function buildS3Uri(bucket: string): string {
-  const accessKey = ensure(
-    process.env.AWS_ACCESS_KEY_COCKROACH_BACKUP,
-    "AWS_ACCESS_KEY_COCKROACH_BACKUP is not set",
-  );
-  const secretKey = ensure(
-    process.env.AWS_SECRET_ACCESS_KEY_COCKROACH_BACKUP,
-    "AWS_SECRET_ACCESS_KEY_COCKROACH_BACKUP is not set",
-  );
-
-  const encodedSecret = encodeURIComponent(secretKey);
-  return `s3://${bucket}?AWS_ACCESS_KEY_ID=${accessKey}&AWS_SECRET_ACCESS_KEY=${encodedSecret}`;
-}
-
-/**
- * Lists all existing backup snapshots in S3
- */
-async function listSnapshots(pool: Pool, s3Uri: string): Promise<string[]> {
-  try {
-    const result = await pool.query<{ path: string }>(`SHOW BACKUPS IN '${s3Uri}'`);
-    return result.rows.map((row) => row.path);
-  } catch (error) {
-    if (error instanceof Error && error.message.includes("no backup")) {
-      return [];
-    }
-    throw error;
-  }
-}
-
-/**
- * Creates a new snapshot backup of the specified database
- */
 async function createSnapshot(pool: Pool, dbName: string, s3Uri: string): Promise<string> {
   console.log(`Creating snapshot of database: ${dbName}...`);
 
@@ -55,7 +17,7 @@ async function createSnapshot(pool: Pool, dbName: string, s3Uri: string): Promis
   `);
 
   const snapshots = await listSnapshots(pool, s3Uri);
-  const latestSnapshot = snapshots[snapshots.length - 1];
+  const latestSnapshot = snapshots.at(-1);
 
   if (!hasValue(latestSnapshot)) {
     throw new Error("Failed to create snapshot - no backup found after BACKUP");
@@ -65,16 +27,13 @@ async function createSnapshot(pool: Pool, dbName: string, s3Uri: string): Promis
   return latestSnapshot;
 }
 
-/**
- * Main snapshot function
- */
 async function snapshotDatabase(dbName: string): Promise<void> {
   const databaseUrl = process.env.DATABASE_URL;
   if (!hasValue(databaseUrl)) {
     throw new Error("DATABASE_URL environment variable is not set");
   }
 
-  const s3Uri = buildS3Uri(S3_BUCKET);
+  const s3Uri = snapshotBucketUri();
   const pool = new Pool({ connectionString: databaseUrl });
 
   try {
@@ -102,9 +61,6 @@ async function snapshotDatabase(dbName: string): Promise<void> {
   }
 }
 
-/**
- * CLI entry point
- */
 async function main() {
   const dbName = process.argv[2] ?? "dev";
 
@@ -120,7 +76,6 @@ async function main() {
   }
 }
 
-// Run if called directly
 if (import.meta.url === `file://${process.argv[1]}`) {
   void main();
 }

@@ -1,3 +1,4 @@
+import { isDefined } from "../../../lib/checks/checks";
 import { type AwardsData, awardsDataSchema } from "../../../lib/types/awards";
 import { WorkListSystemType, WorkType } from "../../../lib/types/generated/db";
 import { db } from "../utils/database";
@@ -59,7 +60,7 @@ class AwardsRepository {
       .where("year", "=", year.toString())
       .executeTakeFirst();
 
-    return row !== undefined;
+    return isDefined(row);
   }
 
   /**
@@ -73,7 +74,7 @@ class AwardsRepository {
       .returning("year")
       .executeTakeFirst();
 
-    return row !== undefined;
+    return isDefined(row);
   }
 
   async deleteByYear(clubId: string, year: number): Promise<void> {
@@ -87,7 +88,7 @@ class AwardsRepository {
   /**
    * Get awards data for a specific year (for read-only use)
    */
-  async getByYear(clubId: string, year: number): Promise<AwardsData | null> {
+  async getByYear(clubId: string, year: number): Promise<AwardsData | undefined> {
     const row = await db
       .selectFrom("awards_temp")
       .select("data")
@@ -96,13 +97,13 @@ class AwardsRepository {
       .executeTakeFirst();
 
     if (!row) {
-      return null;
+      return undefined;
     }
 
     const parsed = awardsDataSchema.safeParse(row.data);
     if (!parsed.success) {
       console.error("Invalid awards data in database:", parsed.error);
-      return null;
+      return undefined;
     }
 
     return parsed.data;
