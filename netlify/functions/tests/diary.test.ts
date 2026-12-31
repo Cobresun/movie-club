@@ -49,7 +49,7 @@ describe("POST /api/club with personal", () => {
 
     const preview = await api.get<ClubPreview>(`/api/club/${diary.slug}`);
     expect(preview.body.personal).toBe(true);
-    const members = await api.get<Member[]>(`/api/club/${diary.slug}/members`);
+    const members = await api.get<Member[]>(`/api/club/${diary.slug}/members`, { as: alice });
     expect(members.body.map((member) => member.email)).toStrictEqual([alice.email]);
   });
 
