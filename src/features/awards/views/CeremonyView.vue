@@ -6,6 +6,7 @@
     :awards="presented"
     :is-done="(award) => clubAward.revealed.includes(award.title)"
     :follow="latest"
+    @change="skipCountdown"
     :style="{ '--rise-delay': `${barDelay}ms` }"
   >
     <template #default="{ award }">
@@ -96,6 +97,12 @@ watch(
     counting.value = latest.value;
   },
 );
+
+// A countdown cut short by opening another category has been seen: its winner
+// never lands, and coming back would otherwise play it again.
+const skipCountdown = (opened: string) => {
+  if (opened !== counting.value) counting.value = undefined;
+};
 
 // Hold the bar with the next category back until the winner has landed.
 const barDelay = computed(() => {

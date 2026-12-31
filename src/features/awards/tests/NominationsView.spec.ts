@@ -63,6 +63,18 @@ describe("nominating", () => {
     expect(within(list).getByText("You gave it 9")).toBeInTheDocument();
   });
 
+  it("shows a movie reviewed twice in the year once, with its better score", async () => {
+    nominating(
+      [{ title: "Best Picture", nominations: [] }],
+      [review(1, 6), { ...review(1, 9), id: "work-1-again" }],
+    );
+
+    const list = await screen.findByRole("list", { name: "Movies reviewed in 2024" });
+
+    expect(within(list).getAllByRole("listitem")).toHaveLength(1);
+    expect(within(list).getByText("You gave it 9")).toBeInTheDocument();
+  });
+
   it("nominates with a tap and takes it back with another", async () => {
     const { user } = nominating([{ title: "Best Picture", nominations: [] }]);
 
@@ -167,6 +179,23 @@ describe("nominating", () => {
 
     await user.type(field, "zzz");
     expect(screen.getByText("No movie matches that.")).toBeInTheDocument();
+  });
+
+  it("starts the next category with every movie again", async () => {
+    const { user } = nominating(
+      [
+        { title: "Best Picture", nominations: [] },
+        { title: "Best Score", nominations: [] },
+      ],
+      Array.from({ length: 13 }, (_, index) => review(index + 1)),
+    );
+
+    await user.type(await screen.findByRole("textbox", { name: "Find a movie" }), "movie 13");
+    await user.click(await pick(13));
+    await user.click(await screen.findByRole("button", { name: /^Next: Best Score/ }));
+
+    expect(screen.getByRole("textbox", { name: "Find a movie" })).toHaveValue("");
+    expect(await pick(2, "Best Score")).toBeInTheDocument();
   });
 
   it("says so when the club reviewed nothing that year", async () => {

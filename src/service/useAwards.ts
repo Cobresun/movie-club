@@ -139,12 +139,20 @@ export function useDeleteAwardsYear(
   return useMutation({
     mutationFn: () => auth.request.delete(`/api/club/${toValue(clubSlug)}/awards/${toValue(year)}`),
     onMutate: async () => {
-      await queryClient.cancelQueries({ queryKey: awardYearsKey(toValue(clubSlug)) });
-      queryClient.setQueryData<number[]>(awardYearsKey(toValue(clubSlug)), (years) =>
+      const queryKey = awardYearsKey(toValue(clubSlug));
+      await queryClient.cancelQueries({ queryKey });
+      const previous = queryClient.getQueryData<number[]>(queryKey);
+      queryClient.setQueryData<number[]>(queryKey, (years) =>
         years?.filter((existing) => existing.toString() !== toValue(year)),
       );
+      return { previous };
     },
-    onError,
+    onError: (error, _input, context) => {
+      if (isDefined(context?.previous)) {
+        queryClient.setQueryData(awardYearsKey(toValue(clubSlug)), context.previous);
+      }
+      onError(error);
+    },
     onSettled: () =>
       Promise.all([
         queryClient.invalidateQueries({ queryKey: awardYearsKey(toValue(clubSlug)) }),

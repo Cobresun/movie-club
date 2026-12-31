@@ -84,6 +84,11 @@ const {
   follow?: string;
 }>();
 
+const emit = defineEmits<{
+  /** Another category is on show, by tab, "Next" or `follow`. */
+  (e: "change", title: string): void;
+}>();
+
 defineSlots<{
   default: (props: { award: Award }) => unknown;
   /** Shown in place of the next button once every category is done. */
@@ -94,6 +99,8 @@ const currentTitle = ref((awards.find((award) => !isDone(award)) ?? awards[0]).t
 const current = computed(
   () => awards.find((award) => award.title === currentTitle.value) ?? awards[0],
 );
+
+watch(currentTitle, (title) => emit("change", title));
 
 const doneCount = computed(() => awards.filter(isDone).length);
 

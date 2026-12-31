@@ -315,6 +315,27 @@ describe("GET /api/club/:clubSlug/awards/:year", () => {
     ]);
   });
 
+  it("asks TMDB again about a nominee it failed on, but not one it doesn't have", async () => {
+    const alice = await signIn("alice");
+    const club = await createClub(alice);
+    await createAwardsYear(club, alice, YEAR, ["Best Picture"]);
+    await setAwardsStep(club, alice, YEAR, AwardsStep.Nominations);
+    await nominate(club, alice, YEAR, "Best Picture", 4043);
+    await nominate(club, alice, YEAR, "Best Picture", 4044);
+    server.use(
+      http.get(`${TMDB}/movie/4043`, () => new HttpResponse(null, { status: 404 }), { once: true }),
+      http.get(`${TMDB}/movie/4044`, () => new HttpResponse(null, { status: 500 }), { once: true }),
+    );
+    await awardsOf(club);
+
+    const res = await awardsOf(club);
+
+    expect(res.body.awards[0].nominations).toMatchObject([
+      { movieId: 4043, movieTitle: "Unknown movie" },
+      { movieId: 4044, movieTitle: "Movie 4044" },
+    ]);
+  });
+
   it("returns 404 for a year with no awards", async () => {
     const alice = await signIn("alice");
     const club = await createClub(alice);

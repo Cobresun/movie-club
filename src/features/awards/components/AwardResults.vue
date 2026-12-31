@@ -20,7 +20,10 @@
             : 'bg-lowBackground px-4 py-2',
           { 'suspense-in': suspense },
         ]"
-        :style="{ '--delay': `${appearsAt(index)}ms`, '--from': index === 0 ? 0.7 : 0.92 }"
+        :style="{
+          '--delay': `${appearsAt(result.place)}ms`,
+          '--from': result.place === 1 ? 0.7 : 0.92,
+        }"
         @animationend.self="land(index)"
         :aria-label="
           result.winner ? `${result.nomination.movieTitle}, winner` : result.nomination.movieTitle
@@ -118,7 +121,9 @@ const support = (nomination: AwardNomination) => {
 };
 
 const countdown = computed(() => countdownMs(scored.value.results.length));
-const appearsAt = (index: number) => countdown.value * (1 - index / scored.value.results.length);
+// By place, so tied winners land together, when the trophy gives way to them.
+const appearsAt = (place: number) =>
+  countdown.value * (1 - (place - 1) / scored.value.results.length);
 
 const celebrating = ref(false);
 const land = (index: number) => {

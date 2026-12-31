@@ -5,6 +5,7 @@
     label="Your nominations"
     :awards="clubAward.awards"
     :is-done="(award) => hasElements(minePicked(award))"
+    @change="filter = ''"
   >
     <template #default="{ award }">
       <p role="status" class="mb-5 text-sm text-gray-300">{{ pickStatus(award) }}</p>
@@ -124,7 +125,10 @@ const reviewed = computed(() => {
         : [],
     )
     .sort((a, b) => (b.score ?? -1) - (a.score ?? -1));
-  return [...new Map(movies.map((movie) => [movie.movieId, movie])).values()];
+  // A movie reviewed twice in the year keeps the better score, which comes first.
+  const best = new Map<number, Candidate>();
+  for (const movie of movies) if (!best.has(movie.movieId)) best.set(movie.movieId, movie);
+  return [...best.values()];
 });
 
 // A pick whose review has since been removed stays in its category, or there
