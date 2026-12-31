@@ -13,14 +13,16 @@
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black" />
 
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <!-- crossorigin lets a saved Wrapped card read these @font-face rules and
-         embed Poppins; without it the image falls back to a system font. -->
+    <!-- The weight headlines use. A page the build prerendered paints its
+         headline before the app loads; if that paint fell back to a system
+         font, the app's Poppins copy would be a larger, later Largest
+         Contentful Paint. -->
     <link
-      rel="stylesheet"
-      href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap"
-      crossorigin="anonymous"
+      rel="preload"
+      href="/node_modules/@fontsource/poppins/files/poppins-latin-700-normal.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin
     />
 
     <!-- Posters are the largest thing on a club page and come from an origin
@@ -34,7 +36,7 @@
     />
 
     <!-- Default Open Graph Meta Tags (overridden by edge function for shared
-         reviews, and by the build for daily game pages: scripts/dailyGamePages.ts) -->
+         reviews, and by the build for the pages in src/prerender.ts) -->
     <meta
       property="og:title"
       content="Movie Club - Review movies with your friends"
