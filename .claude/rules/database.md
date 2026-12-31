@@ -20,17 +20,15 @@ Kysely with the CockroachDB dialect; see the `kysely` skill for syntax. The sche
 
 ## Every query is typed Kysely
 
-Raw `sql` is unchecked against the schema and fails in production instead of at `type-check`. This applies to repositories and migrations, and to an existing raw query you are editing.
+Raw `sql` is unchecked against the schema and fails in production instead of at `type-check`. This covers migrations, and an existing raw query you are editing. Lint rejects a raw statement, but not a fragment.
 
 - In a migration, `db.$extendTables<{…}>()` gives the `Kysely<unknown>` handle types for the tables it touches, backfills included.
-- Use the typed `eb.case()` builder and expression helpers before `sql`.
 - Raw `sql` is acceptable only for:
-  - DDL the builder can't express: `CREATE INDEX … STORING`, `CREATE`/`DROP DATABASE`, `COMMENT ON DATABASE`. An enum value is `alterType(…).addValue(…)`. Lint allows no other raw statement.
+  - DDL the builder can't express: `CREATE INDEX … STORING`, `CREATE`/`DROP DATABASE`, `COMMENT ON DATABASE`, `SHOW DATABASES`. An enum value is `alterType(…).addValue(…)`.
   - A `CASE` over a caller-supplied id list (`ListRepository.reorderLists`, `reorderList`).
-  - A column's enum type and a `now()` default in a migration (``addColumn("type", sql`work_type`)``), and `SHOW DATABASES`.
-- An aggregate has a builder: `eb(eb.fn.coalesce(eb.fn.max("position"), eb.lit(0)), "+", "1")`, not `COALESCE(MAX(position), 0) + 1`. INT8 columns are typed, and come back, as strings.
+  - A column's enum type and a `now()` default in a migration (``addColumn("type", sql`work_type`)``).
+- An aggregate or a `CASE` has a builder: `eb(eb.fn.coalesce(eb.fn.max("position"), eb.lit(0)), "+", "1")`, `eb.case()`. INT8 columns are typed, and come back, as strings.
 - Write many rows in one statement: `insertInto(…).values(rows.map(…))` with `onConflict` for an upsert (`TvDetailsRepository.upsertSeason`), never a query per row.
-- Use `selectAll("table")` after a join. Bare `selectAll()` lets joined columns silently shadow base-table columns of the same name; `review/select-all-after-join` flags it.
 - Declare a small interface for a row a repository hands onward, rather than exporting the inferred join type.
 
 ## Migrations
@@ -51,9 +49,9 @@ Raw `sql` is unchecked against the schema and fails in production instead of at 
 - **Merge a PR's undeployed migrations to one table into one.** Fewer steps can fail on deploy.
 - **Never hardcode row ids.** Dev and production ids differ, so the migration silently no-ops in production. Resolve rows by a natural key.
 - **Backfill only data production holds.** An unshipped feature has rows only in throwaway databases; change the schema and skip the backfill.
-- **Previews migrate forward from a fresh copy**, never up → down → up. `down()` rarely inverts `up()` exactly, so a reused preview drifts from production.
+- **Previews migrate forward from a fresh copy**, never up → down → up: `down()` rarely inverts `up()` exactly.
 - Shared `dev` migrates itself on each production deploy. Running `migrate:dev` against it is a fallback for when that hook failed.
-- **A branch missing a migration that is on `main` can't deploy a preview.** `dev` has already run it, and Kysely refuses a database that has run a migration the checkout lacks ("corrupted migrations"). CI's tests can't see this, since they migrate a fresh database from the PR merged with `main`; `npm run lint` flags it. Merge `main`.
+- **A branch missing a migration that is on `main` can't deploy a preview**: `dev` has already run it, and Kysely refuses a database that is ahead of the checkout ("corrupted migrations"). Tests can't see this; `npm run lint` flags it. Merge `main`.
 
 ## CockroachDB gotchas
 

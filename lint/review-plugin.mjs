@@ -208,7 +208,7 @@ const rules = {
           if (RAW_STATEMENT.test(text) && !BUILDERLESS_STATEMENT.test(text)) {
             report(
               node,
-              "Write this with the Kysely builder. Raw sql is for DDL the builder can't express and typed scalar fragments (database.md).",
+              "Write this with the Kysely builder. The few statements it can't express are listed in database.md.",
             );
           }
         },
