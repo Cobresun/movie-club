@@ -7,6 +7,7 @@ import {
   type WorkListItem,
 } from "../../../../lib/types/lists";
 import { sameWorkKey } from "../otherClubScores";
+import { clampScore, roundScore } from "../scoreScale";
 import { isScoredUnit, makeWorkSimilarity, type WorkSimilarityScorer } from "@/common/clubType";
 
 /**
@@ -17,10 +18,10 @@ import { isScoredUnit, makeWorkSimilarity, type WorkSimilarityScorer } from "@/c
  */
 
 /** The trigger stays hidden until the user has this many scored works. */
-export const MIN_SCORED_WORKS_FOR_ASSIST = 5;
+const MIN_SCORED_WORKS_FOR_ASSIST = 5;
 export const MAX_COMPARISONS = 5;
 /** Stop refining once the known score bracket is this narrow. */
-export const CONVERGED_BRACKET_WIDTH = 1;
+const CONVERGED_BRACKET_WIDTH = 1;
 
 export interface ScoredCandidate {
   workId: string;
@@ -37,18 +38,7 @@ export interface ScoredCandidate {
 /** The user's verdict on the current comparison, relative to the TARGET. */
 export type ComparisonAnswer = "more" | "less" | "same" | "skip";
 
-export interface ScoreAssistResult {
-  /** Rounded to two decimal places and clamped to 0-10. */
-  suggestedScore: number;
-  kind: "converged" | "matched" | "aboveAll" | "belowAll";
-  /** Bracketing works that contextualize how the suggestion was derived. */
-  lowerWork?: ScoredCandidate;
-  upperWork?: ScoredCandidate;
-  /** The work the user called "about the same" (kind === "matched"). */
-  matchedWork?: ScoredCandidate;
-}
-
-export interface ScoreAssistSession {
+interface ScoreAssistSession {
   readonly targetType: WorkType;
   readonly targetData?: WorkDataSummary;
   /**
@@ -73,7 +63,8 @@ export interface ScoreAssistSession {
   readonly comparisons: number;
   /** The work currently on screen for comparison; unset once done. */
   readonly pivot?: ScoredCandidate;
-  readonly result?: ScoreAssistResult;
+  /** Set once done: rounded to two decimal places and clamped to 0-10. */
+  readonly suggestedScore?: number;
 }
 
 /** Everything buildCandidatePool needs to know about the work being scored. */
@@ -157,7 +148,7 @@ export function answerComparison(
   answer: ComparisonAnswer,
 ): ScoreAssistSession {
   const { pivot } = session;
-  if (!isDefined(pivot) || isDefined(session.result)) return session;
+  if (!isDefined(pivot) || isDefined(session.suggestedScore)) return session;
   const askedWorkIds = [...session.askedWorkIds, pivot.workId];
   switch (answer) {
     case "more":
@@ -183,11 +174,7 @@ export function answerComparison(
         ...session,
         askedWorkIds,
         pivot: undefined,
-        result: {
-          kind: "matched",
-          suggestedScore: clampScore(roundToTwoDecimals(pivot.score)),
-          matchedWork: pivot,
-        },
+        suggestedScore: clampScore(roundScore(pivot.score)),
       };
     case "skip":
       return withNextStep({ ...session, askedWorkIds, pivot: undefined });
@@ -284,36 +271,13 @@ function finishSession(session: ScoreAssistSession): ScoreAssistSession {
   const poolMax = candidates.length > 0 ? candidates[candidates.length - 1] : undefined;
   const poolMin = candidates.length > 0 ? candidates[0] : undefined;
 
-  let result: ScoreAssistResult;
+  let suggestion = (lo + hi) / 2;
   if (isDefined(lowerWork) && !isDefined(upperWork) && lowerWork.score === poolMax?.score) {
     // Liked it more than their top-rated work: nudge just above it rather
     // than jumping to the midpoint of (top, 10].
-    result = {
-      kind: "aboveAll",
-      suggestedScore: clampScore(roundToTwoDecimals(lo + 0.5)),
-      lowerWork,
-    };
+    suggestion = lo + 0.5;
   } else if (isDefined(upperWork) && !isDefined(lowerWork) && upperWork.score === poolMin?.score) {
-    result = {
-      kind: "belowAll",
-      suggestedScore: clampScore(roundToTwoDecimals(hi - 0.5)),
-      upperWork,
-    };
-  } else {
-    result = {
-      kind: "converged",
-      suggestedScore: clampScore(roundToTwoDecimals((lo + hi) / 2)),
-      lowerWork,
-      upperWork,
-    };
+    suggestion = hi - 0.5;
   }
-  return { ...session, pivot: undefined, result };
-}
-
-function roundToTwoDecimals(score: number): number {
-  return Math.round(score * 100) / 100;
-}
-
-function clampScore(score: number): number {
-  return Math.min(10, Math.max(0, score));
+  return { ...session, pivot: undefined, suggestedScore: clampScore(roundScore(suggestion)) };
 }

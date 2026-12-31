@@ -97,9 +97,10 @@ describe("CommentThread", () => {
     const spoiler = await screen.findByText("Secret ending revealed");
     expect(isInaccessible(spoiler)).toBe(true);
 
-    await rendered.user.click(spoiler);
+    await rendered.user.click(screen.getByRole("button", { name: "Show spoiler" }));
 
     expect(isInaccessible(screen.getByText("Secret ending revealed"))).toBe(false);
+    expect(screen.queryByRole("button", { name: "Show spoiler" })).not.toBeInTheDocument();
   });
 
   it("shows the author their own spoiler comment unmasked", async () => {
@@ -266,7 +267,7 @@ describe("CommentThread", () => {
       expect(isInaccessible(placeholder)).toBe(true);
       expect(screen.queryByAltText("GIF")).not.toBeInTheDocument();
 
-      await rendered.user.click(placeholder);
+      await rendered.user.click(screen.getByRole("button", { name: "Show spoiler" }));
 
       expect(screen.getByRole("img", { name: "GIF" })).toBeInTheDocument();
     });

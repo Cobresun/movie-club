@@ -19,7 +19,7 @@
         v-for="provider in providers"
         :key="provider.provider_id"
         v-lazy-load
-        :src="logoUrl(provider.logo_path)"
+        :src="tmdbImageUrl('w92', provider.logo_path)"
         :alt="provider.provider_name"
         :title="provider.provider_name"
         class="h-8 w-8 rounded-md"
@@ -37,6 +37,7 @@ import { subscriptionServices } from "../../../lib/streamingServices";
 import { type WorkType } from "../../../lib/types/generated/db";
 import { workWatchProvidersPath } from "@/common/clubType";
 import { viewerAvailability } from "@/common/streamingServices";
+import { tmdbImageUrl } from "@/common/tmdbImages";
 import { useWatchProviders } from "@/service/useTMDB";
 
 const { type, externalId = "" } = defineProps<{
@@ -52,6 +53,4 @@ const availability = computed(() => viewerAvailability(data.value));
 const providers = computed(() => subscriptionServices(availability.value));
 
 const justWatchLink = computed(() => availability.value?.link);
-
-const logoUrl = (logoPath: string) => `https://image.tmdb.org/t/p/w92${logoPath}`;
 </script>

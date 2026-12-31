@@ -39,7 +39,7 @@
             >
               <span
                 class="block h-full rounded-full"
-                :class="band.barClass"
+                :class="band.solved ? 'bg-emerald-400' : 'bg-rose-400'"
                 :style="{ width: `${band.width}%` }"
               />
             </span>
@@ -60,15 +60,10 @@ import { computed, useId } from "vue";
 import { isDefined } from "../../../../../lib/checks/checks.js";
 import { type DailyGameStats } from "../../../../../lib/types/metrics";
 import { formatGuesses, guessQuartiles, modeDifficulty, solveBands } from "../../dailyGameMetrics";
-import {
-  formatCount,
-  percentOf,
-  pluralize,
-  rateFraction,
-  formatRatePercent,
-} from "../../formatMetrics";
+import { formatCount, percentOf, rateFraction, formatRatePercent } from "../../formatMetrics";
 import DifficultyBadge from "./DifficultyBadge.vue";
 import WidgetShell from "@/common/components/WidgetShell.vue";
+import { countLabel } from "@/common/countLabel";
 
 const props = defineProps<{
   stats: DailyGameStats;
@@ -103,7 +98,7 @@ const figures = computed(() => {
     {
       label: "Gave up after",
       value: formatGuesses(giveUps.median),
-      detail: `Median guesses of ${pluralize(gaveUp, "give-up")}`,
+      detail: `Median guesses of ${countLabel(gaveUp, "give-up")}`,
     },
   ];
 });
@@ -116,9 +111,9 @@ const bands = computed(() => {
       label: band.label,
       spokenUnit: " guesses",
       games: band.games,
-      barClass: "bg-emerald-400",
+      solved: true,
     })),
-    { label: "Gave up", spokenUnit: "", games: gaveUp, barClass: "bg-rose-400" },
+    { label: "Gave up", spokenUnit: "", games: gaveUp, solved: false },
   ];
   // Widths against the longest bar, so a quiet range still shows its shape.
   const longest = Math.max(1, ...rows.map((row) => row.games));

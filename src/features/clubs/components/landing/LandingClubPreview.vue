@@ -13,7 +13,7 @@
         :aria-label="`Sample ${club.label.toLowerCase()}: ${club.clubName}`"
         :aria-hidden="club.clubType !== clubType || undefined"
         :inert="club.clubType !== clubType"
-        class="duration-slow ease-standard col-start-1 row-start-1 transition-[opacity,visibility]"
+        class="duration-slow ease-standard transition-visibility col-start-1 row-start-1"
         :class="club.clubType === clubType ? 'visible opacity-100' : 'invisible opacity-0'"
       >
         <div class="flex items-center justify-between gap-3 border-b border-white/10 px-5 py-4">
@@ -97,8 +97,8 @@ import {
   type LandingPreviewMember,
   type LandingPreviewWork,
 } from "@/common/clubType";
+import SegmentedToggle from "@/common/components/SegmentedToggle.vue";
 import WorkPosterCard from "@/common/components/WorkPosterCard.vue";
-import SegmentedToggle from "@/features/statistics/components/SegmentedToggle.vue";
 
 const MEMBERS: LandingPreviewMember[] = ["Maya", "Jordan", "Sam", "Priya"];
 const YOU: LandingPreviewMember = "Maya";

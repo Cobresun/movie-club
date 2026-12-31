@@ -67,13 +67,13 @@ describe("NominationsView", () => {
     const { pinia } = render(NominationsView, { props });
     logIn(pinia);
 
-    await expect(screen.findByText("1 / 1 categories")).resolves.toBeInTheDocument();
+    await expect(screen.findByText("1 / 1 category")).resolves.toBeInTheDocument();
   });
 
   it("shows no categories and zero progress when logged out", () => {
     render(NominationsView, { props });
 
-    expect(screen.getByText("0 / 1 categories")).toBeInTheDocument();
+    expect(screen.getByText("0 / 1 category")).toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: "Best Picture" })).not.toBeInTheDocument();
   });
 });

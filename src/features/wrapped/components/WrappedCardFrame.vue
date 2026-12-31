@@ -11,7 +11,7 @@
     }"
   >
     <div
-      class="flex items-center justify-between gap-3 text-[11px] font-semibold tracking-widest text-white/70 uppercase"
+      class="text-2xs flex items-center justify-between gap-3 font-semibold tracking-widest text-white/70 uppercase"
     >
       <span class="truncate">{{ clubName }}</span>
       <span class="shrink-0">Wrapped {{ year }}</span>
@@ -20,7 +20,7 @@
     <div class="mt-4 flex min-h-0 flex-1 flex-col">
       <slot />
     </div>
-    <p class="mt-4 text-[11px] font-semibold tracking-widest text-white/50 uppercase">Movie Club</p>
+    <p class="text-2xs mt-4 font-semibold tracking-widest text-white/50 uppercase">Movie Club</p>
   </div>
 </template>
 

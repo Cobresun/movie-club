@@ -26,12 +26,6 @@ describe("PosterImage", () => {
     expect(img).toBeInTheDocument();
   });
 
-  it("does not render an img when imageUrl is null", () => {
-    render(PosterImage, { props: { imageUrl: null } });
-
-    expect(screen.queryByRole("img")).not.toBeInTheDocument();
-  });
-
   it("does not render an img when imageUrl is undefined", () => {
     render(PosterImage, { props: {} });
 

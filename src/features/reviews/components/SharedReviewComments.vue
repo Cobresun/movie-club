@@ -14,24 +14,33 @@
       <!-- `blur-xs` is a purely visual filter, so while hidden the spoiler
            also carries aria-hidden: without it the text is read out in full
            to a screen reader that cannot see the blur. -->
-      <div
-        :aria-hidden="isSpoilerHidden(comment) || undefined"
-        class="mt-2 space-y-2"
-        :class="{ 'cursor-pointer select-none': isSpoilerHidden(comment) }"
-        @click="revealedSpoilers.add(comment.id)"
-      >
-        <p
-          v-if="hasValue(comment.content)"
-          class="text-left text-sm whitespace-pre-wrap text-gray-200 transition-all"
-          :class="{ 'blur-xs': isSpoilerHidden(comment) }"
+      <div class="relative mt-2">
+        <div
+          :aria-hidden="isSpoilerHidden(comment) || undefined"
+          class="space-y-2"
+          :class="{ 'select-none': isSpoilerHidden(comment) }"
         >
-          {{ comment.content }}
-        </p>
-        <CommentGif
-          v-if="isDefined(comment.gifId)"
-          :gif-id="comment.gifId"
-          :hidden="isSpoilerHidden(comment)"
-        />
+          <p
+            v-if="hasValue(comment.content)"
+            class="text-left text-sm whitespace-pre-wrap text-gray-200 transition-all"
+            :class="{ 'blur-xs': isSpoilerHidden(comment) }"
+          >
+            {{ comment.content }}
+          </p>
+          <CommentGif
+            v-if="isDefined(comment.gifId)"
+            :gif-id="comment.gifId"
+            :hidden="isSpoilerHidden(comment)"
+          />
+        </div>
+        <!-- Covers the hidden content, so a tap anywhere on it reveals it. -->
+        <button
+          v-if="isSpoilerHidden(comment)"
+          type="button"
+          aria-label="Show spoiler"
+          class="absolute inset-0 w-full"
+          @click="revealedSpoilers.add(comment.id)"
+        ></button>
       </div>
     </div>
   </div>

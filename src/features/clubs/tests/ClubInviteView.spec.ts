@@ -3,6 +3,7 @@ import { http, HttpResponse } from "msw";
 import { useRouter } from "vue-router";
 
 import ClubInviteView from "../views/ClubInviteView.vue";
+import { isDefined } from "@/../lib/checks/checks";
 import { server } from "@/mocks/server";
 import { render } from "@/tests/utils";
 
@@ -10,7 +11,7 @@ const originalUserAgent = navigator.userAgent;
 
 const pretendToBe = (userAgent: string, share?: (data: ShareData) => Promise<void>) => {
   Object.defineProperty(navigator, "userAgent", { value: userAgent, configurable: true });
-  if (share !== undefined) {
+  if (isDefined(share)) {
     Object.defineProperty(navigator, "share", { value: share, configurable: true });
   }
 };

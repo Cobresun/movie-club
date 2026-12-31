@@ -35,7 +35,7 @@ describe("clubSections", () => {
     ]);
   });
 
-  it("no longer treats the club page as a section", () => {
+  it("does not treat the club page as a section", () => {
     expect(isClubSection("Club")).toBe(false);
   });
 
@@ -66,7 +66,7 @@ describe("clubSections", () => {
     it("returns null for club routes outside the section bar", () => {
       const route = { matched: [{ name: undefined }, { name: "Club" }] };
 
-      expect(sectionNameForRoute(route)).toBeNull();
+      expect(sectionNameForRoute(route)).toBeUndefined();
     });
   });
 });

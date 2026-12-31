@@ -1,7 +1,7 @@
 <template>
-  <div class="flex flex-col items-center gap-2" :class="className">
+  <div class="mb-4 flex flex-col items-center gap-2">
     <div class="flex w-full items-center justify-center gap-2">
-      <div class="relative max-w-[720px] min-w-0 flex-1">
+      <div class="relative max-w-180 min-w-0 flex-1">
         <mdicon
           name="magnify"
           class="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-slate-200"
@@ -78,22 +78,20 @@
     </div>
 
     <template v-if="panelOpen">
-      <v-side-drawer v-if="isDesktop" @close="panelOpen = false">
-        <div role="dialog" aria-modal="true" aria-label="Filters" class="h-full">
-          <FilterPanel
-            class="min-h-full"
-            :options="availableOptions"
-            :all-works="works"
-            :facets="facets"
-            :selections="selections"
-            :result-label="resultLabel"
-            @update="setSelection"
-            @clear="clearFilters"
-            @close="panelOpen = false"
-          />
-        </div>
+      <v-side-drawer v-if="isDesktop" label="Filters" @close="panelOpen = false">
+        <FilterPanel
+          class="min-h-full"
+          :options="availableOptions"
+          :all-works="works"
+          :facets="facets"
+          :selections="selections"
+          :result-label="resultLabel"
+          @update="setSelection"
+          @clear="clearFilters"
+          @close="panelOpen = false"
+        />
       </v-side-drawer>
-      <v-bottom-sheet v-else content-class="px-4" @close="panelOpen = false">
+      <v-bottom-sheet v-else label="Filters" content-class="px-4" @close="panelOpen = false">
         <FilterPanel
           :options="availableOptions"
           :all-works="works"
@@ -118,6 +116,7 @@ import { type DetailedWorkListItem } from "../../../lib/types/lists";
 import { clubTypeConfig, type FilterOption } from "../clubType";
 import { STREAMING_FILTER_KEY } from "../clubType/filterOptions";
 import { useIsDesktop } from "../composables/useIsDesktop.js";
+import { countLabel } from "../countLabel";
 import { describeRange } from "../filterMatchers";
 import { filterWorks } from "../filterWorks";
 import FilterPanel from "./FilterPanel.vue";
@@ -132,13 +131,11 @@ interface Props {
   clubSlug: string;
   clubType: ClubType;
   searchPlaceholder?: string;
-  className?: string;
   excludeFilterKeys?: string[];
 }
 
 const props = withDefaults(defineProps<Props>(), {
   searchPlaceholder: "Search",
-  className: "mb-4",
   excludeFilterKeys: () => [],
 });
 
@@ -196,8 +193,7 @@ const works = computed(() => {
   });
 });
 
-// Filter options come from the club-type registry (movie/book have different
-// fields); excludeFilterKeys lets a view drop options that don't apply (e.g.
+// excludeFilterKeys lets a view drop options that don't apply (e.g.
 // score-based filters on the watchlist). An option no work has a value for
 // would be an empty section, so it is left out.
 const availableOptions = computed(() =>
@@ -205,17 +201,15 @@ const availableOptions = computed(() =>
     (option) =>
       !props.excludeFilterKeys.includes(option.key) &&
       works.value.some((work) =>
-        option.kind === "choice"
-          ? hasElements(option.values(work))
-          : option.value(work) !== undefined,
+        option.kind === "choice" ? hasElements(option.values(work)) : isDefined(option.value(work)),
       ),
   ),
 );
 
 function setSelection(key: string, selection: FilterSelection | undefined) {
   const next = { ...selections.value };
-  if (selection === undefined) delete next[key];
-  else next[key] = selection;
+  if (isDefined(selection)) next[key] = selection;
+  else delete next[key];
   selections.value = next;
 }
 
@@ -284,7 +278,7 @@ function chipsFor(option: FilterOption, selection: FilterSelection): ActiveChip[
 const activeChips = computed(() =>
   config.value.filterOptions.flatMap((option) => {
     const selection = selections.value[option.key];
-    return selection === undefined ? [] : chipsFor(option, selection);
+    return isDefined(selection) ? chipsFor(option, selection) : [];
   }),
 );
 
@@ -296,7 +290,7 @@ const resultLabel = computed(() => {
   const count = filtered.value.length;
   const { noun, stats } = config.value;
   if (count === 0) return `No ${stats.pluralNoun.toLowerCase()} match`;
-  return `Show ${count} ${count === 1 ? noun : stats.pluralNoun.toLowerCase()}`;
+  return `Show ${countLabel(count, noun, stats.pluralNoun.toLowerCase())}`;
 });
 
 watchEffect(() => {

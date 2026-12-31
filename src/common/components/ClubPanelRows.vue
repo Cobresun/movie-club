@@ -4,12 +4,12 @@
       <v-avatar :name="clubName" :size="48" class="shrink-0" />
       <span class="flex min-w-0 flex-col gap-0.5">
         <span class="truncate text-xl leading-tight font-semibold">{{ clubName }}</span>
-        <span v-if="hasValue(meta)" class="truncate text-[13px] text-white/55">{{ meta }}</span>
+        <span v-if="hasValue(meta)" class="text-compact truncate text-white/55">{{ meta }}</span>
       </span>
     </div>
 
     <button
-      class="duration-fast ease-standard flex min-h-[56px] items-center gap-3 border-t border-white/[0.08] px-4 py-3.5 text-left transition-colors hover:bg-white/10"
+      class="duration-fast ease-standard flex min-h-14 items-center gap-3 border-t border-white/8 px-4 py-3.5 text-left transition-colors hover:bg-white/10"
       :role="rowRole"
       @click="goTo('Club')"
     >
@@ -18,7 +18,7 @@
         :size="22"
         class="shrink-0 text-white/60"
       />
-      <span class="grow text-[15px] font-medium">{{
+      <span class="text-md grow font-medium">{{
         personal ? "Diary settings" : "Members & settings"
       }}</span>
       <mdicon name="chevron-right" :size="20" class="text-white/35" />

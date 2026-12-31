@@ -3,10 +3,18 @@
   <div
     class="bg-lowBackground flex items-center gap-4 rounded-xl p-3.5 sm:flex-col sm:items-start sm:gap-1 sm:p-4"
   >
-    <p v-if="percent === null" class="w-16 shrink-0 text-2xl font-bold text-slate-500 sm:w-auto">
+    <p v-if="!isDefined(percent)" class="w-16 shrink-0 text-2xl font-bold text-slate-500 sm:w-auto">
       —
     </p>
-    <p v-else class="w-16 shrink-0 text-2xl font-bold tabular-nums sm:w-auto" :class="toneClass">
+    <p
+      v-else
+      class="w-16 shrink-0 text-2xl font-bold tabular-nums sm:w-auto"
+      :class="{
+        'text-rose-400': tone === 'bad',
+        'text-emerald-400': tone === 'good',
+        'text-white': tone === 'neutral',
+      }"
+    >
       {{ percent }}%
     </p>
 
@@ -23,6 +31,8 @@
 <script setup lang="ts">
 import { computed } from "vue";
 
+import { isDefined } from "../../../../lib/checks/checks.js";
+
 /**
  * A percentage that keeps its raw fraction visible.
  *
@@ -32,8 +42,8 @@ import { computed } from "vue";
  */
 const props = defineProps<{
   label: string;
-  /** Null renders an em dash: the metric has no denominator, so there is no rate. */
-  percent: number | null;
+  /** Undefined renders an em dash: the metric has no denominator, so there is no rate. */
+  percent: number | undefined;
   /** The raw fraction behind the percentage, e.g. "5 of 8". */
   detail: string;
   /** One line on what the number means. */
@@ -47,12 +57,10 @@ const props = defineProps<{
   badBelow?: number;
 }>();
 
-const toneClass = computed(() => {
-  if (props.percent === null) return "text-slate-500";
-  if (props.badBelow !== undefined && props.percent < props.badBelow) return "text-rose-400";
-  if (props.goodAtOrAbove !== undefined && props.percent >= props.goodAtOrAbove) {
-    return "text-emerald-400";
-  }
-  return "text-white";
+const tone = computed(() => {
+  if (!isDefined(props.percent)) return "neutral";
+  if (isDefined(props.badBelow) && props.percent < props.badBelow) return "bad";
+  if (isDefined(props.goodAtOrAbove) && props.percent >= props.goodAtOrAbove) return "good";
+  return "neutral";
 });
 </script>

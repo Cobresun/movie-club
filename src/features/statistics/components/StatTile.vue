@@ -26,6 +26,6 @@ const {
   format?: (value: number) => string;
 }>();
 
-const valueEl = ref<HTMLElement | null>(null);
+const valueEl = ref<HTMLElement>();
 const shown = useCountUp(() => value, valueEl);
 </script>

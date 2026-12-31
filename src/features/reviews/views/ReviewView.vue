@@ -1,20 +1,15 @@
 <template>
   <div class="p-2 text-center">
-    <add-review-prompt v-if="modalOpen" @close="closePrompt" />
+    <add-review-prompt
+      v-if="modalOpen && isDefined(club)"
+      :club-type="club.type"
+      @close="closePrompt"
+    />
     <ImportHistoryModal
       v-if="isImporting && isDefined(club) && isDefined(importSource)"
       :club="club"
       :source="importSource"
       @close="isImporting = false"
-    />
-    <score-assist-modal
-      v-if="isDefined(scoreAssistTarget)"
-      :key="scoreAssistTarget.id"
-      :target="scoreAssistTarget"
-      :candidates="scoreAssistCandidates"
-      :club-type="club?.type ?? ClubType.MOVIE"
-      :current-club-id="club?.clubId"
-      @close="scoreAssistWorkId = undefined"
     />
     <page-header :has-back="false" page-name="Reviews" />
     <template v-if="loading">
@@ -33,7 +28,6 @@
         :club-slug="clubSlug"
         :club-type="club.type"
         search-placeholder="Search reviews"
-        class-name="mb-4"
       >
         <template #action-button>
           <v-btn
@@ -72,7 +66,7 @@
         :reviews="shownReviews"
         :delete-review="deleteReview"
         :members="members"
-        :revealed-movie-ids="revealedMovieIds"
+        :revealed-work-ids="revealedWorkIds"
         :has-rated="hasUserRated"
         :current-user-id="userId"
         @toggle-reveal="toggleReveal"
@@ -80,16 +74,15 @@
     </div>
   </div>
 </template>
+
 <script setup lang="ts">
 import { computed, nextTick, ref, provide, useTemplateRef } from "vue";
 
 import { hasValue, isDefined } from "../../../../lib/checks/checks.js";
-import { ClubType } from "../../../../lib/types/generated/db";
 import { type DetailedReviewListItem } from "../../../../lib/types/lists";
 import ReviewsSkeleton from "../components/ReviewsSkeleton.vue";
-import ScoreAssistModal from "../components/ScoreAssistModal.vue";
 import UpNextCard from "../components/UpNextCard.vue";
-import { buildCandidatePool, isScoreAssistEligible } from "../composables/scoreAssistLogic";
+import { isScoreAssistEligible } from "../composables/scoreAssistLogic";
 import { REVIEW_LAYOUTS } from "../reviewLayouts";
 import { ScoreAssistKey } from "../scoreAssist";
 import { clubTypeConfig } from "@/common/clubType";
@@ -106,11 +99,10 @@ import { useMemberScores, useUser } from "@/service/useUser";
 
 const { clubSlug } = defineProps<{ clubSlug: string }>();
 
-// Load club data for share functionality
-const { data: club } = useClub(clubSlug);
+const { data: club } = useClub(() => clubSlug);
 
-const { isPending: loadingReviews, data: reviews } = useReviewsList(clubSlug);
-const { isPending: loadingMembers, data: membersResponse } = useMembers(clubSlug);
+const { isPending: loadingReviews, data: reviews } = useReviewsList(() => clubSlug);
+const { isPending: loadingMembers, data: membersResponse } = useMembers(() => clubSlug);
 
 // The layout depends on the club's type, so nothing renders until the club has
 // loaded rather than guessing one.
@@ -185,8 +177,8 @@ const openStartedReview = async (workId: string) => {
   gallery.value?.openReview(workId);
 };
 
-const reviewsListId = useReviewsListId(clubSlug);
-const { mutate: deleteReviewMutation } = useDeleteReview(clubSlug);
+const reviewsListId = useReviewsListId(() => clubSlug);
+const { mutate: deleteReviewMutation } = useDeleteReview(() => clubSlug);
 const deleteReview = (workId: string) => {
   if (!hasValue(reviewsListId.value)) return;
   deleteReviewMutation({ workId, reviewsListId: reviewsListId.value });
@@ -195,12 +187,6 @@ const deleteReview = (workId: string) => {
 const currentUser = useUser();
 const userId = computed(() => currentUser.value?.id);
 
-// Score Assist: one modal instance lives here; scattered score-entry
-// affordances open it (and gate their trigger) through the provided key.
-const scoreAssistWorkId = ref<string>();
-const scoreAssistTarget = computed(() =>
-  reviews.value?.find((review) => review.id === scoreAssistWorkId.value),
-);
 // Only score entry reads the member's scores (Score Assist and the offer to
 // copy a score from another club). They load once the page has rendered and
 // gone idle: off the first paint's path, but usually in before score entry
@@ -208,34 +194,26 @@ const scoreAssistTarget = computed(() =>
 // sooner fetches them itself.
 const scoresWanted = useIdleAfter(() => !loading.value);
 const { data: memberScores } = useMemberScores({ enabled: scoresWanted });
-const scoreAssistCandidates = computed(() => {
-  const target = scoreAssistTarget.value;
-  if (!isDefined(target)) return [];
-  return buildCandidatePool(memberScores.value ?? [], target);
-});
 provide(ScoreAssistKey, {
   isEligible: (work) => isScoreAssistEligible(memberScores.value, work),
-  open: (workId: string) => {
-    scoreAssistWorkId.value = workId;
-  },
 });
 
-const revealedMovieIds = ref<Set<string>>(new Set());
+const revealedWorkIds = ref<Set<string>>(new Set());
 const hasUserRated = computed(() => {
-  if (userId.value === undefined) return () => false;
+  if (!isDefined(userId.value)) return () => false;
 
-  return (movieId: string) => {
-    const review = shownReviews.value.find((r) => r.id === movieId);
-    return Boolean(review?.scores[userId.value ?? ""]?.score !== undefined);
+  return (workId: string) => {
+    const review = shownReviews.value.find((r) => r.id === workId);
+    return isDefined(review?.scores[userId.value ?? ""]?.score);
   };
 });
 
-const toggleReveal = (movieId: string) => {
-  if (revealedMovieIds.value.has(movieId)) {
-    revealedMovieIds.value.delete(movieId);
+const toggleReveal = (workId: string) => {
+  if (revealedWorkIds.value.has(workId)) {
+    revealedWorkIds.value.delete(workId);
   } else {
-    revealedMovieIds.value.add(movieId);
+    revealedWorkIds.value.add(workId);
   }
-  revealedMovieIds.value = new Set(revealedMovieIds.value);
+  revealedWorkIds.value = new Set(revealedWorkIds.value);
 };
 </script>

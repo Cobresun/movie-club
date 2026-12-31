@@ -1,11 +1,11 @@
-import { ref, computed } from "vue";
+import { computed, type MaybeRefOrGetter, ref } from "vue";
 
 import { useInviteToken } from "@/service/useClub";
 
-export function useCopyInviteLink(clubSlug: string) {
+export function useCopyInviteLink(clubSlug: MaybeRefOrGetter<string>) {
   const { data: inviteToken } = useInviteToken(clubSlug);
 
-  const inviteLinkInput = ref<HTMLInputElement | null>(null);
+  const inviteLinkInput = ref<HTMLInputElement>();
   const hasCopied = ref(false);
 
   const inviteLink = computed(() => `${window.location.origin}/join-club/${inviteToken.value}`);

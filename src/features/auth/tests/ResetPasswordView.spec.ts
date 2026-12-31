@@ -20,7 +20,6 @@ describe("ResetPasswordView", () => {
   it("renders the reset password form", async () => {
     render(ResetPasswordView);
 
-    // Wait for onMounted to run and set the token
     await expect(
       screen.findByRole("button", { name: /Reset Password/i }),
     ).resolves.toBeInTheDocument();

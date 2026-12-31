@@ -1,68 +1,47 @@
-import { screen } from "@testing-library/vue";
-import { config } from "@vue/test-utils";
+import { screen, waitFor } from "@testing-library/vue";
 import { http, HttpResponse } from "msw";
-import { defineComponent, h } from "vue";
 
 import { WorkType } from "../../../../lib/types/generated/db";
+import { type DetailedWorkListItem, type ListInsertDto } from "../../../../lib/types/lists";
 import { server } from "@/mocks/server";
-import { useAddListItem } from "@/service/useList";
-import { render } from "@/tests/utils";
+import { useAddListItem, useList } from "@/service/useList";
+import { withSetup } from "@/tests/utils";
 
-// vue-toastification renders its toasts inside a <transition-group>, which VTU
-// stubs by default — the stub drops its children, so the toast text never hits
-// the DOM. Un-stub transitions for this file so we can assert on what the user
-// actually sees.
-config.global.stubs = { transition: false, "transition-group": false };
+const inception: ListInsertDto = { type: WorkType.MOVIE, title: "Inception", externalId: "1" };
 
-// Minimal host that fires the add mutation on click, mirroring how AddWorkModal
-// calls mutate() and then immediately closes (which unmounts the modal).
-const Harness = defineComponent({
-  setup() {
-    const { mutate } = useAddListItem("test-club", "list-1");
-    return () =>
-      h(
-        "button",
-        {
-          onClick: () => {
-            mutate({ type: WorkType.MOVIE, title: "Inception", externalId: "1" });
-          },
-        },
-        "add",
-      );
-  },
-});
-
-// The shared render() helper installs the toast plugin, and setup.ts renders a
-// Pinia helper through it too, so every toast shows up in more than one
-// container. Query for all matches rather than a single one.
-const findToast = (message: string) => screen.findAllByText(message);
+const addInception = () => {
+  const { result, unmount } = withSetup(() => useAddListItem("test-club", "list-1"));
+  result.mutate(inception);
+  return unmount;
+};
 
 describe("useAddListItem", () => {
   it("shows a success toast even when the host unmounts before the request settles", async () => {
-    let release!: () => void;
+    let release = () => {};
     const gate = new Promise<void>((resolve) => {
       release = resolve;
     });
-    let posted: unknown;
+    let items: DetailedWorkListItem[] = [];
     server.use(
-      http.post("/api/club/test-club/list/list-1/items", async ({ request }) => {
-        posted = await request.json();
+      http.get("/api/club/test-club/list/list-1", () =>
+        HttpResponse.json<DetailedWorkListItem[]>(items),
+      ),
+      http.post("/api/club/test-club/list/list-1/items", async () => {
         await gate; // hold the response open until after we unmount
+        items = [{ ...inception, id: "new", createdDate: "2024-05-01T00:00:00.000Z" }];
         return HttpResponse.json({ id: "new" });
       }),
     );
 
-    const view = render(Harness);
-    await view.user.click(screen.getByRole("button", { name: "add" }));
-
     // The Add modal closes (unmounts) the instant the mutation is fired.
-    view.unmount();
-
-    // Only now does the in-flight POST resolve.
+    addInception()();
     release();
 
-    await expect(findToast('Added "Inception" to the list')).resolves.not.toHaveLength(0);
-    expect(posted).toStrictEqual({ type: WorkType.MOVIE, title: "Inception", externalId: "1" });
+    await expect(screen.findByText('Added "Inception" to the list')).resolves.toBeInTheDocument();
+    const { result: list } = withSetup(() => useList("test-club", "list-1"));
+    await waitFor(() => {
+      expect(list.data.value?.map((item) => item.title)).toStrictEqual(["Inception"]);
+    });
   });
 
   it("shows an error toast when the request fails", async () => {
@@ -72,11 +51,10 @@ describe("useAddListItem", () => {
       ),
     );
 
-    const { user } = render(Harness);
-    await user.click(screen.getByRole("button", { name: "add" }));
+    addInception();
 
     await expect(
-      findToast('Failed to add "Inception". Please try again.'),
-    ).resolves.not.toHaveLength(0);
+      screen.findByText('Failed to add "Inception". Please try again.'),
+    ).resolves.toBeInTheDocument();
   });
 });

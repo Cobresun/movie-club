@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { isDefined } from "../../../lib/checks/checks.js";
+import { hasValue, isDefined } from "../../../lib/checks/checks.js";
 
 const REMEMBERED_USER_KEY = "rememberedUser";
 
@@ -44,7 +44,7 @@ function withStorage<T>(fallback: T, use: (storage: Storage) => T): T {
 export function getRememberedUser(): RememberedUser | undefined {
   return withStorage(undefined, (storage) => {
     const stored = storage.getItem(REMEMBERED_USER_KEY);
-    if (stored === null) return undefined;
+    if (!hasValue(stored)) return undefined;
     const parsed = rememberedUserSchema.safeParse(JSON.parse(stored));
     return parsed.success ? parsed.data : undefined;
   });

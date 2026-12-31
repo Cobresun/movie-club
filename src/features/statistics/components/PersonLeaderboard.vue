@@ -1,8 +1,4 @@
 <template>
-  <h3 v-if="hasValue(title)" class="mb-5 text-center text-lg font-semibold text-white">
-    {{ title }}
-  </h3>
-
   <!-- Rows that survive a re-sort (a member filter, a mode switch) glide to
        their new rank; leavers drop out at once so the move starts clean. -->
   <TransitionGroup
@@ -16,16 +12,13 @@
       :key="entry.name"
       class="bg-background/50 hover:bg-background/80 overflow-hidden rounded-lg border border-slate-700/30 px-4 py-3 transition-colors hover:border-slate-600/50"
     >
-      <div
-        role="button"
-        tabindex="0"
+      <button
+        type="button"
         :aria-expanded="expanded.has(index)"
-        class="flex cursor-pointer items-center gap-4"
+        class="flex w-full cursor-pointer items-center gap-4 text-left"
         @click="toggle(index)"
-        @keydown.enter="toggle(index)"
-        @keydown.space.prevent="toggle(index)"
       >
-        <div class="relative h-10 w-10 shrink-0">
+        <span class="relative h-10 w-10 shrink-0">
           <img
             v-if="entry.profileImageUrl"
             v-lazy-load
@@ -33,35 +26,48 @@
             :alt="entry.name"
             class="h-10 w-10 rounded-full object-cover"
           />
-          <div
+          <span
             v-else
             class="flex h-10 w-10 items-center justify-center rounded-full text-sm font-bold"
-            :class="rankClass(index)"
+            :class="{
+              'bg-amber-500/20 text-amber-400': index === 0,
+              'bg-slate-400/20 text-slate-300': index === 1,
+              'bg-orange-600/20 text-orange-400': index === 2,
+              'bg-slate-600/20 text-slate-400': index > 2,
+            }"
           >
             {{ index + 1 }}
-          </div>
-          <div
+          </span>
+          <span
             v-if="entry.profileImageUrl"
-            class="absolute -right-1 -bottom-1 flex h-5 w-5 items-center justify-center rounded-full text-[0.6rem] font-bold"
-            :class="rankClass(index)"
+            class="text-3xs absolute -right-1 -bottom-1 flex h-5 w-5 items-center justify-center rounded-full font-bold"
+            :class="{
+              'bg-amber-500/20 text-amber-400': index === 0,
+              'bg-slate-400/20 text-slate-300': index === 1,
+              'bg-orange-600/20 text-orange-400': index === 2,
+              'bg-slate-600/20 text-slate-400': index > 2,
+            }"
           >
             {{ index + 1 }}
-          </div>
-        </div>
+          </span>
+        </span>
 
-        <div class="min-w-0 flex-1">
-          <div class="flex items-center justify-between gap-2">
+        <span class="min-w-0 flex-1">
+          <span class="flex items-center justify-between gap-2">
             <span class="truncate font-medium text-white">
               {{ entry.name }}
             </span>
-            <div class="flex shrink-0 items-center gap-3">
+            <span class="flex shrink-0 items-center gap-3">
               <span class="text-xs text-slate-400">
-                {{ entry.workCount }}
-                {{ entry.workCount === 1 ? itemNoun : `${itemNoun}s` }}
+                {{ countLabel(entry.workCount, itemNoun) }}
               </span>
               <span
-                class="min-w-[2.5rem] text-right text-sm font-semibold"
-                :class="scoreColor(entry.averageScore)"
+                class="min-w-10 text-right text-sm font-semibold"
+                :class="{
+                  'text-emerald-400': entry.averageScore >= 7.5,
+                  'text-primary': entry.averageScore >= 5 && entry.averageScore < 7.5,
+                  'text-rose-400': entry.averageScore < 5,
+                }"
               >
                 {{ entry.averageScore.toFixed(1) }}
               </span>
@@ -70,24 +76,28 @@
                 size="18"
                 class="text-slate-500"
               />
-            </div>
-          </div>
+            </span>
+          </span>
 
-          <div class="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-slate-700/50">
-            <div
-              class="animate-bar-grow h-full rounded-full transition-all duration-500"
-              :class="barColor(entry.averageScore)"
+          <span class="mt-2 block h-1.5 w-full overflow-hidden rounded-full bg-slate-700/50">
+            <span
+              class="animate-bar-grow block h-full rounded-full transition-all duration-500"
+              :class="{
+                'bg-emerald-500/70': entry.averageScore >= 7.5,
+                'bg-primary/70': entry.averageScore >= 5 && entry.averageScore < 7.5,
+                'bg-rose-500/70': entry.averageScore < 5,
+              }"
               :style="{ width: barWidth(entry.averageScore) + '%', '--i': index }"
             />
-          </div>
-        </div>
-      </div>
+          </span>
+        </span>
+      </button>
 
       <div v-if="expanded.has(index)" class="mt-2 flex flex-wrap gap-1 pl-14">
         <span
-          v-for="work in entry.works"
-          :key="work"
-          class="inline-block max-w-[10rem] truncate rounded bg-slate-700/40 px-1.5 py-0.5 text-[0.65rem] text-slate-400"
+          v-for="(work, workIndex) in entry.works"
+          :key="workIndex"
+          class="text-3xs inline-block max-w-40 truncate rounded bg-slate-700/40 px-1.5 py-0.5 text-slate-400"
         >
           {{ work }}
         </span>
@@ -103,21 +113,14 @@
 <script setup lang="ts">
 import { ref } from "vue";
 
-import { hasValue } from "../../../../lib/checks/checks.js";
 import { type PersonStats } from "../statsComputers";
+import { countLabel } from "@/common/countLabel";
 
-const {
-  title = undefined,
-  entries,
-  emptyMessage,
-  itemNoun = "film",
-} = defineProps<{
-  /** Optional heading — omit when the surrounding card already has one. */
-  title?: string;
+defineProps<{
   entries: PersonStats[];
   emptyMessage: string;
   /** Singular noun for the per-person count ("film", "book"). */
-  itemNoun?: string;
+  itemNoun: string;
 }>();
 
 const expanded = ref(new Set<number>());
@@ -130,31 +133,6 @@ function toggle(index: number): void {
     next.add(index);
   }
   expanded.value = next;
-}
-
-function rankClass(index: number): string {
-  switch (index) {
-    case 0:
-      return "bg-amber-500/20 text-amber-400";
-    case 1:
-      return "bg-slate-400/20 text-slate-300";
-    case 2:
-      return "bg-orange-600/20 text-orange-400";
-    default:
-      return "bg-slate-600/20 text-slate-400";
-  }
-}
-
-function scoreColor(score: number): string {
-  if (score >= 7.5) return "text-emerald-400";
-  if (score >= 5) return "text-primary";
-  return "text-rose-400";
-}
-
-function barColor(score: number): string {
-  if (score >= 7.5) return "bg-emerald-500/70";
-  if (score >= 5) return "bg-primary/70";
-  return "bg-rose-500/70";
 }
 
 function barWidth(score: number): number {

@@ -6,9 +6,9 @@
 
     <template v-if="view === 'activity'">
       <p class="mb-3 text-sm text-slate-400">
-        <span class="font-semibold text-white">{{ pluralize(totals.reviews, "review") }}</span>
-        · {{ pluralize(totals.comments, "comment") }} ·
-        {{ pluralize(totals.listAdds, "list add") }}
+        <span class="font-semibold text-white">{{ countLabel(totals.reviews, "review") }}</span>
+        · {{ countLabel(totals.comments, "comment") }} ·
+        {{ countLabel(totals.listAdds, "list add") }}
         {{ rangeWithin(range) }}
       </p>
       <VChart v-if="hasActivity" :options="activityOptions" />
@@ -44,13 +44,14 @@ import {
   SnapshotHistoryPoint,
 } from "../../../../lib/types/metrics";
 import { adminChartFrame, categoryAxis, countAxis } from "../chartAxes";
-import { formatBucket, pluralize } from "../formatMetrics";
+import { formatBucket } from "../formatMetrics";
 import { rangeWithin } from "../ranges";
 import { baseLegendOptions, CHART_SURFACE, MEMBER_SERIES_COLORS } from "@/common/chartPalette";
+import SegmentedToggle from "@/common/components/SegmentedToggle.vue";
 import VChart from "@/common/components/VChart.vue";
 import WidgetShell from "@/common/components/WidgetShell.vue";
 import { useIsDesktop } from "@/common/composables/useIsDesktop";
-import SegmentedToggle from "@/features/statistics/components/SegmentedToggle.vue";
+import { countLabel } from "@/common/countLabel";
 
 const VIEW_OPTIONS = [
   { value: "activity", label: "Activity" },

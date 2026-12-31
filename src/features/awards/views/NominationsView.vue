@@ -1,5 +1,5 @@
 <template>
-  <v-modal v-if="currentAward" size="lg" @close="closePrompt">
+  <v-modal v-if="currentAward" size="lg" :label="currentAward.title" @close="closePrompt">
     <div class="flex h-full flex-col">
       <h3 class="mb-2 text-left text-xl font-bold">{{ currentAward.title }}</h3>
       <p v-if="!hasElements(candidates)" class="mt-4 text-gray-400">
@@ -28,7 +28,8 @@
       <div class="text-white">
         <div class="text-sm font-medium opacity-90">Your nominations</div>
         <div class="text-lg font-bold">
-          {{ completedCategoriesCount }} / {{ totalCategories }} categories
+          {{ completedCategoriesCount }} / {{ totalCategories }}
+          {{ totalCategories === 1 ? "category" : "categories" }}
         </div>
       </div>
       <svg
@@ -139,7 +140,7 @@ const closePrompt = () => {
   currentAward.value = undefined;
 };
 
-const { data: reviews } = useReviewsList(clubSlug);
+const { data: reviews } = useReviewsList(() => clubSlug);
 const reviewsForYear = computed(() => {
   if (!reviews.value) return [];
   return reviews.value
@@ -161,7 +162,10 @@ const candidates = computed(() => {
   return reviewsForYear.value.filter((review) => !nominated.has(review.externalId));
 });
 
-const { mutate } = useAddNomination(clubSlug, year);
+const { mutate } = useAddNomination(
+  () => clubSlug,
+  () => year,
+);
 
 const addNomination = (work: WorkSearchResult) => {
   const review = reviews.value?.find((r) => (r.externalId ?? "") === work.externalId);
@@ -170,5 +174,8 @@ const addNomination = (work: WorkSearchResult) => {
   closePrompt();
 };
 
-const { mutate: deleteNomination } = useDeleteNomination(clubSlug, year);
+const { mutate: deleteNomination } = useDeleteNomination(
+  () => clubSlug,
+  () => year,
+);
 </script>

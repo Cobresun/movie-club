@@ -42,10 +42,10 @@ import { computed, ref } from "vue";
 
 import { hasValue } from "../../../../lib/checks/checks.js";
 import { MetricsRange, ReviewedWork, WorkLeaderboards } from "../../../../lib/types/metrics";
-import { pluralize } from "../formatMetrics";
 import { rangeWithin } from "../ranges";
+import SegmentedToggle from "@/common/components/SegmentedToggle.vue";
 import WidgetShell from "@/common/components/WidgetShell.vue";
-import SegmentedToggle from "@/features/statistics/components/SegmentedToggle.vue";
+import { countLabel } from "@/common/countLabel";
 
 const BOARD_OPTIONS = [
   { value: "mostReviewed", label: "Popular" },
@@ -68,7 +68,7 @@ const boardLabel = computed(
 );
 
 function reviewDetail(work: ReviewedWork): string {
-  return `${pluralize(work.reviews, "review")} · ${pluralize(work.clubs, "club")}`;
+  return `${countLabel(work.reviews, "review")} · ${countLabel(work.clubs, "club")}`;
 }
 
 const rows = computed(() => {
@@ -77,9 +77,9 @@ const rows = computed(() => {
       key: work.key,
       title: work.title,
       imageUrl: work.imageUrl,
-      detail: `Queued by ${pluralize(work.clubs, "club")}`,
+      detail: `Queued by ${countLabel(work.clubs, "club")}`,
       value: String(work.adds),
-      valueLabel: pluralize(work.adds, "add"),
+      valueLabel: countLabel(work.adds, "add"),
     }));
   }
   if (board.value === "mostDivisive") {

@@ -15,7 +15,7 @@
       <VAvatar :src="entry.image" :name="entry.name" :size="20" aria-hidden="true" />
       <span class="sr-only">{{ entry.name }}</span>
       <span
-        class="ease-standard font-semibold tabular-nums transition-[filter] duration-500"
+        class="ease-standard transition-filter font-semibold tabular-nums duration-500"
         :class="isScoreBlurred(entry, currentUserId, revealed) ? 'blur-sm' : 'blur-none'"
         :style="{ transitionDelay: `${index * 80}ms` }"
         :aria-hidden="isScoreBlurred(entry, currentUserId, revealed) || undefined"
@@ -35,7 +35,7 @@
         <!-- Cards never reveal on click: reveal flows through the
              details drawer's own pill. -->
         <span
-          class="ease-standard transition-[filter] duration-500"
+          class="ease-standard transition-filter duration-500"
           :class="[
             isDefined(entry.memberId) ? '' : 'text-primary text-lg font-bold',
             entry.averaged ? 'text-gray-300 italic' : '',

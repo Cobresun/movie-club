@@ -1,5 +1,6 @@
 import { type WorkSimilarityScorer } from "../types";
 import { asTv } from "./data";
+import { isDefined } from "@/../lib/checks/checks";
 import {
   buildIdf,
   ERA_HALF_LIFE_YEARS,
@@ -34,7 +35,7 @@ export const makeTvSimilarity = (
   return (target, candidate) => {
     const a = asTv(target);
     const b = asTv(candidate);
-    if (a === undefined || b === undefined) return 0;
+    if (!isDefined(a) || !isDefined(b)) return 0;
     const weighted =
       TV_FIELD_WEIGHTS.series * (a.showId === b.showId ? 1 : 0) +
       TV_FIELD_WEIGHTS.creator * weightedJaccard(a.creators, b.creators, creatorIdf) +

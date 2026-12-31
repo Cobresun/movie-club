@@ -10,9 +10,12 @@
 
 const TICK_MS = 10;
 
-/** Fire a single short haptic tick, e.g. when a control crosses a detent. */
-export const hapticTick = (): void => {
+/** Runs a vibration pattern: one pulse, or alternating pulses and pauses, in ms. */
+export const vibrate = (pattern: number | number[]): void => {
   if (typeof navigator !== "undefined" && "vibrate" in navigator) {
-    navigator.vibrate(TICK_MS);
+    navigator.vibrate(pattern);
   }
 };
+
+/** Fire a single short haptic tick, e.g. when a control crosses a detent. */
+export const hapticTick = (): void => vibrate(TICK_MS);

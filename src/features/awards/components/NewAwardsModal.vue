@@ -1,5 +1,5 @@
 <template>
-  <v-modal size="sm" @close="emit('close')">
+  <v-modal size="sm" label="New awards" @close="emit('close')">
     <form class="flex flex-col gap-5 text-left" @submit.prevent="submit">
       <div>
         <h2 class="text-xl font-bold">New awards</h2>
@@ -25,7 +25,7 @@
         }}
       </p>
       <div v-else class="flex flex-col gap-1.5">
-        <label :for="`${id}-year`" class="text-[13px] font-medium text-white/60">Year</label>
+        <label :for="`${id}-year`" class="text-compact font-medium text-white/60">Year</label>
         <v-select
           :id="`${id}-year`"
           v-model="yearText"
@@ -38,11 +38,11 @@
       </div>
 
       <fieldset v-if="hasValue(yearText)" class="flex flex-col gap-2">
-        <legend class="mb-2 text-[13px] font-medium text-white/60">Start with</legend>
+        <legend class="text-compact mb-2 font-medium text-white/60">Start with</legend>
         <label
           v-for="option in startOptions"
           :key="option.value"
-          class="bg-lowBackground has-[:checked]:ring-primary flex cursor-pointer items-start gap-3 rounded-[10px] p-3 ring-1 ring-white/[0.12] ring-inset has-checked:ring-2"
+          class="bg-lowBackground has-checked:ring-primary rounded-field flex cursor-pointer items-start gap-3 p-3 ring-1 ring-white/12 ring-inset has-checked:ring-2"
         >
           <input
             v-model="start"
@@ -87,7 +87,9 @@ const emit = defineEmits<{
   (e: "created", year: number): void;
 }>();
 
-const { data: availableYears, isPending: availableLoading } = useAvailableAwardYears(clubSlug);
+const { data: availableYears, isPending: availableLoading } = useAvailableAwardYears(
+  () => clubSlug,
+);
 
 const chosenYear = ref<string>();
 const yearText = computed({
@@ -98,7 +100,7 @@ const yearText = computed({
 });
 
 const latestYear = computed(() => (hasElements(existingYears) ? String(existingYears[0]) : ""));
-const { data: latestAwards } = useAwards(ref(clubSlug), latestYear);
+const { data: latestAwards } = useAwards(() => clubSlug, latestYear);
 const previousCategories = computed(
   () => latestAwards.value?.awards.map((award) => award.title) ?? [],
 );
@@ -138,7 +140,7 @@ const categoriesFor = (choice: Start): string[] => {
   }
 };
 
-const { mutate, isPending } = useCreateAwardsYear(clubSlug);
+const { mutate, isPending } = useCreateAwardsYear(() => clubSlug);
 
 const submit = () => {
   const year = Number(yearText.value);

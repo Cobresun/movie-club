@@ -37,7 +37,7 @@ function movieReview(
   };
 }
 
-const person = (name: string) => ({ name, profilePath: null });
+const person = (name: string) => ({ name });
 
 const REVIEWS = [
   movieReview("1", "12 Angry Men", 9, {

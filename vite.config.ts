@@ -117,9 +117,7 @@ export default defineConfig({
         },
       },
       {
-        // Pure units with no DOM and no database. The previous `root: "src/"`
-        // made everything outside src/ invisible to the runner, so no backend
-        // test could exist at all.
+        // Pure units with no DOM and no database.
         test: {
           name: "server",
           globals: true,

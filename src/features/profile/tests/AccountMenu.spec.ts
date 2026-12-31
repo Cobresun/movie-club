@@ -1,5 +1,6 @@
 import { type UserEvent } from "@testing-library/user-event";
 import { screen, waitFor } from "@testing-library/vue";
+import { nextTick } from "vue";
 import { useRouter } from "vue-router";
 
 import AccountMenu from "../components/AccountMenu.vue";
@@ -15,6 +16,8 @@ const renderMenu = () => {
 };
 
 const open = async (user: UserEvent) => {
+  // Lets the media query, read on mount, pick the container before the click.
+  await nextTick();
   await user.click(await screen.findByRole("button", { name: "Account" }));
 };
 

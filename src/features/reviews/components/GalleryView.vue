@@ -35,6 +35,7 @@
                   <img
                     v-else-if="option.type === 'average'"
                     :src="AverageImg"
+                    alt=""
                     class="h-6 w-6 max-w-none"
                   />
                   <mdicon v-else name="clock-outline" class="w-6" />
@@ -73,19 +74,18 @@
         tag="div"
         name="gallery"
         leave-active-class="absolute hidden"
-        class="grid w-full justify-items-center gap-4"
-        style="grid-template-columns: repeat(auto-fill, minmax(168px, 1fr))"
+        class="grid-cols-auto grid w-full justify-items-center gap-4"
       >
         <WorkPosterCard
           v-for="review in sortedReviews"
           :key="review.id"
           :title="review.title"
           :poster-url="workPosterUrl(review.externalData, review.imageUrl) ?? ''"
-          :highlighted="selectedMovieId === review.id"
+          :highlighted="selectedWorkId === review.id"
           :loading="isPendingReview(review.id)"
           :selectable="!isPendingReview(review.id)"
           class="duration-fast ease-standard transition-all md:cursor-pointer"
-          @select="openMovieDetails(review)"
+          @select="openDetails(review)"
         >
           <div class="mb-2 text-sm text-gray-400">
             {{ formatCardDate(review.createdDate) }}
@@ -99,18 +99,17 @@
       </transition-group>
     </div>
 
-    <!-- Movie Details Drawer -->
     <WorkDetailsDrawer
-      v-if="selectedMovie"
-      :key="selectedMovie.id"
-      :work="selectedMovie"
+      v-if="selectedWork"
+      :key="selectedWork.id"
+      :work="selectedWork"
       :members="members"
       :delete-review="deleteReview"
-      :revealed-movie-ids="revealedMovieIds"
+      :revealed-work-ids="revealedWorkIds"
       :has-rated="hasRated"
       :current-user-id="currentUserId"
-      @toggle-reveal="toggleMovieReveal"
-      @close="selectedMovieId = undefined"
+      @toggle-reveal="toggleReveal"
+      @close="selectedWorkId = undefined"
     />
   </div>
 </template>
@@ -127,22 +126,23 @@ import { ReviewSort, reviewSortOptions, sortReviews } from "../reviewSort";
 import ScoreChips from "./ScoreChips.vue";
 import WorkDetailsDrawer from "./WorkDetailsDrawer.vue";
 import AverageImg from "@/assets/images/average.svg";
+import { workPosterUrl } from "@/common/clubType";
 import VAvatar from "@/common/components/VAvatar.vue";
 import WorkPosterCard from "@/common/components/WorkPosterCard.vue";
-import { formatCardDate, workPosterUrl } from "@/common/workDisplay";
+import { formatCardDate } from "@/common/workDisplay";
 import { OPTIMISTIC_WORK_ID } from "@/service/useList";
 
 const props = defineProps<{
   reviews: DetailedReviewListItem[];
   deleteReview: (workId: string) => void;
   members: Member[];
-  revealedMovieIds: Set<string>;
-  hasRated: (movieId: string) => boolean;
+  revealedWorkIds: Set<string>;
+  hasRated: (workId: string) => boolean;
   currentUserId?: string;
 }>();
 
 const emit = defineEmits<{
-  (e: "toggle-reveal", movieId: string): void;
+  (e: "toggle-reveal", workId: string): void;
 }>();
 
 const sort = ref<ReviewSort>();
@@ -181,29 +181,28 @@ const selectedSort = computed<string | undefined>({
 // open details for until the refetch replaces it.
 const isPendingReview = (workId: string) => workId === OPTIMISTIC_WORK_ID;
 
-const isRevealed = (movieId: string) =>
-  props.hasRated(movieId) || props.revealedMovieIds.has(movieId);
+const isRevealed = (workId: string) => props.hasRated(workId) || props.revealedWorkIds.has(workId);
 
-const selectedMovieId = ref<string | undefined>(undefined);
+const selectedWorkId = ref<string>();
 
-const selectedMovie = computed(() => {
-  if (selectedMovieId.value === undefined) return undefined;
-  return props.reviews.find((review) => review.id === selectedMovieId.value);
+const selectedWork = computed(() => {
+  if (!isDefined(selectedWorkId.value)) return undefined;
+  return props.reviews.find((review) => review.id === selectedWorkId.value);
 });
 
-const openMovieDetails = (review: DetailedReviewListItem) => {
-  selectedMovieId.value = review.id;
+const openDetails = (review: DetailedReviewListItem) => {
+  selectedWorkId.value = review.id;
 };
 
 const openReview = (workId: string) => {
   const review = props.reviews.find((r) => r.id === workId);
-  if (isDefined(review)) void openMovieDetails(review);
+  if (isDefined(review)) openDetails(review);
 };
 
 defineExpose({ openReview });
 
-const toggleMovieReveal = (movieId: string) => {
-  emit("toggle-reveal", movieId);
+const toggleReveal = (workId: string) => {
+  emit("toggle-reveal", workId);
 };
 </script>
 

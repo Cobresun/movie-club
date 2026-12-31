@@ -1,7 +1,7 @@
 <template>
   <article
     ref="card"
-    class="scroll-mt-4 rounded-lg border border-white/10 bg-white/[0.03] text-left"
+    class="scroll-mt-4 rounded-lg border border-white/10 bg-white/3 text-left"
     :class="justAdded ? 'animate-just-added' : ''"
   >
     <div class="relative isolate flex items-center gap-3 p-3 md:gap-5">
@@ -10,11 +10,11 @@
         v-lazy-load
         :src="show.imageUrl"
         alt=""
-        class="h-[84px] w-14 shrink-0 rounded-md object-cover md:h-24 md:w-16"
+        class="h-21 w-14 shrink-0 rounded-md object-cover md:h-24 md:w-16"
       />
       <div
         v-else
-        class="bg-lowBackground flex h-[84px] w-14 shrink-0 items-center justify-center rounded-md md:h-24 md:w-16"
+        class="bg-lowBackground flex h-21 w-14 shrink-0 items-center justify-center rounded-md md:h-24 md:w-16"
       >
         <mdicon name="television-classic" class="text-slate-500" />
       </div>
@@ -28,7 +28,7 @@
         <h2 class="text-base leading-snug font-semibold md:text-lg">
           <button
             type="button"
-            class="line-clamp-2 text-left after:absolute after:inset-0 after:z-10 after:content-['']"
+            class="line-clamp-2 text-left after:absolute after:inset-0 after:z-10"
             :aria-expanded="open"
             :aria-label="
               isScoreHidden
@@ -115,7 +115,7 @@
         >
           {{ formatRollup(show.scores) }}
         </div>
-        <div class="text-[11px] text-white/55">club avg</div>
+        <div class="text-2xs text-white/55">club avg</div>
       </div>
       <mdicon
         name="chevron-down"
@@ -144,7 +144,7 @@
         :season="selectedSeasonNode"
         :members="members"
         :delete-review="deleteReview"
-        :revealed-movie-ids="revealedMovieIds"
+        :revealed-work-ids="revealedWorkIds"
         :has-rated="hasRated"
         :current-user-id="currentUserId"
         @toggle-reveal="emit('toggle-reveal', $event)"
@@ -159,7 +159,7 @@
         :work="show.review"
         :members="members"
         :delete-review="deleteReview"
-        :revealed-movie-ids="revealedMovieIds"
+        :revealed-work-ids="revealedWorkIds"
         :has-rated="hasRatedShow"
         :current-user-id="currentUserId"
         :shown-entries="entries"
@@ -190,7 +190,7 @@ import {
   formatRollup,
   rollupLabel,
   ShowNode,
-} from "../../reviewTree";
+} from "../../tv/reviewTree";
 import ScoreChips from "../ScoreChips.vue";
 import ScoreEntryModal from "../ScoreEntryModal.vue";
 import WorkDetailsDrawer from "../WorkDetailsDrawer.vue";
@@ -205,7 +205,7 @@ const props = defineProps<{
   justAdded?: boolean;
   members: Member[];
   deleteReview: (workId: string) => void;
-  revealedMovieIds: Set<string>;
+  revealedWorkIds: Set<string>;
   hasRated: (workId: string) => boolean;
   currentUserId?: string;
 }>();
@@ -256,7 +256,7 @@ const memberEntries = computed(() => entries.value.filter((entry) => isDefined(e
 const revealed = computed(
   () =>
     hasOwnScore(props.show.scores, props.currentUserId) ||
-    props.revealedMovieIds.has(props.show.workId),
+    props.revealedWorkIds.has(props.show.workId),
 );
 const isScoreHidden = computed(() => !revealed.value && isDefined(props.show.scores.average));
 

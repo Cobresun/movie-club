@@ -9,7 +9,7 @@
         input-id="club-name"
         :value="club?.clubName ?? ''"
         :error="nameError"
-        :maxlength="100"
+        :maxlength="CLUB_NAME_MAX_LENGTH"
         @save="saveName"
         @dirty="nameError = ''"
       />
@@ -33,19 +33,18 @@
       <div
         v-for="feature in FEATURES"
         :key="feature.key"
-        class="flex min-h-[56px] items-start gap-3 border-t border-white/[0.08] px-4 py-3.5"
+        class="flex min-h-14 items-start gap-3 border-t border-white/8 px-4 py-3.5"
       >
         <span class="flex min-w-0 grow flex-col gap-1">
-          <span class="text-[15px] font-medium">{{ feature.title }}</span>
+          <span class="text-md font-medium">{{ feature.title }}</span>
           <span class="text-xs leading-relaxed text-white/50">{{ feature.description }}</span>
-          <span class="flex items-center gap-1.5 text-[11px] text-yellow-500">
+          <span class="text-2xs flex items-center gap-1.5 text-yellow-500">
             <mdicon name="alert-outline" :size="13" />
             <span>Experimental</span>
           </span>
         </span>
         <v-switch
           :model-value="isEnabled(feature.key)"
-          color="primary"
           :aria-label="feature.title"
           class="mt-0.5 shrink-0"
           @update:model-value="updateFeature(feature.key, $event)"
@@ -63,7 +62,8 @@ import { hasValue } from "../../../../lib/checks/checks.js";
 import { type ClubSettings } from "../../../../lib/types/club";
 import ClubEditableRow from "./ClubEditableRow.vue";
 import SectionHeader from "@/common/components/SectionHeader.vue";
-import { isHttpError } from "@/common/http";
+import { httpErrorMessage } from "@/common/http";
+import { CLUB_NAME_MAX_LENGTH, clubNameSchema, clubSlugSchema } from "@/features/clubs/clubSchemas";
 import {
   useClub,
   useUpdateClubName,
@@ -89,14 +89,12 @@ const FEATURES: readonly { key: FeatureKey; title: string; description: string }
   },
 ];
 
-const SLUG_PATTERN = /^[a-z0-9-]+$/;
-
 const toast = useToast();
 
-const { data: club } = useClub(clubSlug);
-const { mutate: updateName } = useUpdateClubName(clubSlug);
-const { mutate: updateSlug, isPending: isSavingSlug } = useUpdateClubSlug(clubSlug);
-const { mutate: updateSettings } = useUpdateClubSettings(clubSlug);
+const { data: club } = useClub(() => clubSlug);
+const { mutate: updateName } = useUpdateClubName(() => clubSlug);
+const { mutate: updateSlug, isPending: isSavingSlug } = useUpdateClubSlug(() => clubSlug);
+const { mutate: updateSettings } = useUpdateClubSettings(() => clubSlug);
 
 const isEditingName = ref(false);
 const nameError = ref("");
@@ -121,8 +119,9 @@ const updateFeature = (key: FeatureKey, value: boolean) => {
 };
 
 const saveName = (name: string) => {
-  if (!hasValue(name)) {
-    nameError.value = "Name cannot be empty";
+  const validationError = clubNameSchema.safeParse(name).error?.issues[0].message;
+  if (hasValue(validationError)) {
+    nameError.value = validationError;
     return;
   }
   if (name === club.value?.clubName) {
@@ -142,20 +141,13 @@ const saveName = (name: string) => {
   });
 };
 
-const validateSlug = (slug: string): string | null => {
-  if (slug.length < 3 || slug.length > 50) return "Link must be 3-50 characters";
-  if (!SLUG_PATTERN.test(slug)) return "Only lowercase letters, numbers, and hyphens allowed";
-  if (/^[0-9]+$/.test(slug)) return "Link cannot be all numbers";
-  return null;
-};
-
 const saveSlug = (slug: string) => {
   if (slug === currentSlug.value) {
     isEditingSlug.value = false;
     return;
   }
 
-  const validationError = validateSlug(slug);
+  const validationError = clubSlugSchema.safeParse(slug).error?.issues[0].message;
   if (hasValue(validationError)) {
     slugError.value = validationError;
     return;
@@ -167,10 +159,7 @@ const saveSlug = (slug: string) => {
       isEditingSlug.value = false;
     },
     onError: (error: unknown) => {
-      const reason = isHttpError<{ error?: string }>(error)
-        ? error.response?.data?.error
-        : undefined;
-      const message = reason ?? "Failed to update link";
+      const message = httpErrorMessage(error) ?? "Failed to update link";
       slugError.value = message;
       toast.error(message);
     },

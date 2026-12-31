@@ -79,25 +79,33 @@
                also carries aria-hidden: without it the text is read out in
                full to a screen reader that cannot see the blur. One element
                for both states, so the blur can transition away. -->
-          <div
-            v-else
-            :aria-hidden="isSpoilerHidden(comment) || undefined"
-            class="mt-2 space-y-2"
-            :class="{ 'cursor-pointer select-none': isSpoilerHidden(comment) }"
-            @click="revealedSpoilers.add(comment.id)"
-          >
-            <p
-              v-if="hasValue(comment.content)"
-              class="duration-slow ease-standard text-left text-sm whitespace-pre-wrap text-gray-200 transition-[filter]"
-              :class="isSpoilerHidden(comment) ? 'blur-xs' : 'blur-none'"
+          <div v-else class="relative mt-2">
+            <div
+              :aria-hidden="isSpoilerHidden(comment) || undefined"
+              class="space-y-2"
+              :class="{ 'select-none': isSpoilerHidden(comment) }"
             >
-              {{ comment.content }}
-            </p>
-            <CommentGif
-              v-if="isDefined(comment.gifId)"
-              :gif-id="comment.gifId"
-              :hidden="isSpoilerHidden(comment)"
-            />
+              <p
+                v-if="hasValue(comment.content)"
+                class="duration-slow ease-standard transition-filter text-left text-sm whitespace-pre-wrap text-gray-200"
+                :class="isSpoilerHidden(comment) ? 'blur-xs' : 'blur-none'"
+              >
+                {{ comment.content }}
+              </p>
+              <CommentGif
+                v-if="isDefined(comment.gifId)"
+                :gif-id="comment.gifId"
+                :hidden="isSpoilerHidden(comment)"
+              />
+            </div>
+            <!-- Covers the hidden content, so a tap anywhere on it reveals it. -->
+            <button
+              v-if="isSpoilerHidden(comment)"
+              type="button"
+              aria-label="Show spoiler"
+              class="absolute inset-0 w-full"
+              @click="revealedSpoilers.add(comment.id)"
+            ></button>
           </div>
         </div>
       </TransitionGroup>
@@ -152,17 +160,19 @@ const user = useUser();
 // without the edit and delete controls for their own comments.
 const currentUserId = computed(() => user.value?.id);
 
-const { data: comments } = useReviewComments(props.clubSlug, props.workId);
-const { mutate: addComment } = useAddReviewComment(props.clubSlug, props.workId);
-const { mutate: editComment } = useEditReviewComment(props.clubSlug, props.workId);
-const { mutate: removeComment } = useDeleteReviewComment(props.clubSlug, props.workId);
+const clubSlug = () => props.clubSlug;
+const workId = () => props.workId;
+const { data: comments } = useReviewComments(clubSlug, workId);
+const { mutate: addComment } = useAddReviewComment(clubSlug, workId);
+const { mutate: editComment } = useEditReviewComment(clubSlug, workId);
+const { mutate: removeComment } = useDeleteReviewComment(clubSlug, workId);
 
 const newComment = ref("");
 const newSpoiler = ref(false);
 const newGifId = ref<string>();
-const commentsContainer = ref<HTMLDivElement | null>(null);
+const commentsContainer = ref<HTMLDivElement>();
 
-const editingCommentId = ref<string | null>(null);
+const editingCommentId = ref<string>();
 const editContent = ref("");
 const editSpoiler = ref(false);
 const editGifId = ref<string>();
@@ -173,7 +183,7 @@ const isSpoilerHidden = (comment: WorkCommentDto) =>
   comment.spoiler && comment.userId !== currentUserId.value && !revealedSpoilers.has(comment.id);
 
 const showDeleteConfirmation = ref(false);
-const pendingDeleteId = ref<string | null>(null);
+const pendingDeleteId = ref<string>();
 
 // Sending scrolls the thread to the new comment as soon as its optimistic copy
 // renders, rather than once the round trip and refetch have come back. A
@@ -184,7 +194,7 @@ const scrollToLatestPending = ref(false);
 watch(
   () => comments.value?.length,
   () => {
-    if (!scrollToLatestPending.value || commentsContainer.value === null) return;
+    if (!scrollToLatestPending.value || !isDefined(commentsContainer.value)) return;
     scrollToLatestPending.value = false;
     commentsContainer.value.scrollTop = commentsContainer.value.scrollHeight;
   },
@@ -210,7 +220,7 @@ const startEditing = (comment: WorkCommentDto) => {
 };
 
 const cancelEditing = () => {
-  editingCommentId.value = null;
+  editingCommentId.value = undefined;
   editContent.value = "";
   editSpoiler.value = false;
   editGifId.value = undefined;
@@ -230,11 +240,11 @@ const promptDelete = (commentId: string) => {
 };
 
 const confirmDelete = () => {
-  if (pendingDeleteId.value !== null) {
+  if (isDefined(pendingDeleteId.value)) {
     removeComment(pendingDeleteId.value);
   }
   showDeleteConfirmation.value = false;
-  pendingDeleteId.value = null;
+  pendingDeleteId.value = undefined;
 };
 
 const formatRelativeTime = (dateString: string) => relativeTime(dateString) ?? dateString;

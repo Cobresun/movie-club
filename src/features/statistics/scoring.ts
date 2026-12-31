@@ -23,48 +23,37 @@ import {
   memberSeriesColor,
 } from "@/common/chartPalette";
 
-export const createHistogramData = (scores: number[]): HistogramData[] => {
-  if (scores.length === 0) return [];
+/** Scores run 0–10, one bin per whole number. */
+const BIN_COUNT = 11;
 
-  const bins: HistogramData[] = Array.from({ length: 11 }, (_, i) => ({
-    bin: i,
-    ...Object.fromEntries(scores.map((_score, index) => [index, 0])),
-  }));
-  return bins;
-};
-
-export interface HistogramChartParams {
-  filteredWorkData: WorkStatsData[];
-  histogramData: HistogramData[];
+interface HistogramChartParams {
+  workData: WorkStatsData[];
   members: Member[];
   compact: boolean;
 }
 
 export function createHistogramOptions(params: HistogramChartParams): AgCartesianChartOptions {
-  const { filteredWorkData, histogramData, members, compact } = params;
+  const { workData, members, compact } = params;
 
-  const filteredHistData = histogramData.map((bin) => {
-    const filtered = { ...bin };
-    members.forEach((member) => {
-      filtered[member.id] = 0;
-    });
-    return filtered;
+  const bins = Array.from({ length: BIN_COUNT }, (_, bin): HistogramData => {
+    const counts = Object.fromEntries(members.map((member) => [member.id, 0]));
+    return { ...counts, bin };
   });
 
-  filteredWorkData.forEach((movie) => {
+  workData.forEach((work) => {
     members.forEach((member) => {
-      const rawScore = movie.userScores[member.id];
+      const rawScore = work.userScores[member.id];
       if (!isDefined(rawScore)) return;
       const score = Math.floor(rawScore);
       if (!isNaN(score)) {
-        filteredHistData[score][member.id] += 1;
+        bins[score][member.id] += 1;
       }
     });
   });
 
   return {
     ...baseChartOptions(compact),
-    data: filteredHistData,
+    data: bins,
     // Stacked (not grouped) bars: one readable column per score bin however
     // many members the club has — grouped slivers were unreadable on phones.
     series: members.map((member, index) => {
@@ -140,9 +129,9 @@ export function createScoreVarianceChartOptions(
         tooltip: {
           renderer(params: AgLineSeriesTooltipRendererParams<ScoreVariancePoint>) {
             return (
-              `<div class="ag-chart-tooltip-title" style="background-color: ${stroke}">${params.datum.movieTitle}</div>` +
+              `<div class="ag-chart-tooltip-title" style="background-color: ${stroke}">${params.datum.workTitle}</div>` +
               `<div class="ag-chart-tooltip-content">` +
-              `Movie spread: ${params.datum.movieStdDev.toFixed(2)}` +
+              `Score spread: ${params.datum.workStdDev.toFixed(2)}` +
               `<br/>Rolling spread: ${params.datum.rollingStdDev.toFixed(2)}` +
               `</div>`
             );
@@ -212,7 +201,7 @@ export function createScoreTrendChartOptions(
           return (
             `<div class="ag-chart-tooltip-title" style="background-color: ${color}">${member.name}</div>` +
             `<div class="ag-chart-tooltip-content">${
-              params.datum.movieTitle
+              params.datum.workTitle
             }<br/>Score: ${params.datum.actualScore}` +
             `<br/>Rolling Avg: ${params.datum.rollingAverage}` +
             `</div>`

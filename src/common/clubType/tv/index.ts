@@ -38,7 +38,7 @@ export const tvClubConfig: ClubTypeConfig = {
       icon: "television-classic",
       values: (work) => {
         const tv = asTv(work.externalData);
-        return tv === undefined ? [] : [tv.showTitle];
+        return isDefined(tv) ? [tv.showTitle] : [];
       },
       searchPlaceholder: "Find a show",
       order: "popular",
@@ -60,7 +60,7 @@ export const tvClubConfig: ClubTypeConfig = {
       icon: "calendar-range",
       value: (work) => {
         const tv = asTv(work.externalData);
-        return tv === undefined ? undefined : tvAirYear(tv);
+        return isDefined(tv) ? tvAirYear(tv) : undefined;
       },
       step: 1,
       bucket: 5,
@@ -135,7 +135,7 @@ export const tvClubConfig: ClubTypeConfig = {
   browse: browseTvShows,
   stats: {
     pluralNoun: "Episodes",
-    countLabel: "episodes watched",
+    countLabel: (count) => (count === 1 ? "episode watched" : "episodes watched"),
     countIcon: "television-play",
     shareTitle: "TV Club Statistics",
   },
@@ -143,7 +143,7 @@ export const tvClubConfig: ClubTypeConfig = {
   // TMDB lists availability per show; an episode streams wherever its show does.
   watchProvidersPath: (externalId) => {
     const address = parseTvAddress(externalId);
-    return address === undefined ? undefined : `tv/${address.showId}`;
+    return isDefined(address) ? `tv/${address.showId}` : undefined;
   },
   // Recommendations come from TMDB's movie recommendations endpoint only.
   supportsRecommendations: false,

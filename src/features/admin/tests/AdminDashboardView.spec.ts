@@ -1,6 +1,7 @@
 import { screen, waitFor, within } from "@testing-library/vue";
 import { delay, http, HttpResponse } from "msw";
 
+import { ensure, isDefined } from "../../../../lib/checks/checks.js";
 import AdminDashboardView from "../views/AdminDashboardView.vue";
 import adminMetrics from "@/mocks/data/adminMetrics.json";
 import { mockIntersectionObserver } from "@/mocks/IntersectionObserver";
@@ -43,7 +44,7 @@ describe("AdminDashboardView", () => {
           range: "all",
           pulse: {
             ...adminMetrics.pulse,
-            activeClubs: { current: 36, previous: null },
+            activeClubs: { current: 36 },
           },
         });
       }),
@@ -113,10 +114,9 @@ describe("AdminDashboardView", () => {
 
     const newest = screen.getByRole("list", { name: "New clubs" });
     const undated = within(newest)
-      .getByRole("link", { name: /Undated Club/ })
-      .closest("li");
-    if (undated === null) throw new Error("expected the club in a list item");
-    expect(within(undated).getByText("Not started")).toBeInTheDocument();
+      .getAllByRole("listitem")
+      .find((item) => isDefined(within(item).queryByRole("link", { name: /Undated Club/ })));
+    expect(within(ensure(undated)).getByText("Not started")).toBeInTheDocument();
   });
 
   it("breaks each person's activity down by kind", async () => {

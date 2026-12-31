@@ -35,7 +35,10 @@ const { clubSlug, workId, mediaNoun } = defineProps<{
   mediaNoun: string;
 }>();
 
-const { data, isFetching, isError, refetch } = useDiscussionQuestions(clubSlug, workId);
+const { data, isFetching, isError, refetch } = useDiscussionQuestions(
+  () => clubSlug,
+  () => workId,
+);
 
 const regenerate = () => {
   void refetch();

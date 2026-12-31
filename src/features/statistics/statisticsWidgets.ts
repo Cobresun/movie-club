@@ -5,39 +5,29 @@ import { ClubType } from "../../../lib/types/generated/db";
 import ActivityWidget from "./components/ActivityWidget.vue";
 import ClubConsensusWidget from "./components/ClubConsensusWidget.vue";
 import ClubRecordsWidget from "./components/ClubRecordsWidget.vue";
-import GenresWidget from "./components/GenresWidget.vue";
 import MemberOutliersWidget from "./components/MemberOutliersWidget.vue";
+import GenresWidget from "./components/movie/GenresWidget.vue";
+import PeopleWidget from "./components/movie/PeopleWidget.vue";
+import TmdbDeviationWidget from "./components/movie/TmdbDeviationWidget.vue";
 import NameLeaderboardWidget from "./components/NameLeaderboardWidget.vue";
-import PeopleWidget from "./components/PeopleWidget.vue";
 import PickerLeaderboardWidget from "./components/PickerLeaderboardWidget.vue";
 import ReviewerLeaderboardWidget from "./components/ReviewerLeaderboardWidget.vue";
 import ScoreChartsWidget from "./components/ScoreChartsWidget.vue";
 import StatsWidget from "./components/StatsWidget.vue";
 import TagStatsWidget from "./components/TagStatsWidget.vue";
 import TasteSimilarityWidget from "./components/TasteSimilarityWidget.vue";
-import TmdbDeviationWidget from "./components/TmdbDeviationWidget.vue";
-import {
-  albumArtists,
-  albumGenres,
-  bookAuthors,
-  bookSubjects,
-  gameDevelopers,
-  gameGenres,
-  gamePlatforms,
-} from "./statsComputers";
-import { type HistogramData, type MovieData, type WorkStatsData } from "./types";
+import { albumArtists, albumGenres } from "./metadata/album";
+import { bookAuthors, bookSubjects } from "./metadata/book";
+import { gameDevelopers, gameGenres, gamePlatforms } from "./metadata/videoGame";
+import { type WorkStatsData } from "./types";
 
 /**
  * Everything a statistics widget might need, assembled once by InsightsView and
- * handed to each widget's `props` builder. `movieData` is the movie-narrowed
- * slice the movie-only widgets read; the others take `workData` and read each
- * work's metadata through an accessor (see {@link STAT_WIDGETS}).
+ * handed to each widget's `props` builder.
  */
 export interface StatWidgetContext {
   workData: WorkStatsData[];
-  movieData: MovieData[];
   members: Member[];
-  histogramData: HistogramData[];
   clubType: ClubType;
   /** The signed-in viewer, when there is one. Widgets that offer a "you" scope
    * read it; it is undefined on the public shared page and for non-members. */
@@ -49,7 +39,7 @@ export interface StatWidgetContext {
  * props from the shared context; the optional `visible` gate handles data-driven
  * conditions (e.g. member count) that club type alone doesn't capture.
  */
-export interface StatWidgetDef {
+interface StatWidgetDef {
   /** Stable key for the `v-for` render. */
   key: string;
   component: Component;
@@ -85,7 +75,6 @@ const scoreChartsWidget: StatWidgetDef = {
   props: (ctx) => ({
     workData: ctx.workData,
     members: ctx.members,
-    histogramData: ctx.histogramData,
   }),
 };
 const activityWidget: StatWidgetDef = {
@@ -132,11 +121,9 @@ const clubConsensusWidget: StatWidgetDef = {
 };
 
 /**
- * The ordered widget list per club type. Adding a club type means adding one
- * entry here (and filling any media-specific slots) rather than sprinkling
- * `v-if="isMovieClub"` branches through InsightsView. Feature-local — it wires
- * up statistics components, so it must not live in `src/common/clubType/`
- * (that would invert the common → feature dependency; see code-quality.md).
+ * The ordered widget list per club type. It lives here rather than in
+ * `src/common/clubType/` because it wires up statistics components, and common
+ * code must not import from a feature.
  */
 export const STAT_WIDGETS: Record<ClubType, StatWidgetDef[]> = {
   [ClubType.MOVIE]: [
@@ -147,12 +134,12 @@ export const STAT_WIDGETS: Record<ClubType, StatWidgetDef[]> = {
     {
       key: "genres",
       component: GenresWidget,
-      props: (ctx) => ({ movieData: ctx.movieData, members: ctx.members }),
+      props: (ctx) => ({ movies: ctx.workData, members: ctx.members }),
     },
     {
       key: "people",
       component: PeopleWidget,
-      props: (ctx) => ({ movieData: ctx.movieData }),
+      props: (ctx) => ({ movies: ctx.workData }),
     },
     reviewerLeaderboardWidget,
     pickerLeaderboardWidget,
@@ -162,7 +149,7 @@ export const STAT_WIDGETS: Record<ClubType, StatWidgetDef[]> = {
     {
       key: "tmdb-deviation",
       component: TmdbDeviationWidget,
-      props: (ctx) => ({ movieData: ctx.movieData }),
+      props: (ctx) => ({ movies: ctx.workData }),
     },
   ],
   [ClubType.BOOK]: [
@@ -198,9 +185,7 @@ export const STAT_WIDGETS: Record<ClubType, StatWidgetDef[]> = {
     memberOutliersWidget,
     clubConsensusWidget,
   ],
-  // Score-based widgets only: every media-specific widget here reads movie or
-  // book metadata. The TV equivalents (best and worst episode, score across a
-  // season, guest-star leaderboards) are their own piece of work.
+  // Score-based widgets only: no widget reads episode metadata.
   [ClubType.TV]: [
     statsWidget,
     clubRecordsWidget,

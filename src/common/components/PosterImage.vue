@@ -5,7 +5,7 @@
   >
     <img
       v-if="hasImage"
-      :src="imageUrl ?? ''"
+      :src="imageUrl"
       :alt="alt"
       decoding="async"
       loading="eager"
@@ -21,10 +21,9 @@ import { computed, ref } from "vue";
 
 import { hasValue } from "../../../lib/checks/checks.js";
 
-// `imageUrl` is the work's stored cover/poster URL (already fully-qualified for
-// both Google Books covers and movie posters resolved via `workPosterUrl`).
-const { imageUrl = null, alt = "Poster" } = defineProps<{
-  imageUrl?: string | null;
+// `imageUrl` is fully qualified, e.g. what `workPosterUrl` returns.
+const { imageUrl = undefined, alt = "Poster" } = defineProps<{
+  imageUrl?: string;
   alt?: string;
 }>();
 

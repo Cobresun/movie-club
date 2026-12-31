@@ -17,11 +17,11 @@
         </p>
         <p v-else class="truncate text-xs text-white/70">One tap from your home screen</p>
       </div>
-      <v-btn v-if="mode === 'prompt'" class="min-h-[44px] shrink-0" @click="installApp">
+      <v-btn v-if="mode === 'prompt'" class="min-h-11 shrink-0" @click="installApp">
         Install
       </v-btn>
       <button
-        class="duration-fast ease-standard flex h-[44px] w-[44px] shrink-0 items-center justify-center text-white/60 transition-colors hover:text-white"
+        class="duration-fast ease-standard flex h-11 w-11 shrink-0 items-center justify-center text-white/60 transition-colors hover:text-white"
         aria-label="Dismiss"
         @click="dismiss"
       >

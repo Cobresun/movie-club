@@ -1,4 +1,3 @@
-import userEvent from "@testing-library/user-event";
 import { screen, within } from "@testing-library/vue";
 
 import { ClubType } from "../../../../lib/types/generated/db";
@@ -134,8 +133,7 @@ describe("StatsWidget", () => {
   });
 
   it("shows the selected year beside the all-time totals", async () => {
-    const user = userEvent.setup();
-    render(StatsWidget, {
+    const { user } = render(StatsWidget, {
       props: {
         workData: [
           makeMovie({ id: "1", createdDate: "2025-03-01T00:00:00.000Z" }),
@@ -164,8 +162,8 @@ describe("StatsWidget", () => {
     render(StatsWidget, { props: { workData: movies(90), clubType: ClubType.MOVIE } });
 
     expect(screen.queryByRole("tab")).not.toBeInTheDocument();
-    expect(screen.getByText("movies watched in 2024")).toBeInTheDocument();
-    expect(screen.getByText("movies watched all time")).toBeInTheDocument();
+    expect(screen.getByText("movie watched in 2024")).toBeInTheDocument();
+    expect(screen.getByText("movie watched all time")).toBeInTheDocument();
   });
 
   it("tells a member how many works they rated, for the year and all time", () => {

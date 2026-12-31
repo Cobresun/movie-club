@@ -18,7 +18,7 @@
         :style="{ animationDelay: `${index * 70}ms` }"
       >
         <span
-          class="flex items-center gap-1 text-[11px] font-semibold tracking-wide text-purple-300 uppercase"
+          class="text-2xs flex items-center gap-1 font-semibold tracking-wide text-purple-300 uppercase"
         >
           <mdicon :name="FUN_FACT_KIND_DISPLAY[fact.kind].icon" size="14" />
           <span>{{ FUN_FACT_KIND_DISPLAY[fact.kind].label }}</span>

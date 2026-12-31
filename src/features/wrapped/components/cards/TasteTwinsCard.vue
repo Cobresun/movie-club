@@ -43,7 +43,7 @@
           <span class="text-2xl font-bold tabular-nums">
             {{ Math.round(opposites.similarityPercent) }}%
           </span>
-          <span class="text-[10px] font-semibold tracking-widest text-white/60 uppercase">
+          <span class="text-3xs font-semibold tracking-widest text-white/60 uppercase">
             in sync
           </span>
         </p>

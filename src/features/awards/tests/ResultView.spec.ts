@@ -1,9 +1,10 @@
-import { screen, waitFor } from "@testing-library/vue";
-import { http, HttpResponse } from "msw";
+import { screen, waitFor, within } from "@testing-library/vue";
 
 import { AwardsStep, type ClubAwards } from "../../../../lib/types/awards";
 import { type DetailedMovieData } from "../../../../lib/types/movie";
 import ResultView from "../views/ResultView.vue";
+import YearView from "../views/YearView.vue";
+import { awardsApi } from "@/mocks/awards";
 import { mockIntersectionObserver } from "@/mocks/IntersectionObserver";
 import { server } from "@/mocks/server";
 import { render } from "@/tests/utils";
@@ -51,20 +52,15 @@ describe("ResultView", () => {
   });
 
   it("advances the step to Completed once every award is revealed", async () => {
-    let body: unknown = null;
-    server.use(
-      http.put("/api/club/:id/awards/:year/step", async ({ request }) => {
-        body = await request.json();
-        return new HttpResponse(null, { status: 200 });
-      }),
-    );
+    server.use(...awardsApi([clubAward]));
 
-    const { user } = render(ResultView, { props });
+    const { user } = render(YearView, { props: { clubSlug: "test-club", year: "2024" } });
 
     await user.click(await screen.findByRole("button", { name: "Reveal" }));
 
+    const progress = screen.getByRole("list", { name: "Awards progress" });
     await waitFor(() => {
-      expect(body).toMatchObject({ step: AwardsStep.Completed });
+      expect(within(progress).getAllByRole("listitem").at(-1)).toHaveTextContent("Ceremony (done)");
     });
   });
 });

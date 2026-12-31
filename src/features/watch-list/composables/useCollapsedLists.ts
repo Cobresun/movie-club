@@ -1,6 +1,8 @@
 import { ref, watch } from "vue";
 import { z } from "zod";
 
+import { isDefined } from "../../../../lib/checks/checks";
+
 /**
  * Tracks which lists the user has collapsed on a given club's lists page.
  * Persists to localStorage so state survives reloads. Keyed per-club so
@@ -12,7 +14,7 @@ export function useCollapsedLists(clubSlug: string) {
   const initial = (() => {
     try {
       const raw = localStorage.getItem(storageKey);
-      if (raw === null) return new Set<string>();
+      if (!isDefined(raw)) return new Set<string>();
       const result = z.array(z.string()).safeParse(JSON.parse(raw));
       return result.success ? new Set(result.data) : new Set<string>();
     } catch {

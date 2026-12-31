@@ -107,7 +107,7 @@
       >
         <mdicon name="chevron-left" :size="32" />
       </button>
-      <v-btn class="mx-auto min-h-[44px] px-3" :disabled="isSaving" @click="shareCard">
+      <v-btn class="mx-auto min-h-11 px-3" :disabled="isSaving" @click="shareCard">
         <mdicon
           :name="canUseNativeShare() ? 'share-variant' : 'download'"
           :size="20"

@@ -1,17 +1,18 @@
 import { type BrowsePage, type WorkSearchResult } from "../types";
+import { hasValue } from "@/../lib/checks/checks";
 import { type TMDBMovieData, type TMDBPageResponse } from "@/../lib/types/movie";
 import { http } from "@/common/http";
+import { tmdbImageUrl } from "@/common/tmdbImages";
 import { searchTmdb } from "@/common/tmdbSearch";
 
 const TMDB_KEY = import.meta.env.VITE_TMDB_API_KEY;
-const TMDB_IMAGE_BASE = "https://image.tmdb.org/t/p/w154";
 
 export function movieToResult(movie: TMDBMovieData): WorkSearchResult {
   return {
     externalId: String(movie.id),
     title: movie.title,
-    subtitle: movie.release_date ? movie.release_date.slice(0, 4) : undefined,
-    imageUrl: movie.poster_path ? `${TMDB_IMAGE_BASE}${movie.poster_path}` : undefined,
+    subtitle: hasValue(movie.release_date) ? movie.release_date.slice(0, 4) : undefined,
+    imageUrl: tmdbImageUrl("w154", movie.poster_path),
   };
 }
 

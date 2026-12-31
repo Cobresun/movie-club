@@ -35,12 +35,9 @@ function movieData(
     majorCastNames: cast.filter((c, i) => isMajorCastMember(i, c.popularity)).map((c) => c.name),
     actors: actorNames.map((name) => ({
       name,
-      character: null,
-      profilePath: null,
     })),
     directors: (opts.directors ?? []).map((name) => ({
       name,
-      profilePath: null,
     })),
     genres: opts.genres ?? [],
     production_companies: [],

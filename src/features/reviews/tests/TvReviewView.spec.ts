@@ -2,6 +2,7 @@ import { type UserEvent } from "@testing-library/user-event";
 import { fireEvent, screen, within } from "@testing-library/vue";
 import { http, HttpResponse } from "msw";
 
+import { isDefined } from "../../../../lib/checks/checks";
 import { type ClubPreview } from "../../../../lib/types/club";
 import { ClubType, WorkType } from "../../../../lib/types/generated/db";
 import {
@@ -192,7 +193,7 @@ function episodeRow(title: string) {
   const row = episodes
     .getAllByRole("listitem")
     .find((item) => within(item).queryByRole("heading", { name: title }));
-  if (row === undefined) throw new Error(`No episode row for ${title}`);
+  if (!isDefined(row)) throw new Error(`No episode row for ${title}`);
   return row;
 }
 
@@ -300,7 +301,7 @@ describe("TV reviews", () => {
       http.get("/api/club/:id/work/:workId/details", () =>
         HttpResponse.json({
           ...show.externalData,
-          actors: [{ name: "Adam Scott", character: "Mark Scout", profilePath: null }],
+          actors: [{ name: "Adam Scott", character: "Mark Scout" }],
         }),
       ),
     );

@@ -50,10 +50,10 @@ const emit = defineEmits<{
 
 const toast = useToast();
 
-const { data: nextWork } = useNextWorkItem(clubSlug);
-const { data: reviews } = useReviewsList(clubSlug);
-const reviewsListId = useReviewsListId(clubSlug);
-const { mutateAsync: queueReview } = useQueueReview(clubSlug);
+const { data: nextWork } = useNextWorkItem(() => clubSlug);
+const { data: reviews } = useReviewsList(() => clubSlug);
+const reviewsListId = useReviewsListId(() => clubSlug);
+const { mutateAsync: queueReview } = useQueueReview(() => clubSlug);
 
 const nextItem = computed(() => {
   const work = nextWork.value;

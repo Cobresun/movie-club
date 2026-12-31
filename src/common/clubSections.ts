@@ -1,6 +1,6 @@
 import { type RouteRecordNormalized } from "vue-router";
 
-import { isDefined } from "@/../lib/checks/checks";
+import { isDefined, isString } from "@/../lib/checks/checks";
 import { type ClubType } from "@/../lib/types/generated/db";
 import { clubTypeSupportsAwards } from "@/common/clubType";
 
@@ -20,7 +20,8 @@ export interface ClubSection {
   readonly icon: string;
   /**
    * Sections only some clubs have. `undefined` means every club shows it.
-   * Awards is movie-only *and* behind a club setting, mirroring the route guard.
+   * Awards needs a club type that supports it *and* a club setting, mirroring
+   * the route guard.
    */
   readonly requires?: "awards";
 }
@@ -46,7 +47,7 @@ const SECTION_NAMES = new Set(CLUB_SECTIONS.map((section) => section.name));
 
 /** Whether `name` is one of the section route names (i.e. a tab destination). */
 export function isClubSection(name: unknown): name is string {
-  return typeof name === "string" && SECTION_NAMES.has(name);
+  return isString(name) && SECTION_NAMES.has(name);
 }
 
 /**
@@ -71,14 +72,14 @@ export interface SectionRoute {
 }
 
 /**
- * The section a route belongs to, or `null` for club routes that aren't part of
+ * The section a route belongs to, or `undefined` for club routes that aren't part of
  * the bar (Club settings, the ClubHome redirect). Reads `matched` rather than
  * the route name so nested routes such as `AwardsYear` still light up their
  * parent tab.
  */
-export function sectionNameForRoute(route: SectionRoute): string | null {
+export function sectionNameForRoute(route: SectionRoute): string | undefined {
   for (const record of route.matched) {
     if (isClubSection(record.name)) return record.name;
   }
-  return null;
+  return undefined;
 }

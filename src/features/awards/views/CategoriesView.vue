@@ -61,11 +61,11 @@
           :maxlength="AWARD_TITLE_MAX_LENGTH"
           :error="error"
         />
-        <v-btn class="mt-[26px] min-h-[50px] px-2">Add</v-btn>
+        <v-btn class="mt-6.5 min-h-12.5 px-2">Add</v-btn>
       </form>
 
       <div v-if="hasElements(suggestions)" class="mt-6">
-        <h3 class="mb-2 text-[13px] font-medium text-white/60">Suggestions</h3>
+        <h3 class="text-compact mb-2 font-medium text-white/60">Suggestions</h3>
         <ul class="flex flex-wrap gap-2">
           <li v-for="suggestion in suggestions" :key="suggestion">
             <button
@@ -112,9 +112,18 @@ const { clubAward, clubSlug, year } = defineProps<{
   year: string;
 }>();
 
-const { mutate: reorderCategories } = useReorderCategories(clubSlug, year);
-const { mutate: addCategoryMutation } = useAddCategory(clubSlug, year);
-const { mutate: deleteCategory } = useDeleteCategory(clubSlug, year);
+const { mutate: reorderCategories } = useReorderCategories(
+  () => clubSlug,
+  () => year,
+);
+const { mutate: addCategoryMutation } = useAddCategory(
+  () => clubSlug,
+  () => year,
+);
+const { mutate: deleteCategory } = useDeleteCategory(
+  () => clubSlug,
+  () => year,
+);
 
 const categories = computed({
   get: () => clubAward.awards,

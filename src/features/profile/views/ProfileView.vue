@@ -43,7 +43,7 @@
       </section>
 
       <section class="mt-6 border-t border-white/10 pt-5">
-        <h2 class="pb-3 text-[11px] font-semibold tracking-widest text-white/45 uppercase">Name</h2>
+        <h2 class="text-2xs pb-3 font-semibold tracking-widest text-white/45 uppercase">Name</h2>
 
         <form class="flex flex-col gap-4" @submit.prevent="saveName">
           <v-text-field
@@ -55,14 +55,12 @@
             :error="nameError"
           />
 
-          <v-btn type="submit" class="min-h-[52px] w-full" :disabled="isNamePending">
-            Save name
-          </v-btn>
+          <v-btn type="submit" class="min-h-13 w-full" :disabled="isNamePending"> Save name </v-btn>
         </form>
       </section>
 
       <section class="mt-6 border-t border-white/10 pt-5">
-        <h2 class="pb-3 text-[11px] font-semibold tracking-widest text-white/45 uppercase">
+        <h2 class="text-2xs pb-3 font-semibold tracking-widest text-white/45 uppercase">
           Password
         </h2>
         <ChangePasswordForm />
@@ -90,8 +88,9 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref, shallowRef, useTemplateRef, watch } from "vue";
+import { computed, ref, shallowRef, useTemplateRef } from "vue";
 import { useToast } from "vue-toastification";
+import { z } from "zod";
 
 import { hasValue, isDefined } from "../../../../lib/checks/checks.js";
 import ChangePasswordForm from "../../auth/components/ChangePasswordForm.vue";
@@ -124,9 +123,9 @@ const photoToCrop = shallowRef<ImageBitmap>();
 const pickPhoto = async (event: Event) => {
   const input = event.target;
   if (!(input instanceof HTMLInputElement)) return;
-  if (!isDefined(input.files) || input.files.length === 0) return;
+  const file = input.files?.item(0);
+  if (!isDefined(file)) return;
 
-  const file = input.files[0];
   // Clearing the input is what lets the same file be picked twice — after a
   // cancelled crop, or after removing the photo it was uploaded as.
   input.value = "";
@@ -160,33 +159,35 @@ const removePhoto = () => {
 };
 
 // ── Name ───────────────────────────────────────────────────────────────────
-const editedName = ref(user.value?.name ?? "");
+const savedName = computed(() => user.value?.name ?? "");
+// What the member has typed counts only against the name they typed over, so
+// the field follows the server's name when a cold load or a save changes it.
+const draft = ref<{ over: string; value: string }>();
+const editedName = computed({
+  get: () => (draft.value?.over === savedName.value ? draft.value.value : savedName.value),
+  set: (value: string) => {
+    draft.value = { over: savedName.value, value };
+  },
+});
 const nameError = ref("");
 const { mutate: updateName, isPending: isNamePending } = useUpdateName();
 
-// The session resolves after this screen mounts on a cold load, and every
-// mutation refreshes it, so the field follows the name the server last gave us.
-watch(
-  () => user.value?.name,
-  (name) => {
-    editedName.value = name ?? "";
-  },
-);
+const nameSchema = z
+  .string()
+  .trim()
+  .min(1, "Name cannot be empty")
+  .max(100, "Name is too long (max 100 characters)");
 
 const saveName = () => {
   nameError.value = "";
 
-  const trimmedName = editedName.value.trim();
-  if (!hasValue(trimmedName)) {
-    nameError.value = "Name cannot be empty";
-    return;
-  }
-  if (trimmedName.length > 100) {
-    nameError.value = "Name is too long (max 100 characters)";
+  const parsed = nameSchema.safeParse(editedName.value);
+  if (!parsed.success) {
+    nameError.value = parsed.error.issues[0]?.message ?? "Invalid name";
     return;
   }
 
-  updateName(trimmedName, {
+  updateName(parsed.data, {
     onSuccess: () => {
       toast.success("Name updated successfully");
     },

@@ -10,11 +10,11 @@
       <div v-else-if="data" class="mx-auto max-w-6xl space-y-8">
         <!-- Work Details Section -->
         <div v-if="data.work" class="relative overflow-hidden rounded-lg">
-          <!-- Backdrop Image (movies only) -->
-          <div
-            v-if="movieData?.backdrop_path"
-            class="absolute inset-0 opacity-60"
-            :style="`background-image: url(https://image.tmdb.org/t/p/w1280${movieData.backdrop_path}); background-size: cover; background-position: center; filter: blur(8px);`"
+          <img
+            v-if="isDefined(backdropUrl)"
+            :src="backdropUrl"
+            alt=""
+            class="absolute inset-0 h-full w-full object-cover opacity-60 blur-sm"
           />
 
           <div class="relative rounded-lg bg-slate-600/60 p-8 backdrop-blur-xs">
@@ -26,8 +26,8 @@
                     <h1 class="mb-1 text-4xl font-bold wrap-break-word text-white">
                       {{ workTitle(data.work) }}
                     </h1>
-                    <p v-if="movieData?.tagline" class="text-lg text-gray-300 italic">
-                      "{{ movieData.tagline }}"
+                    <p v-if="hasValue(tagline)" class="text-lg text-gray-300 italic">
+                      "{{ tagline }}"
                     </p>
                   </div>
 
@@ -35,6 +35,7 @@
                   <div>
                     <img
                       :src="posterSrc"
+                      :alt="workTitle(data.work)"
                       class="aspect-2/3 w-full rounded-lg object-cover shadow-lg transition-transform"
                     />
                   </div>
@@ -53,23 +54,18 @@
                               averageScore.toFixed(1)
                             }}</span>
                             <span class="text-lg text-gray-400"> Club Average </span>
-                            <span class="text-sm text-gray-500"> ({{ ratingCount }} ratings) </span>
+                            <span class="text-sm text-gray-500">
+                              ({{ countLabel(ratingCount, "rating") }})
+                            </span>
                           </div>
                         </div>
                       </div>
 
-                      <div
-                        v-if="movieData?.vote_average"
-                        class="flex items-center gap-3 sm:border-l sm:border-gray-700 sm:pl-4"
-                      >
-                        <mdicon name="movie" class="h-8 w-8 text-blue-400" />
-                        <div class="flex flex-wrap items-baseline gap-2">
-                          <span class="text-3xl font-bold text-white">
-                            {{ movieData.vote_average.toFixed(1) }}
-                          </span>
-                          <span class="text-lg text-gray-400">TMDB Score</span>
-                        </div>
-                      </div>
+                      <component
+                        :is="layout.rating"
+                        v-if="isDefined(layout.rating)"
+                        :work="data.work"
+                      />
                     </div>
                   </div>
 
@@ -91,7 +87,7 @@
                           <div class="text-sm text-gray-400">
                             {{
                               memberScore(member.id).averaged
-                                ? "Episode average"
+                                ? layout.rollup?.averagedLabel
                                 : formatReviewTime(memberScore(member.id).reviewedAt)
                             }}
                           </div>
@@ -140,25 +136,26 @@
 import { computed } from "vue";
 import { useRoute } from "vue-router";
 
-import { hasElements, isDefined } from "../../../../lib/checks/checks.js";
+import { hasElements, hasValue, isDefined, isString } from "../../../../lib/checks/checks.js";
 import ReviewFactCard from "../components/ReviewFactCard.vue";
 import { computeReviewFact } from "../reviewFacts";
 import { SHARED_REVIEW_LAYOUTS } from "../sharedReviewLayouts";
-import { workTitle } from "@/common/clubType";
+import { workTitle, workBackdropPath, workPosterUrl } from "@/common/clubType";
 import CreditsLink from "@/common/components/CreditsLink.vue";
 import SharedPageCtaBanner from "@/common/components/SharedPageCtaBanner.vue";
 import SharedPageHeader from "@/common/components/SharedPageHeader.vue";
 import VAvatar from "@/common/components/VAvatar.vue";
+import { countLabel } from "@/common/countLabel";
 import { formatIsoDate } from "@/common/dates";
-import { asMovie, workPosterUrl } from "@/common/workDisplay";
+import { tmdbImageUrl } from "@/common/tmdbImages";
 import SharedReviewComments from "@/features/reviews/components/SharedReviewComments.vue";
 import SharedReviewSkeleton from "@/features/reviews/components/SharedReviewSkeleton.vue";
-import { useClub } from "@/service/useClub";
+import { useClub, useClubSlug } from "@/service/useClub";
 import { useReviewsList, useSharedReview } from "@/service/useList";
 
 const route = useRoute();
-const clubSlug = route.params.clubSlug as string;
-const workId = route.params.workId as string;
+const clubSlug = useClubSlug();
+const workId = computed(() => (isString(route.params.workId) ? route.params.workId : ""));
 
 const { data: club } = useClub(clubSlug);
 const { data, isPending, error } = useSharedReview(clubSlug, workId);
@@ -168,18 +165,23 @@ const { data, isPending, error } = useSharedReview(clubSlug, workId);
 // sees in its review drawer.
 const { data: allReviews } = useReviewsList(clubSlug);
 const reviewFact = computed(() =>
-  isDefined(allReviews.value) ? computeReviewFact(allReviews.value, workId) : undefined,
+  isDefined(allReviews.value) ? computeReviewFact(allReviews.value, workId.value) : undefined,
 );
 
 const layout = computed(() =>
-  isDefined(club.value) ? SHARED_REVIEW_LAYOUTS[club.value.type] : {},
+  isDefined(data.value) ? SHARED_REVIEW_LAYOUTS[data.value.work.type] : {},
 );
 
 const rollup = computed(() =>
-  isDefined(allReviews.value) ? layout.value.rollup?.(allReviews.value, workId) : undefined,
+  isDefined(allReviews.value)
+    ? layout.value.rollup?.scores(allReviews.value, workId.value)
+    : undefined,
 );
 
-const movieData = computed(() => asMovie(data.value?.work.externalData));
+const backdropUrl = computed(() =>
+  tmdbImageUrl("w1280", workBackdropPath(data.value?.work.externalData)),
+);
+const tagline = computed(() => layout.value.tagline?.(data.value?.work.externalData));
 const posterSrc = computed(
   () => workPosterUrl(data.value?.work.externalData, data.value?.work.imageUrl) ?? "",
 );
@@ -187,7 +189,7 @@ const posterSrc = computed(
 const averageScore = computed(() => {
   if (isDefined(rollup.value)) return rollup.value.scores.average?.score ?? 0;
   if (!data.value) return 0;
-  const scores = data.value.reviews.map((r) => Number(r.score)).filter(Boolean);
+  const scores = data.value.reviews.map((r) => r.score);
   if (scores.length === 0) return 0;
   return scores.reduce((a, b) => a + b, 0) / scores.length;
 });
@@ -218,7 +220,7 @@ const memberScore = (memberId: string): MemberScore => {
 };
 
 const formatReviewTime = (time?: string) => {
-  if (time === undefined) return "";
+  if (!hasValue(time)) return "";
   return formatIsoDate(time, "full") ?? time;
 };
 </script>

@@ -64,8 +64,8 @@ export async function renderCardImage(element: HTMLElement): Promise<Blob> {
 
   return new Promise((resolve, reject) => {
     canvas.toBlob((blob) => {
-      if (blob === null) reject(new Error("The card could not be encoded as an image"));
-      else resolve(blob);
+      if (isDefined(blob)) resolve(blob);
+      else reject(new Error("The card could not be encoded as an image"));
     }, "image/png");
   });
 }

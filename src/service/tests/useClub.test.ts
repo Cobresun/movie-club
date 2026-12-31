@@ -163,12 +163,8 @@ describe("useCreateClub", () => {
 
 describe("useUpdateClubSettings", () => {
   it("shows the new value before the server responds, then keeps it on success", async () => {
-    let release!: () => void;
-    const api = settingsApi({
-      until: new Promise<void>((resolve) => {
-        release = resolve;
-      }),
-    });
+    const { promise: until, resolve: release } = Promise.withResolvers<void>();
+    const api = settingsApi({ until });
     server.use(...api.handlers);
 
     const { result } = withSetup(trackAwards);
@@ -196,12 +192,8 @@ describe("useUpdateClubSettings", () => {
   });
 
   it("changes the club's entry in the member's clubs list too", async () => {
-    let release!: () => void;
-    const api = settingsApi({
-      until: new Promise<void>((resolve) => {
-        release = resolve;
-      }),
-    });
+    const { promise: until, resolve: release } = Promise.withResolvers<void>();
+    const api = settingsApi({ until });
     server.use(
       ...api.handlers,
       http.get("/api/member/clubs", () =>

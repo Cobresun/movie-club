@@ -30,44 +30,31 @@
         <p class="text-sm text-red-400">
           We couldn't recognize this {{ mediaNoun }}, so we couldn't generate {{ what }} for it.
         </p>
-        <button
-          class="ai-shimmer-button flex items-center justify-center gap-2 rounded-lg py-3 text-sm font-semibold text-white"
-          disabled
-        >
-          <mdicon name="creation" />
-          <span>Generate {{ what }}</span>
-        </button>
+        <AiShimmerButton disabled>Generate {{ what }}</AiShimmerButton>
       </div>
 
       <div v-else-if="isError" key="error" class="flex flex-col gap-2">
         <p class="text-sm text-red-400">Couldn't generate {{ noun }}. Please try again.</p>
-        <button
-          class="ai-shimmer-button flex items-center justify-center gap-2 rounded-lg py-3 text-sm font-semibold text-white"
-          :class="{ loading: isFetching }"
-          @click="emit('generate')"
-        >
-          <mdicon name="creation" />
-          <span>Try again</span>
-        </button>
+        <AiShimmerButton :loading="isFetching" @click="emit('generate')">Try again</AiShimmerButton>
       </div>
 
-      <button
+      <AiShimmerButton
         v-else
         key="idle"
-        class="ai-shimmer-button flex w-full items-center justify-center gap-2 rounded-lg py-3 text-sm font-semibold text-white"
-        :class="{ loading: isFetching }"
+        class="w-full"
+        :loading="isFetching"
         :disabled="isFetching"
         @click="emit('generate')"
       >
-        <mdicon name="creation" />
-        <span>{{ isFetching ? `Generating ${noun}…` : `Generate ${what}` }}</span>
-      </button>
+        {{ isFetching ? `Generating ${noun}…` : `Generate ${what}` }}
+      </AiShimmerButton>
     </Transition>
   </div>
 </template>
 
 <script setup lang="ts" generic="T">
 import { hasElements, isDefined } from "../../../../lib/checks/checks.js";
+import AiShimmerButton from "./AiShimmerButton.vue";
 
 defineProps<{
   /** Undefined until the first fetch completes; empty when the work wasn't recognized. */
@@ -92,54 +79,6 @@ const emit = defineEmits<{ generate: [] }>();
 </script>
 
 <style scoped>
-@property --ai-angle {
-  syntax: "<angle>";
-  initial-value: 0deg;
-  inherits: false;
-}
-
-.ai-shimmer-button {
-  position: relative;
-  background: #222831; /* theme background */
-  z-index: 0;
-  isolation: isolate;
-  transition: filter var(--motion-base) var(--ease-standard);
-}
-
-.ai-shimmer-button::before {
-  content: "";
-  position: absolute;
-  inset: -2px;
-  z-index: -1;
-  border-radius: inherit;
-  padding: 2px;
-  background: conic-gradient(from var(--ai-angle), #ff4ecd, #6e7bff, #4ecdff, #b14eff, #ff4ecd);
-  -webkit-mask:
-    linear-gradient(#000 0 0) content-box,
-    linear-gradient(#000 0 0);
-  -webkit-mask-composite: xor;
-  mask-composite: exclude;
-  animation: ai-spin 4s linear infinite;
-}
-
-.ai-shimmer-button.loading::before {
-  animation-duration: 1.4s;
-}
-
-.ai-shimmer-button:hover:not(:disabled) {
-  filter: brightness(1.15);
-}
-
-.ai-shimmer-button:disabled {
-  cursor: not-allowed;
-}
-
-@keyframes ai-spin {
-  to {
-    --ai-angle: 360deg;
-  }
-}
-
 .fade-enter-active,
 .fade-leave-active {
   transition: opacity var(--motion-base) var(--ease-standard);

@@ -2,8 +2,9 @@
   <Transition name="fade" appear>
     <div
       v-if="visible"
+      aria-hidden="true"
       class="backdrop fixed inset-0 touch-none overscroll-none bg-black/50"
-      :class="zIndexClass"
+      :class="zIndexClass(zIndex)"
       :style="{ opacity, transition: tracking ? 'none' : undefined }"
       @click="handleClose"
       @touchmove.prevent
@@ -13,9 +14,9 @@
 </template>
 
 <script setup lang="ts">
-import { type ZIndex, zIndexClass as zIndexClassOf } from "../zIndex.js";
+import { type ZIndex, zIndexClass } from "../zIndex.js";
 
-const props = withDefaults(
+withDefaults(
   defineProps<{
     zIndex?: ZIndex;
     // Owners flip this when their dismissal starts, so the backdrop fades out
@@ -38,8 +39,6 @@ const emit = defineEmits<{
   (e: "close"): void;
 }>();
 
-const zIndexClass = zIndexClassOf(props.zIndex);
-
 const handleClose = () => {
   emit("close");
 };
@@ -52,7 +51,6 @@ const handleClose = () => {
   transition: opacity var(--motion-base) var(--ease-standard);
 }
 
-/* Fade transition for backdrop */
 .fade-enter-active,
 .fade-leave-active {
   transition: opacity var(--motion-base) var(--ease-standard);

@@ -1,13 +1,10 @@
 import { screen, waitForElementToBeRemoved } from "@testing-library/vue";
 import { http, HttpResponse } from "msw";
 
-import { type ClubPreview } from "../../../../lib/types/club";
 import { ClubType } from "../../../../lib/types/generated/db";
 import { type WorkRecommendation } from "../../../../lib/types/recommendations";
 import { type BrowsePage, type WorkSearchResult } from "../../../../lib/types/search";
 import AddWorkModal from "../components/AddWorkModal.vue";
-import club from "@/mocks/data/club";
-import { gameClub } from "@/mocks/data/videoGames";
 import { mockIntersectionObserver } from "@/mocks/IntersectionObserver";
 import { server } from "@/mocks/server";
 import { render } from "@/tests/utils";
@@ -39,6 +36,8 @@ const recommendations: WorkRecommendation[] = [
   },
 ];
 
+const movieClubProps = { listId: "1", clubType: ClubType.MOVIE };
+
 const respondWithRecommendations = (body: WorkRecommendation[]) =>
   server.use(http.get("/api/club/:id/recommendations", () => HttpResponse.json(body)));
 
@@ -66,7 +65,7 @@ beforeEach(() => {
 describe("AddWorkModal", () => {
   it("opens on the club's recommendations, saying what each is similar to", async () => {
     respondWithRecommendations(recommendations);
-    render(AddWorkModal, { props: { listId: "1" } });
+    render(AddWorkModal, { props: movieClubProps });
 
     expect(await screen.findByRole("button", { name: /Heat/ })).toHaveTextContent(
       "Similar to Collateral and Thief",
@@ -82,7 +81,7 @@ describe("AddWorkModal", () => {
     respondWithRecommendations([
       { ...recommendations[0], similarTo: ["Collateral", "Thief", "Sicario"] },
     ]);
-    render(AddWorkModal, { props: { listId: "1" } });
+    render(AddWorkModal, { props: movieClubProps });
 
     expect(await screen.findByRole("button", { name: /Heat/ })).toHaveTextContent(
       "Similar to Collateral, Thief, and Sicario",
@@ -91,7 +90,7 @@ describe("AddWorkModal", () => {
 
   it("switches between recommendations and a collection", async () => {
     respondWithRecommendations(recommendations);
-    const { user } = render(AddWorkModal, { props: { listId: "1" } });
+    const { user } = render(AddWorkModal, { props: movieClubProps });
 
     await screen.findByText("Heat");
     await user.click(screen.getByRole("button", { name: "Now Playing" }));
@@ -110,7 +109,7 @@ describe("AddWorkModal", () => {
 
   it("explains where recommendations come from when there are none yet", async () => {
     respondWithRecommendations([]);
-    render(AddWorkModal, { props: { listId: "1" } });
+    render(AddWorkModal, { props: movieClubProps });
 
     expect(
       await screen.findByText(
@@ -123,7 +122,7 @@ describe("AddWorkModal", () => {
     server.use(
       http.get("/api/club/:id/recommendations", () => new HttpResponse(null, { status: 500 })),
     );
-    render(AddWorkModal, { props: { listId: "1" } });
+    render(AddWorkModal, { props: movieClubProps });
 
     expect(
       await screen.findByText("Recommendations couldn't be loaded. Try again later."),
@@ -131,12 +130,7 @@ describe("AddWorkModal", () => {
   });
 
   it("offers book clubs their subject tabs without recommendations", async () => {
-    server.use(
-      http.get("/api/club/:id", () =>
-        HttpResponse.json({ clubId: 1, clubName: "Test club", type: "book" }),
-      ),
-    );
-    render(AddWorkModal, { props: { listId: "1" } });
+    render(AddWorkModal, { props: { listId: "1", clubType: ClubType.BOOK } });
 
     expect(await screen.findByRole("button", { name: "Fiction" })).toHaveAttribute(
       "aria-pressed",
@@ -146,9 +140,7 @@ describe("AddWorkModal", () => {
   });
 
   describe("in a video game club", () => {
-    beforeEach(() => {
-      server.use(http.get("/api/club/:id", () => HttpResponse.json<ClubPreview>(gameClub)));
-    });
+    const gameClubProps = { listId: "1", clubType: ClubType.VIDEO_GAME };
 
     it("recommends games like the ones the club has scored", async () => {
       respondWithRecommendations([
@@ -159,7 +151,7 @@ describe("AddWorkModal", () => {
           similarTo: ["Elden Ring"],
         },
       ]);
-      render(AddWorkModal, { props: { listId: "1" } });
+      render(AddWorkModal, { props: gameClubProps });
 
       expect(await screen.findByRole("button", { name: /Tears of the Kingdom/ })).toHaveTextContent(
         "Similar to Elden Ring",
@@ -168,7 +160,7 @@ describe("AddWorkModal", () => {
 
     it("browses recent releases a page at a time", async () => {
       respondWithRecommendations([]);
-      const { user } = render(AddWorkModal, { props: { listId: "1" } });
+      const { user } = render(AddWorkModal, { props: gameClubProps });
 
       await user.click(await screen.findByRole("button", { name: "Recently released" }));
 
@@ -182,7 +174,7 @@ describe("AddWorkModal", () => {
 
     it("searches for a game to add", async () => {
       respondWithRecommendations([]);
-      const { user } = render(AddWorkModal, { props: { listId: "1" } });
+      const { user } = render(AddWorkModal, { props: gameClubProps });
 
       await user.type(await screen.findByPlaceholderText("Type to filter or search"), "zelda");
 
@@ -194,7 +186,7 @@ describe("AddWorkModal", () => {
 
     it("finds nothing for a pasted query longer than the search accepts", async () => {
       respondWithRecommendations([]);
-      const { user } = render(AddWorkModal, { props: { listId: "1" } });
+      const { user } = render(AddWorkModal, { props: gameClubProps });
       await user.type(await screen.findByPlaceholderText("Type to filter or search"), "zelda");
       expect(await screen.findByRole("button", { name: /Tears of the Kingdom/ })).toBeVisible();
 
@@ -208,9 +200,6 @@ describe("AddWorkModal", () => {
 
   it("lets album clubs browse the charts and search for albums", async () => {
     server.use(
-      http.get("/api/club/:id", () =>
-        HttpResponse.json<ClubPreview>({ ...club, type: ClubType.ALBUM }),
-      ),
       http.get("/api/work-search/album/browse/:tab", ({ params }) =>
         HttpResponse.json<BrowsePage>({
           results: [
@@ -228,7 +217,7 @@ describe("AddWorkModal", () => {
         ]),
       ),
     );
-    const { user } = render(AddWorkModal, { props: { listId: "1" } });
+    const { user } = render(AddWorkModal, { props: { listId: "1", clubType: ClubType.ALBUM } });
 
     expect(await screen.findByText("Chart Topper")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Editor's Picks" }));

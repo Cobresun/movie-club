@@ -1,11 +1,11 @@
-import { type DailyGamePuzzleStats } from "../../../lib/types/metrics";
+import { type DailyGamePuzzleStats } from "../../../../lib/types/metrics";
 import {
   formatGuesses,
   guessQuartiles,
   hardestFirst,
   rateDifficulty,
   solveBands,
-} from "./dailyGameMetrics";
+} from "../dailyGameMetrics";
 
 const puzzle = (
   puzzleNumber: number,
@@ -15,7 +15,6 @@ const puzzle = (
 ): DailyGamePuzzleStats => ({
   date: `2026-12-${String(puzzleNumber).padStart(2, "0")}`,
   puzzle: puzzleNumber,
-  answer: null,
   players,
   solved,
   medianGuesses,

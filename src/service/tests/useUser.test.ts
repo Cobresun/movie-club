@@ -1,9 +1,9 @@
 import { http } from "msw";
 
 import { useUser, useUserClubs } from "../useUser";
+import memberData from "@/mocks/data/member.json";
 import { server } from "@/mocks/server";
-import { useAuthStore } from "@/stores/auth";
-import { withSetup } from "@/tests/utils";
+import { logIn, withSetup } from "@/tests/utils";
 
 describe("useUser", () => {
   it("returns undefined when no user is in auth store", () => {
@@ -13,26 +13,14 @@ describe("useUser", () => {
   });
 
   it("maps the session user onto the club-facing user", () => {
-    const { result } = withSetup(() => {
-      const auth = useAuthStore();
-      // @ts-expect-error overwriting readonly for test
-      auth.user = {
-        id: "u-1",
-        email: "alice@test.com",
-        name: "Alice",
-        image: "https://img.test/alice.jpg",
-        createdAt: new Date(),
-        updatedAt: new Date(),
-        emailVerified: true,
-      };
-      return useUser();
-    });
+    const { result, pinia } = withSetup(() => useUser());
+    logIn(pinia);
 
     expect(result.value).toMatchObject({
-      id: "u-1",
-      name: "Alice",
-      email: "alice@test.com",
-      image: "https://img.test/alice.jpg",
+      id: memberData.id,
+      name: memberData.name,
+      email: memberData.email,
+      image: memberData.image,
     });
   });
 });

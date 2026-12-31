@@ -1,10 +1,8 @@
 import { screen } from "@testing-library/vue";
 
 import { type Member } from "../../../../lib/types/club";
-import { WorkType } from "../../../../lib/types/generated/db";
 import TasteSimilarityWidget from "../components/TasteSimilarityWidget.vue";
-import { type BookData } from "../types";
-import { makeMember, makeMovie } from "./fixtures";
+import { makeBook, makeMember, makeMovie } from "./fixtures";
 import { mockIntersectionObserver } from "@/mocks/IntersectionObserver";
 import { render } from "@/tests/utils";
 
@@ -27,25 +25,9 @@ const scoresByWork: Record<string, number>[] = [
   { m1: 5, m2: 6, m3: 1 },
 ];
 
-const workData: BookData[] = scoresByWork.map((userScores, index) => ({
-  id: `b${index}`,
-  type: WorkType.BOOK,
-  title: `Book ${index}`,
-  createdDate: "2024-01-01T00:00:00.000Z",
-  externalId: undefined,
-  imageUrl: undefined,
-  average: 5,
-  userScores,
-  scores: {},
-  dateWatched: "1/1/2024",
-}));
-
-/** The two names flanking the similarity percentage, in render order. */
-function pairLabels(): string[] {
-  return screen
-    .getAllByText(/.+/u, { selector: "span.mt-1" })
-    .map((element) => element.textContent ?? "");
-}
+const workData = scoresByWork.map((userScores, index) =>
+  makeBook({ id: `b${index}`, title: `Book ${index}`, average: 5, userScores }),
+);
 
 // ─── Presentation fixtures ────────────────────────────────────────────────────
 // A clean two-agree/one-disagree split, for the copy, gap figures and the
@@ -97,7 +79,7 @@ describe("TasteSimilarityWidget", () => {
 
     // Cal's closest is Ann at 60%, even though Ann's own closest is Bo.
     expect(screen.getByText("60%")).toBeInTheDocument();
-    expect(pairLabels()).toStrictEqual(["You", "Ann"]);
+    expect(screen.getByRole("group", { name: "You and Ann" })).toBeInTheDocument();
     expect(
       screen.getByText("The member whose scores line up closest with yours"),
     ).toBeInTheDocument();
@@ -114,7 +96,7 @@ describe("TasteSimilarityWidget", () => {
     await user.click(screen.getByRole("tab", { name: "You" }));
 
     // Cal's furthest is Bo at 50% — same number here, so assert on the pair.
-    expect(pairLabels()).toStrictEqual(["You", "Bo"]);
+    expect(screen.getByRole("group", { name: "You and Bo" })).toBeInTheDocument();
   });
 
   it("opens on the closest-matching pair", () => {

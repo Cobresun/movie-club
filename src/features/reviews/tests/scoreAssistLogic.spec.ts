@@ -1,3 +1,4 @@
+import { isDefined } from "../../../../lib/checks/checks";
 import { type DetailedBookData } from "../../../../lib/types/book";
 import { WorkType } from "../../../../lib/types/generated/db";
 import {
@@ -16,9 +17,16 @@ import {
   type ScoredCandidate,
   startSession,
 } from "../composables/scoreAssistLogic";
-import { makeWorkSimilarity, workSimilarity } from "@/common/clubType";
+import { makeWorkSimilarity } from "@/common/clubType";
 
 const CURRENT_CLUB_ID = "club-1";
+
+/** One comparison with no catalogue behind it, so every tag weighs the same. */
+const workSimilarity = (
+  type: WorkType,
+  targetData: DetailedWorkData | undefined,
+  candidateData: DetailedWorkData | undefined,
+) => makeWorkSimilarity(type, [])(targetData, candidateData);
 
 function movieData(
   opts: {
@@ -35,13 +43,10 @@ function movieData(
     kind: "movie",
     actors: (opts.actors ?? []).map((name) => ({
       name,
-      character: null,
-      profilePath: null,
     })),
     majorCastNames: opts.actors ?? [],
     directors: (opts.directors ?? []).map((name) => ({
       name,
-      profilePath: null,
     })),
     genres: opts.genres ?? [],
     production_companies: opts.companies ?? [],
@@ -156,7 +161,7 @@ function runToCompletion(pool: ScoredCandidate[], answer: ComparisonAnswer) {
   let session = startSession(target(), pool);
   const seen = new Set<string>();
   let guard = 0;
-  while (session.pivot !== undefined && guard < 100) {
+  while (isDefined(session.pivot) && guard < 100) {
     expect(seen.has(session.pivot.workId)).toBe(false);
     seen.add(session.pivot.workId);
     session = answerComparison(session, answer);
@@ -318,20 +323,16 @@ describe("answerComparison", () => {
     expect(session.pivot?.score).toBe(6);
 
     session = answerComparison(session, "less");
-    expect(session.result).toMatchObject({
-      kind: "converged",
-      suggestedScore: 5.5,
-    });
-    expect(session.result?.lowerWork?.workId).toBe("w5");
-    expect(session.result?.upperWork?.workId).toBe("w6");
+    expect(session.suggestedScore).toBe(5.5);
+    expect(session.lowerWork?.workId).toBe("w5");
+    expect(session.upperWork?.workId).toBe("w6");
   });
 
   it("finishes immediately at the pivot's score on 'about the same'", () => {
     let session = startSession(target(), [candidate("a", 7.3)]);
     session = answerComparison(session, "same");
-    expect(session.result?.kind).toBe("matched");
-    expect(session.result?.suggestedScore).toBe(7.3);
-    expect(session.result?.matchedWork?.workId).toBe("a");
+    expect(session.pivot).toBeUndefined();
+    expect(session.suggestedScore).toBe(7.3);
   });
 
   it("discards a skipped pivot without narrowing or counting", () => {
@@ -349,10 +350,7 @@ describe("answerComparison", () => {
     const dupes = [0, 1, 2, 3, 4].map((n) => candidate(`w${n}`, 7));
     let session = startSession(target(), dupes);
     session = answerComparison(session, "more");
-    expect(session.result).toMatchObject({
-      kind: "aboveAll",
-      suggestedScore: 7.5,
-    });
+    expect(session.suggestedScore).toBe(7.5);
   });
 });
 
@@ -363,7 +361,7 @@ describe("termination and suggestions", () => {
     );
     for (const answer of ["more", "less", "skip", "same"] as const) {
       const session = runToCompletion(pool, answer);
-      expect(session.result).toBeDefined();
+      expect(session.suggestedScore).toBeDefined();
       expect(session.comparisons).toBeLessThanOrEqual(MAX_COMPARISONS);
     }
   });
@@ -373,61 +371,46 @@ describe("termination and suggestions", () => {
     session = answerComparison(session, "more"); // pivot a (6)
     session = answerComparison(session, "less"); // pivot b (8.5)
     // Bracket (6, 8.5) -> midpoint 7.25, kept as-is rather than snapped to 7.5.
-    expect(session.result).toMatchObject({
-      kind: "converged",
-      suggestedScore: 7.25,
-    });
+    expect(session.suggestedScore).toBe(7.25);
 
     // A midpoint with more than two decimals is rounded to two.
     let odd = startSession(target(), [candidate("c", 6), candidate("d", 8.55)]);
     odd = answerComparison(odd, "more"); // pivot c (6)
     odd = answerComparison(odd, "less"); // pivot d (8.55)
     // Bracket (6, 8.55) -> midpoint 7.275 -> 7.28
-    expect(odd.result).toMatchObject({
-      kind: "converged",
-      suggestedScore: 7.28,
-    });
+    expect(odd.suggestedScore).toBe(7.28);
   });
 
   it("suggests just above the top-rated work, capped at 10", () => {
     let session = startSession(target(), [candidate("a", 9.8)]);
     session = answerComparison(session, "more");
-    expect(session.result).toMatchObject({
-      kind: "aboveAll",
-      suggestedScore: 10,
-    });
-    expect(session.result?.lowerWork?.workId).toBe("a");
+    expect(session.suggestedScore).toBe(10);
+    expect(session.lowerWork?.workId).toBe("a");
   });
 
   it("suggests just below the lowest-rated work, floored at 0", () => {
     let low = startSession(target(), [candidate("a", 2)]);
     low = answerComparison(low, "less");
-    expect(low.result).toMatchObject({ kind: "belowAll", suggestedScore: 1.5 });
+    expect(low.suggestedScore).toBe(1.5);
 
     let floor = startSession(target(), [candidate("a", 0.2)]);
     floor = answerComparison(floor, "less");
-    expect(floor.result).toMatchObject({ kind: "belowAll", suggestedScore: 0 });
+    expect(floor.suggestedScore).toBe(0);
   });
 
   it("falls back to the scale midpoint when every pivot is skipped", () => {
     let session = startSession(target(), [candidate("a", 3), candidate("b", 8)]);
     session = answerComparison(session, "skip");
     session = answerComparison(session, "skip");
-    expect(session.result).toMatchObject({
-      kind: "converged",
-      suggestedScore: 5,
-    });
-    expect(session.result?.lowerWork).toBeUndefined();
-    expect(session.result?.upperWork).toBeUndefined();
+    expect(session.suggestedScore).toBe(5);
+    expect(session.lowerWork).toBeUndefined();
+    expect(session.upperWork).toBeUndefined();
   });
 
   it("resolves immediately for an empty pool", () => {
     const session = startSession(target(), []);
     expect(session.pivot).toBeUndefined();
-    expect(session.result).toMatchObject({
-      kind: "converged",
-      suggestedScore: 5,
-    });
+    expect(session.suggestedScore).toBe(5);
   });
 });
 

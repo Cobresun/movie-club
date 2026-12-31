@@ -1,15 +1,11 @@
 import { ref, type Ref } from "vue";
 
+import { vibrate } from "@/common/haptics";
+
 const MIN_INTERVAL = 80;
 const MAX_INTERVAL = 400;
 const CYCLE_COUNT = 20;
 const REVEAL_PAUSE_MS = 1500;
-
-function vibrate(pattern: number | number[]) {
-  if (typeof navigator !== "undefined" && "vibrate" in navigator) {
-    navigator.vibrate(pattern);
-  }
-}
 
 export function useRandomPicker<T>(items: Ref<T[]>) {
   const currentItem = ref<T | undefined>();

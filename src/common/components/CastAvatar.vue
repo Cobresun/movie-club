@@ -26,10 +26,10 @@ import { profileImageUrl } from "../tmdbImages";
 
 interface Props {
   name: string;
-  profilePath: string | null;
+  profilePath?: string;
   size?: number;
 }
-const { name, profilePath, size = 64 } = defineProps<Props>();
+const { name, profilePath = undefined, size = 64 } = defineProps<Props>();
 
 const loaded = ref(false);
 const errored = ref(false);

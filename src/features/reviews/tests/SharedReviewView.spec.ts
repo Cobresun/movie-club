@@ -2,6 +2,7 @@ import { screen, within } from "@testing-library/vue";
 import { http, HttpResponse } from "msw";
 import { useRoute } from "vue-router";
 
+import { isDefined } from "../../../../lib/checks/checks";
 import { type ClubPreview, DEFAULT_CLUB_SETTINGS } from "../../../../lib/types/club";
 import { ClubType, WorkType } from "../../../../lib/types/generated/db";
 import {
@@ -20,6 +21,8 @@ mockIntersectionObserver();
 const sharedReview = {
   clubName: "Test Club",
   work: {
+    id: "work-1",
+    type: WorkType.MOVIE,
     title: "Inception",
     imageUrl: "https://test.com/poster.jpg",
     externalData: {
@@ -30,6 +33,7 @@ const sharedReview = {
       production_companies: [],
       production_countries: [],
       tagline: "Your mind is the scene of the crime.",
+      vote_average: 8.37,
     },
   },
   members: [{ id: "1", name: "dev", image: "https://test.com/dev.jpg" }],
@@ -38,6 +42,10 @@ const sharedReview = {
 };
 
 describe("SharedReviewView", () => {
+  beforeEach(() => {
+    useRoute().params.workId = "work-1";
+  });
+
   it("renders the shared review's work and member", async () => {
     server.use(
       http.get("/api/club/:id/reviews/:workId/shared", () => HttpResponse.json(sharedReview)),
@@ -51,6 +59,31 @@ describe("SharedReviewView", () => {
         exact: false,
       }),
     ).toBeInTheDocument();
+    expect(screen.getByRole("img", { name: "Inception" })).toBeInTheDocument();
+    expect(screen.getByText("8.4")).toBeInTheDocument();
+    expect(screen.getByText("TMDB Score")).toBeInTheDocument();
+    expect(screen.getByText("(1 rating)")).toBeInTheDocument();
+  });
+
+  it("counts a score of 0 towards the average", async () => {
+    const [review] = sharedReview.reviews;
+    server.use(
+      http.get("/api/club/:id/reviews/:workId/shared", () =>
+        HttpResponse.json({
+          ...sharedReview,
+          members: [...sharedReview.members, { id: "2", name: "ana" }],
+          reviews: [
+            { ...review, score: 0 },
+            { ...review, user_id: "2", score: 9 },
+          ],
+        }),
+      ),
+    );
+
+    render(SharedReviewView);
+
+    expect(await screen.findByText("4.5")).toBeInTheDocument();
+    expect(screen.getByText("(2 ratings)")).toBeInTheDocument();
   });
 
   it("shows the error state when the shared review fails to load", async () => {
@@ -215,7 +248,7 @@ describe("SharedReviewView for a TV show", () => {
 
   it("scores the show as the club sees it, averaging a member who scored only episodes", async () => {
     const [show, ...episodes] = reviews;
-    if (show === undefined) throw new Error("No show in the fixture");
+    if (!isDefined(show)) throw new Error("No show in the fixture");
     server.use(
       http.get("/api/club/:id/list/reviews", () =>
         HttpResponse.json<DetailedReviewListItem[]>([

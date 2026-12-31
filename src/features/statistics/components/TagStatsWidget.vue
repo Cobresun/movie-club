@@ -18,10 +18,10 @@
         </div>
         <div class="flex shrink-0 items-center gap-3 text-sm">
           <span class="text-gray-400">
-            {{ tag.count }} {{ tag.count === 1 ? noun : pluralNoun }}
+            {{ countLabel(tag.count, noun) }}
           </span>
           <span
-            class="min-w-[3rem] rounded bg-emerald-900/40 px-2 py-1 text-center font-semibold text-emerald-300"
+            class="min-w-12 rounded bg-emerald-900/40 px-2 py-1 text-center font-semibold text-emerald-300"
           >
             {{ tag.averageScore }}
           </span>
@@ -47,7 +47,7 @@
           </div>
         </div>
         <span
-          class="bg-primary/20 text-highlight min-w-[3rem] rounded px-2 py-1 text-center text-sm font-semibold"
+          class="bg-primary/20 text-highlight min-w-12 rounded px-2 py-1 text-center text-sm font-semibold"
         >
           {{ tag.count }}
         </span>
@@ -63,9 +63,10 @@ import { hasElements } from "../../../../lib/checks/checks.js";
 import { type ClubType } from "../../../../lib/types/generated/db";
 import { computeTagCounts, computeTagStats, MIN_TAG_COUNT } from "../statsComputers";
 import { type WorkStatsData } from "../types";
-import SegmentedToggle from "./SegmentedToggle.vue";
 import { clubTypeConfig, clubTypeStats } from "@/common/clubType";
+import SegmentedToggle from "@/common/components/SegmentedToggle.vue";
 import WidgetShell from "@/common/components/WidgetShell.vue";
+import { countLabel } from "@/common/countLabel";
 
 type Mode = "rated" | "counted";
 
@@ -101,8 +102,7 @@ const modeOptions = computed(() => {
 
 const hasData = computed(() => modeOptions.value.length > 0);
 
-// Fall back to the first tab with data rather than watching for changes
-// (see code-quality.md on avoiding watch()).
+// The picked tab can lose its data when the works change; land on the first that has some.
 const selectedMode = ref<Mode>("rated");
 const mode = computed<Mode>({
   get: () =>

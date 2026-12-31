@@ -5,11 +5,11 @@ import {
   type RouteLocationNormalized,
   type RouteLocationRaw,
 } from "vue-router";
+import { z } from "zod";
 
 import { hasElements, isDefined, isString } from "../../lib/checks/checks.js";
-import { ClubType } from "../../lib/types/generated/db";
 import { DEFAULT_CLUB_SECTION } from "../common/clubSections";
-import { clubTypeDailyGame, dailyGameClubTypes } from "../common/clubType";
+import { clubTypeDailyGame, clubTypeSupportsAwards, dailyGameClubTypes } from "../common/clubType";
 import {
   getLastClubSection,
   rememberClubSection,
@@ -54,6 +54,9 @@ const dailyGameRoutes = dailyGameClubTypes().flatMap((clubType) => {
     : [];
 });
 
+// A day that isn't a date is dropped, so the archive marks today instead.
+const archiveQuerySchema = z.object({ day: z.iso.date().optional().catch(undefined) });
+
 // The archive and its past days, apart from `dailyGameRoutes` so shared
 // `/play/<club type>` links keep resolving to each game's own page.
 const dailyGameArchiveRoutes: RouteRecordRaw[] = dailyGameClubTypes().flatMap((clubType) => {
@@ -66,7 +69,7 @@ const dailyGameArchiveRoutes: RouteRecordRaw[] = dailyGameClubTypes().flatMap((c
       component: () => import("../features/daily-game/views/DailyGameArchiveView.vue"),
       props: (to) => ({
         clubType,
-        selected: isString(to.query.day) ? to.query.day : undefined,
+        selected: archiveQuerySchema.parse(to.query).day,
       }),
       meta: { noAuth: true },
     },
@@ -164,10 +167,10 @@ const clubGuard = async (to: RouteLocationNormalized): Promise<RouteLocationRaw 
 };
 
 /**
- * Guard for movie-only features (Awards). Book clubs are redirected to their
- * club home, mirroring the nav which hides these entries for them.
+ * Guard for Awards. A club type without awards is sent to its default section,
+ * mirroring the nav, which hides the tab for it.
  */
-const movieClubOnly = async (to: RouteLocationNormalized): Promise<RouteLocationRaw | true> => {
+const awardsClubOnly = async (to: RouteLocationNormalized): Promise<RouteLocationRaw | true> => {
   const auth = useAuthStore();
   const clubSlug = to.params.clubSlug;
   if (!isString(clubSlug)) {
@@ -181,7 +184,7 @@ const movieClubOnly = async (to: RouteLocationNormalized): Promise<RouteLocation
   }
 
   const club = findClub();
-  if (club && club.type !== ClubType.MOVIE) {
+  if (club && !clubTypeSupportsAwards(club.type)) {
     return { name: DEFAULT_CLUB_SECTION, params: { clubSlug } };
   }
   return true;
@@ -398,7 +401,7 @@ const routes: RouteRecordRaw[] = [
         path: "awards",
         name: "Awards",
         component: () => import("../features/awards/views/AwardsView.vue"),
-        beforeEnter: movieClubOnly,
+        beforeEnter: awardsClubOnly,
         props: true,
         children: [
           {

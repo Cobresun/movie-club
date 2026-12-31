@@ -1,7 +1,7 @@
 <template>
   <WidgetShell
     title="Where clubs stand"
-    :subtitle="`${formatCount(total)} clubs, by their most recent review, comment, or list add`"
+    :subtitle="`${countLabel(total, 'club')}, by their most recent review, comment, or list add`"
     outer-class="w-full"
   >
     <div
@@ -13,14 +13,27 @@
         v-for="segment in visibleSegments"
         :key="segment.key"
         class="h-full first:rounded-l-full last:rounded-r-full"
-        :class="segment.barClass"
+        :class="{
+          'bg-emerald-400': segment.key === 'active',
+          'bg-amber-400': segment.key === 'quiet',
+          'bg-rose-400': segment.key === 'dormant',
+          'bg-slate-500': segment.key === 'never',
+        }"
         :style="{ width: `${segment.percent}%` }"
       />
     </div>
 
     <ul class="mt-4 grid grid-cols-2 gap-x-4 gap-y-3 sm:grid-cols-4">
       <li v-for="segment in segments" :key="segment.key" class="flex items-start gap-2">
-        <span class="mt-1.5 size-2.5 shrink-0 rounded-full" :class="segment.barClass" />
+        <span
+          class="mt-1.5 size-2.5 shrink-0 rounded-full"
+          :class="{
+            'bg-emerald-400': segment.key === 'active',
+            'bg-amber-400': segment.key === 'quiet',
+            'bg-rose-400': segment.key === 'dormant',
+            'bg-slate-500': segment.key === 'never',
+          }"
+        />
         <div>
           <p class="text-sm text-white">
             <span class="font-semibold tabular-nums">{{ formatCount(segment.count) }}</span>
@@ -45,6 +58,7 @@ import { computed } from "vue";
 import { ClubStatus } from "../../../../lib/types/metrics";
 import { formatCount, percentOf } from "../formatMetrics";
 import WidgetShell from "@/common/components/WidgetShell.vue";
+import { countLabel } from "@/common/countLabel";
 
 const props = defineProps<{
   status: ClubStatus;
@@ -63,28 +77,24 @@ const segments = computed(() =>
       label: "active",
       hint: "In the last 30 days",
       count: props.status.active,
-      barClass: "bg-emerald-400",
     },
     {
       key: "quiet",
       label: "quiet",
       hint: "30–90 days ago",
       count: props.status.quiet,
-      barClass: "bg-amber-400",
     },
     {
       key: "dormant",
       label: "dormant",
       hint: "Over 90 days ago",
       count: props.status.dormant,
-      barClass: "bg-rose-400",
     },
     {
       key: "never",
       label: "never started",
       hint: "Nothing, ever",
       count: props.status.neverStarted,
-      barClass: "bg-slate-500",
     },
   ].map((segment) => ({ ...segment, percent: percentOf(segment.count, total.value) })),
 );

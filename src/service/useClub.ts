@@ -98,7 +98,7 @@ export function useMembers(clubSlug: MaybeRefOrGetter<string>) {
   return useQuery<Member[]>({
     queryKey: computed(() => ["members", slug.value]),
     queryFn: async () => (await http.get<Member[]>(`/api/club/${slug.value}/members`)).data,
-    enabled: () => slug.value !== "",
+    enabled: () => hasValue(slug.value),
   });
 }
 

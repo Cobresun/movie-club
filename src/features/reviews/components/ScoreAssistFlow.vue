@@ -8,7 +8,7 @@
       <div class="flex justify-center gap-4">
         <button
           type="button"
-          class="duration-fast ease-standard hover:ring-primary focus-visible:ring-primary w-40 rounded-lg transition hover:scale-[1.03] hover:ring-4 focus-visible:ring-4 focus-visible:outline-hidden active:scale-[0.98]"
+          class="duration-fast ease-standard hover:ring-primary focus-visible:ring-primary w-40 rounded-lg transition hover:scale-103 hover:ring-4 focus-visible:ring-4 focus-visible:outline-hidden active:scale-98"
           :aria-label="`I liked ${targetTitle} more`"
           @click="answer('more')"
         >
@@ -22,7 +22,7 @@
           <button
             :key="pivot.workId"
             type="button"
-            class="duration-fast ease-standard hover:ring-primary focus-visible:ring-primary w-40 rounded-lg transition hover:scale-[1.03] hover:ring-4 focus-visible:ring-4 focus-visible:outline-hidden active:scale-[0.98]"
+            class="duration-fast ease-standard hover:ring-primary focus-visible:ring-primary w-40 rounded-lg transition hover:scale-103 hover:ring-4 focus-visible:ring-4 focus-visible:outline-hidden active:scale-98"
             :aria-label="`I liked ${workTitle(pivot)} more`"
             @click="answer('less')"
           >
@@ -70,15 +70,18 @@ import { type DetailedReviewListItem, type WorkDataSummary } from "../../../../l
 import { type ComparisonAnswer, type ScoredCandidate } from "../composables/scoreAssistLogic";
 import { useScoreAssist } from "../composables/useScoreAssist";
 import { formatScore } from "../scoreScale";
-import { clubTypeConfig, workNoun, workStillUrl, workTitle } from "@/common/clubType";
+import {
+  clubTypeConfig,
+  workNoun,
+  workStillUrl,
+  workTitle,
+  workPosterUrl,
+} from "@/common/clubType";
 import WorkPosterCard from "@/common/components/WorkPosterCard.vue";
-import { workPosterUrl } from "@/common/workDisplay";
 
-// Content-only: the comparison flow with no overlay of its own, so hosts can
-// swap it into whatever surface is already open (ScoreEntryModal and the
-// drawer's ScoreEntryDock replace their dial with this; ScoreAssistModal
-// wraps it in a fresh v-modal) instead of stacking a second modal/sheet on
-// top.
+// Content-only, with no overlay of its own: ScoreEntryModal and the drawer's
+// ScoreEntryDock swap their dial for this instead of stacking a second
+// overlay on top.
 const {
   target,
   candidates,
@@ -99,20 +102,25 @@ const emit = defineEmits<{
   (e: "suggest", score: number): void;
 }>();
 
-const { pivot, result, answer: answerSession, progressLabel } = useScoreAssist(target, candidates);
+const {
+  pivot,
+  suggestedScore,
+  answer: answerSession,
+  progressLabel,
+} = useScoreAssist(target, candidates);
 
 const targetTitle = computed(() => workTitle(target));
 
-// Candidates are always the club's own unit (an episode, for TV), so a target
-// at another level — a show — is compared without naming either.
+// Candidates are always the unit the club scores, so a target at another level
+// is compared without naming either.
 const question = computed(() => {
   const noun = clubTypeConfig(clubType).noun;
   const targetNoun = workNoun(target);
   return targetNoun === noun ? `Which ${noun} did you like more?` : "Which did you like more?";
 });
 
-// Every episode of a show shares its poster, so an episode is shown by its
-// own still: two posters side by side would be indistinguishable.
+// Works that share a poster are shown by their own stills: two posters side by
+// side would be indistinguishable.
 const cardImage = (work: { imageUrl?: string; externalData?: WorkDataSummary }) => {
   const still = workStillUrl(work.externalData);
   return isDefined(still)
@@ -135,9 +143,8 @@ const toast = useToast();
 // so the user can save it (or tweak it first) themselves.
 const answer = (choice: ComparisonAnswer) => {
   answerSession(choice);
-  const outcome = result.value;
-  if (!isDefined(outcome)) return;
-  const score = outcome.suggestedScore;
+  const score = suggestedScore.value;
+  if (!isDefined(score)) return;
   toast.success(`We picked ${formatScore(score)}/10`);
   emit("suggest", score);
 };
@@ -147,8 +154,8 @@ const answer = (choice: ComparisonAnswer) => {
 .pivot-swap-enter-active,
 .pivot-swap-leave-active {
   transition:
-    opacity 150ms ease,
-    transform 150ms ease;
+    opacity var(--motion-fast) var(--ease-standard),
+    transform var(--motion-fast) var(--ease-standard);
 }
 
 .pivot-swap-enter-from {
@@ -159,12 +166,5 @@ const answer = (choice: ComparisonAnswer) => {
 .pivot-swap-leave-to {
   opacity: 0;
   transform: translateX(-0.5rem);
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .pivot-swap-enter-active,
-  .pivot-swap-leave-active {
-    transition: none;
-  }
 }
 </style>

@@ -265,7 +265,6 @@
         "key": "movie:x1",
         "title": "Custom Screening",
         "type": "movie",
-        "imageUrl": null,
         "clubs": 1,
         "reviews": 2,
         "averageScore": 6,
@@ -311,7 +310,6 @@
         "key": "movie:872585",
         "title": "Oppenheimer",
         "type": "movie",
-        "imageUrl": null,
         "clubs": 3,
         "adds": 4
       }
@@ -351,7 +349,6 @@
         "memberNames": ["Solo"],
         "reviews": 0,
         "events": 0,
-        "lastActiveAt": null,
         "createdAt": "2026-09-24T00:00:00.000Z"
       },
       {
@@ -372,7 +369,6 @@
       {
         "userId": "10",
         "name": "Cobresun Official",
-        "image": null,
         "reviews": 21,
         "comments": 4,
         "listAdds": 9,
@@ -383,7 +379,6 @@
       {
         "userId": "11",
         "name": "Quiet Commenter",
-        "image": null,
         "reviews": 0,
         "comments": 1,
         "listAdds": 0,
@@ -396,12 +391,10 @@
       {
         "userId": "12",
         "name": "Fresh Face",
-        "image": null,
         "reviews": 0,
         "comments": 0,
         "listAdds": 0,
         "clubs": 0,
-        "lastActiveAt": null,
         "joinedAt": "2026-09-22T00:00:00.000Z"
       }
     ]
@@ -411,23 +404,18 @@
       "kind": "review",
       "at": "2026-09-25T20:00:00.000Z",
       "userName": "Brian Norman",
-      "userImage": null,
       "clubName": "Cobresun",
       "clubSlug": "cobresun",
       "workTitle": "The Matrix",
-      "workImageUrl": null,
       "score": 8.5
     },
     {
       "kind": "comment",
       "at": "2026-09-25T19:00:00.000Z",
       "userName": "Kevin",
-      "userImage": null,
       "clubName": "Cobresun",
       "clubSlug": "cobresun",
-      "workTitle": "The Matrix",
-      "workImageUrl": null,
-      "score": null
+      "workTitle": "The Matrix"
     }
   ],
   "acquisition": {
@@ -436,7 +424,7 @@
       { "source": "share", "signups": 0, "activated": 0 },
       { "source": "referral", "signups": 16, "activated": 6 },
       { "source": "direct", "signups": 1, "activated": 0 },
-      { "source": null, "signups": 2, "activated": 1 }
+      { "signups": 2, "activated": 1 }
     ],
     "referrers": [
       { "referrer": "birthdaybot", "signups": 2, "activated": 1 },
@@ -444,7 +432,7 @@
     ],
     "campaigns": [
       { "utmSource": "reddit", "utmCampaign": "test1_bookclub", "signups": 14, "activated": 5 },
-      { "utmSource": "share", "utmCampaign": null, "signups": 3, "activated": 1 }
+      { "utmSource": "share", "signups": 3, "activated": 1 }
     ]
   },
   "dailyGames": [
@@ -491,7 +479,6 @@
         {
           "date": "2026-09-24",
           "puzzle": 10,
-          "answer": null,
           "players": 0,
           "solved": 0,
           "hinted": 0

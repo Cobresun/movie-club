@@ -100,7 +100,7 @@ const emit = defineEmits<{
 }>();
 
 const headingId = useId();
-const closeButton = ref<HTMLButtonElement | null>(null);
+const closeButton = ref<HTMLButtonElement>();
 
 const hasActiveFilters = computed(() => Object.values(props.selections).some(isDefined));
 
@@ -116,7 +116,7 @@ function rangeSelection(key: string): RangeSelection | undefined {
 
 function rangeSummary(option: RangeFilterOption) {
   const selection = rangeSelection(option.key);
-  return selection === undefined ? "Any" : describeRange(selection, option.format);
+  return isDefined(selection) ? describeRange(selection, option.format) : "Any";
 }
 
 onMounted(() => {

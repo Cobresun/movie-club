@@ -110,8 +110,7 @@ describe("AwardRanking", () => {
   });
 
   it("resolves each nominator's avatar from the member id, so a rename follows", () => {
-    // Nominations store user ids, not names (#397): the same fixture rendered
-    // against renamed members shows the new name with no data migration.
+    // Nominations store user ids, so a renamed member shows under the new name.
     const renamed = [
       { id: "1", email: "dev@email.com", name: "Renamed Dev" },
       { id: "2", email: "user@email.com", name: "Renamed User" },

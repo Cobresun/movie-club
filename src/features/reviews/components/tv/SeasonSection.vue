@@ -100,7 +100,7 @@
         :work="openedWork.work"
         :members="members"
         :delete-review="deleteReview"
-        :revealed-movie-ids="revealedMovieIds"
+        :revealed-work-ids="revealedWorkIds"
         :has-rated="hasRated"
         :current-user-id="currentUserId"
         :save-score="openedWork.saveScore"
@@ -118,13 +118,8 @@ import { isDefined } from "../../../../../lib/checks/checks.js";
 import { Member } from "../../../../../lib/types/club";
 import { DetailedReviewListItem, ReviewScores } from "../../../../../lib/types/lists";
 import { formatTvAddress } from "../../../../../lib/types/tv";
-import {
-  buildEpisodeCards,
-  episodePreview,
-  ScoreTarget,
-  withMemberScore,
-} from "../../episodeCards";
-import { hasOwnScore, isOthersScore, scoreEntries } from "../../reviewScores";
+import { hasOwnScore, isOthersScore, scoreEntries, withMemberScore } from "../../reviewScores";
+import { buildEpisodeCards, episodePreview, ScoreTarget } from "../../tv/episodeCards";
 import {
   coverageLabel,
   coveragePercent,
@@ -134,7 +129,7 @@ import {
   seasonRevealKey,
   seasonTabId,
   ShowNode,
-} from "../../reviewTree";
+} from "../../tv/reviewTree";
 import ScoreChips from "../ScoreChips.vue";
 import WorkDetailsDrawer from "../WorkDetailsDrawer.vue";
 import EpisodeRow from "./EpisodeRow.vue";
@@ -148,7 +143,7 @@ const props = defineProps<{
   season: SeasonNode;
   members: Member[];
   deleteReview: (workId: string) => void;
-  revealedMovieIds: Set<string>;
+  revealedWorkIds: Set<string>;
   hasRated: (workId: string) => boolean;
   currentUserId?: string;
 }>();
@@ -261,7 +256,7 @@ const revealKey = computed(() => seasonRevealKey(props.show.showId, props.season
 const revealed = computed(
   () =>
     hasOwnScore(props.season.scores, props.currentUserId) ||
-    props.revealedMovieIds.has(revealKey.value),
+    props.revealedWorkIds.has(revealKey.value),
 );
 const canReveal = computed(
   () =>
@@ -279,7 +274,7 @@ const cardViews = computed(() =>
     // Everyone else's scores stay hidden until you have scored the episode
     // yourself, or revealed them.
     const isRevealed =
-      ownScore || (isDefined(card.node) && props.revealedMovieIds.has(card.node.workId));
+      ownScore || (isDefined(card.node) && props.revealedWorkIds.has(card.node.workId));
     return {
       card,
       entries,
@@ -295,7 +290,7 @@ const cardViews = computed(() =>
 );
 
 // -- The details drawer -------------------------------------------------------
-// An episode opens in the same drawer as movies and books, score entry and
+// An episode opens in the same drawer as any other work, score entry and
 // all. One nobody has scored yet opens as a preview, scored through the show
 // until that save lists it — the key stays put, so the drawer switches to the
 // real work in place.

@@ -1,14 +1,14 @@
-import { hasValue } from "../../../lib/checks/checks.js";
-import { WorkType } from "../../../lib/types/generated/db";
-import { type DetailedReviewListItem, type ReviewScores } from "../../../lib/types/lists";
+import { hasValue, isDefined } from "../../../../lib/checks/checks.js";
+import { WorkType } from "../../../../lib/types/generated/db";
+import { type DetailedReviewListItem, type ReviewScores } from "../../../../lib/types/lists";
 import {
   episodeCode,
   formatTvAddress,
   type TMDBTvEpisodeData,
   type TvDataSummary,
-} from "../../../lib/types/tv";
+} from "../../../../lib/types/tv";
 import { type EpisodeNode } from "./reviewTree";
-import { tmdbStillUrl } from "@/common/clubType/tv/data";
+import { tmdbImageUrl } from "@/common/tmdbImages";
 import { OPTIMISTIC_WORK_ID } from "@/service/useList";
 
 /** One episode in a season's list, scored or not. */
@@ -60,13 +60,11 @@ export function buildEpisodeCards(
     cards.set(episode.episode_number, {
       episodeNumber: episode.episode_number,
       title: node?.title ?? episode.name ?? episodeCode(seasonNumber, episode.episode_number),
-      stillUrl:
-        node?.review.imageUrl ??
-        (hasValue(episode.still_path) ? tmdbStillUrl(episode.still_path) : undefined),
+      stillUrl: node?.review.imageUrl ?? tmdbImageUrl("w300", episode.still_path),
       airDate: hasValue(episode.air_date) ? episode.air_date : node?.airDate,
       node,
       tmdb: episode,
-      aired: node !== undefined || (hasValue(episode.air_date) && episode.air_date <= today),
+      aired: isDefined(node) || (hasValue(episode.air_date) && episode.air_date <= today),
     });
   }
 
@@ -136,33 +134,6 @@ export function episodePreview(
       airDate: episode?.air_date,
       runtime: episode?.runtime,
       voteAverage: episode?.vote_average,
-    },
-  };
-}
-
-/**
- * A score map with one member's score written in and the average recomputed,
- * mirroring the server's `buildReviewScores` — what a card shows while that
- * member's save is still in flight, under `reviewId` once it has one.
- */
-export function withMemberScore(
-  scores: ReviewScores,
-  memberId: string,
-  score: number,
-  reviewId = "pending",
-): ReviewScores {
-  const createdDate = new Date().toISOString();
-  const members: ReviewScores = Object.fromEntries(
-    Object.entries(scores).filter(([key]) => key !== "average"),
-  );
-  members[memberId] = { id: reviewId, created_date: createdDate, score };
-  const values = Object.values(members).map((review) => review.score);
-  return {
-    ...members,
-    average: {
-      id: "average",
-      created_date: createdDate,
-      score: values.reduce((total, value) => total + value, 0) / values.length,
     },
   };
 }

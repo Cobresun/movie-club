@@ -17,14 +17,21 @@ const router = vi.hoisted(() => ({
 
 // Likewise one route object: a test that needs a query param or a different
 // slug mutates `useRoute()` rather than re-mocking `vue-router` for itself.
-const route = vi.hoisted(() => ({
-  params: { clubSlug: "test-club" } as Record<string, string>,
-  query: {} as Record<string, string>,
-  meta: {} as Record<string, unknown>,
-  fullPath: "/",
+interface MockRoute {
+  params: Record<string, string>;
+  query: Record<string, string>;
+  meta: Record<string, unknown>;
+  fullPath: string;
   // Components that resolve the active club section read `matched` (see
   // clubSections.sectionNameForRoute); a spec sets it to name the section.
-  matched: [] as { name?: string }[],
+  matched: { name?: string }[];
+}
+const route = vi.hoisted((): MockRoute => ({
+  params: { clubSlug: "test-club" },
+  query: {},
+  meta: {},
+  fullPath: "/",
+  matched: [],
 }));
 
 vi.mock("vue-router", () => ({
@@ -38,20 +45,16 @@ vi.mock("vue-router/experimental", () => ({
   useScrollRestoration: vi.fn(() => ({ scroll: vi.fn() })),
 }));
 
-// jsdom doesn't implement scrollIntoView, which Wrapped's year picker calls to
-// keep the current year in view, nor pointer capture, which the Wrapped story
-// takes while a card is dragged.
-window.HTMLElement.prototype.scrollIntoView = () => {};
+// jsdom doesn't implement scrollIntoView, nor pointer capture, which the
+// Wrapped story takes while a card is dragged.
+Element.prototype.scrollIntoView = () => {};
 window.HTMLElement.prototype.setPointerCapture = () => {};
 
 // jsdom has no matchMedia; `useIsDesktop` calls it on mount. Tests default to
 // mobile and opt into desktop with `setViewport(true)`.
 Object.defineProperty(window, "matchMedia", { writable: true, value: vi.fn() });
 
-// Nor scrolling: a show the reader has just added scrolls itself into view.
-Element.prototype.scrollIntoView = () => {};
-
-// Nor `Blob.arrayBuffer()` or `Blob.text()`, which read a file the member
+// Nor has it `Blob.arrayBuffer()` or `Blob.text()`, which read a file the member
 // chooses to import. Its FileReader does the same reading.
 const readBlob = <T>(
   blob: Blob,

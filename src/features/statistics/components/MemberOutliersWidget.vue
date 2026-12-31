@@ -13,8 +13,8 @@
 
     <div v-if="selectedEntry" class="space-y-1.5">
       <div
-        v-for="work in selectedEntry.movies"
-        :key="work.title"
+        v-for="work in selectedEntry.works"
+        :key="work.id"
         class="bg-background/50 flex items-center gap-3 rounded-lg border border-slate-700/30 px-3 py-2"
       >
         <img
@@ -36,10 +36,20 @@
           <p class="text-xs text-slate-400">Club avg: {{ work.clubAverage.toFixed(1) }}</p>
         </div>
         <div class="shrink-0 text-right">
-          <span class="rounded-full px-2.5 py-1 text-sm font-bold" :class="config.scoreChipClass">
+          <span
+            class="rounded-full px-2.5 py-1 text-sm font-bold"
+            :class="
+              mode === 'guilty'
+                ? 'bg-emerald-900/30 text-emerald-400'
+                : 'bg-rose-900/30 text-rose-400'
+            "
+          >
             {{ work.memberScore.toFixed(1) }}
           </span>
-          <p class="mt-0.5 text-xs" :class="config.deltaClass">
+          <p
+            class="mt-0.5 text-xs"
+            :class="mode === 'guilty' ? 'text-emerald-400/70' : 'text-rose-400/70'"
+          >
             {{ work.difference > 0 ? "+" : "" }}{{ work.difference.toFixed(1) }}
           </p>
         </div>
@@ -56,15 +66,14 @@ import { ClubType } from "../../../../lib/types/generated/db";
 import { computeClubCurmudgeons, computeGuiltyPleasures } from "../statsComputers";
 import { type WorkStatsData } from "../types";
 import MemberFilterChips from "./MemberFilterChips.vue";
-import SegmentedToggle from "./SegmentedToggle.vue";
 import { clubTypeStats } from "@/common/clubType";
+import SegmentedToggle from "@/common/components/SegmentedToggle.vue";
 import WidgetShell from "@/common/components/WidgetShell.vue";
 
 type Mode = "guilty" | "curmudgeon";
 
 /**
- * The two flavors of "one member against the room": loved it alone (emerald,
- * above average) and hated it alone (rose, below average).
+ * The two flavors of "one member against the room": loved it alone and hated it alone.
  */
 const MODE_CONFIG: Record<
   Mode,
@@ -72,8 +81,6 @@ const MODE_CONFIG: Record<
     label: string;
     title: string;
     subtitle: (workNoun: string) => string;
-    scoreChipClass: string;
-    deltaClass: string;
   }
 > = {
   guilty: {
@@ -81,16 +88,12 @@ const MODE_CONFIG: Record<
     title: "Guilty Pleasures",
     subtitle: (workNoun) =>
       `${workNoun} where only one member loved it (2+ points above club average)`,
-    scoreChipClass: "bg-emerald-900/30 text-emerald-400",
-    deltaClass: "text-emerald-400/70",
   },
   curmudgeon: {
     label: "Curmudgeons",
     title: "Club Curmudgeons",
     subtitle: (workNoun) =>
       `${workNoun} where only one member hated it (2+ points below club average)`,
-    scoreChipClass: "bg-rose-900/30 text-rose-400",
-    deltaClass: "text-rose-400/70",
   },
 };
 
@@ -118,8 +121,7 @@ const modeOptions = computed(() => {
 
 const hasData = computed(() => modeOptions.value.length > 0);
 
-// Fall back to the first tab with data rather than watching for changes
-// (see code-quality.md on avoiding watch()).
+// The picked tab can lose its data when the works change; land on the first that has some.
 const selectedMode = ref<Mode>("guilty");
 const mode = computed<Mode>({
   get: () =>
@@ -141,7 +143,7 @@ const entryMembers = computed(() => entries.value.map((entry) => entry.member));
 
 // Same fallback pattern for the member chips: keep the pick when it still has
 // entries in the current mode, otherwise land on the first member.
-const pickedMemberId = ref<string | undefined>(undefined);
+const pickedMemberId = ref<string>();
 const selectedMemberId = computed<string | undefined>({
   get: () =>
     entries.value.some((entry) => entry.member.id === pickedMemberId.value)

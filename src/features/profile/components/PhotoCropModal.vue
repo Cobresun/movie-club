@@ -1,5 +1,5 @@
 <template>
-  <v-modal size="sm" @close="emit('cancel')">
+  <v-modal size="sm" label="Crop photo" @close="emit('cancel')">
     <div class="flex flex-col gap-5">
       <h2 class="text-center text-xl font-bold">Crop photo</h2>
 
@@ -24,7 +24,7 @@
         />
         <!-- Dims the corners the round avatar will cut off. -->
         <div
-          class="pointer-events-none absolute inset-0 rounded-full shadow-[0_0_0_9999px_rgba(0,0,0,0.55)] ring-2 ring-white/70"
+          class="shadow-crop-mask pointer-events-none absolute inset-0 rounded-full ring-2 ring-white/70"
         />
       </div>
 
@@ -45,10 +45,10 @@
       </label>
 
       <div class="flex gap-3">
-        <v-btn class="min-h-[44px] flex-1 bg-gray-600 hover:bg-gray-700" @click="emit('cancel')">
+        <v-btn class="min-h-11 flex-1 bg-gray-600 hover:bg-gray-700" @click="emit('cancel')">
           Cancel
         </v-btn>
-        <v-btn class="min-h-[44px] flex-1" :disabled="isSaving" @click="save">Save photo</v-btn>
+        <v-btn class="min-h-11 flex-1" :disabled="isSaving" @click="save">Save photo</v-btn>
       </div>
     </div>
   </v-modal>

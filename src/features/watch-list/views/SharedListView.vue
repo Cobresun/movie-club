@@ -53,7 +53,7 @@
 import { computed } from "vue";
 import { useRoute } from "vue-router";
 
-import { hasElements, hasValue, isDefined } from "../../../../lib/checks/checks.js";
+import { hasElements, hasValue, isDefined, isString } from "../../../../lib/checks/checks.js";
 import { DetailedWorkListItem } from "../../../../lib/types/lists.js";
 import CreditsLink from "@/common/components/CreditsLink.vue";
 import EmptyState from "@/common/components/EmptyState.vue";
@@ -62,12 +62,12 @@ import SharedPageHeader from "@/common/components/SharedPageHeader.vue";
 import VAvatar from "@/common/components/VAvatar.vue";
 import WorkGridSkeleton from "@/common/components/WorkGridSkeleton.vue";
 import WorkPosterCard from "@/common/components/WorkPosterCard.vue";
-import { useClub, useMembers } from "@/service/useClub";
+import { useClub, useClubSlug, useMembers } from "@/service/useClub";
 import { useClubLists, useList, useNextWork } from "@/service/useList";
 
 const route = useRoute();
-const clubSlug = route.params.clubSlug as string;
-const listId = route.params.listId as string;
+const clubSlug = useClubSlug();
+const listId = isString(route.params.listId) ? route.params.listId : "";
 
 const { data: club } = useClub(clubSlug);
 const { data: rawMembers } = useMembers(clubSlug);

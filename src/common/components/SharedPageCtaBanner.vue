@@ -3,7 +3,7 @@
     <div class="h-20" />
     <div
       class="duration-slow ease-emphasized fixed inset-x-0 bottom-0 px-4 pb-4 transition-transform"
-      :class="{ 'translate-y-[150%]': isHidden }"
+      :class="{ 'translate-y-3/2': isHidden }"
     >
       <div
         class="animate-slide-up from-secondary to-lowBackground mx-auto flex max-w-3xl items-center justify-between gap-4 rounded-xl border border-slate-700 bg-linear-to-r px-5 py-3 shadow-lg"

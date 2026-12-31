@@ -1,3 +1,5 @@
+import { isDefined } from "../../../lib/checks/checks.js";
+
 /**
  * The 0-10 review score scale, shared across every score-entry surface so the
  * bounds live in one place instead of being re-hardcoded in each `<input>` and
@@ -14,10 +16,12 @@ export const clampScore = (score: number): number =>
 export const isValidScore = (score: number): boolean =>
   !Number.isNaN(score) && score >= SCORE_MIN && score <= SCORE_MAX;
 
-/** Trim floating-point noise for display, matching ReviewView's table cells. */
-export const formatScore = (score: number): string => String(Math.round(score * 100) / 100);
+/** Scores are stored to full precision but only ever read to two decimals. */
+export const roundScore = (score: number): number => Math.round(score * 100) / 100;
 
-export interface ScoreInputSanitization {
+export const formatScore = (score: number): string => String(roundScore(score));
+
+interface ScoreInputSanitization {
   /** The corrected string to write back to the model and the DOM. */
   value: string;
   /** True when the raw text was altered — the caller shakes the field. */
@@ -51,7 +55,7 @@ export const sanitizeScoreInput = (raw: string): ScoreInputSanitization => {
 
   // Keep at most two decimals — the precision every score display rounds to.
   const excessDecimals = /^(?<excess>-?\d*\.\d{2})\d/u.exec(value);
-  if (excessDecimals !== null) {
+  if (isDefined(excessDecimals)) {
     [, value] = excessDecimals;
     corrected = true;
   }

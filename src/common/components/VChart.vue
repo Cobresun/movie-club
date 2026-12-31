@@ -31,7 +31,7 @@ const CHART_MODULES = [
   LegendModule,
 ];
 
-const host = ref<HTMLElement | null>(null);
+const host = ref<HTMLElement>();
 
 // A tooltip opened by tapping a series has nothing to close it on a touch
 // screen: AG Charts drops one when the pointer leaves the series area, and

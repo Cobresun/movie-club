@@ -22,7 +22,7 @@ const easeOutCubic = (t: number) => 1 - (1 - t) ** 3;
  */
 export function useCountUp(
   target: MaybeRefOrGetter<number>,
-  el: Readonly<Ref<HTMLElement | null>>,
+  el: Readonly<Ref<HTMLElement | null | undefined>>,
 ) {
   const display = ref(toValue(target));
   let state: "idle" | "waiting" | "counting" = "idle";

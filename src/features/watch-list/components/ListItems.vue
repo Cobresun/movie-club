@@ -16,7 +16,7 @@
       aria-label="Loading items"
     />
     <empty-state
-      v-else-if="!items || items.length === 0"
+      v-else-if="!hasElements(items)"
       title="Empty list"
       description="Add items to this list to see them here."
     />
@@ -89,8 +89,8 @@
       </div>
       <ListItemDetailsDrawer
         v-if="isDefined(selectedItem)"
-        :movie="selectedItem"
-        :club-slug="props.clubSlug"
+        :work="selectedItem"
+        :club-slug="clubSlug"
         :is-next-work="selectedItem.id === nextWorkId"
         :can-review="canReview && listId !== reviewsListId"
         :other-lists="otherLists"
@@ -119,7 +119,7 @@ import { computed, nextTick, ref, toRefs, watch } from "vue";
 import { VueDraggableNext } from "vue-draggable-next";
 import { useRouter } from "vue-router";
 
-import { hasValue, isDefined } from "../../../../lib/checks/checks";
+import { hasElements, hasValue, isDefined } from "../../../../lib/checks/checks";
 import { Member } from "../../../../lib/types/club";
 import { DetailedWorkListItem } from "../../../../lib/types/lists";
 import ListItemDetailsDrawer from "./ListItemDetailsDrawer.vue";
@@ -150,8 +150,8 @@ const props = defineProps<{
   members: Member[];
   reviewsListId?: string;
   randomPickerOpen?: boolean;
-  selectedItemId: string | null;
-  visibleIds?: Set<string> | null;
+  selectedItemId?: string;
+  visibleIds?: Set<string>;
 }>();
 
 const emit = defineEmits<{
@@ -161,7 +161,7 @@ const emit = defineEmits<{
 }>();
 
 const { listId } = toRefs(props);
-const { data: items, isPending: isListPending } = useList(props.clubSlug, listId);
+const { data: items, isPending: isListPending } = useList(() => props.clubSlug, listId);
 
 const canReview = computed(() => hasValue(props.reviewsListId));
 
@@ -169,15 +169,15 @@ const memberById = computed(() => new Map(props.members.map((m) => [m.id, m])));
 const adderFor = (item: DetailedWorkListItem) =>
   hasValue(item.addedBy) ? memberById.value.get(item.addedBy) : undefined;
 
-const { data: nextWorkId } = useNextWork(props.clubSlug);
-const { mutate: setNextWork } = useSetNextWork(props.clubSlug);
-const { mutate: clearNextWork } = useClearNextWork(props.clubSlug);
-const { mutate: reorderList } = useReorderList(props.clubSlug, props.listId);
+const { data: nextWorkId } = useNextWork(() => props.clubSlug);
+const { mutate: setNextWork } = useSetNextWork(() => props.clubSlug);
+const { mutate: clearNextWork } = useClearNextWork(() => props.clubSlug);
+const { mutate: reorderList } = useReorderList(() => props.clubSlug, listId);
 
-// Local mirror for VueDraggableNext — it needs to own the array to mutate it.
-// When filters are active, visibleIds is the set of matching work ids (computed
-// across all lists by the shared SearchFilterBar); null means show everything.
-// Partial reorders on a filtered set are handled correctly by the server.
+// VueDraggableNext's local copy. A watch rather than a computed, because a drop
+// has to replace the array before the reorder reaches the query cache.
+// visibleIds is absent when no filter is active; the server accepts a reorder of
+// only the filtered items.
 const draggableItems = ref<DetailedWorkListItem[]>([]);
 watch(
   [items, () => props.visibleIds],
@@ -188,9 +188,9 @@ watch(
   { immediate: true },
 );
 
-const { mutate: deleteItem } = useDeleteListItem(props.clubSlug, props.listId);
-const { mutate: moveItem } = useMoveListItem(props.clubSlug);
-const { mutate: updateAddedBy } = useUpdateAddedBy(props.clubSlug, props.listId);
+const { mutate: deleteItem } = useDeleteListItem(() => props.clubSlug, listId);
+const { mutate: moveItem } = useMoveListItem(() => props.clubSlug);
+const { mutate: updateAddedBy } = useUpdateAddedBy(() => props.clubSlug, listId);
 const router = useRouter();
 
 // The card just promoted to next up, or just dropped after a drag, glows once
@@ -236,7 +236,7 @@ const onDelete = (workId: string) => {
 };
 
 const onMove = (workId: string, destinationListId: string) => {
-  if (destinationListId === "" || isPending(workId)) return;
+  if (!hasValue(destinationListId) || isPending(workId)) return;
   moveItem({
     sourceListId: props.listId,
     destinationListId,
@@ -245,7 +245,7 @@ const onMove = (workId: string, destinationListId: string) => {
 };
 
 const onChangeAddedBy = (userId: string | undefined) => {
-  if (selectedItem.value === undefined || isPending(selectedItem.value.id)) return;
+  if (!isDefined(selectedItem.value) || isPending(selectedItem.value.id)) return;
   updateAddedBy({ workId: selectedItem.value.id, userId });
 };
 
@@ -255,13 +255,11 @@ const randomPickerOpen = computed({
 });
 
 const selectedItem = computed(() =>
-  props.selectedItemId === null
-    ? undefined
-    : draggableItems.value.find((i) => i.id === props.selectedItemId),
+  draggableItems.value.find((i) => i.id === props.selectedItemId),
 );
 
 const onMoveFromDrawer = (destinationListId: string) => {
-  if (selectedItem.value === undefined) return;
+  if (!isDefined(selectedItem.value)) return;
   onMove(selectedItem.value.id, destinationListId);
   emit("deselect");
 };

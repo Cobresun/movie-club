@@ -3,14 +3,14 @@
     <!-- Desktop: Headless UI Menu -->
     <Menu v-if="isDesktop" v-slot="{ close }" as="div">
       <MenuButton
-        class="bg-lowBackground duration-fast ease-standard flex min-h-[44px] items-center gap-2 rounded-lg py-1.5 pr-2 pl-1.5 ring-1 ring-white/[0.08] transition-colors ring-inset hover:bg-white/10"
+        class="bg-lowBackground duration-fast ease-standard flex min-h-11 items-center gap-2 rounded-lg py-1.5 pr-2 pl-1.5 ring-1 ring-white/8 transition-colors ring-inset hover:bg-white/10"
         :aria-label="`Club menu. Current: ${activeClubName}`"
       >
         <ClubChipBody :club-name="activeClubName" :meta="activeClubMeta" />
         <MemberAvatarStack
           :members="members"
           :size="22"
-          ring-class="shadow-[0_0_0_2px_#393E46]"
+          ring-class="ring-lowBackground ring-2"
           class="mr-0.5"
         />
         <mdicon name="chevron-down" :size="18" class="shrink-0 text-white/70" />
@@ -23,7 +23,7 @@
         leave-to-class="-translate-y-1 scale-95 opacity-0"
       >
         <MenuItems
-          class="bg-lowBackground absolute top-full left-0 z-50 mt-1 min-w-[300px] origin-top-left overflow-hidden rounded-xl shadow-lg"
+          class="bg-lowBackground absolute top-full left-0 z-50 mt-1 min-w-75 origin-top-left overflow-hidden rounded-xl shadow-lg"
         >
           <ClubPanelRows
             :club-slug="currentSlug"
@@ -36,7 +36,7 @@
 
           <template v-if="hasMultipleClubs">
             <div
-              class="border-t border-white/[0.08] px-4 pt-3 pb-1.5 text-[11px] font-semibold tracking-widest text-white/45 uppercase"
+              class="text-2xs border-t border-white/8 px-4 pt-3 pb-1.5 font-semibold tracking-widest text-white/45 uppercase"
             >
               Your clubs
             </div>
@@ -44,6 +44,7 @@
               <MenuItem v-for="club in clubs" :key="club.clubId" v-slot="{ active }">
                 <button
                   class="flex w-full items-center gap-2.5 px-4 py-2 text-left"
+                  :aria-current="club.slug === currentSlug ? 'true' : undefined"
                   :class="active ? 'bg-white/10' : ''"
                   @click="selectClub(club)"
                 >
@@ -55,7 +56,7 @@
                     >
                       {{ club.clubName }}
                     </span>
-                    <span class="truncate text-[11px] leading-tight text-white/50">
+                    <span class="text-2xs truncate leading-tight text-white/50">
                       {{ clubKindLabel(club) }}
                     </span>
                   </span>
@@ -89,7 +90,7 @@
     <!-- Mobile: custom button + bottom sheet -->
     <template v-else>
       <button
-        class="bg-lowBackground duration-fast ease-standard flex min-h-[44px] w-full items-center gap-2 rounded-lg py-1.5 pr-2 pl-1.5 ring-1 ring-white/[0.08] transition-colors ring-inset hover:bg-white/10"
+        class="bg-lowBackground duration-fast ease-standard flex min-h-11 w-full items-center gap-2 rounded-lg py-1.5 pr-2 pl-1.5 ring-1 ring-white/8 transition-colors ring-inset hover:bg-white/10"
         :aria-label="`Club menu. Current: ${activeClubName}`"
         @click="isMobileOpen = true"
       >
@@ -97,13 +98,18 @@
         <MemberAvatarStack
           :members="members"
           :size="22"
-          ring-class="shadow-[0_0_0_2px_#393E46]"
+          ring-class="ring-lowBackground ring-2"
           class="mr-0.5"
         />
         <mdicon name="chevron-down" :size="18" class="shrink-0 text-white/70" />
       </button>
 
-      <VBottomSheet v-if="isMobileOpen" content-class="pb-6" @close="isMobileOpen = false">
+      <VBottomSheet
+        v-if="isMobileOpen"
+        label="Club menu"
+        content-class="pb-6"
+        @close="isMobileOpen = false"
+      >
         <ClubPanelRows
           :club-slug="currentSlug"
           :club-name="activeClubName"
@@ -115,20 +121,21 @@
 
         <template v-if="hasMultipleClubs">
           <div
-            class="border-t border-white/[0.08] px-4 pt-3 pb-2 text-[11px] font-semibold tracking-widest text-white/45 uppercase"
+            class="text-2xs border-t border-white/8 px-4 pt-3 pb-2 font-semibold tracking-widest text-white/45 uppercase"
           >
             Your clubs
           </div>
           <ul>
             <li v-for="club in clubs" :key="club.clubId">
               <button
-                class="flex min-h-[56px] w-full items-center gap-3 px-4 py-2.5 text-left hover:bg-white/10"
+                class="flex min-h-14 w-full items-center gap-3 px-4 py-2.5 text-left hover:bg-white/10"
+                :aria-current="club.slug === currentSlug ? 'true' : undefined"
                 @click="selectClub(club)"
               >
                 <v-avatar :name="club.clubName" :size="34" />
                 <span class="flex min-w-0 grow flex-col">
                   <span
-                    class="truncate text-[15px] leading-tight font-medium"
+                    class="text-md truncate leading-tight font-medium"
                     :class="club.slug === currentSlug ? 'text-highlight' : 'text-white/85'"
                   >
                     {{ club.clubName }}
@@ -150,7 +157,7 @@
 
         <div class="mt-2 border-t border-white/10">
           <button
-            class="flex min-h-[52px] w-full items-center gap-3 px-4 py-3 text-[15px] text-white/80 hover:bg-white/10"
+            class="text-md flex min-h-13 w-full items-center gap-3 px-4 py-3 text-white/80 hover:bg-white/10"
             @click="createNewClub"
           >
             <mdicon name="plus" :size="20" />
@@ -204,8 +211,8 @@ const activeClubMeta = computed(() => clubMetaLine(activeClub.value, members.val
 
 /**
  * Switching clubs keeps you in the section you were reading. Awards has no
- * equivalent in a club type without awards (books), so those fall back to the default section rather
- * than bouncing off `movieClubOnly`.
+ * equivalent in a club type without awards, so those fall back to the default
+ * section rather than bouncing off `awardsClubOnly`.
  */
 const targetSection = (club: ClubPreview) => {
   const section = sectionNameForRoute(route);

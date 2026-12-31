@@ -80,7 +80,6 @@ describe("sanitizeScoreInput", () => {
   });
 
   it("strips leading zeros a number input keeps in its value", () => {
-    // The reported bug: "00" reads as an in-range 0 and used to slip through.
     expect(sanitizeScoreInput("00")).toStrictEqual({ value: "0", corrected: true });
     expect(sanitizeScoreInput("000")).toStrictEqual({ value: "0", corrected: true });
     expect(sanitizeScoreInput("08")).toStrictEqual({ value: "8", corrected: true });

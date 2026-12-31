@@ -74,7 +74,7 @@ import DailyGameModes from "./DailyGameModes.vue";
 import DailyGamePlayersChart from "./DailyGamePlayersChart.vue";
 import DailyGamePuzzles from "./DailyGamePuzzles.vue";
 import { DAILY_GAME_NAME } from "@/common/clubType/dailyGame";
-import SegmentedToggle from "@/features/statistics/components/SegmentedToggle.vue";
+import SegmentedToggle from "@/common/components/SegmentedToggle.vue";
 
 const props = defineProps<{
   /** Every mode that has had a puzzle, in the registry's order. */

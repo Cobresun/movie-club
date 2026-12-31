@@ -6,7 +6,7 @@
       {{ workCount }} {{ countNoun }} · {{ averageScore.toFixed(1) }} avg
     </p>
     <ul class="mt-6 space-y-1 text-sm text-white/80">
-      <li v-for="title in shownWorks" :key="title" class="line-clamp-1">{{ title }}</li>
+      <li v-for="(title, index) in shownWorks" :key="index" class="line-clamp-1">{{ title }}</li>
       <li v-if="hiddenCount > 0" class="text-white/60">+{{ hiddenCount }} more</li>
     </ul>
   </div>

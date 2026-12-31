@@ -62,7 +62,7 @@
           class="flex items-center gap-3 border-t border-white/5 px-4 py-3"
         >
           <span class="w-9 shrink-0 text-xs font-semibold text-gray-400" aria-hidden="true">
-            E{{ String(episode.episodeNumber).padStart(2, "0") }}
+            {{ episodeNumberLabel(episode.episodeNumber) }}
           </span>
           <div class="flex min-w-0 grow flex-col gap-1">
             <h4 class="text-sm leading-snug font-medium text-white">
@@ -74,7 +74,7 @@
             <div class="text-primary text-xl leading-tight font-bold">
               <span class="sr-only">Club average </span>{{ formatRollup(episode.review.scores) }}
             </div>
-            <div class="text-[11px] text-white/55" aria-hidden="true">club avg</div>
+            <div class="text-2xs text-white/55" aria-hidden="true">club avg</div>
           </div>
         </li>
       </ol>
@@ -96,9 +96,10 @@ import {
   buildShowTree,
   coverageLabel,
   coveragePercent,
+  episodeNumberLabel,
   formatRollup,
   type SeasonNode,
-} from "../../reviewTree";
+} from "../../tv/reviewTree";
 import ScoreChips from "../ScoreChips.vue";
 
 const props = defineProps<{

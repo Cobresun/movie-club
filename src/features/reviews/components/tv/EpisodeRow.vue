@@ -5,7 +5,7 @@
       :class="card.aired ? 'hover:bg-white/5' : ''"
     >
       <div
-        class="bg-lowBackground relative h-[54px] w-24 shrink-0 overflow-hidden rounded-md md:h-16 md:w-28"
+        class="bg-lowBackground relative h-13.5 w-24 shrink-0 overflow-hidden rounded-md md:h-16 md:w-28"
       >
         <img
           v-if="hasValue(card.stillUrl)"
@@ -19,7 +19,7 @@
           <mdicon name="television-classic" :size="20" class="text-slate-500" />
         </div>
         <span
-          class="absolute bottom-1 left-1 rounded bg-black/70 px-1.5 py-px text-[11px] leading-4 font-semibold text-white/90"
+          class="text-2xs absolute bottom-1 left-1 rounded bg-black/70 px-1.5 py-px leading-4 font-semibold text-white/90"
           aria-hidden="true"
         >
           {{ number }}
@@ -35,7 +35,7 @@
         <h4 class="text-sm leading-snug font-medium" :class="card.aired ? '' : 'text-gray-400'">
           <button
             type="button"
-            class="line-clamp-2 text-left after:absolute after:inset-0 after:z-10 after:content-[''] disabled:cursor-default"
+            class="line-clamp-2 text-left after:absolute after:inset-0 after:z-10 disabled:cursor-default"
             :disabled="!card.aired"
             @click="emit('details')"
           >
@@ -106,12 +106,14 @@
     </Teleport>
   </li>
 </template>
+
 <script setup lang="ts">
 import { computed, ref } from "vue";
 
 import { hasValue, isDefined } from "../../../../../lib/checks/checks.js";
-import { EpisodeCard, ScoreTarget } from "../../episodeCards";
 import { ScoreEntry } from "../../reviewScores";
+import { EpisodeCard, ScoreTarget } from "../../tv/episodeCards";
+import { episodeNumberLabel } from "../../tv/reviewTree";
 import ScoreChips from "../ScoreChips.vue";
 import ScoreEntryModal from "../ScoreEntryModal.vue";
 import { useIsDesktop } from "@/common/composables/useIsDesktop";
@@ -136,7 +138,7 @@ const isDesktop = useIsDesktop();
 
 const scoring = ref(false);
 
-const number = computed(() => `E${String(props.card.episodeNumber).padStart(2, "0")}`);
+const number = computed(() => episodeNumberLabel(props.card.episodeNumber));
 
 const airDate = computed(() => {
   const date = props.card.airDate;

@@ -16,7 +16,7 @@
         </div>
         <p class="shrink-0 text-right">
           <span class="text-sm font-semibold text-white tabular-nums">
-            {{ pluralize(row.signups, "signup") }}
+            {{ countLabel(row.signups, "signup") }}
           </span>
           <span class="block text-xs text-slate-500">
             {{
@@ -49,12 +49,14 @@
 <script setup lang="ts">
 import { computed, ref } from "vue";
 
+import { isDefined } from "../../../../lib/checks/checks.js";
 import { SignupSource } from "../../../../lib/types/generated/db";
 import { Acquisition, MetricsRange } from "../../../../lib/types/metrics";
-import { formatCount, percentOf, pluralize } from "../formatMetrics";
+import { formatCount, percentOf } from "../formatMetrics";
 import { rangeWithin } from "../ranges";
+import SegmentedToggle from "@/common/components/SegmentedToggle.vue";
 import WidgetShell from "@/common/components/WidgetShell.vue";
-import SegmentedToggle from "@/features/statistics/components/SegmentedToggle.vue";
+import { countLabel } from "@/common/countLabel";
 
 const BOARD_OPTIONS = [
   { value: "channels", label: "Channels" },
@@ -107,7 +109,7 @@ const ROWS: Record<Board, (acquisition: Acquisition) => Row[]> = {
   channels: ({ channels }) =>
     channels.map((channel) => ({
       ...channel,
-      ...(channel.source === null ? NOT_RECORDED : CHANNELS[channel.source]),
+      ...(isDefined(channel.source) ? CHANNELS[channel.source] : NOT_RECORDED),
       key: channel.source ?? "not-recorded",
     })),
   referrers: ({ referrers }) =>

@@ -2,8 +2,12 @@ import { screen } from "@testing-library/vue";
 import { http, HttpResponse } from "msw";
 import { useRouter } from "vue-router";
 
+import { type ClubPreview } from "../../../../lib/types/club";
+import { ClubType } from "../../../../lib/types/generated/db";
+import { type DetailedReviewListItem } from "../../../../lib/types/lists";
 import StatisticsView from "../views/StatisticsView.vue";
 import { SCORED_MOVIE_REVIEW } from "./fixtures";
+import club from "@/mocks/data/club";
 import { mockIntersectionObserver } from "@/mocks/IntersectionObserver";
 import { server } from "@/mocks/server";
 import { render } from "@/tests/utils";
@@ -12,22 +16,23 @@ vi.mock("ag-charts-vue3", () => import("@/mocks/agCharts"));
 
 mockIntersectionObserver();
 
-const noReviews = () => http.get("/api/club/:id/list/reviews", () => HttpResponse.json([]));
+const noReviews = () =>
+  http.get("/api/club/:id/list/reviews", () => HttpResponse.json<DetailedReviewListItem[]>([]));
 
 const scoredReviews = () =>
-  http.get("/api/club/:id/list/reviews", () => HttpResponse.json([SCORED_MOVIE_REVIEW]));
+  http.get("/api/club/:id/list/reviews", () =>
+    HttpResponse.json<DetailedReviewListItem[]>([SCORED_MOVIE_REVIEW]),
+  );
 
 const bookClub = () =>
-  http.get("/api/club/:id", () =>
-    HttpResponse.json({ clubId: 1, clubName: "Test club", type: "book" }),
-  );
+  http.get("/api/club/:id", () => HttpResponse.json<ClubPreview>({ ...club, type: ClubType.BOOK }));
 
 describe("StatisticsView", () => {
   it("renders the statistics widgets once the club's reviews load", async () => {
     server.use(scoredReviews());
     render(StatisticsView);
 
-    await expect(screen.findByText("movies watched all time")).resolves.toBeInTheDocument();
+    await expect(screen.findByText("movie watched all time")).resolves.toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Scores" })).toBeInTheDocument();
   });
 

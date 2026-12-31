@@ -11,7 +11,7 @@
     <p class="text-sm text-white/70">{{ dailyGame.clubPitch.body }}</p>
     <a
       :href="startClubUrl(dailyGame.path)"
-      class="bg-primary mt-1 flex min-h-[44px] items-center rounded-md px-5 text-sm font-bold tracking-wide text-white transition hover:brightness-110 active:brightness-105"
+      class="bg-primary mt-1 flex min-h-11 items-center rounded-md px-5 text-sm font-bold tracking-wide text-white transition hover:brightness-110 active:brightness-105"
       @click="emit('start')"
     >
       Start your own club

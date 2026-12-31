@@ -29,7 +29,7 @@
                 </span>
               </div>
               <p class="mt-0.5 text-xs text-slate-400">
-                {{ entry.pickCount }} {{ entry.pickCount === 1 ? noun : `${noun}s` }} added
+                {{ countLabel(entry.pickCount, noun) }} added
               </p>
             </div>
           </div>
@@ -65,6 +65,7 @@ import { computePickerLeaderboard } from "../statsComputers";
 import { type WorkStatsData } from "../types";
 import { clubTypeConfig } from "@/common/clubType";
 import WidgetShell from "@/common/components/WidgetShell.vue";
+import { countLabel } from "@/common/countLabel";
 
 const props = defineProps<{
   workData: WorkStatsData[];

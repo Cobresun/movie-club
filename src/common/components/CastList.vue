@@ -18,7 +18,7 @@
         </span>
         <span
           v-if="hasValue(actor.character)"
-          class="line-clamp-2 text-[0.65rem] leading-tight text-gray-500"
+          class="text-3xs line-clamp-2 leading-tight text-gray-500"
         >
           {{ actor.character }}
         </span>
@@ -43,17 +43,12 @@
 import { computed, ref } from "vue";
 
 import { hasElements, hasValue } from "../../../lib/checks/checks";
+import { type CastMember } from "../../../lib/types/tmdb";
 import CastAvatar from "./CastAvatar.vue";
 import CastModal from "./CastModal.vue";
 import SectionHeader from "./SectionHeader.vue";
 
-const { actors = [] } = defineProps<{
-  actors?: {
-    name: string;
-    character: string | null;
-    profilePath: string | null;
-  }[];
-}>();
+const { actors = [] } = defineProps<{ actors?: CastMember[] }>();
 
 const VISIBLE_ACTORS_COUNT = 5;
 

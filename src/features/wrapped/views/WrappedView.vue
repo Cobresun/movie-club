@@ -38,7 +38,7 @@
     <div class="flex min-h-0 flex-1 flex-col px-4 pt-2 pb-4">
       <SkeletonBlock
         v-if="isLoading"
-        class="mx-auto mt-8 aspect-[9/16] max-h-[640px] max-w-full flex-1 rounded-2xl"
+        class="mx-auto mt-8 aspect-9/16 max-h-160 max-w-full flex-1 rounded-2xl"
       />
 
       <EmptyState
@@ -82,7 +82,6 @@ import { useRouter } from "vue-router";
 
 import { isDefined } from "../../../../lib/checks/checks.js";
 import { useStatisticsData } from "../../statistics/composables/useStatisticsData";
-import { isBookStats, isMovieStats } from "../../statistics/types";
 import WrappedStory from "../components/WrappedStory.vue";
 import { isYearReleased, worksInYear, wrappedYears } from "../wrapped";
 import { buildWrappedDeck } from "../wrappedDeck";
@@ -133,8 +132,6 @@ const deck = computed(() => {
     year: selectedYear.value,
     clubType: club.value.type,
     workData: works,
-    movieData: works.filter(isMovieStats),
-    bookData: works.filter(isBookStats),
     members: members.value,
   });
 });

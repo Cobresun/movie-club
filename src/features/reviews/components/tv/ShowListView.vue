@@ -8,17 +8,18 @@
       v-for="review in pending"
       :key="`pending-${review.externalId ?? review.id}`"
       :review="review"
+      @pending="awaitShow"
     />
     <ShowRow
       v-for="show in shows"
       :key="show.showId"
       ref="rows"
       :show="show"
-      :open="openShowIds.has(show.showId)"
-      :just-added="justAddedIds.has(show.showId)"
+      :open="isOpen(show.showId)"
+      :just-added="awaitedShowIds.has(show.showId)"
       :members="members"
       :delete-review="deleteReview"
-      :revealed-movie-ids="revealedMovieIds"
+      :revealed-work-ids="revealedWorkIds"
       :has-rated="hasRated"
       :current-user-id="currentUserId"
       @toggle="toggle(show.showId)"
@@ -28,11 +29,11 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref, useTemplateRef, watch } from "vue";
+import { computed, ref, useTemplateRef } from "vue";
 
-import { hasValue, isDefined } from "../../../../../lib/checks/checks.js";
+import { isDefined } from "../../../../../lib/checks/checks.js";
 import { DetailedReviewListItem } from "../../../../../lib/types/lists";
-import { buildShowTree, isPendingShow, lastScoredShow } from "../../reviewTree";
+import { buildShowTree, isPendingShow, lastScoredShow } from "../../tv/reviewTree";
 import PendingShowRow from "./PendingShowRow.vue";
 import ShowRow from "./ShowRow.vue";
 import { Member } from "@/../lib/types/club";
@@ -41,7 +42,7 @@ const props = defineProps<{
   reviews: DetailedReviewListItem[];
   deleteReview: (workId: string) => void;
   members: Member[];
-  revealedMovieIds: Set<string>;
+  revealedWorkIds: Set<string>;
   hasRated: (workId: string) => boolean;
   currentUserId?: string;
 }>();
@@ -56,8 +57,27 @@ const shows = computed(() => buildShowTree(props.reviews));
 // A visit opens on the show the club scored most recently, on the season the
 // club is in — or, before anyone has scored, on the newest show.
 const initial = lastScoredShow(shows.value) ?? shows.value.at(0);
-const openShowIds = ref<ReadonlySet<string>>(new Set(isDefined(initial) ? [initial.showId] : []));
-const justAddedIds = ref<ReadonlySet<string>>(new Set());
+const initialShowId = initial?.showId;
+/** Shows the reader has opened or closed; the rest are as they started. */
+const toggledShows = ref<ReadonlyMap<string, boolean>>(new Map());
+/** Shows seen while they were still on their way onto the list. */
+const awaitedShowIds = ref<ReadonlySet<string>>(new Set());
+
+// A show that was pending opens, glowing, the moment it lands — ready to
+// score — taking the placeholder's place at the top of the list.
+const isOpen = (showId: string) =>
+  toggledShows.value.get(showId) ?? (awaitedShowIds.value.has(showId) || showId === initialShowId);
+
+const setOpen = (showId: string, open: boolean) => {
+  toggledShows.value = new Map([...toggledShows.value, [showId, open]]);
+};
+
+const toggle = (showId: string) => setOpen(showId, !isOpen(showId));
+
+const awaitShow = (showId: string) => {
+  awaitedShowIds.value = new Set([...awaitedShowIds.value, showId]);
+  toggledShows.value = new Map([...toggledShows.value].filter(([id]) => id !== showId));
+};
 
 const rows = useTemplateRef<InstanceType<typeof ShowRow>[]>("rows");
 
@@ -66,33 +86,9 @@ const rows = useTemplateRef<InstanceType<typeof ShowRow>[]>("rows");
 const openReview = (workId: string) => {
   const show = shows.value.find((candidate) => candidate.workId === workId);
   if (!isDefined(show)) return;
-  openShowIds.value = new Set([...openShowIds.value, show.showId]);
+  setOpen(show.showId, true);
   rows.value?.find((row) => row.workId === workId)?.openDetails();
 };
 
 defineExpose({ openReview });
-
-const toggle = (showId: string) => {
-  const next = new Set(openShowIds.value);
-  if (!next.delete(showId)) next.add(showId);
-  openShowIds.value = next;
-};
-
-// A show that was pending opens, glowing, the moment it lands — ready to
-// score — taking the placeholder's place at the top of the list.
-const awaited = new Set<string>();
-watch(
-  pending,
-  (items) => {
-    for (const item of items) if (hasValue(item.externalId)) awaited.add(item.externalId);
-  },
-  { immediate: true },
-);
-watch(shows, (list) => {
-  const landed = list.filter((show) => awaited.has(show.showId)).map((show) => show.showId);
-  if (landed.length === 0) return;
-  for (const showId of landed) awaited.delete(showId);
-  openShowIds.value = new Set([...openShowIds.value, ...landed]);
-  justAddedIds.value = new Set([...justAddedIds.value, ...landed]);
-});
 </script>

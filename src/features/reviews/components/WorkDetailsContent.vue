@@ -12,7 +12,7 @@
          phone-width, so only the hero scale and the score-entry footer differ. -->
     <WorkPosterHero
       :poster-url="posterUrl"
-      :backdrop-path="movieData?.backdrop_path"
+      :backdrop-path="backdropPath"
       :title="displayTitle"
       :year="displayYear"
       :is-desktop="isDesktop"
@@ -42,19 +42,22 @@
           Reviewed {{ formatDate(work.createdDate) }}
         </template>
         <template v-else-if="!isEditingDate">
-          <span
-            class="hover:text-primary inline-flex cursor-pointer items-center gap-1 hover:underline"
+          <button
+            type="button"
+            :aria-label="`Reviewed ${formatDate(work.createdDate)}. Change it`"
+            class="hover:text-primary inline-flex items-center gap-1 hover:underline"
             @click="openDateEditor"
           >
             Reviewed {{ formatDate(work.createdDate) }}
             <mdicon name="pencil" size="14" class="text-current" />
-          </span>
+          </button>
         </template>
         <template v-else>
           <div class="flex items-center gap-1.5">
             <input
               v-model="editedDate"
               type="date"
+              aria-label="Date reviewed"
               class="bg-background rounded border border-gray-600 px-1.5 py-0.5 text-xs text-white"
               @keypress.enter="saveDateChange"
             />
@@ -83,16 +86,12 @@
         :inert="!showRevealPill"
         :aria-hidden="!showRevealPill || undefined"
         class="duration-slow ease-standard overflow-hidden transition-all"
-        :style="{
-          maxHeight: showRevealPill ? '4rem' : '0px',
-          marginBottom: showRevealPill ? '0.75rem' : '0px',
-          opacity: showRevealPill ? 1 : 0,
-        }"
+        :class="showRevealPill ? 'mb-3 max-h-16 opacity-100' : 'mb-0 max-h-0 opacity-0'"
       >
         <div class="flex justify-center">
           <button
             class="bg-lowBackground flex items-center gap-2 rounded-full px-4 py-1.5 text-sm text-gray-300 transition hover:brightness-110"
-            @click="toggleMovieReveal(work.id)"
+            @click="toggleReveal(work.id)"
           >
             <mdicon name="eye-outline" size="16" />
             <span>Reveal club scores</span>
@@ -109,7 +108,7 @@
             isDefined(entry.memberId)
               ? 'bg-lowBackground'
               : 'bg-primary/10 ring-primary/25 col-span-2 ring-1',
-            { 'score-just-saved': isJustSavedEntry(entry) },
+            { 'score-just-saved relative z-10': isJustSavedEntry(entry) },
           ]"
         >
           <div class="min-w-0 flex-1">
@@ -118,7 +117,7 @@
           <!-- Revealed scores un-blur one after another rather than all at
                once, settling from a slight shrink as they come into focus. -->
           <div
-            class="ease-emphasized shrink-0 text-base font-semibold transition-[filter,transform] duration-500"
+            class="ease-emphasized transition-filter-transform shrink-0 text-base font-semibold duration-500"
             :class="[
               isDefined(entry.memberId) ? '' : 'text-primary text-lg font-bold',
               isScoreBlurred(entry, currentUserId, isRevealed)
@@ -126,6 +125,7 @@
                 : 'scale-100 blur-none',
             ]"
             :style="{ transitionDelay: `${index * 80}ms` }"
+            :aria-hidden="isScoreBlurred(entry, currentUserId, isRevealed) || undefined"
           >
             {{ entry.value }}
           </div>
@@ -160,49 +160,17 @@
     <section v-if="hasDetails" class="mt-6">
       <SectionHeader title="Details" />
       <div class="grid grid-cols-2 gap-x-4 gap-y-3">
-        <MovieMetadataGrid
-          v-if="movieData"
-          :release-date="movieData.release_date"
-          :directors="movieData.directors"
-        />
-        <BookMetadataGrid
-          v-else-if="bookData"
-          :first-publish-year="bookData.firstPublishYear"
-          :subjects="bookData.subjects"
-        />
-        <TvMetadataGrid
-          v-else-if="tvData"
-          :air-date="tvData.airDate"
-          :is-episode="tvData.level === 'episode'"
-          :creators="tvData.creators"
-          :networks="tvData.networks"
-          :status="tvData.status"
-        />
+        <component :is="layout.details" v-if="isDefined(layout.details)" :work="work" />
         <WorkFacts :facts="facts" />
-        <div
-          v-if="isDefined(tmdbScore)"
-          :class="{ 'cursor-pointer hover:opacity-80': shouldBlurTmdbScore }"
-          @click="revealTmdb"
-        >
-          <span class="block text-xs font-medium tracking-wide text-gray-500 uppercase"
-            >TMDB rating</span
-          >
-          <span class="inline-flex items-center gap-1.5 text-sm text-gray-200">
-            <span
-              class="ease-standard transition-[filter] duration-500"
-              :class="shouldBlurTmdbScore ? 'blur select-none' : 'blur-none select-auto'"
-              >{{ tmdbScore }}<span class="text-gray-500">/10</span></span
-            >
-            <mdicon v-if="shouldBlurTmdbScore" name="eye-outline" size="14" class="text-gray-400" />
-          </span>
-        </div>
+        <component
+          :is="layout.rating"
+          v-if="isDefined(layout.rating)"
+          :work="work"
+          :has-rated="hasRated(work.id)"
+        />
       </div>
 
-      <div v-if="movieData" class="mt-4 flex flex-wrap gap-2">
-        <ExternalLink label="Letterboxd" :href="letterboxdUrl" />
-        <ExternalLink label="IMDb" :href="imdbUrl" />
-        <ExternalLink label="Rotten Tomatoes" :href="rottenTomatoesUrl" />
-      </div>
+      <component :is="layout.links" v-if="isDefined(layout.links)" :work="work" class="mt-4" />
 
       <WatchProviders :type="work.type" :external-id="work.externalId" class="mt-4" />
     </section>
@@ -254,14 +222,10 @@
              user has a score to share. It lives in the dock's CTA row so it
              collapses in step when the score panel expands. -->
         <template v-if="canShare" #secondary-action>
-          <button
-            type="button"
-            class="bg-primary text-text flex shrink-0 items-center justify-center gap-2 rounded-lg px-4 py-3 font-bold tracking-wide transition hover:brightness-110 active:scale-[0.98]"
-            @click="shareReview(work)"
-          >
+          <v-btn type="button" class="shrink-0 rounded-lg! px-2 py-2" @click="shareReview(work)">
             <mdicon name="share" size="20" />
-            <span>Share</span>
-          </button>
+            <span class="ml-2">Share</span>
+          </v-btn>
         </template>
       </ScoreEntryDock>
       <div v-else class="flex items-center gap-2">
@@ -269,22 +233,22 @@
              still primary while it is the only one. -->
         <button
           type="button"
-          class="flex flex-1 items-center justify-center gap-2 rounded-lg py-3 font-bold tracking-wide transition hover:brightness-110 active:scale-[0.98]"
+          class="flex flex-1 items-center justify-center gap-2 rounded-lg py-3 font-bold tracking-wide transition hover:brightness-110 active:scale-98"
           :class="canShare ? 'bg-lowBackground text-gray-200' : 'bg-primary text-text'"
           @click="showScoreEntry = true"
         >
           <mdicon :name="isDefined(myReview) ? 'pencil' : 'star'" size="20" />
           <span>{{ isDefined(myReview) ? "Edit score" : `Rate this ${mediaNoun}` }}</span>
         </button>
-        <button
+        <v-btn
           v-if="canShare"
           type="button"
-          class="bg-primary text-text flex shrink-0 items-center justify-center gap-2 rounded-lg px-4 py-3 font-bold tracking-wide transition hover:brightness-110 active:scale-[0.98]"
+          class="shrink-0 rounded-lg! px-2 py-2"
           @click="shareReview(work)"
         >
           <mdicon name="share" size="20" />
-          <span>Share</span>
-        </button>
+          <span class="ml-2">Share</span>
+        </v-btn>
       </div>
     </div>
 
@@ -318,31 +282,29 @@ import ScoreEntryDock from "./ScoreEntryDock.vue";
 import ScoreEntryModal from "./ScoreEntryModal.vue";
 import ScoreLabel from "./ScoreLabel.vue";
 import {
+  workBackdropPath,
   workFacts,
   workMetaLine,
   workNoun,
   workOverview,
   workActors,
+  workPosterUrl,
   workSubtitle,
   workTitle,
 } from "@/common/clubType";
-import { asTv } from "@/common/clubType/tv/data";
 import AddedByListbox from "@/common/components/AddedByListbox.vue";
-import BookMetadataGrid from "@/common/components/BookMetadataGrid.vue";
 import CastList from "@/common/components/CastList.vue";
 import CommentThread from "@/common/components/CommentThread.vue";
 import DeleteConfirmationModal from "@/common/components/DeleteConfirmationModal.vue";
-import ExternalLink from "@/common/components/ExternalLink.vue";
-import MovieMetadataGrid from "@/common/components/MovieMetadataGrid.vue";
 import SectionHeader from "@/common/components/SectionHeader.vue";
-import TvMetadataGrid from "@/common/components/TvMetadataGrid.vue";
 import VAvatar from "@/common/components/VAvatar.vue";
 import WatchProviders from "@/common/components/WatchProviders.vue";
 import WorkDescription from "@/common/components/WorkDescription.vue";
 import WorkFacts from "@/common/components/WorkFacts.vue";
 import WorkPosterHero from "@/common/components/WorkPosterHero.vue";
 import { dateInputValueToIso, parseIsoDate, toDateInputValue } from "@/common/dates";
-import { asBook, asMovie, formatDate, workPosterUrl } from "@/common/workDisplay";
+import { WORK_DETAILS_LAYOUTS } from "@/common/workDetailsLayouts";
+import { formatDate } from "@/common/workDisplay";
 import { useClub, useClubSlug, useReviewsListId } from "@/service/useClub";
 import {
   useReviewsList,
@@ -355,8 +317,8 @@ const props = defineProps<{
   work: DetailedReviewListItem;
   members: Member[];
   deleteReview: (workId: string) => void;
-  revealedMovieIds: Set<string>;
-  hasRated: (movieId: string) => boolean;
+  revealedWorkIds: Set<string>;
+  hasRated: (workId: string) => boolean;
   currentUserId?: string;
   isDesktop: boolean;
   /** True once the host drawer/sheet has started its dismiss animation. */
@@ -365,13 +327,13 @@ const props = defineProps<{
    * against: the drawer previews it, and a score saves through this. */
   saveScore?: (score: number) => void;
   /** What the scores section lists, when it is more than the work's own
-   * reviews — a TV show's, rolled up from its members' episodes. */
+   * reviews, such as scores rolled up from its child works. */
   shownEntries?: ScoreEntry[];
 }>();
 
 const emit = defineEmits<{
   (e: "close"): void;
-  (e: "toggle-reveal", movieId: string): void;
+  (e: "toggle-reveal", workId: string): void;
 }>();
 
 const showDeleteConfirmation = ref(false);
@@ -425,7 +387,7 @@ const { mutate: updateAddedBy } = useUpdateReviewAddedBy(clubId);
 const addedByMember = computed(() =>
   props.members.find((member) => member.id === props.work.addedBy),
 );
-// An episode is on the reviews list only through its show, so its adder is the show's.
+// A child work is on the reviews list only through its parent, so its adder is the parent's.
 const canChangeAddedBy = computed(
   () => !hasValue(props.work.parentId) && hasElements(props.members),
 );
@@ -436,20 +398,10 @@ const onAddedByChange = (userId: string | undefined) => {
   }
 };
 
-// The spotlight fact compares this review against the club's whole history,
-// so it reads the full reviews list (already in the query cache — ReviewView
-// fetched it to build the table).
-//
-// That scan (every work's full cast list, for actor milestones) is too heavy
-// for the drawer's opening frame, so the computed stays undefined until the
-// browser goes idle after mount — the drawer paints and slides in immediately,
-// then the fact card transitions in. The component is keyed by work.id, so the
-// gate re-arms on every open/work switch.
-//
-// The dismiss animation needs the same protection: the drawer stays mounted
-// until its leave transition finishes, so a still-pending idle callback (or
-// its timeout) can land mid-close — the `dismissing` guard skips the scan
-// then, since a fact appearing in a closing drawer helps no one.
+// The spotlight fact scans the club's whole history, too heavy for the drawer's
+// opening frame, so it waits until the browser goes idle after mount. The
+// drawer stays mounted while it animates closed, so `dismissing` keeps a late
+// idle callback from starting the scan mid-close.
 const { data: allReviews } = useReviewsList(clubId);
 const factReady = ref(false);
 let cancelFactIdle: (() => void) | undefined;
@@ -482,9 +434,8 @@ const reviewFact = computed(() =>
     : undefined,
 );
 
-const movieData = computed(() => asMovie(props.work.externalData));
-const bookData = computed(() => asBook(props.work.externalData));
-const tvData = computed(() => asTv(props.work.externalData));
+const layout = computed(() => WORK_DETAILS_LAYOUTS[props.work.type]);
+const backdropPath = computed(() => workBackdropPath(props.work.externalData));
 
 // The bulk reviews payload carries only summary metadata; the cast list and
 // the overview are fetched on demand when this drawer opens (cached per work
@@ -497,53 +448,20 @@ const castActors = computed(() => workActors(workDetails.value ?? undefined));
 const mediaNoun = computed(() => workNoun(props.work));
 const posterUrl = computed(() => workPosterUrl(props.work.externalData, props.work.imageUrl));
 
-// Release year (movies) or first-published year (books), via the shared helper.
 const displayTitle = computed(() => workTitle(props.work));
 const displayYear = computed(() => workSubtitle(props.work.externalData));
 
-// "2h 35m · Adventure, Science Fiction" (movies) / "Frank Herbert · 412 pages"
-// (books), shown in the hero under the title. Runtime and genres live here, so
-// the Details section below only carries what the hero doesn't.
+// Shown under the title; the Details section below only carries what this
+// doesn't.
 const metaLine = computed(() => workMetaLine(props.work.externalData));
 
 const overview = computed(() => workOverview(workDetails.value ?? props.work.externalData));
 
 const facts = computed(() => workFacts(workDetails.value ?? props.work.externalData));
 
-// TMDB publishes ratings with three decimals (7.783); one is plenty here.
-const tmdbScore = computed(() =>
-  movieData.value?.vote_average === undefined
-    ? undefined
-    : Math.round(movieData.value.vote_average * 10) / 10,
+const hasDetails = computed(
+  () => hasElements(facts.value) || layout.value.hasDetails?.(props.work.externalData) === true,
 );
-
-// Movies always have external links (Rotten Tomatoes is a title search);
-// books only warrant the section when they have any facts to show.
-const hasDetails = computed(() => {
-  if (isDefined(movieData.value) || isDefined(tvData.value) || hasElements(facts.value)) {
-    return true;
-  }
-  const book = bookData.value;
-  return isDefined(book) && (book.firstPublishYear !== undefined || book.subjects.length > 0);
-});
-
-const letterboxdUrl = computed(() =>
-  hasValue(props.work.externalId)
-    ? `https://letterboxd.com/tmdb/${props.work.externalId}/`
-    : undefined,
-);
-
-const imdbUrl = computed(() => {
-  const imdbId = asMovie(props.work.externalData)?.imdb_id;
-  return hasValue(imdbId) ? `https://www.imdb.com/title/${imdbId}/` : undefined;
-});
-
-const rottenTomatoesUrl = computed(() => {
-  const title = props.work.title;
-  return hasValue(title)
-    ? `https://www.rottentomatoes.com/search?search=${encodeURIComponent(title)}`
-    : undefined;
-});
 
 const scoreEntries = computed(
   () => props.shownEntries ?? workScoreEntries(props.work, props.members),
@@ -560,8 +478,8 @@ const myReview = computed(() =>
 const isListed = computed(() => !isDefined(props.saveScore));
 const myReviewId = computed(() => (isListed.value ? myReview.value?.id : undefined));
 
-// Shared once the reader has a score here — their own, or for a TV show their
-// average over the episodes they scored.
+// Shared once the reader has a score here, set on the work or averaged from its
+// child works.
 const canShare = computed(
   () =>
     isListed.value &&
@@ -573,13 +491,9 @@ const canShare = computed(
 // from the sticky CTA. Desktop entry is inline via ScoreEntryDock instead.
 const showScoreEntry = ref(false);
 
-// Whimsical fanfare: once the current user persists a score (via the dial or
-// the comparison flow), the drawer returns to the member grid and we pop their
-// tile so the just-saved number is impossible to miss. Toggling the flag
-// off→on across a tick restarts the CSS animation on repeat saves. The tile
-// renders synchronously thanks to the optimistic mutation, so the class is
-// present on its first paint. Reduced-motion neutralizes the pop globally
-// (near-zero animation-duration in tailwind.css).
+// Once the current user saves a score, their tile pops so the new number is
+// impossible to miss. Toggling the flag off and on across a tick restarts the
+// CSS animation on repeat saves.
 const SCORE_POP_MS = 700;
 const justSaved = ref(false);
 let justSavedTimer: ReturnType<typeof setTimeout> | undefined;
@@ -609,12 +523,12 @@ const close = () => {
 
 const shareReview = useShareReview();
 
-const toggleMovieReveal = (movieId: string) => {
-  emit("toggle-reveal", movieId);
+const toggleReveal = (workId: string) => {
+  emit("toggle-reveal", workId);
 };
 
 const isRevealed = computed(
-  () => props.hasRated(props.work.id) || props.revealedMovieIds.has(props.work.id),
+  () => props.hasRated(props.work.id) || props.revealedWorkIds.has(props.work.id),
 );
 
 const showRevealPill = computed(
@@ -622,25 +536,11 @@ const showRevealPill = computed(
     !isRevealed.value &&
     scoreEntries.value.some((entry) => isOthersScore(entry, props.currentUserId)),
 );
-
-const tmdbRevealed = ref(false);
-
-const shouldBlurTmdbScore = computed(() => {
-  if (props.hasRated(props.work.id) || tmdbRevealed.value) return false;
-  return true;
-});
-
-const revealTmdb = () => {
-  if (shouldBlurTmdbScore.value) {
-    tmdbRevealed.value = true;
-  }
-};
 </script>
 
 <style scoped>
 /* Celebratory pop for the score the current user just saved: a springy
-   overshoot with a playful wobble, haloed by a fading primary-blue ring.
-   z-index lifts it above the neighbouring tiles while it scales up. */
+   overshoot with a playful wobble, haloed by a fading primary-blue ring. */
 @keyframes score-pop {
   0% {
     transform: scale(1);
@@ -664,8 +564,6 @@ const revealTmdb = () => {
 }
 
 .score-just-saved {
-  position: relative;
-  z-index: 10;
   animation: score-pop 700ms var(--ease-emphasized);
 }
 </style>

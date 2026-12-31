@@ -20,7 +20,7 @@
       </button>
     </div>
 
-    <div aria-hidden="true" class="flex h-14 items-end gap-[3px]">
+    <div aria-hidden="true" class="flex h-14 items-end gap-0.75">
       <div
         v-for="bar in bars"
         :key="bar.start"
@@ -41,6 +41,7 @@
       ></div>
       <input
         type="range"
+        class="pointer-events-none absolute inset-x-0 top-0 m-0 h-7 w-full appearance-none bg-transparent"
         :min="scale.lo"
         :max="scale.hi"
         :step="option.step"
@@ -51,6 +52,7 @@
       />
       <input
         type="range"
+        class="pointer-events-none absolute inset-x-0 top-0 m-0 h-7 w-full appearance-none bg-transparent"
         :min="scale.lo"
         :max="scale.hi"
         :step="option.step"
@@ -126,7 +128,7 @@ const bars = computed(() => {
   const tallies = Array.from({ length: count }, () => 0);
   for (const work of props.works) {
     const value = props.option.value(work);
-    if (value === undefined) continue;
+    if (!isDefined(value)) continue;
     const index = Math.min(count - 1, Math.max(0, Math.floor((value - lo) / bucket)));
     tallies[index] += 1;
   }
@@ -165,7 +167,7 @@ function update(from: number, to: number) {
     from: from <= scale.value.lo ? undefined : from,
     to: to >= scale.value.hi ? undefined : to,
   };
-  emit("update:selection", next.from === undefined && next.to === undefined ? undefined : next);
+  emit("update:selection", isDefined(next.from) || isDefined(next.to) ? next : undefined);
 }
 
 // The two thumbs share one rail, so neither may cross the other. Writing the
@@ -213,19 +215,14 @@ function togglePreset(preset: RangePreset) {
 
 /* Stacked range inputs: the tracks are transparent so the shared rail shows
    through, and only the thumbs take pointer events so both stay grabbable. */
-.range-slider input[type="range"] {
-  @apply absolute inset-x-0 top-0 m-0 h-7 w-full appearance-none bg-transparent;
-  pointer-events: none;
-}
-
 .range-slider input[type="range"]::-webkit-slider-thumb {
-  @apply border-primary h-5 w-5 appearance-none rounded-full border-[3px] bg-white;
+  @apply border-primary h-5 w-5 appearance-none rounded-full border-3 bg-white;
   margin-top: 4px;
   pointer-events: auto;
 }
 
 .range-slider input[type="range"]::-moz-range-thumb {
-  @apply border-primary h-5 w-5 rounded-full border-[3px] bg-white;
+  @apply border-primary h-5 w-5 rounded-full border-3 bg-white;
   pointer-events: auto;
 }
 </style>

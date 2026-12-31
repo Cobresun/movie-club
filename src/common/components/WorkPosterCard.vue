@@ -24,30 +24,25 @@
     >
       <mdicon name="drag" :size="20" />
     </div>
-    <!-- Hover lift is gated on a real hover pointer: on touch, :hover sticks
-         after a tap and would leave the card floating. -->
     <div
       class="duration-base ease-standard flex h-full flex-col rounded-lg bg-slate-700 transition"
       :class="{
-        'group [@media(hover:hover)]:hover:-translate-y-1 [@media(hover:hover)]:hover:shadow-xl [@media(hover:hover)]:hover:shadow-black/40':
-          selectable,
+        'group hover:-translate-y-1 hover:shadow-xl hover:shadow-black/40': selectable,
       }"
     >
-      <!-- Selecting a card opens its details, so the poster has to be a real
-           button: as a bare `<img @click>` it was neither focusable nor
-           announced, leaving the drawer unreachable by keyboard. The img is
-           the button's only content, so its alt is the button's name. -->
+      <!-- The img is the button's only content, so its alt is the button's
+           name. -->
       <button
         v-if="selectable"
         type="button"
-        class="duration-fast ease-standard block w-full overflow-hidden rounded-t-lg transition-transform active:scale-[0.98]"
+        class="duration-fast ease-standard block w-full overflow-hidden rounded-t-lg transition-transform active:scale-98"
         @click="emit('select')"
       >
         <img
           v-lazy-load
           :src="posterUrl"
           :alt="title"
-          class="w-full rounded-t-lg object-cover [@media(hover:hover)]:group-hover:scale-105"
+          class="w-full rounded-t-lg object-cover group-hover:scale-105"
           :class="landscape ? 'aspect-video' : 'aspect-2/3'"
         />
       </button>
@@ -61,7 +56,7 @@
       />
       <div class="flex h-auto grow flex-col px-2 pb-2">
         <div class="my-2 flex grow items-center justify-center">
-          <h3 class="h-min font-semibold" style="height: min-content">
+          <h3 class="h-min font-semibold">
             {{ title }}
           </h3>
         </div>

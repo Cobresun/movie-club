@@ -1,9 +1,7 @@
 <template>
   <div
     class="grid justify-items-center gap-4"
-    :style="{
-      gridTemplateColumns: `repeat(auto-fill, minmax(${size === 'sm' ? 136 : 160}px, 1fr))`,
-    }"
+    :class="size === 'sm' ? 'grid-cols-auto-sm' : 'grid-cols-auto'"
   >
     <div
       v-for="i in count"

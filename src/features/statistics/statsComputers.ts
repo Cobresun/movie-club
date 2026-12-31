@@ -1,44 +1,33 @@
 import { hasValue, isDefined, hasElements } from "../../../lib/checks/checks.js";
 import { type Member } from "../../../lib/types/club.js";
-import { type CastMember } from "../../../lib/types/tmdb.js";
 import {
   type ClubConsensusEntry,
-  type ClubCurmudgeonEntry,
   type ClubRecordEntry,
   type ClubRecords,
   type CumulativeCountPoint,
-  type GenreStats,
-  type GenreWatchCount,
-  type GuiltyPleasureEntry,
   type HighestRatedByYearEntry,
   type MemberLeaderboardEntry,
   type MemberPairSimilarity,
   type MonthlyActivityPoint,
-  type MovieAgreement,
-  type MovieData,
   type PickerLeaderboardEntry,
+  type ScoreOutlier,
+  type ScoreOutlierEntry,
   type ScoreTrendPoint,
   type ScoreVariancePoint,
   type TagCount,
   type TagScoreStats,
-  type TmdbDeviationEntry,
+  type WorkAgreement,
   type WorkStatsData,
 } from "./types";
-import { asAlbum } from "@/common/clubType/album/data";
-import { asVideoGame } from "@/common/clubType/videoGame/data";
-import { asBook } from "@/common/workDisplay";
-
-const MIN_GENRE_COUNT = 2;
 
 /**
  * Tallies score sum + count per category label (genre, subject, …) across works,
  * using each work's member score when `memberId` is set or the club average
- * otherwise. Shared by the movie genre and book subject computers so both apply
- * the same "skip works without a score" rule.
+ * otherwise. Works without a score are skipped.
  */
-function accumulateCategoryScores<T extends WorkStatsData>(
-  works: T[],
-  getCategories: (work: T) => readonly string[],
+export function accumulateCategoryScores(
+  works: WorkStatsData[],
+  getCategories: (work: WorkStatsData) => readonly string[],
   memberId?: string,
 ): Record<string, { count: number; totalScore: number }> {
   const categoryScores: Record<string, { count: number; totalScore: number }> = {};
@@ -60,59 +49,17 @@ function accumulateCategoryScores<T extends WorkStatsData>(
   return categoryScores;
 }
 
-export function computeGenreStats(
-  movieData: MovieData[],
-  memberId?: string,
-): {
-  mostLoved: GenreStats[];
-  leastLoved: GenreStats[];
-} {
-  const genreScores = accumulateCategoryScores(movieData, (movie) => movie.genres, memberId);
-
-  const allGenres = Object.entries(genreScores)
-    .filter(([, data]) => data.count >= MIN_GENRE_COUNT)
-    .map(([genre, data]) => ({
-      genre,
-      averageScore: Math.round((data.totalScore / data.count) * 100) / 100,
-      count: data.count,
-    }));
-
-  const sorted = [...allGenres].sort((a, b) => b.averageScore - a.averageScore);
-
-  return {
-    mostLoved: sorted.slice(0, 3),
-    leastLoved: sorted.slice(-3).sort((a, b) => a.averageScore - b.averageScore),
-  };
-}
-
-export const bookSubjects = (work: WorkStatsData): readonly string[] =>
-  asBook(work.externalData)?.subjects ?? [];
-export const bookAuthors = (work: WorkStatsData): readonly string[] =>
-  asBook(work.externalData)?.authors ?? [];
-export const albumArtists = (work: WorkStatsData): readonly string[] =>
-  asAlbum(work.externalData)?.artists ?? [];
-export const albumGenres = (work: WorkStatsData): readonly string[] =>
-  asAlbum(work.externalData)?.genres ?? [];
-export const gameGenres = (work: WorkStatsData): readonly string[] =>
-  asVideoGame(work.externalData)?.genres ?? [];
-export const gamePlatforms = (work: WorkStatsData): readonly string[] =>
-  asVideoGame(work.externalData)?.platforms ?? [];
-export const gameDevelopers = (work: WorkStatsData): readonly string[] =>
-  asVideoGame(work.externalData)?.developers ?? [];
-
-// Tags like book subjects are noisier and higher-cardinality than movie genres
-// (a book can carry a dozen), so require a couple of works before a tag counts
+// A work can carry a dozen tags, so require a couple of works before a tag counts
 // and cap the widget to the top handful.
 export const MIN_TAG_COUNT = 2;
 const MAX_TAGS = 5;
 
-/** Average club/member score per tag, top {@link MAX_TAGS} by score. */
+/** Average club score per tag, top {@link MAX_TAGS} by score. */
 export function computeTagStats(
   works: WorkStatsData[],
   tagsOf: (work: WorkStatsData) => readonly string[],
-  memberId?: string,
 ): TagScoreStats[] {
-  const tagScores = accumulateCategoryScores(works, tagsOf, memberId);
+  const tagScores = accumulateCategoryScores(works, tagsOf);
 
   return Object.entries(tagScores)
     .filter(([, data]) => data.count >= MIN_TAG_COUNT)
@@ -145,28 +92,6 @@ export function computeTagCounts(
     .map(([tag, count]) => ({ tag, count }))
     .sort((a, b) => b.count - a.count)
     .slice(0, MAX_TAGS);
-}
-
-export function computeGenreWatchCounts(movieData: MovieData[]): {
-  mostWatched: GenreWatchCount[];
-  leastWatched: GenreWatchCount[];
-} {
-  const genreCounts: Record<string, number> = {};
-
-  for (const movie of movieData) {
-    for (const genre of movie.genres) {
-      genreCounts[genre] = (genreCounts[genre] ?? 0) + 1;
-    }
-  }
-
-  const sorted = Object.entries(genreCounts)
-    .map(([genre, count]) => ({ genre, count }))
-    .sort((a, b) => b.count - a.count);
-
-  return {
-    mostWatched: sorted.slice(0, 5),
-    leastWatched: sorted.slice(-5).sort((a, b) => a.count - b.count),
-  };
 }
 
 export function computeMemberLeaderboard(
@@ -209,7 +134,7 @@ const MAX_RAW_SCORE_DIFF = 10;
 function orientPairToMember(pair: MemberPairSimilarity, memberId: string): MemberPairSimilarity {
   if (pair.memberA.id === memberId) return pair;
 
-  const swapScores = (agreement: MovieAgreement): MovieAgreement => ({
+  const swapScores = (agreement: WorkAgreement): WorkAgreement => ({
     ...agreement,
     scoreA: agreement.scoreB,
     scoreB: agreement.scoreA,
@@ -224,11 +149,6 @@ function orientPairToMember(pair: MemberPairSimilarity, memberId: string): Membe
   };
 }
 
-/**
- * The closest and furthest-apart member pairs by average score difference.
- * Passing `memberId` scopes the comparison to that member's own pairs (who
- * they're most and least alike), with them oriented into the `memberA` slot.
- */
 /** Every pair of members who scored enough of the same works to compare. */
 export function computeMemberPairSimilarities(
   workData: WorkStatsData[],
@@ -241,37 +161,39 @@ export function computeMemberPairSimilarities(
       const memberA = members[i];
       const memberB = members[j];
 
-      const sharedMovies: {
+      const sharedWorks: {
+        id: string;
         title: string;
         imageUrl: string | undefined;
         scoreA: number;
         scoreB: number;
       }[] = [];
 
-      for (const movie of workData) {
-        const scores = movie.userScores;
+      for (const work of workData) {
+        const scores = work.userScores;
         const scoreA = scores[memberA.id];
         const scoreB = scores[memberB.id];
         if (isDefined(scoreA) && !isNaN(scoreA) && isDefined(scoreB) && !isNaN(scoreB)) {
-          sharedMovies.push({
-            title: movie.title,
-            imageUrl: movie.imageUrl,
+          sharedWorks.push({
+            id: work.id,
+            title: work.title,
+            imageUrl: work.imageUrl,
             scoreA,
             scoreB,
           });
         }
       }
 
-      if (sharedMovies.length < MIN_SHARED_REVIEWS) continue;
+      if (sharedWorks.length < MIN_SHARED_REVIEWS) continue;
 
-      const totalDiff = sharedMovies.reduce((sum, m) => sum + Math.abs(m.scoreA - m.scoreB), 0);
-      const avgDifference = Math.round((totalDiff / sharedMovies.length) * 100) / 100;
+      const totalDiff = sharedWorks.reduce((sum, m) => sum + Math.abs(m.scoreA - m.scoreB), 0);
+      const avgDifference = Math.round((totalDiff / sharedWorks.length) * 100) / 100;
       const similarityPercent = Math.max(
         0,
         Math.round((1 - avgDifference / MAX_RAW_SCORE_DIFF) * 10000) / 100,
       );
 
-      const withDiffs = sharedMovies.map((m) => ({
+      const withDiffs = sharedWorks.map((m) => ({
         ...m,
         difference: Math.abs(m.scoreA - m.scoreB),
       }));
@@ -282,7 +204,7 @@ export function computeMemberPairSimilarities(
         memberB,
         similarityPercent,
         avgDifference,
-        sharedCount: sharedMovies.length,
+        sharedCount: sharedWorks.length,
         bestAgreements: sorted.slice(0, 3),
         worstAgreements: sorted.slice(-3).sort((a, b) => b.difference - a.difference),
       });
@@ -292,13 +214,18 @@ export function computeMemberPairSimilarities(
   return pairs;
 }
 
+/**
+ * The closest and furthest-apart member pairs by average score difference.
+ * Passing `memberId` scopes the comparison to that member's own pairs (who
+ * they're most and least alike), with them oriented into the `memberA` slot.
+ */
 export function computeTasteSimilarity(
   workData: WorkStatsData[],
   members: Member[],
   memberId?: string,
 ): {
-  mostSimilar: MemberPairSimilarity | null;
-  leastSimilar: MemberPairSimilarity | null;
+  mostSimilar?: MemberPairSimilarity;
+  leastSimilar?: MemberPairSimilarity;
 } {
   const pairs = computeMemberPairSimilarities(workData, members);
 
@@ -309,7 +236,7 @@ export function computeTasteSimilarity(
     : pairs;
 
   if (scopedPairs.length === 0) {
-    return { mostSimilar: null, leastSimilar: null };
+    return {};
   }
 
   const sortedPairs = [...scopedPairs].sort((a, b) => b.similarityPercent - a.similarityPercent);
@@ -333,11 +260,12 @@ export function computeClubConsensus(
 
   const entries: ClubConsensusEntry[] = [];
 
-  for (const movie of workData) {
-    const scoreEntries: { name: string; score: number }[] = [];
-    for (const [memberId, score] of Object.entries(movie.userScores)) {
+  for (const work of workData) {
+    const scoreEntries: { memberId: string; name: string; score: number }[] = [];
+    for (const [memberId, score] of Object.entries(work.userScores)) {
       if (isDefined(score) && !isNaN(score)) {
         scoreEntries.push({
+          memberId,
           name: memberMap.get(memberId) ?? memberId,
           score,
         });
@@ -352,9 +280,10 @@ export function computeClubConsensus(
     const stdDev = Math.round(Math.sqrt(variance) * 100) / 100;
 
     entries.push({
-      title: movie.title,
-      imageUrl: movie.imageUrl,
-      average: movie.average,
+      id: work.id,
+      title: work.title,
+      imageUrl: work.imageUrl,
+      average: work.average,
       stdDev,
       scores: scoreEntries.sort((a, b) => b.score - a.score),
     });
@@ -368,8 +297,6 @@ export function computeClubConsensus(
   };
 }
 
-const TMDB_PROFILE_BASE_URL = "https://image.tmdb.org/t/p/w185";
-
 export interface PersonStats {
   name: string;
   workCount: number;
@@ -378,16 +305,15 @@ export interface PersonStats {
   profileImageUrl?: string;
 }
 
-/** A person credited on a work, with an already-resolved avatar URL (movies
- * carry a TMDB profile image; book authors have none). */
+/** A person credited on a work, with an already-resolved avatar URL if they have one. */
 interface CreditedPerson {
   name: string;
   profileImageUrl: string | undefined;
 }
 
-function computeTopPeople<T extends WorkStatsData>(
-  workData: T[],
-  getPeople: (work: T) => readonly CreditedPerson[] | undefined,
+export function computeTopPeople(
+  workData: WorkStatsData[],
+  getPeople: (work: WorkStatsData) => readonly CreditedPerson[] | undefined,
 ): PersonStats[] {
   const peopleMap = new Map<
     string,
@@ -437,39 +363,7 @@ function computeTopPeople<T extends WorkStatsData>(
     .slice(0, 5);
 }
 
-function tmdbProfileImageUrl(profilePath: string | null): string | undefined {
-  return isDefined(profilePath) ? `${TMDB_PROFILE_BASE_URL}${profilePath}` : undefined;
-}
-
-export function computeTopDirectors(movieData: MovieData[]): PersonStats[] {
-  return computeTopPeople(movieData, (m) =>
-    m.externalData.directors.map((d) => ({
-      name: d.name,
-      profileImageUrl: tmdbProfileImageUrl(d.profilePath),
-    })),
-  );
-}
-
-/**
- * Top-actors leaderboard. Cast lists are not part of the bulk reviews payload,
- * so the caller supplies them separately (from the `/reviews/cast` endpoint),
- * keyed by external id.
- */
-export function computeTopActors(
-  movieData: MovieData[],
-  castByExternalId: Record<string, CastMember[]> | undefined,
-): PersonStats[] {
-  if (!isDefined(castByExternalId)) return [];
-  return computeTopPeople(movieData, (m) =>
-    (isDefined(m.externalId) ? castByExternalId[m.externalId] : undefined)?.map((a) => ({
-      name: a.name,
-      profileImageUrl: tmdbProfileImageUrl(a.profilePath),
-    })),
-  );
-}
-
-/** A leaderboard of people credited by name alone (authors, developers), so
- * there is no avatar to show. */
+/** A leaderboard of people credited by name alone, so there is no avatar to show. */
 export function computeTopNames(
   works: WorkStatsData[],
   namesOf: (work: WorkStatsData) => readonly string[],
@@ -477,38 +371,6 @@ export function computeTopNames(
   return computeTopPeople(works, (work) =>
     namesOf(work).map((name) => ({ name, profileImageUrl: undefined })),
   );
-}
-
-export function computeTmdbDeviation(movieData: MovieData[]): {
-  clubRatedHigher: TmdbDeviationEntry[];
-  clubRatedLower: TmdbDeviationEntry[];
-} {
-  const entries: TmdbDeviationEntry[] = [];
-
-  for (const movie of movieData) {
-    const tmdbScore = movie.externalData?.vote_average;
-    if (!isDefined(tmdbScore) || tmdbScore === 0) continue;
-
-    const deviation = Math.round((movie.average - tmdbScore) * 100) / 100;
-
-    entries.push({
-      title: movie.title,
-      imageUrl: movie.imageUrl,
-      clubScore: Math.round(movie.average * 100) / 100,
-      tmdbScore: Math.round(tmdbScore * 100) / 100,
-      deviation,
-    });
-  }
-
-  const sorted = [...entries].sort((a, b) => b.deviation - a.deviation);
-
-  return {
-    clubRatedHigher: sorted.slice(0, 5).filter((e) => e.deviation > 0),
-    clubRatedLower: sorted
-      .slice(-5)
-      .filter((e) => e.deviation < 0)
-      .sort((a, b) => a.deviation - b.deviation),
-  };
 }
 
 export function computeScoreTrend(
@@ -520,14 +382,14 @@ export function computeScoreTrend(
   for (const member of members) {
     const reviews: { date: Date; title: string; score: number }[] = [];
 
-    for (const movie of workData) {
-      const entry = movie.scores[member.id];
+    for (const work of workData) {
+      const entry = work.scores[member.id];
       if (!isDefined(entry) || !hasValue(entry.created_date)) continue;
 
       const date = new Date(entry.created_date);
       if (isNaN(date.getTime())) continue;
 
-      reviews.push({ date, title: movie.title, score: entry.score });
+      reviews.push({ date, title: work.title, score: entry.score });
     }
 
     if (reviews.length === 0) continue;
@@ -547,7 +409,7 @@ export function computeScoreTrend(
 
       points.push({
         date: review.date,
-        movieTitle: review.title,
+        workTitle: review.title,
         actualScore: review.score,
         rollingAverage: Math.round(avg * 100) / 100,
       });
@@ -562,45 +424,45 @@ export function computeScoreTrend(
 const MIN_SCORES_FOR_VARIANCE = 2;
 
 export function computeScoreVariance(workData: WorkStatsData[]): ScoreVariancePoint[] {
-  const perMovie: { date: Date; title: string; stdDev: number }[] = [];
+  const perWork: { date: Date; title: string; stdDev: number }[] = [];
 
-  for (const movie of workData) {
+  for (const work of workData) {
     const scores: number[] = [];
-    for (const score of Object.values(movie.userScores)) {
+    for (const score of Object.values(work.userScores)) {
       if (isDefined(score) && !isNaN(score)) scores.push(score);
     }
 
     if (scores.length < MIN_SCORES_FOR_VARIANCE) continue;
-    if (!hasValue(movie.createdDate)) continue;
+    if (!hasValue(work.createdDate)) continue;
 
-    const date = new Date(movie.createdDate);
+    const date = new Date(work.createdDate);
     if (isNaN(date.getTime())) continue;
 
     const mean = scores.reduce((sum, s) => sum + s, 0) / scores.length;
     const variance = scores.reduce((sum, s) => sum + (s - mean) ** 2, 0) / scores.length;
     const stdDev = Math.sqrt(variance);
 
-    perMovie.push({ date, title: movie.title, stdDev });
+    perWork.push({ date, title: work.title, stdDev });
   }
 
-  if (perMovie.length === 0) return [];
+  if (perWork.length === 0) return [];
 
-  perMovie.sort((a, b) => a.date.getTime() - b.date.getTime());
+  perWork.sort((a, b) => a.date.getTime() - b.date.getTime());
 
   // Mirror computeScoreTrend's adaptive window: 20% of the data, clamped to
   // 5..30, so the line stays readable for both new and long-running clubs.
-  const windowSize = Math.max(5, Math.min(30, Math.round(perMovie.length * 0.2)));
+  const windowSize = Math.max(5, Math.min(30, Math.round(perWork.length * 0.2)));
 
   const points: ScoreVariancePoint[] = [];
-  for (let index = windowSize - 1; index < perMovie.length; index++) {
-    const entry = perMovie[index];
-    const window = perMovie.slice(index - windowSize + 1, index + 1);
+  for (let index = windowSize - 1; index < perWork.length; index++) {
+    const entry = perWork[index];
+    const window = perWork.slice(index - windowSize + 1, index + 1);
     const avg = window.reduce((sum, m) => sum + m.stdDev, 0) / window.length;
 
     points.push({
       date: entry.date,
-      movieTitle: entry.title,
-      movieStdDev: Math.round(entry.stdDev * 100) / 100,
+      workTitle: entry.title,
+      workStdDev: Math.round(entry.stdDev * 100) / 100,
       rollingStdDev: Math.round(avg * 100) / 100,
     });
   }
@@ -610,38 +472,25 @@ export function computeScoreVariance(workData: WorkStatsData[]): ScoreVariancePo
 
 const MIN_SCORES_FOR_SCORE_OUTLIER = 2;
 
-interface ScoreOutlierMovie {
-  title: string;
-  imageUrl: string | undefined;
-  memberScore: number;
-  clubAverage: number;
-  difference: number;
-}
-
-interface ScoreOutlierEntry {
-  member: { id: string; name: string; image?: string };
-  movies: ScoreOutlierMovie[];
-}
-
 /**
- * Movies where exactly one member's score diverged from the club average by
+ * Works where exactly one member's score diverged from the club average by
  * at least the threshold, grouped per member. `isOutlier` picks which side
  * of the average counts (above for guilty pleasures, below for curmudgeons);
- * `sortMovies` orders each member's list.
+ * `sortWorks` orders each member's list.
  */
 function computeScoreOutliers(
   workData: WorkStatsData[],
   members: Member[],
   isOutlier: (score: number, average: number) => boolean,
-  sortMovies: (a: ScoreOutlierMovie, b: ScoreOutlierMovie) => number,
-  maxMoviesPerMember: number,
+  sortWorks: (a: ScoreOutlier, b: ScoreOutlier) => number,
+  maxWorksPerMember: number,
 ): ScoreOutlierEntry[] {
   const memberMap = new Map(members.map((m) => [m.id, m]));
-  const memberMovies = new Map<string, ScoreOutlierMovie[]>();
+  const memberWorks = new Map<string, ScoreOutlier[]>();
 
-  for (const movie of workData) {
+  for (const work of workData) {
     const validScores: { memberId: string; score: number }[] = [];
-    for (const [memberId, score] of Object.entries(movie.userScores)) {
+    for (const [memberId, score] of Object.entries(work.userScores)) {
       if (isDefined(score) && !isNaN(score) && memberMap.has(memberId)) {
         validScores.push({ memberId, score });
       }
@@ -649,40 +498,41 @@ function computeScoreOutliers(
 
     if (validScores.length < MIN_SCORES_FOR_SCORE_OUTLIER) continue;
 
-    const outliers = validScores.filter((s) => isOutlier(s.score, movie.average));
+    const outliers = validScores.filter((s) => isOutlier(s.score, work.average));
 
     if (outliers.length !== 1) continue;
 
     const [outlier] = outliers;
-    const entry: ScoreOutlierMovie = {
-      title: movie.title,
-      imageUrl: movie.imageUrl,
+    const entry: ScoreOutlier = {
+      id: work.id,
+      title: work.title,
+      imageUrl: work.imageUrl,
       memberScore: outlier.score,
-      clubAverage: Math.round(movie.average * 100) / 100,
-      difference: Math.round((outlier.score - movie.average) * 100) / 100,
+      clubAverage: Math.round(work.average * 100) / 100,
+      difference: Math.round((outlier.score - work.average) * 100) / 100,
     };
 
-    const existing = memberMovies.get(outlier.memberId);
+    const existing = memberWorks.get(outlier.memberId);
     if (isDefined(existing)) {
       existing.push(entry);
     } else {
-      memberMovies.set(outlier.memberId, [entry]);
+      memberWorks.set(outlier.memberId, [entry]);
     }
   }
 
   const entries: ScoreOutlierEntry[] = [];
-  for (const [memberId, movies] of memberMovies) {
+  for (const [memberId, works] of memberWorks) {
     const member = memberMap.get(memberId);
     if (!isDefined(member)) continue;
 
-    movies.sort(sortMovies);
+    works.sort(sortWorks);
     entries.push({
       member: { id: member.id, name: member.name, image: member.image },
-      movies: movies.slice(0, maxMoviesPerMember),
+      works: works.slice(0, maxWorksPerMember),
     });
   }
 
-  return entries.sort((a, b) => b.movies.length - a.movies.length);
+  return entries.sort((a, b) => b.works.length - a.works.length);
 }
 
 const GUILTY_PLEASURE_THRESHOLD = 2;
@@ -691,7 +541,7 @@ const MAX_GUILTY_PLEASURES_PER_MEMBER = 5;
 export function computeGuiltyPleasures(
   workData: WorkStatsData[],
   members: Member[],
-): GuiltyPleasureEntry[] {
+): ScoreOutlierEntry[] {
   return computeScoreOutliers(
     workData,
     members,
@@ -702,48 +552,47 @@ export function computeGuiltyPleasures(
 }
 
 const CURMUDGEON_THRESHOLD = 2;
-const MAX_CURMUDGEON_MOVIES_PER_MEMBER = 5;
+const MAX_CURMUDGEON_WORKS_PER_MEMBER = 5;
 
 export function computeClubCurmudgeons(
   workData: WorkStatsData[],
   members: Member[],
-): ClubCurmudgeonEntry[] {
+): ScoreOutlierEntry[] {
   return computeScoreOutliers(
     workData,
     members,
     (score, average) => average - score >= CURMUDGEON_THRESHOLD,
     (a, b) => a.difference - b.difference,
-    MAX_CURMUDGEON_MOVIES_PER_MEMBER,
+    MAX_CURMUDGEON_WORKS_PER_MEMBER,
   );
 }
 
 export function computeHighestRatedByYear(workData: WorkStatsData[]): HighestRatedByYearEntry[] {
-  const yearGroups = new Map<number, { best: WorkStatsData | null; count: number }>();
+  const yearGroups = new Map<number, { best: WorkStatsData; count: number }>();
 
-  for (const movie of workData) {
-    if (!hasValue(movie.createdDate)) continue;
+  for (const work of workData) {
+    if (!hasValue(work.createdDate)) continue;
 
-    const watchedDate = new Date(movie.createdDate);
+    const watchedDate = new Date(work.createdDate);
     if (isNaN(watchedDate.getTime())) continue;
 
     // createdDate is a UTC ISO timestamp; read the year in UTC so grouping is
     // timezone-independent (getFullYear() rolls a `...T00:00:00Z` date back a
-    // year west of UTC). Matches the string-based year parsing in the decade stats.
+    // year west of UTC).
     const year = watchedDate.getUTCFullYear();
     const group = yearGroups.get(year);
     if (isDefined(group)) {
       group.count++;
-      if (!isDefined(group.best) || movie.average > group.best.average) {
-        group.best = movie;
+      if (work.average > group.best.average) {
+        group.best = work;
       }
     } else {
-      yearGroups.set(year, { best: movie, count: 1 });
+      yearGroups.set(year, { best: work, count: 1 });
     }
   }
 
   const entries: HighestRatedByYearEntry[] = [];
   for (const [year, group] of yearGroups) {
-    if (!isDefined(group.best)) continue;
     entries.push({
       year,
       title: group.best.title,
@@ -756,11 +605,11 @@ export function computeHighestRatedByYear(workData: WorkStatsData[]): HighestRat
   return entries.sort((a, b) => b.year - a.year);
 }
 
-/** Parse a work's review timestamp, or null if missing/invalid. */
-function reviewDate(work: WorkStatsData): Date | null {
-  if (!hasValue(work.createdDate)) return null;
+/** Parse a work's review timestamp, or undefined if missing/invalid. */
+function reviewDate(work: WorkStatsData): Date | undefined {
+  if (!hasValue(work.createdDate)) return undefined;
   const date = new Date(work.createdDate);
-  return isNaN(date.getTime()) ? null : date;
+  return isNaN(date.getTime()) ? undefined : date;
 }
 
 const MONTH_LABEL_FORMAT: Intl.DateTimeFormatOptions = {
@@ -831,14 +680,14 @@ const MIN_SCORES_FOR_DIVISIVE_RECORD = 2;
 /** All-time club records: best, worst, and widest-spread work. */
 export function computeClubRecords(workData: WorkStatsData[]): ClubRecords {
   if (workData.length < MIN_WORKS_FOR_RECORDS) {
-    return { highest: null, lowest: null, mostDivisive: null };
+    return {};
   }
 
   const byAverage = [...workData].sort((a, b) => b.average - a.average);
   const [best] = byAverage;
   const worst = byAverage[byAverage.length - 1];
 
-  let mostDivisive: ClubRecords["mostDivisive"] = null;
+  let mostDivisive: ClubRecordEntry | undefined;
   let widestSpread = -1;
   for (const work of workData) {
     const scores = Object.values(work.userScores).filter(

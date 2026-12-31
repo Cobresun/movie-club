@@ -7,13 +7,13 @@ export const archivePath = (game: DailyGameConfig, selected?: string) =>
 
 export const puzzlePath = (game: DailyGameConfig, date: string) => `${game.path}/${date}`;
 
-export interface CalendarDay<T> {
+interface CalendarDay<T> {
   date: string;
   day: number;
   entry: T | undefined;
 }
 
-export interface CalendarMonth<T> {
+interface CalendarMonth<T> {
   key: string;
   label: string;
   /** Blank cells before the 1st, so it lands under its weekday (Sunday first). */

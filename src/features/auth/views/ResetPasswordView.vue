@@ -1,7 +1,6 @@
 <template>
-  <div class="flex min-h-[60vh] items-center justify-center p-8">
+  <div class="min-h-page flex items-center justify-center p-8">
     <div class="bg-lowBackground w-full max-w-md rounded-lg p-8 shadow-lg">
-      <!-- Success State -->
       <div v-if="isSuccess" class="space-y-4 text-center">
         <div
           class="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-green-900/50"
@@ -15,7 +14,6 @@
         <v-btn class="mt-4" @click="goToSignIn">Sign In</v-btn>
       </div>
 
-      <!-- Invalid Token State -->
       <div v-else-if="isInvalidToken" class="space-y-4 text-center">
         <div class="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-red-900/50">
           <mdicon name="alert-circle" size="32" class="text-red-400" />
@@ -29,67 +27,47 @@
         </router-link>
       </div>
 
-      <!-- Form State -->
       <form v-else class="space-y-4" @submit.prevent="handleSubmit">
         <h1 class="text-text mb-6 text-center text-2xl font-bold">Reset Password</h1>
 
         <p class="mb-4 text-gray-300">Enter your new password below.</p>
 
-        <!-- Error Message -->
-        <div v-if="errorMessage" class="rounded bg-red-900/50 p-3 text-sm text-red-300">
+        <div v-if="hasValue(errorMessage)" class="rounded bg-red-900/50 p-3 text-sm text-red-300">
           {{ errorMessage }}
         </div>
 
-        <!-- New Password -->
-        <div>
-          <label for="password" class="mb-1 block text-sm font-medium text-gray-300"
-            >New Password</label
-          >
-          <input
-            id="password"
-            v-model="password"
-            type="password"
-            required
-            minlength="8"
-            class="focus:border-primary focus:ring-primary w-full rounded border border-gray-600 bg-gray-700 px-3 py-2 text-white placeholder-gray-400 focus:ring-1 focus:outline-hidden"
-            placeholder="Min 8 characters"
-          />
-        </div>
+        <v-text-field
+          v-model="password"
+          label="New Password"
+          type="password"
+          required
+          :minlength="PASSWORD_MIN_LENGTH"
+          placeholder="Min 8 characters"
+        />
 
-        <!-- Confirm Password -->
-        <div>
-          <label for="confirmPassword" class="mb-1 block text-sm font-medium text-gray-300"
-            >Confirm Password</label
-          >
-          <input
-            id="confirmPassword"
-            v-model="confirmPassword"
-            type="password"
-            required
-            minlength="8"
-            class="focus:border-primary focus:ring-primary w-full rounded border border-gray-600 bg-gray-700 px-3 py-2 text-white placeholder-gray-400 focus:ring-1 focus:outline-hidden"
-            placeholder="Confirm your password"
-          />
-        </div>
+        <v-text-field
+          v-model="confirmPassword"
+          label="Confirm Password"
+          type="password"
+          required
+          :minlength="PASSWORD_MIN_LENGTH"
+          placeholder="Confirm your password"
+        />
 
-        <!-- Submit Button -->
-        <button
-          type="submit"
-          :disabled="isLoading"
-          class="bg-primary text-text w-full rounded px-4 py-2 font-medium transition-all hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-50"
-        >
+        <v-btn type="submit" :disabled="isLoading" class="w-full py-1 disabled:cursor-not-allowed">
           {{ isLoading ? "Resetting..." : "Reset Password" }}
-        </button>
+        </v-btn>
       </form>
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted } from "vue";
+import { ref } from "vue";
 import { useRoute, useRouter } from "vue-router";
 
-import { isDefined } from "../../../../lib/checks/checks.js";
+import { hasValue, isString } from "../../../../lib/checks/checks.js";
+import { PASSWORD_MIN_LENGTH, passwordSchema } from "@/common/passwordSchema";
 import { authClient } from "@/lib/auth-client";
 import { useAuthStore } from "@/stores/auth";
 
@@ -97,43 +75,30 @@ const route = useRoute();
 const router = useRouter();
 const auth = useAuthStore();
 
+const token = isString(route.query.token) ? route.query.token : undefined;
+
 const password = ref("");
 const confirmPassword = ref("");
 const isLoading = ref(false);
 const isSuccess = ref(false);
-const isInvalidToken = ref(false);
+const isInvalidToken = ref(route.query.error === "INVALID_TOKEN" || !hasValue(token));
 const errorMessage = ref("");
-
-const token = ref<string | null>(null);
-
-onMounted(() => {
-  const tokenParam = route.query.token as string;
-  const errorParam = route.query.error as string;
-
-  if (errorParam === "INVALID_TOKEN" || !tokenParam) {
-    isInvalidToken.value = true;
-    return;
-  }
-
-  token.value = tokenParam;
-});
 
 const handleSubmit = async () => {
   errorMessage.value = "";
 
-  // Validate passwords match
   if (password.value !== confirmPassword.value) {
     errorMessage.value = "Passwords do not match.";
     return;
   }
 
-  // Validate password length
-  if (password.value.length < 8) {
-    errorMessage.value = "Password must be at least 8 characters.";
+  const parsed = passwordSchema("Password").safeParse(password.value);
+  if (!parsed.success) {
+    errorMessage.value = parsed.error.issues[0]?.message ?? "Invalid password";
     return;
   }
 
-  if (!isDefined(token.value)) {
+  if (!hasValue(token)) {
     isInvalidToken.value = true;
     return;
   }
@@ -143,19 +108,16 @@ const handleSubmit = async () => {
   try {
     const { error } = await authClient.resetPassword({
       newPassword: password.value,
-      token: token.value,
+      token,
     });
 
     if (error) {
-      if (
-        isDefined(error.message) &&
-        (error.message?.includes("expired") || error.message?.includes("invalid"))
-      ) {
+      const message = error.message ?? "";
+      if (message.includes("expired") || message.includes("invalid")) {
         isInvalidToken.value = true;
       } else {
         errorMessage.value = error.message ?? "Failed to reset password. Please try again.";
       }
-      isLoading.value = false;
       return;
     }
 

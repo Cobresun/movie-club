@@ -32,7 +32,9 @@ const entries = [
 
 describe("PersonLeaderboard", () => {
   it("lists every person with their work count and rounded average", () => {
-    render(PersonLeaderboard, { props: { entries, emptyMessage: "Nothing yet." } });
+    render(PersonLeaderboard, {
+      props: { entries, emptyMessage: "Nothing yet.", itemNoun: "film" },
+    });
 
     expect(screen.getByText("Denis Villeneuve")).toBeInTheDocument();
     expect(screen.getByText("8.2")).toBeInTheDocument();
@@ -40,7 +42,9 @@ describe("PersonLeaderboard", () => {
   });
 
   it("singularizes the count for a person with one work", () => {
-    render(PersonLeaderboard, { props: { entries, emptyMessage: "Nothing yet." } });
+    render(PersonLeaderboard, {
+      props: { entries, emptyMessage: "Nothing yet.", itemNoun: "film" },
+    });
 
     expect(screen.getByText("1 film")).toBeInTheDocument();
   });
@@ -55,7 +59,9 @@ describe("PersonLeaderboard", () => {
   });
 
   it("numbers people by their position in the list", () => {
-    render(PersonLeaderboard, { props: { entries, emptyMessage: "Nothing yet." } });
+    render(PersonLeaderboard, {
+      props: { entries, emptyMessage: "Nothing yet.", itemNoun: "film" },
+    });
 
     expect(screen.getByText("1")).toBeInTheDocument();
     expect(screen.getByText("2")).toBeInTheDocument();
@@ -67,6 +73,7 @@ describe("PersonLeaderboard", () => {
       props: {
         entries: [makeEntry({ profileImageUrl: "https://image.tmdb.org/p/denis.jpg" })],
         emptyMessage: "Nothing yet.",
+        itemNoun: "film",
       },
     });
 
@@ -78,7 +85,7 @@ describe("PersonLeaderboard", () => {
 
   it("keeps each person's works hidden until their row is expanded", async () => {
     const { user } = render(PersonLeaderboard, {
-      props: { entries, emptyMessage: "Nothing yet." },
+      props: { entries, emptyMessage: "Nothing yet.", itemNoun: "film" },
     });
 
     expect(screen.queryByText("Arrival")).not.toBeInTheDocument();
@@ -92,7 +99,7 @@ describe("PersonLeaderboard", () => {
 
   it("collapses an expanded row when it is clicked again", async () => {
     const { user } = render(PersonLeaderboard, {
-      props: { entries, emptyMessage: "Nothing yet." },
+      props: { entries, emptyMessage: "Nothing yet.", itemNoun: "film" },
     });
     const row = screen.getAllByRole("button")[0];
 
@@ -106,7 +113,7 @@ describe("PersonLeaderboard", () => {
 
   it("expands a row from the keyboard", async () => {
     const { user } = render(PersonLeaderboard, {
-      props: { entries, emptyMessage: "Nothing yet." },
+      props: { entries, emptyMessage: "Nothing yet.", itemNoun: "film" },
     });
 
     screen.getAllByRole("button")[1].focus();
@@ -117,7 +124,7 @@ describe("PersonLeaderboard", () => {
 
   it("expands rows independently of one another", async () => {
     const { user } = render(PersonLeaderboard, {
-      props: { entries, emptyMessage: "Nothing yet." },
+      props: { entries, emptyMessage: "Nothing yet.", itemNoun: "film" },
     });
 
     await user.click(screen.getAllByRole("button")[0]);
@@ -128,23 +135,11 @@ describe("PersonLeaderboard", () => {
   });
 
   it("shows the empty message and no rows when there is nobody to rank", () => {
-    render(PersonLeaderboard, { props: { entries: [], emptyMessage: "No director data yet." } });
+    render(PersonLeaderboard, {
+      props: { entries: [], emptyMessage: "No director data yet.", itemNoun: "film" },
+    });
 
     expect(screen.getByText("No director data yet.")).toBeInTheDocument();
     expect(screen.queryAllByRole("button")).toHaveLength(0);
-  });
-
-  it("renders an optional heading above the list", () => {
-    render(PersonLeaderboard, {
-      props: { entries, emptyMessage: "Nothing yet.", title: "Top Directors" },
-    });
-
-    expect(screen.getByRole("heading", { name: "Top Directors" })).toBeInTheDocument();
-  });
-
-  it("omits the heading when no title is given", () => {
-    render(PersonLeaderboard, { props: { entries, emptyMessage: "Nothing yet." } });
-
-    expect(screen.queryByRole("heading")).not.toBeInTheDocument();
   });
 });

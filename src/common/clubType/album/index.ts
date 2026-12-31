@@ -74,7 +74,7 @@ export const albumClubConfig: ClubTypeConfig = {
   browse: browseAlbums,
   stats: {
     pluralNoun: "Albums",
-    countLabel: "albums listened to",
+    countLabel: (count) => (count === 1 ? "album listened to" : "albums listened to"),
     countIcon: "album",
     shareTitle: "Album Club Statistics",
   },

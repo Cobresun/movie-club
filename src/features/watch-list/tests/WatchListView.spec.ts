@@ -1,6 +1,7 @@
 import { screen, within } from "@testing-library/vue";
 import { http, HttpResponse } from "msw";
 
+import { ensure } from "../../../../lib/checks/checks";
 import { type StreamingServicesByExternalId } from "../../../../lib/streamingServices";
 import { type ClubPreview } from "../../../../lib/types/club";
 import { ClubType, WorkType } from "../../../../lib/types/generated/db";
@@ -19,7 +20,7 @@ mockIntersectionObserver();
 
 beforeEach(() => {
   server.use(
-    http.get("/api/club/:id/nextWork", () => HttpResponse.json({ workId: null })),
+    http.get("/api/club/:id/nextWork", () => HttpResponse.json({ workId: undefined })),
     http.get("https://api.themoviedb.org/3/movie/:movieId/watch/providers", () =>
       HttpResponse.json({ id: 502356, results: {} }),
     ),
@@ -51,8 +52,7 @@ function serveStreaming(services: StreamingServicesByExternalId) {
 }
 
 function movie(externalId: string, title: string): DetailedWorkListItem {
-  const [base] = watchlist;
-  if (base === undefined) throw new Error("The watchlist fixture has no movie");
+  const base = ensure(watchlist[0], "The watchlist fixture has no movie");
   return { ...base, id: `work-${externalId}`, externalId, title };
 }
 
@@ -91,7 +91,7 @@ describe("WatchListView", () => {
 
     await user.click(await screen.findByRole("button", { name: "Manage" }));
 
-    expect(await screen.findByText("Manage Lists")).toBeInTheDocument();
+    expect(await screen.findByRole("dialog", { name: "Manage Lists" })).toBeInTheDocument();
   });
 
   it("shows the empty state when the club has no lists", async () => {
@@ -121,7 +121,7 @@ describe("WatchListView", () => {
         HttpResponse.json(
           watchlist.map((item) => ({
             ...item,
-            // The shared fixture predates the summary shape list payloads carry.
+            // The shared fixture lacks the summary shape list payloads carry.
             externalData: {
               ...item.externalData,
               kind: "movie",

@@ -10,7 +10,7 @@ const DATE_SORT_ID = "createdDate";
  * A member's avatar reads as meaningless in a "sort by …" menu, so every
  * sortable field carries a plain-language descriptor the dropdown spells out.
  */
-export type ReviewSortOption =
+type ReviewSortOption =
   | { id: string; type: "member"; label: string; name: string; image?: string }
   | { id: string; type: "average"; label: string }
   | { id: string; type: "date"; label: string };
@@ -59,8 +59,8 @@ export const sortReviews = (
     const aValue = sortValue(a, sort.id);
     const bValue = sortValue(b, sort.id);
 
-    if (aValue === undefined) return bValue === undefined ? 0 : 1;
-    if (bValue === undefined) return -1;
+    if (!isDefined(aValue)) return isDefined(bValue) ? 1 : 0;
+    if (!isDefined(bValue)) return -1;
 
     return sort.desc ? bValue - aValue : aValue - bValue;
   });

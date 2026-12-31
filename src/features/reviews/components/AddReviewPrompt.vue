@@ -1,6 +1,6 @@
 <template>
-  <v-modal size="lg" @close="emit('close')">
-    <WorkSearchSkeleton v-if="loading" />
+  <v-modal size="lg" label="Add review" @close="emit('close')">
+    <WorkSearchSkeleton v-if="listsLoading" />
     <WorkSearchPrompt
       v-else
       :club-type="clubType"
@@ -17,22 +17,21 @@
 import { computed } from "vue";
 
 import { hasValue } from "../../../../lib/checks/checks";
-import { ClubType } from "../../../../lib/types/generated/db";
+import { type ClubType } from "../../../../lib/types/generated/db";
 import WorkSearchPrompt from "../../../common/components/WorkSearchPrompt.vue";
 import WorkSearchSkeleton from "../../../common/components/WorkSearchSkeleton.vue";
 import { workSubtitle, workTypeForClub } from "@/common/clubType";
-import { useClub, useClubSlug, useReviewsListId } from "@/service/useClub";
+import { useClubSlug, useReviewsListId } from "@/service/useClub";
 import { useAddToReviewsList, useAllUserListItems, useQueueReview } from "@/service/useList";
 import { WorkSearchResult } from "@/service/useMediaSearch";
+
+const { clubType } = defineProps<{ clubType: ClubType }>();
 
 const emit = defineEmits<{
   (e: "close"): void;
 }>();
 
 const clubId = useClubSlug();
-const { data: club } = useClub(clubId);
-const clubType = computed(() => club.value?.type ?? ClubType.MOVIE);
-
 const { data: listItems, isPending: listsLoading } = useAllUserListItems(clubId);
 const reviewsListId = useReviewsListId(clubId);
 
@@ -66,7 +65,7 @@ const selectFromSearch = (work: WorkSearchResult) => {
   if (!hasValue(reviewsListId.value)) return;
   addFromSearch({
     insertDto: {
-      type: workTypeForClub(clubType.value),
+      type: workTypeForClub(clubType),
       title: work.title,
       externalId: work.externalId,
       imageUrl: work.imageUrl,
@@ -75,6 +74,4 @@ const selectFromSearch = (work: WorkSearchResult) => {
   });
   emit("close");
 };
-
-const loading = computed(() => listsLoading.value || !club.value);
 </script>

@@ -82,7 +82,7 @@ describe("useShare", () => {
   });
 
   it("omits the text on iOS so the sheet's Copy action keeps the link", async () => {
-    // WebKit copies only `text` and drops `url` when both are supplied — #415.
+    // WebKit copies only `text` and drops `url` when both are supplied.
     const share = vi.fn(() => Promise.resolve());
     stubNavigator({ userAgent: IPHONE_UA, share });
 

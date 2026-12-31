@@ -4,7 +4,7 @@
  * Registry-style (like CLUB_TYPE_CONFIG) so new bands are one entry here, not
  * conditionals scattered through the dial.
  */
-export interface ScoreBand {
+interface ScoreBand {
   /** Inclusive lower bound; a score belongs to the last band it reaches. */
   min: number;
   label: string;
@@ -12,7 +12,7 @@ export interface ScoreBand {
   color: string;
 }
 
-export const SCORE_BANDS: readonly ScoreBand[] = [
+const SCORE_BANDS: readonly ScoreBand[] = [
   { min: 0, label: "Awful", color: "#ef4444" },
   { min: 2, label: "Bad", color: "#f97316" },
   { min: 4, label: "Meh", color: "#eab308" },

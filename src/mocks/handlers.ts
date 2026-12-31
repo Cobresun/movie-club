@@ -58,9 +58,7 @@ export const handlers = [
     HttpResponse.json<ReviewScores>(reviews[0]?.scores ?? {}),
   ),
   http.get("/api/club/:id/list", () =>
-    HttpResponse.json<ClubListSummary[]>([
-      { id: "1", title: "Watch List", systemType: null, itemCount: 1 },
-    ]),
+    HttpResponse.json<ClubListSummary[]>([{ id: "1", title: "Watch List", itemCount: 1 }]),
   ),
   // Registered before /list/:listId semantics apply client-side: MSW matches
   // in array order, mirroring the backend's literal-before-param routing.

@@ -2,7 +2,7 @@
   <section class="flex flex-col">
     <SectionHeader title="Members">
       <span v-if="hasElements(members)" class="text-xs text-white/45">
-        {{ members.length }} {{ members.length === 1 ? "person" : "people" }}
+        {{ countLabel(members.length, "person", "people") }}
       </span>
     </SectionHeader>
 
@@ -12,7 +12,7 @@
       aria-label="Loading members"
       avatar
       :lines="2"
-      row-class="min-h-[56px] border-t border-white/[0.08] px-4 py-3.5 first:border-t-0"
+      row-class="min-h-14 border-t border-white/8 px-4 py-3.5 first:border-t-0"
       class="bg-lowBackground gap-0 overflow-hidden rounded-xl"
     />
 
@@ -20,21 +20,21 @@
       <div
         v-for="member in members"
         :key="member.id"
-        class="flex min-h-[56px] items-center gap-3 border-t border-white/[0.08] px-4 py-3.5 first:border-t-0"
+        class="flex min-h-14 items-center gap-3 border-t border-white/8 px-4 py-3.5 first:border-t-0"
       >
         <v-avatar :src="member.image" :name="member.name" :size="34" class="shrink-0" />
         <span class="flex min-w-0 grow flex-col gap-0.5">
-          <span class="truncate text-[15px] leading-tight font-medium">{{ member.name }}</span>
+          <span class="text-md truncate leading-tight font-medium">{{ member.name }}</span>
           <span class="truncate text-xs leading-tight text-white/45">{{ member.email }}</span>
         </span>
         <span
           v-if="member.role === 'admin'"
-          class="text-highlightBackground ring-highlightBackground/60 shrink-0 rounded-full px-2.5 py-0.5 text-[11px] font-semibold tracking-wide ring-1 ring-inset"
+          class="text-highlightBackground ring-highlightBackground/60 text-2xs shrink-0 rounded-full px-2.5 py-0.5 font-semibold tracking-wide ring-1 ring-inset"
         >
           ADMIN
         </span>
         <button
-          v-else-if="member.email !== currentUserEmail"
+          v-else-if="member.id !== currentUserId"
           class="duration-fast ease-standard flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-white/35 transition-colors hover:bg-white/10 hover:text-red-400"
           :aria-label="`Remove ${member.name}`"
           @click="memberToRemove = member"
@@ -44,12 +44,12 @@
       </div>
 
       <button
-        class="duration-fast ease-standard flex min-h-[56px] items-center gap-3 border-t border-white/[0.08] px-4 py-3.5 text-left transition-colors hover:bg-white/10"
+        class="duration-fast ease-standard flex min-h-14 items-center gap-3 border-t border-white/8 px-4 py-3.5 text-left transition-colors hover:bg-white/10"
         @click="copyInviteLink()"
       >
         <mdicon name="link-variant" :size="22" class="shrink-0 text-white/60" />
         <span class="flex min-w-0 grow flex-col">
-          <span class="text-[15px] font-medium">Invite people</span>
+          <span class="text-md font-medium">Invite people</span>
           <span class="text-xs text-white/50">Copy the club link</span>
         </span>
         <mdicon :name="copyIcon" :size="20" class="shrink-0 text-white/50" />
@@ -67,7 +67,12 @@
       class="pointer-events-none absolute h-0 w-0 opacity-0"
     />
 
-    <v-modal v-if="isDefined(memberToRemove)" size="sm" @close="memberToRemove = undefined">
+    <v-modal
+      v-if="isDefined(memberToRemove)"
+      size="sm"
+      :label="`Remove ${memberToRemove.name}?`"
+      @close="memberToRemove = undefined"
+    >
       <h3 class="mb-4 text-xl font-semibold">Remove {{ memberToRemove.name }}?</h3>
       <p class="mb-6 text-white/70">
         They lose access to this club. Their reviews and scores stay.
@@ -76,9 +81,7 @@
         <v-btn class="flex-1 bg-gray-600 hover:bg-gray-700" @click="memberToRemove = undefined">
           Cancel
         </v-btn>
-        <v-btn variant="danger" class="flex-1 bg-red-500 hover:bg-red-600" @click="confirmRemove()">
-          Remove
-        </v-btn>
+        <v-btn class="flex-1 bg-red-500 hover:bg-red-600" @click="confirmRemove()"> Remove </v-btn>
       </div>
     </v-modal>
   </section>
@@ -93,6 +96,7 @@ import { Member } from "../../../../lib/types/club";
 import RowListSkeleton from "@/common/components/RowListSkeleton.vue";
 import SectionHeader from "@/common/components/SectionHeader.vue";
 import { useCopyInviteLink } from "@/common/composables/useCopyInviteLink";
+import { countLabel } from "@/common/countLabel";
 import { useMembers, useRemoveMember } from "@/service/useClub";
 import { useAuthStore } from "@/stores/auth";
 
@@ -101,12 +105,12 @@ const { clubSlug } = defineProps<{ clubSlug: string }>();
 const auth = useAuthStore();
 const toast = useToast();
 
-const { data: members, isPending } = useMembers(clubSlug);
-const { mutate: removeMember } = useRemoveMember(clubSlug);
-const { inviteLinkInput, inviteLink, copyIcon, copyInviteLink } = useCopyInviteLink(clubSlug);
+const { data: members, isPending } = useMembers(() => clubSlug);
+const { mutate: removeMember } = useRemoveMember(() => clubSlug);
+const { inviteLinkInput, inviteLink, copyIcon, copyInviteLink } = useCopyInviteLink(() => clubSlug);
 
-const currentUserEmail = computed(() => auth.user?.email);
-const memberToRemove = ref<Member | undefined>(undefined);
+const currentUserId = computed(() => auth.user?.id);
+const memberToRemove = ref<Member>();
 
 const confirmRemove = () => {
   if (!isDefined(memberToRemove.value)) return;

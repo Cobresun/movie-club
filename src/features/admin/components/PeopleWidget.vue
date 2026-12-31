@@ -14,7 +14,7 @@
       class="divide-y divide-slate-700/40"
     >
       <li v-for="person in rows" :key="person.userId" class="flex items-center gap-3 py-2.5">
-        <v-avatar :src="person.image ?? undefined" :name="person.name" :size="32" />
+        <v-avatar :src="person.image" :name="person.name" :size="32" />
         <div class="min-w-0 flex-1">
           <p class="truncate text-sm font-medium text-white">{{ person.name }}</p>
           <!-- Broken down by kind on purpose: forty comments and no reviews is
@@ -48,10 +48,11 @@ import { computed, ref } from "vue";
 
 import { hasValue } from "../../../../lib/checks/checks.js";
 import { MetricsRange, PersonRow } from "../../../../lib/types/metrics";
-import { formatRelativeTime, pluralize } from "../formatMetrics";
+import { formatRelativeTime } from "../formatMetrics";
 import { rangeWithin } from "../ranges";
+import SegmentedToggle from "@/common/components/SegmentedToggle.vue";
 import WidgetShell from "@/common/components/WidgetShell.vue";
-import SegmentedToggle from "@/features/statistics/components/SegmentedToggle.vue";
+import { countLabel } from "@/common/countLabel";
 
 const BOARD_OPTIONS = [
   { value: "mostActive", label: "Most active" },
@@ -75,7 +76,7 @@ function breakdown(person: PersonRow): string {
     [person.listAdds, "list add"] as const,
   ]
     .filter(([count]) => count > 0)
-    .map(([count, noun]) => pluralize(count, noun));
-  return [...parts, pluralize(person.clubs, "club")].join(" · ");
+    .map(([count, noun]) => countLabel(count, noun));
+  return [...parts, countLabel(person.clubs, "club")].join(" · ");
 }
 </script>

@@ -51,7 +51,7 @@ describe("SharedReviewComments", () => {
     const hidden = screen.getByText("The killer was the butler.");
     expect(isInaccessible(hidden)).toBe(true);
 
-    await user.click(hidden);
+    await user.click(screen.getByRole("button", { name: "Show spoiler" }));
 
     expect(isInaccessible(screen.getByText("The killer was the butler."))).toBe(false);
   });
@@ -88,7 +88,8 @@ describe("SharedReviewComments", () => {
 
     expect(screen.queryByAltText("GIF")).not.toBeInTheDocument();
 
-    await user.click(screen.getByText("Hidden GIF"));
+    expect(screen.getByText("Hidden GIF")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Show spoiler" }));
 
     expect(screen.getByRole("img", { name: "GIF" })).toBeInTheDocument();
   });

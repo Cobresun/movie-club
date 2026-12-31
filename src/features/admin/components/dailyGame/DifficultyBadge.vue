@@ -1,7 +1,24 @@
 <template>
-  <span class="inline-flex items-center gap-1.5 text-sm whitespace-nowrap" :class="badge.textClass">
-    <span class="size-2 shrink-0 rounded-full" :class="badge.dotClass" aria-hidden="true" />
-    {{ badge.label }}
+  <span
+    class="inline-flex items-center gap-1.5 text-sm whitespace-nowrap"
+    :class="{
+      'text-sky-300': difficulty === 'easy',
+      'text-emerald-400': difficulty === 'fair',
+      'text-rose-400': difficulty === 'hard',
+      'text-slate-500': !isDefined(difficulty),
+    }"
+  >
+    <span
+      class="size-2 shrink-0 rounded-full"
+      :class="{
+        'bg-sky-300': difficulty === 'easy',
+        'bg-emerald-400': difficulty === 'fair',
+        'bg-rose-400': difficulty === 'hard',
+        'bg-slate-600': !isDefined(difficulty),
+      }"
+      aria-hidden="true"
+    />
+    {{ label }}
   </span>
 </template>
 
@@ -16,15 +33,9 @@ const props = defineProps<{
   difficulty: Difficulty | undefined;
 }>();
 
-const BADGES: Record<Difficulty, { label: string; textClass: string; dotClass: string }> = {
-  easy: { label: "Easy", textClass: "text-sky-300", dotClass: "bg-sky-300" },
-  fair: { label: "Fair", textClass: "text-emerald-400", dotClass: "bg-emerald-400" },
-  hard: { label: "Hard", textClass: "text-rose-400", dotClass: "bg-rose-400" },
-};
+const LABELS: Record<Difficulty, string> = { easy: "Easy", fair: "Fair", hard: "Hard" };
 
-const badge = computed(() =>
-  isDefined(props.difficulty)
-    ? BADGES[props.difficulty]
-    : { label: "Too few players", textClass: "text-slate-500", dotClass: "bg-slate-600" },
+const label = computed(() =>
+  isDefined(props.difficulty) ? LABELS[props.difficulty] : "Too few players",
 );
 </script>

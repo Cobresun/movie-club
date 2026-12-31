@@ -1,3 +1,5 @@
+import { hasValue } from "../../lib/checks/checks";
+
 // Images start hidden (.lazy-fade in tailwind.css) and fade in once they have
 // loaded. A failed load is revealed too, so the alt text still shows — but
 // only once the real URL is in place: clearing `src` to park it fires an error
@@ -10,9 +12,8 @@ const markLoaded = (event: Event) => {
 };
 
 // How far outside the viewport an image starts loading, as a share of the
-// viewport's own size. With no margin a poster only began downloading once it
-// was already on screen, so scrolling a list was a row of blanks filling in
-// behind the reader. A screenful of lead time has them there on arrival.
+// viewport's own size: a screenful of lead time has a poster there by the time
+// it scrolls into view.
 const LOAD_AHEAD = "100% 0px";
 
 const observers = new WeakMap<HTMLImageElement, IntersectionObserver>();
@@ -38,7 +39,7 @@ export default {
           el.src = src;
           el.dataset.loaded = "true";
           // No URL means no load event will ever come to fade it in.
-          if (src === "") el.classList.add("lazy-loaded");
+          if (!hasValue(src)) el.classList.add("lazy-loaded");
           observer.disconnect();
           observers.delete(el);
         }

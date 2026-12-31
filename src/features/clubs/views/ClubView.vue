@@ -4,7 +4,7 @@
       <v-avatar :name="club?.clubName ?? ''" :size="56" class="shrink-0" />
       <div class="flex min-w-0 flex-col gap-0.5">
         <h1 class="truncate text-2xl leading-tight font-semibold">{{ club?.clubName }}</h1>
-        <span v-if="hasValue(meta)" class="truncate text-[13px] text-white/55">{{ meta }}</span>
+        <span v-if="hasValue(meta)" class="text-compact truncate text-white/55">{{ meta }}</span>
       </div>
     </header>
 
@@ -17,12 +17,12 @@
       class="bg-lowBackground flex flex-col overflow-hidden rounded-xl"
     >
       <button
-        class="duration-fast ease-standard flex min-h-[56px] items-center gap-3 px-4 py-3.5 text-left transition-colors hover:bg-white/10"
+        class="duration-fast ease-standard flex min-h-14 items-center gap-3 px-4 py-3.5 text-left transition-colors hover:bg-white/10"
         @click="isImporting = true"
       >
         <mdicon name="upload" :size="22" class="shrink-0 text-white/60" />
         <span class="flex grow flex-col gap-0.5">
-          <span class="text-[15px] font-medium">Import from {{ importSource.name }}</span>
+          <span class="text-md font-medium">Import from {{ importSource.name }}</span>
           <span class="text-xs text-white/50">
             Your ratings, reviews and what you saved for later. Anything already here stays as it
             is.
@@ -41,18 +41,23 @@
 
     <section class="bg-lowBackground flex flex-col overflow-hidden rounded-xl">
       <button
-        class="duration-fast ease-standard flex min-h-[56px] items-center gap-3 px-4 py-3.5 text-left transition-colors hover:bg-white/10"
+        class="duration-fast ease-standard flex min-h-14 items-center gap-3 px-4 py-3.5 text-left transition-colors hover:bg-white/10"
         @click="showLeaveConfirm = true"
       >
         <mdicon name="logout" :size="22" class="shrink-0 text-white/60" />
-        <span class="grow text-[15px] font-medium text-orange-300">{{
+        <span class="text-md grow font-medium text-orange-300">{{
           club?.personal === true ? "Remove diary" : "Leave club"
         }}</span>
         <mdicon name="chevron-right" :size="20" class="text-white/35" />
       </button>
     </section>
 
-    <v-modal v-if="showLeaveConfirm" size="sm" @close="showLeaveConfirm = false">
+    <v-modal
+      v-if="showLeaveConfirm"
+      size="sm"
+      :label="club?.personal === true ? 'Remove diary?' : 'Leave club?'"
+      @close="showLeaveConfirm = false"
+    >
       <template v-if="club?.personal === true">
         <h3 class="mb-4 text-xl font-semibold">Remove diary?</h3>
         <p class="mb-6 text-white/70">
@@ -69,12 +74,7 @@
         <v-btn class="flex-1 bg-gray-600 hover:bg-gray-700" @click="showLeaveConfirm = false">
           Cancel
         </v-btn>
-        <v-btn
-          variant="danger"
-          class="flex-1 bg-red-500 hover:bg-red-600"
-          :loading="isLeaving"
-          @click="leaveClub()"
-        >
+        <v-btn class="flex-1 bg-red-500 hover:bg-red-600" @click="confirmLeave()">
           {{ club?.personal === true ? "Remove" : "Leave" }}
         </v-btn>
       </div>
@@ -84,6 +84,7 @@
 
 <script setup lang="ts">
 import { computed, ref } from "vue";
+import { useToast } from "vue-toastification";
 
 import { hasValue, isDefined } from "../../../../lib/checks/checks.js";
 import ClubMembersCard from "../components/ClubMembersCard.vue";
@@ -96,9 +97,16 @@ const clubSlug = useClubSlug();
 
 const { data: club } = useClub(clubSlug);
 const { data: members } = useMembers(clubSlug);
-const { mutate: leaveClub, isPending: isLeaving } = useLeaveClub(clubSlug);
+const { mutate: leaveClub } = useLeaveClub(clubSlug);
+const toast = useToast();
 
 const showLeaveConfirm = ref(false);
+
+const confirmLeave = () => {
+  showLeaveConfirm.value = false;
+  const action = club.value?.personal === true ? "remove diary" : "leave club";
+  leaveClub(undefined, { onError: () => toast.error(`Failed to ${action}`) });
+};
 
 // Only a diary imports another service's history.
 const importSource = computed(() =>

@@ -3,7 +3,7 @@
     <delete-confirmation-modal
       :show="showDeleteConfirmation"
       title="Remove from list"
-      :message="`Remove ${movie.title} from this list?`"
+      :message="`Remove ${work.title} from this list?`"
       confirm-label="Remove"
       @confirm="confirmDelete"
       @cancel="showDeleteConfirmation = false"
@@ -11,8 +11,8 @@
 
     <WorkPosterHero
       :poster-url="posterUrl"
-      :backdrop-path="movieData?.backdrop_path"
-      :title="movie.title"
+      :backdrop-path="backdropPath"
+      :title="work.title"
       :year="displayYear"
       :is-desktop="isDesktop"
     >
@@ -22,18 +22,19 @@
           <VAvatar :src="addedByMember.image" :name="addedByMember.name" :size="20" />
           <span>
             Added by {{ addedByMember.name }} on
-            {{ formatDate(movie.createdDate) }}
+            {{ formatDate(work.createdDate) }}
           </span>
         </span>
-        <template v-else>Added {{ formatDate(movie.createdDate) }}</template>
+        <template v-else>Added {{ formatDate(work.createdDate) }}</template>
       </template>
     </WorkPosterHero>
 
     <div class="-mt-2 flex flex-wrap gap-2">
+      <!-- A menu of actions, so nothing is ever selected. -->
       <Listbox
         v-if="otherLists.length > 0"
-        v-model="moveToValue"
-        @update:model-value="onMoveSelect"
+        :model-value="null"
+        @update:model-value="(id: string) => emit('move-to-list', id)"
       >
         <div class="relative">
           <ListboxButton
@@ -87,56 +88,35 @@
       </button>
     </div>
 
-    <!-- Synopsis -->
     <section v-if="hasValue(overview)" class="mt-5">
       <SectionHeader title="Synopsis" />
-      <WorkDescription :key="movie.id" :overview="overview" />
+      <WorkDescription :key="work.id" :overview="overview" />
     </section>
 
     <CastList :actors="castActors" class="mt-6" />
 
-    <!-- Details: factual metadata -->
-    <section v-if="movieData || bookData || tvData || hasElements(facts)" class="mt-6">
+    <section v-if="hasDetails" class="mt-6">
       <SectionHeader title="Details" />
       <div class="grid grid-cols-2 gap-x-4 gap-y-3">
-        <MovieMetadataGrid
-          v-if="movieData"
-          :release-date="movieData.release_date"
-          :directors="movieData.directors"
-          :vote-average="movieData.vote_average"
-        />
-        <BookMetadataGrid
-          v-else-if="bookData"
-          :first-publish-year="bookData.firstPublishYear"
-          :subjects="bookData.subjects"
-        />
-        <TvMetadataGrid
-          v-else-if="tvData"
-          :air-date="tvData.airDate"
-          :is-episode="tvData.level === 'episode'"
-          :creators="tvData.creators"
-          :networks="tvData.networks"
-          :status="tvData.status"
-        />
+        <component :is="layout.details" v-if="isDefined(layout.details)" :work="work" />
         <WorkFacts :facts="facts" />
+        <component :is="layout.rating" v-if="isDefined(layout.rating)" :work="work" has-rated />
       </div>
     </section>
 
-    <!-- Availability comes straight from TMDB off the work's external id, so it
-         stands on its own: a list item whose cached metadata hasn't filled in
-         yet still shows where to stream it. -->
-    <WatchProviders :type="movie.type" :external-id="movie.externalId" class="mt-4" />
+    <!-- Keyed off the external id, so it shows before cached metadata fills in. -->
+    <WatchProviders :type="work.type" :external-id="work.externalId" class="mt-4" />
 
-    <CommentThread :work-id="movie.id" :club-slug="clubSlug" />
+    <CommentThread :work-id="work.id" :club-slug="clubSlug" />
 
     <div
       class="bg-background sticky bottom-0 -mx-4 mt-6 border-t border-gray-700/60 px-4 pt-3 pb-2"
     >
       <div class="flex items-center gap-2">
         <button
-          v-if="canReview"
+          v-if="canReview && isDefined(finishedVerb)"
           type="button"
-          class="bg-primary text-text flex flex-1 items-center justify-center gap-2 rounded-lg py-3 font-bold tracking-wide transition hover:brightness-110 active:scale-[0.98]"
+          class="bg-primary text-text flex flex-1 items-center justify-center gap-2 rounded-lg py-3 font-bold tracking-wide transition hover:brightness-110 active:scale-98"
           :aria-describedby="reviewHintId"
           @click="emit('review')"
         >
@@ -145,7 +125,7 @@
         </button>
         <button
           type="button"
-          class="flex items-center justify-center gap-2 rounded-lg py-3 font-bold tracking-wide transition hover:brightness-110 active:scale-[0.98]"
+          class="flex items-center justify-center gap-2 rounded-lg py-3 font-bold tracking-wide transition hover:brightness-110 active:scale-98"
           :class="[
             canReview ? 'shrink-0 px-4' : 'flex-1',
             isNextWork ? 'bg-highlightBackground text-slate-900' : 'bg-lowBackground text-gray-200',
@@ -166,40 +146,38 @@
 
 <script setup lang="ts">
 import { Listbox, ListboxButton, ListboxOption, ListboxOptions } from "@headlessui/vue";
-import { computed, nextTick, ref, useId } from "vue";
+import { computed, ref, useId } from "vue";
 
 import { hasElements, hasValue, isDefined } from "../../../../lib/checks/checks.js";
 import { Member } from "../../../../lib/types/club";
-import { ClubType } from "../../../../lib/types/generated/db";
 import { DetailedWorkListItem } from "../../../../lib/types/lists";
 import {
   clubTypeConfig,
+  workBackdropPath,
   workFacts,
   workMetaLine,
   workOverview,
   workActors,
+  workPosterUrl,
   workSubtitle,
 } from "@/common/clubType";
-import { asTv } from "@/common/clubType/tv/data";
 import AddedByListbox from "@/common/components/AddedByListbox.vue";
-import BookMetadataGrid from "@/common/components/BookMetadataGrid.vue";
 import CastList from "@/common/components/CastList.vue";
 import CommentThread from "@/common/components/CommentThread.vue";
 import DeleteConfirmationModal from "@/common/components/DeleteConfirmationModal.vue";
-import MovieMetadataGrid from "@/common/components/MovieMetadataGrid.vue";
 import SectionHeader from "@/common/components/SectionHeader.vue";
-import TvMetadataGrid from "@/common/components/TvMetadataGrid.vue";
 import VAvatar from "@/common/components/VAvatar.vue";
 import WatchProviders from "@/common/components/WatchProviders.vue";
 import WorkDescription from "@/common/components/WorkDescription.vue";
 import WorkFacts from "@/common/components/WorkFacts.vue";
 import WorkPosterHero from "@/common/components/WorkPosterHero.vue";
-import { asBook, asMovie, formatDate, workPosterUrl } from "@/common/workDisplay";
+import { WORK_DETAILS_LAYOUTS } from "@/common/workDetailsLayouts";
+import { formatDate } from "@/common/workDisplay";
 import { useClub } from "@/service/useClub";
 import { useWorkDetails } from "@/service/useList";
 
 const props = defineProps<{
-  movie: DetailedWorkListItem;
+  work: DetailedWorkListItem;
   clubSlug: string;
   isNextWork: boolean;
   isDesktop: boolean;
@@ -210,14 +188,14 @@ const props = defineProps<{
 }>();
 
 const emit = defineEmits<{
-  (e: "close" | "review" | "set-next-work" | "clear-next-work" | "delete"): void;
+  (e: "review" | "set-next-work" | "clear-next-work" | "delete"): void;
   (e: "move-to-list", id: string): void;
   (e: "change-added-by", userId: string | undefined): void;
 }>();
 
-const { data: club } = useClub(props.clubSlug);
-const finishedVerb = computed(
-  () => clubTypeConfig(club.value?.type ?? ClubType.MOVIE).finishedVerb,
+const { data: club } = useClub(() => props.clubSlug);
+const finishedVerb = computed(() =>
+  isDefined(club.value) ? clubTypeConfig(club.value.type).finishedVerb : undefined,
 );
 const reviewHintId = useId();
 
@@ -236,39 +214,27 @@ const toggleNextWork = () => {
   }
 };
 
-const moveToValue = ref<string | null>(null);
-const onMoveSelect = async (value: string | null) => {
-  if (hasValue(value)) {
-    emit("move-to-list", value);
-  }
-  await nextTick();
-  moveToValue.value = null;
-};
-
-const movieData = computed(() => asMovie(props.movie.externalData));
-const bookData = computed(() => asBook(props.movie.externalData));
-const tvData = computed(() => asTv(props.movie.externalData));
+const layout = computed(() => WORK_DETAILS_LAYOUTS[props.work.type]);
+const backdropPath = computed(() => workBackdropPath(props.work.externalData));
 
 // Bulk list payloads carry only summary metadata; fetch the full cast and the
 // overview on demand when this drawer opens (skipped for optimistic temp rows).
 const { data: workDetails } = useWorkDetails(
-  props.clubSlug,
-  computed(() => props.movie.id),
+  () => props.clubSlug,
+  () => props.work.id,
 );
 const castActors = computed(() => workActors(workDetails.value ?? undefined));
 
-// Cover/poster and year are sourced per media type; workPosterUrl prefers the
-// movie's TMDB poster and falls back to the work's stored imageUrl (book cover).
-const posterUrl = computed(() => workPosterUrl(props.movie.externalData, props.movie.imageUrl));
+const posterUrl = computed(() => workPosterUrl(props.work.externalData, props.work.imageUrl));
 
-// Release year (movies) or first-published year (books), via the shared helper.
-const displayYear = computed(() => workSubtitle(props.movie.externalData));
+const displayYear = computed(() => workSubtitle(props.work.externalData));
 
-// "2h 35m · Adventure, Science Fiction" (movies) / "Frank Herbert · 412 pages"
-// (books), shown in the hero under the title. Runtime and genres live here, so
-// the Details section below only carries what the hero doesn't.
-const metaLine = computed(() => workMetaLine(props.movie.externalData));
+// Shown under the title, so the Details section doesn't repeat it.
+const metaLine = computed(() => workMetaLine(props.work.externalData));
 
-const overview = computed(() => workOverview(workDetails.value ?? props.movie.externalData));
-const facts = computed(() => workFacts(workDetails.value ?? props.movie.externalData));
+const overview = computed(() => workOverview(workDetails.value ?? props.work.externalData));
+const facts = computed(() => workFacts(workDetails.value ?? props.work.externalData));
+const hasDetails = computed(
+  () => hasElements(facts.value) || layout.value.hasDetails?.(props.work.externalData) === true,
+);
 </script>

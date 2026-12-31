@@ -20,7 +20,7 @@ export interface BrowseTab {
 /**
  * A single filter exposed by SearchFilterBar. The set of options a club shows
  * is driven entirely by its club type (see {@link ClubTypeConfig.filterOptions}),
- * so movie-only fields never appear for book clubs and vice versa.
+ * so one type's fields never appear for another's clubs.
  *
  * There are two kinds, each with its own section in the filter panel: a
  * `choice` is a set of tappable values (genres, people), a `range` is a span
@@ -291,6 +291,11 @@ export interface WorkDisplay {
   /** A landscape frame from the work itself, for media whose poster is shared
    * by many works (every episode of a show has the same one). */
   readonly still?: (data: WorkDataSummary | undefined) => string | undefined;
+  /** The work's poster at the size a poster frame shows, for media that cache
+   * more than the url stored on the work. */
+  readonly poster?: (data: WorkDataSummary | undefined) => string | undefined;
+  /** The TMDB path of a wide image shown behind the work, for media that have one. */
+  readonly backdropPath?: (data: WorkDataSummary | undefined) => string | undefined;
   /** Labelled facts for a details drawer's Details section, for media whose
    * facts are plain text with no layout of their own. */
   readonly facts?: (data: WorkDataSummary | undefined) => WorkFact[];
@@ -307,14 +312,13 @@ export interface WorkFact {
 /**
  * Everything the statistics widgets need to render club-type-specific copy and
  * icons. Lives on the registry so a widget reads `config.stats.countLabel`
- * instead of branching on `clubType === ClubType.MOVIE` — a new club type only
- * has to fill this in.
+ * and a new club type only has to fill this in.
  */
 export interface StatsConfig {
   /** Capitalized plural noun for widget headers ("Movies", "Books"). */
   readonly pluralNoun: string;
   /** Label under the total-count stat ("movies watched", "books read"). */
-  readonly countLabel: string;
+  readonly countLabel: (count: number) => string;
   /** Icon for the total-count stat (may differ from the club icon). */
   readonly countIcon: string;
   /** Title used when sharing the statistics page. */

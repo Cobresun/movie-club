@@ -15,7 +15,6 @@ export const clubList = (
   overrides: Partial<ClubListSummary> & { id: string },
 ): ClubListSummary => ({
   title: "Watch List",
-  systemType: null,
   itemCount: 0,
   ...overrides,
 });

@@ -5,7 +5,7 @@
        without ResizeObserver, e.g. jsdom) the height stays auto, which
        degrades to instant resizes. -->
   <div
-    class="duration-slow ease-emphasized overflow-hidden transition-[height]"
+    class="duration-slow ease-emphasized transition-height overflow-hidden"
     :style="isDefined(height) ? { height: `${height}px` } : undefined"
   >
     <!-- flow-root keeps child margins from collapsing out of the measured
@@ -21,7 +21,7 @@ import { onBeforeUnmount, onMounted, ref } from "vue";
 
 import { isDefined } from "../../../lib/checks/checks.js";
 
-const inner = ref<HTMLElement | null>(null);
+const inner = ref<HTMLElement>();
 const height = ref<number>();
 
 let observer: ResizeObserver | undefined;

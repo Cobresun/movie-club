@@ -4,22 +4,15 @@ import { type ScoreAssistTarget } from "./composables/scoreAssistLogic";
 
 /**
  * Score Assist: the "not sure what to score this?" comparison flow. Provided
- * by ReviewView (which hosts the standalone ScoreAssistModal instance) so
- * score-entry affordances can gate their trigger on `isEligible` without
- * prop-drilling, and non-overlay hosts (the table popover) can open the
- * modal. Hosts with a score surface of their own (ScoreEntryModal, the
- * drawer's ScoreEntryDock) swap ScoreAssistFlow into themselves instead of
- * calling `open`.
+ * by ReviewView so score entry can gate its trigger without prop-drilling.
  */
-export interface ScoreAssist {
+interface ScoreAssist {
   /**
    * True when the current user has scored enough works besides this one. Takes
-   * the work rather than its id: a TV episode nobody has scored yet
-   * is only a preview, not on the reviews list for an id to find it by.
+   * the work rather than its id: one nobody has scored yet may be only a
+   * preview, not on the reviews list for an id to find it by.
    */
   isEligible: (work: ScoreAssistTarget) => boolean;
-  /** Opens the Score Assist modal for the given work. */
-  open: (workId: string) => void;
 }
 
 export const ScoreAssistKey: InjectionKey<ScoreAssist> = Symbol("scoreAssist");

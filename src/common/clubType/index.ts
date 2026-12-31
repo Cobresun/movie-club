@@ -16,6 +16,7 @@ import { hasValue, isDefined } from "@/../lib/checks/checks";
 import { ClubType, WorkType } from "@/../lib/types/generated/db";
 import { type DetailedWorkData, type WorkDataSummary } from "@/../lib/types/lists";
 import { type CastMember } from "@/../lib/types/tmdb";
+import { countLabel } from "@/common/countLabel";
 
 export type * from "./types";
 export { DAILY_GAME_NAME } from "./dailyGame";
@@ -23,10 +24,9 @@ export { ImportFileError } from "./types";
 
 /**
  * Everything that varies by a club's media type, one entry per type. Each type
- * lives in its own folder (`movie/`, `book/`, `tv/`, `videoGame/`, `album/`); to add another club type, add the
- * enum value (migration + codegen), a sibling folder exporting its
- * `ClubTypeConfig`, and register it here — copy, icons, search, and filters all
- * flow from this registry rather than scattered `if (clubType === ...)` branches.
+ * lives in its own folder (`movie/`, `book/`, `tv/`, `videoGame/`, `album/`);
+ * to add another club type, add the enum value (migration + codegen), a sibling
+ * folder exporting its `ClubTypeConfig`, and register it here.
  */
 export const CLUB_TYPE_CONFIG: Record<ClubType, ClubTypeConfig> = {
   [ClubType.MOVIE]: movieClubConfig,
@@ -74,7 +74,7 @@ export function clubMetaLine(
   if (!isDefined(club)) return "";
   const label = clubKindLabel(club);
   if (club.personal || !isDefined(memberCount)) return label;
-  return `${label} · ${memberCount} ${memberCount === 1 ? "member" : "members"}`;
+  return `${label} · ${countLabel(memberCount, "member")}`;
 }
 
 /** Every club type a club can be created as, in registry order. */
@@ -143,10 +143,8 @@ const CLUB_TYPE_BY_WORK_TYPE: Record<WorkType, ClubType> = {
 };
 
 function workDisplay(data: WorkDataSummary | undefined): WorkDisplay | undefined {
-  if (data === undefined) return undefined;
-  // Legacy/partially-cached works can arrive without a `kind` discriminant, so
-  // guard the lookup rather than assume it resolves (returns undefined copy,
-  // matching the pre-registry asMovie/asBook fallthrough).
+  if (!isDefined(data)) return undefined;
+  // A partially cached work can arrive without its `kind`, so the lookup can miss.
   const type = CLUB_TYPE_BY_KIND[data.kind];
   return isDefined(type) ? clubTypeConfig(type).display : undefined;
 }
@@ -197,9 +195,25 @@ export function workFacts(data: WorkDataSummary | undefined): WorkFact[] {
   return workDisplay(data)?.facts?.(data) ?? [];
 }
 
+/** The TMDB path of the image behind the work, when its media has one. */
+export function workBackdropPath(data: WorkDataSummary | undefined): string | undefined {
+  return workDisplay(data)?.backdropPath?.(data);
+}
+
 /** The work's own still, for media whose poster is shared across works. */
 export function workStillUrl(data: WorkDataSummary | undefined): string | undefined {
   return workDisplay(data)?.still?.(data);
+}
+
+/**
+ * A ready-to-render poster/cover url: the one from the work's own metadata
+ * where it has a better one, otherwise the url stored on the work.
+ */
+export function workPosterUrl(
+  data: WorkDataSummary | undefined,
+  fallbackImageUrl?: string,
+): string | undefined {
+  return workDisplay(data)?.poster?.(data) ?? fallbackImageUrl;
 }
 
 /** Whether statistics and review facts count this work (see `isScoredUnit`). */
@@ -217,17 +231,4 @@ export function makeWorkSimilarity(
   corpus: readonly (WorkDataSummary | undefined)[],
 ): WorkSimilarityScorer {
   return clubTypeConfig(CLUB_TYPE_BY_WORK_TYPE[type]).makeSimilarity(corpus);
-}
-
-/**
- * A single similarity comparison with no catalogue context (every tag weighs
- * equally). Convenience for one-off callers and tests; Score Assist itself uses
- * {@link makeWorkSimilarity} so overlaps are IDF-weighted by the club's works.
- */
-export function workSimilarity(
-  type: WorkType,
-  target: WorkDataSummary | undefined,
-  candidate: WorkDataSummary | undefined,
-): number {
-  return makeWorkSimilarity(type, [])(target, candidate);
 }

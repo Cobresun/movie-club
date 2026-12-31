@@ -35,7 +35,7 @@ const CLAMPED_LINES = 2;
 const isDescriptionExpanded = ref(false);
 const isMeasured = ref(false);
 const shouldShowReadMore = ref(false);
-const descriptionRef = ref<HTMLParagraphElement | null>(null);
+const descriptionRef = ref<HTMLParagraphElement>();
 
 // Clamped while measuring, then only if truncating is worth a "Read more" line.
 const isClamped = computed(

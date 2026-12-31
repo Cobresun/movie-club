@@ -17,18 +17,17 @@ import {
   createScoreVarianceChartOptions,
 } from "../scoring";
 import { computeScoreTrend, computeScoreVariance } from "../statsComputers";
-import { type HistogramData, type WorkStatsData } from "../types";
-import SegmentedToggle from "./SegmentedToggle.vue";
+import { type WorkStatsData } from "../types";
+import SegmentedToggle from "@/common/components/SegmentedToggle.vue";
 import VChart from "@/common/components/VChart.vue";
 import WidgetShell from "@/common/components/WidgetShell.vue";
 import { useIsDesktop } from "@/common/composables/useIsDesktop";
 
 type Mode = "distribution" | "trend" | "spread";
 
-const { workData, members, histogramData } = defineProps<{
+const { workData, members } = defineProps<{
   workData: WorkStatsData[];
   members: Member[];
-  histogramData: HistogramData[];
 }>();
 
 const isDesktop = useIsDesktop();
@@ -50,8 +49,7 @@ const modeOptions = computed(() => {
   return options;
 });
 
-// Fall back to the always-available tab if the selected one loses its data,
-// instead of watching for changes (see code-quality.md on avoiding watch()).
+// The picked tab can lose its data when the works change; the distribution always has some.
 const selectedMode = ref<Mode>("distribution");
 const mode = computed<Mode>({
   get: () =>
@@ -79,8 +77,7 @@ const chartOptions = computed(() => {
     return createScoreVarianceChartOptions(variancePoints.value, compact.value);
   }
   return createHistogramOptions({
-    filteredWorkData: workData,
-    histogramData,
+    workData,
     members,
     compact: compact.value,
   });

@@ -1,11 +1,11 @@
 import { clubScoreFilter, reviewedInFilter } from "../filterOptions";
 import { type ClubTypeConfig } from "../types";
+import { asBook } from "./data";
 import { bookDisplay } from "./display";
 import { bookLandingPreview } from "./landingPreview";
 import { browseBooks, searchBooks } from "./search";
 import { makeBookSimilarity } from "./similarity";
 import { ClubType, WorkType } from "@/../lib/types/generated/db";
-import { asBook } from "@/common/workDisplay";
 
 export const bookClubConfig: ClubTypeConfig = {
   clubType: ClubType.BOOK,
@@ -80,7 +80,7 @@ export const bookClubConfig: ClubTypeConfig = {
   browse: browseBooks,
   stats: {
     pluralNoun: "Books",
-    countLabel: "books read",
+    countLabel: (count) => (count === 1 ? "book read" : "books read"),
     countIcon: "book-open-page-variant-outline",
     shareTitle: "Book Club Statistics",
   },

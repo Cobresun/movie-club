@@ -1,5 +1,5 @@
 <template>
-  <div class="relative w-full max-w-[240px] select-none">
+  <div class="relative w-full max-w-60 select-none">
     <svg
       ref="dialSvg"
       class="text-lowBackground block w-full cursor-pointer touch-none"
@@ -49,7 +49,7 @@
         :step="SCORE_STEP"
         placeholder="8.5"
         aria-label="Score"
-        class="duration-fast ease-standard pointer-events-auto w-24 [appearance:textfield] border-b-2 border-dotted border-gray-500 bg-transparent text-center text-4xl! font-bold text-gray-500 tabular-nums outline-hidden transition-colors placeholder:text-gray-600 focus:border-gray-300 [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+        class="duration-fast ease-standard appearance-textfield pointer-events-auto w-24 border-b-2 border-dotted border-gray-500 bg-transparent text-center text-4xl! font-bold text-gray-500 tabular-nums outline-hidden transition-colors placeholder:text-gray-600 focus:border-gray-300 [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
         :style="hasScore ? { color: band.color } : undefined"
         @input="onInput"
         @keydown.enter="emit('save')"
@@ -57,6 +57,7 @@
       <div class="flex h-6 items-center">
         <span
           v-if="hasValue(clampNotice)"
+          role="alert"
           class="rounded-full px-3 py-0.5 text-xs font-semibold text-gray-950"
           :style="{ backgroundColor: band.color }"
         >
@@ -64,10 +65,11 @@
         </span>
         <span
           v-else-if="hasScore"
-          class="text-xs font-semibold tracking-[0.2em] text-gray-400 uppercase"
+          class="tracking-caps text-xs font-semibold text-gray-400 uppercase"
         >
           {{ band.label }}
         </span>
+        <span v-if="hasValue(trimNotice)" role="alert" class="sr-only">{{ trimNotice }}</span>
       </div>
     </div>
   </div>
@@ -105,8 +107,8 @@ const emit = defineEmits<{
   (e: "save"): void;
 }>();
 
-const dialSvg = ref<SVGSVGElement | null>(null);
-const scoreInput = ref<HTMLInputElement | null>(null);
+const dialSvg = ref<SVGSVGElement>();
+const scoreInput = ref<HTMLInputElement>();
 const isDragging = ref(false);
 
 const parsedScore = computed(() => Number.parseFloat(model.value));
@@ -116,13 +118,18 @@ const band = computed(() => scoreBand(hasScore.value ? parsedScore.value : 0));
 const handle = computed(() => handlePosition(fraction.value));
 
 const clampNotice = ref("");
+/** The shake alone tells a sighted reader the text was tidied up; this says it
+ * to a screen reader. */
+const trimNotice = ref("");
 let noticeTimer: ReturnType<typeof setTimeout> | undefined;
 
-const showClampNotice = (message: string) => {
-  clampNotice.value = message;
+const showNotice = ({ clamp = "", trim = "" }: { clamp?: string; trim?: string }) => {
+  clampNotice.value = clamp;
+  trimNotice.value = trim;
   if (isDefined(noticeTimer)) clearTimeout(noticeTimer);
   noticeTimer = setTimeout(() => {
     clampNotice.value = "";
+    trimNotice.value = "";
   }, 2500);
 };
 
@@ -158,9 +165,11 @@ const onInput = (event: Event) => {
   target.value = value;
   shakeInput();
   if (clampedTo === "max") {
-    showClampNotice(`Max is ${SCORE_MAX} — set to ${SCORE_MAX.toFixed(1)}`);
+    showNotice({ clamp: `Max is ${SCORE_MAX} — set to ${SCORE_MAX.toFixed(1)}` });
   } else if (clampedTo === "min") {
-    showClampNotice(`Min is ${SCORE_MIN} — set to ${SCORE_MIN.toFixed(1)}`);
+    showNotice({ clamp: `Min is ${SCORE_MIN} — set to ${SCORE_MIN.toFixed(1)}` });
+  } else {
+    showNotice({ trim: `Set to ${value}` });
   }
 };
 

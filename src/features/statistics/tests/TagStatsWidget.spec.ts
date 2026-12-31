@@ -1,8 +1,8 @@
 import { screen } from "@testing-library/vue";
 
 import TagStatsWidget from "../components/TagStatsWidget.vue";
-import { bookSubjects } from "../statsComputers";
-import { type BookData } from "../types";
+import { bookSubjects } from "../metadata/book";
+import { type WorkStatsData } from "../types";
 import { makeBook, makeExternalBook } from "./fixtures";
 import { ClubType } from "@/../lib/types/generated/db";
 import { mockIntersectionObserver } from "@/mocks/IntersectionObserver";
@@ -13,7 +13,7 @@ mockIntersectionObserver();
 const book = (id: string, subjects: string[], average: number) =>
   makeBook({ id, average, externalData: makeExternalBook({ subjects }) });
 
-const renderSubjects = (bookData: BookData[]) =>
+const renderSubjects = (bookData: WorkStatsData[]) =>
   render(TagStatsWidget, {
     props: {
       works: bookData,

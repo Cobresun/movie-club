@@ -10,7 +10,7 @@
       <div class="flex gap-3">
         <StatTile
           :value="row.works.length"
-          :label="`${stats.countLabel} ${row.label}`"
+          :label="`${stats.countLabel(row.works.length)} ${row.label}`"
           :icon-name="stats.countIcon"
         >
           <p v-if="isDefined(row.yourCount)" class="mt-1 text-xs text-slate-300">
@@ -40,9 +40,9 @@ import { type ClubType } from "../../../../lib/types/generated/db";
 import { reviewYear, worksInYear } from "../../wrapped/wrapped";
 import { SECONDARY_TOTALS } from "../statTotals";
 import { type WorkStatsData } from "../types";
-import SegmentedToggle from "./SegmentedToggle.vue";
 import StatTile from "./StatTile.vue";
 import { clubTypeStats } from "@/common/clubType";
+import SegmentedToggle from "@/common/components/SegmentedToggle.vue";
 
 const {
   workData,

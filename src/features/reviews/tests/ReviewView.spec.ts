@@ -1,4 +1,4 @@
-import { screen, waitFor } from "@testing-library/vue";
+import { screen, within } from "@testing-library/vue";
 import { delay, http, HttpResponse } from "msw";
 import { z } from "zod";
 
@@ -7,8 +7,10 @@ import { type DetailedReviewListItem } from "../../../../lib/types/lists";
 import { SCORED_MOVIE_REVIEW } from "../../statistics/tests/fixtures";
 import ReviewView from "../views/ReviewView.vue";
 import club from "@/mocks/data/club";
+import memberData from "@/mocks/data/member.json";
 import reviews from "@/mocks/data/reviews";
 import { mockIntersectionObserver } from "@/mocks/IntersectionObserver";
+import { scoredReviewsApi } from "@/mocks/reviews";
 import { server } from "@/mocks/server";
 import { logIn, render } from "@/tests/utils";
 
@@ -99,6 +101,7 @@ describe("ReviewView", () => {
   });
 
   it("should submit score", async () => {
+    server.use(...scoredReviewsApi({ reviews, userId: memberData.id }));
     const { user, pinia } = render(ReviewView, {
       props: { clubSlug: "test-club" },
     });
@@ -111,31 +114,6 @@ describe("ReviewView", () => {
     const scoreInput = await screen.findByRole("spinbutton", { name: "Score" });
     expect(scoreInput).toBeInTheDocument();
 
-    const newReviews = [
-      reviews[0],
-      {
-        ...reviews[1],
-        scores: {
-          "2": {
-            id: "test",
-            createdDate: "2024-05-28T04:46:37.751Z",
-            score: 10,
-          },
-          "3": {
-            id: "test2",
-            createdDate: "2024-05-28T04:46:37.751Z",
-            score: 8,
-          },
-          average: {
-            id: "average",
-            createdDate: "2024-05-28T04:46:37.751Z",
-            score: 9,
-          },
-        },
-      },
-    ];
-    server.use(http.get("/api/club/:clubSlug/list/reviews", () => HttpResponse.json(newReviews)));
-
     await user.type(scoreInput, "10");
     await user.click(screen.getByRole("button", { name: "Save score" }));
 
@@ -145,9 +123,13 @@ describe("ReviewView", () => {
     await expect(
       screen.findByRole("button", { name: /edit score/iu }),
     ).resolves.toBeInTheDocument();
+    // The club average the server worked out from the 8 and the new 10.
+    const details = screen.getByRole("dialog", { name: "The Empire Strikes Back" });
+    expect(await within(details).findByText("9")).toBeInTheDocument();
   });
 
   it("removes only the user's own score, leaving the work on the reviews list", async () => {
+    server.use(...scoredReviewsApi({ reviews, userId: memberData.id }));
     const { user, pinia } = render(ReviewView, {
       props: { clubSlug: "test-club" },
     });
@@ -157,23 +139,8 @@ describe("ReviewView", () => {
     await user.click(await screen.findByRole("button", { name: "12 Angry Men" }));
     await user.click(await screen.findByRole("button", { name: /edit score/i }));
 
-    let deletedReviewId: string | undefined;
-    server.use(
-      http.delete("/api/club/:clubSlug/reviews/:reviewId", ({ params }) => {
-        deletedReviewId = String(params.reviewId);
-        return HttpResponse.json({});
-      }),
-      http.get("/api/club/:clubSlug/list/reviews", () =>
-        HttpResponse.json([{ ...reviews[0], scores: {} }, reviews[1]]),
-      ),
-    );
-
     await user.click(screen.getByRole("button", { name: "Remove my score" }));
     await user.click(screen.getByRole("button", { name: "Remove" }));
-
-    await waitFor(() => {
-      expect(deletedReviewId).toBe("test");
-    });
 
     // The work is still on the list, unlike the club-wide "Delete review".
     expect(screen.queryByRole("spinbutton", { name: "Score" })).not.toBeInTheDocument();

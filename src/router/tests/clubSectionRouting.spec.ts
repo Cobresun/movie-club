@@ -1,5 +1,6 @@
 import { type RouteLocationNamedRaw, type Router } from "vue-router";
 
+import { isString } from "@/../lib/checks/checks";
 import { setLastClubSection } from "@/common/composables/useLastClubSlug";
 
 // This spec exercises the real router, so the suite-wide `vue-router` mock in
@@ -17,7 +18,7 @@ const redirectTargetOf = (router: Router, path: string): RouteLocationNamedRaw =
     throw new Error(`${path} resolved to ${String(record.name)}, which does not redirect`);
   }
   const target = record.redirect(resolved, router.currentRoute.value);
-  if (typeof target === "object" && target !== null && "name" in target) {
+  if (!isString(target) && "name" in target) {
     return target;
   }
   throw new Error(`Expected RouteLocationNamedRaw, got ${JSON.stringify(target)}`);

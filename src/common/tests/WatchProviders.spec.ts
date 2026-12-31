@@ -72,8 +72,8 @@ describe("WatchProviders", () => {
       "Paramount Plus Premium",
     ]);
     // The free (Plex) and ad-supported (Freevee) services must not appear.
-    expect(screen.queryByTitle("Plex")).not.toBeInTheDocument();
-    expect(screen.queryByTitle("Freevee")).not.toBeInTheDocument();
+    expect(screen.queryByRole("img", { name: "Plex" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("img", { name: "Freevee" })).not.toBeInTheDocument();
 
     const link = screen.getByRole("link");
     expect(link).toHaveAttribute("href", "https://www.themoviedb.org/movie/27205/watch?locale=US");

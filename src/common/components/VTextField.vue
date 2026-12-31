@@ -1,9 +1,9 @@
 <template>
   <div class="flex flex-col gap-1.5">
-    <label :for="id" class="text-[13px] font-medium text-white/60">{{ label }}</label>
+    <label :for="id" class="text-compact font-medium text-white/60">{{ label }}</label>
 
     <div
-      class="bg-lowBackground focus-within:ring-primary flex items-center rounded-[10px] ring-1 ring-white/[0.12] ring-inset focus-within:ring-2"
+      class="bg-lowBackground focus-within:ring-primary rounded-field flex items-center ring-1 ring-white/12 ring-inset focus-within:ring-2"
       :class="{ 'gap-1 pr-1.5': revealable }"
     >
       <input
@@ -14,7 +14,7 @@
         :required="required"
         :minlength="minlength"
         :maxlength="maxlength"
-        class="min-h-[50px] min-w-0 grow bg-transparent px-3.5 text-[15px] text-white placeholder-white/35 focus:outline-hidden"
+        class="text-md min-h-12.5 min-w-0 grow bg-transparent px-3.5 text-white placeholder-white/35 focus:outline-hidden"
         @input="onInput"
       />
 
