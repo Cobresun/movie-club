@@ -24,8 +24,8 @@
     <div class="flex flex-col gap-1.5" :style="{ '--skeleton-index': 4 }">
       <SkeletonBlock class="h-4 w-28 rounded" />
       <div class="flex gap-2">
-        <SkeletonBlock class="h-[50px] grow rounded-[10px]" />
-        <SkeletonBlock class="h-[50px] w-24 rounded-[10px]" />
+        <SkeletonBlock class="rounded-field h-12.5 grow" />
+        <SkeletonBlock class="rounded-field h-12.5 w-24" />
       </div>
     </div>
   </div>

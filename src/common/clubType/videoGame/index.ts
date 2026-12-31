@@ -98,7 +98,7 @@ export const videoGameClubConfig: ClubTypeConfig = {
   browse: browseGames,
   stats: {
     pluralNoun: "Games",
-    countLabel: "games played",
+    countLabel: (count) => (count === 1 ? "game played" : "games played"),
     countIcon: "controller-classic-outline",
     shareTitle: "Video Game Club Statistics",
   },

@@ -10,7 +10,7 @@
     <span
       v-if="isDefined(pill)"
       aria-hidden="true"
-      class="bg-primary shadow-primary/25 duration-slow ease-emphasized absolute inset-y-1 left-0 rounded-full shadow-md transition-[transform,width]"
+      class="bg-primary shadow-primary/25 duration-slow ease-emphasized transition-transform-width absolute inset-y-1 left-0 rounded-full shadow-md"
       :style="{ width: `${pill.width}px`, transform: `translateX(${pill.left}px)` }"
     />
     <button
@@ -34,7 +34,7 @@
 <script setup lang="ts" generic="T extends string">
 import { onBeforeUnmount, onMounted, ref, watch } from "vue";
 
-import { isDefined } from "../../../../lib/checks/checks.js";
+import { isDefined } from "../../../lib/checks/checks.js";
 
 const props = defineProps<{
   options: readonly { value: T; label: string }[];
@@ -45,7 +45,7 @@ const emit = defineEmits<{
   (e: "update:modelValue", value: T): void;
 }>();
 
-const track = ref<HTMLElement | null>(null);
+const track = ref<HTMLElement>();
 const pill = ref<{ left: number; width: number }>();
 
 const measure = () => {

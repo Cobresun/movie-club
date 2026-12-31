@@ -16,7 +16,6 @@ router.get("/", async ({ event }, res) => {
       return res(badRequest("Missing required parameters: clubSlug and workId"));
     }
 
-    // Resolve club slug to numeric club ID
     const club = await ClubRepository.getBySlug(clubSlug);
     if (!isDefined(club)) {
       return res(notFound("Club not found"));
@@ -24,29 +23,24 @@ router.get("/", async ({ event }, res) => {
 
     const clubId = club.id;
 
-    // Fetch review data using the shared service
     const reviewData = await SharedReviewService.getSharedReviewData(clubId, workId);
 
     if (!reviewData) {
       console.error("Failed to fetch review data: work not found");
-      return res(generateFallbackSVG("Movie Review", "N/A", 0));
+      return res(generateFallbackSVG("Movie Club", "N/A", 0));
     }
 
-    const movieTitle = reviewData.work.title;
-    const scores = reviewData.reviews.map((r) => r.score).filter((s) => !isNaN(s) && s > 0);
+    const { title, imageUrl } = reviewData.work;
+    const scores = reviewData.reviews.map((r) => r.score);
     const avgScore =
       scores.length > 0 ? (scores.reduce((a, b) => a + b, 0) / scores.length).toFixed(1) : "N/A";
     const reviewCount = scores.length;
 
-    // Use the work's stored image URL (TMDB poster for movies, Google Books
-    // cover for books) so OG images are generic across club types.
-    const { imageUrl } = reviewData.work;
-
-    if (imageUrl !== undefined) {
+    if (isDefined(imageUrl)) {
       return res(redirect(imageUrl));
     }
 
-    return res(generateFallbackSVG(movieTitle, avgScore, reviewCount));
+    return res(generateFallbackSVG(title, avgScore, reviewCount));
   } catch (error) {
     console.error("Error generating OG image:", error);
     return res(generateFallbackSVG("Movie Club", "N/A", 0));

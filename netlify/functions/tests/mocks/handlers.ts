@@ -1,5 +1,6 @@
 import { HttpResponse, http } from "msw";
 
+import { hasValue, isDefined } from "../../../../lib/checks/checks";
 import { geminiJsonResponse, googleBooksVolume, tmdbConfig, tmdbMovie } from "../fixtures/external";
 
 /**
@@ -50,12 +51,12 @@ export const handlers = [
 /**
  * Google Books allows keyless requests at a low rate limit but rejects a `key`
  * param sent with an empty value, which is why the provider omits the param
- * entirely when `GOOGLE_BOOKS_API_KEY` is unset. Reproducing the 400 here keeps
- * that a test can catch: a regression surfaces as a rejected call, not as a
- * request assertion.
+ * entirely when `GOOGLE_BOOKS_API_KEY` is unset. Reproducing the 400 lets a test
+ * see that as a rejected call.
  */
 function googleBooksKeylessError(request: Request) {
-  if (new URL(request.url).searchParams.get("key") !== "") return undefined;
+  const key = new URL(request.url).searchParams.get("key");
+  if (!isDefined(key) || hasValue(key)) return undefined;
   return HttpResponse.json(
     { error: { code: 400, message: "API key not valid. Please pass a valid API key." } },
     { status: 400 },

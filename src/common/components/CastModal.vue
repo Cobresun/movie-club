@@ -1,6 +1,6 @@
 <template>
   <Teleport to="body">
-    <v-modal size="lg" z-index="60" @close="emit('close')">
+    <v-modal size="lg" z-index="60" label="Cast" @close="emit('close')">
       <div class="flex h-full flex-col gap-4 text-left">
         <h2 class="shrink-0 text-xl font-bold">Cast</h2>
         <!-- Bounded scroll area: VModal's desktop panel is fixed-height with no
@@ -16,10 +16,7 @@
               <span class="line-clamp-2 text-xs text-gray-300">
                 {{ actor.name }}
               </span>
-              <span
-                v-if="hasValue(actor.character)"
-                class="line-clamp-2 text-[0.7rem] text-gray-500"
-              >
+              <span v-if="hasValue(actor.character)" class="text-2xs line-clamp-2 text-gray-500">
                 {{ actor.character }}
               </span>
             </li>
@@ -32,15 +29,10 @@
 
 <script setup lang="ts">
 import { hasValue } from "../../../lib/checks/checks";
+import { type CastMember } from "../../../lib/types/tmdb";
 import CastAvatar from "./CastAvatar.vue";
 
-defineProps<{
-  actors: {
-    name: string;
-    character: string | null;
-    profilePath: string | null;
-  }[];
-}>();
+defineProps<{ actors: CastMember[] }>();
 
 const emit = defineEmits<{
   (e: "close"): void;

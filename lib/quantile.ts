@@ -1,7 +1,7 @@
 import { ensure } from "./checks/checks.js";
 
 /** One value and how many times it occurs, as a `GROUP BY` hands back a distribution. */
-export interface Tally {
+interface Tally {
   value: number;
   count: number;
 }

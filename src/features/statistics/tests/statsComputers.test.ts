@@ -1,11 +1,10 @@
 import { ensure } from "../../../../lib/checks/checks.js";
+import { bookAuthors, bookSubjects } from "../metadata/book";
+import { computeGenreStats, computeTopDirectors } from "../metadata/movie";
 import {
-  bookAuthors,
-  bookSubjects,
   computeClubCurmudgeons,
   computeClubRecords,
   computeCumulativeCounts,
-  computeGenreStats,
   computeGuiltyPleasures,
   computeHighestRatedByYear,
   computeMemberLeaderboard,
@@ -14,10 +13,9 @@ import {
   computeTagCounts,
   computeTagStats,
   computeTasteSimilarity,
-  computeTopDirectors,
   computeTopNames,
 } from "../statsComputers";
-import { type MovieData } from "../types";
+import { type WorkStatsData } from "../types";
 import {
   makeBook,
   makeExternalBook as makeBookData,
@@ -261,21 +259,21 @@ describe("computeMemberLeaderboard", () => {
 // ---------- computeTasteSimilarity ----------
 
 describe("computeTasteSimilarity", () => {
-  it("returns nulls with fewer than 2 members", () => {
+  it("returns no pairs with fewer than 2 members", () => {
     const result = computeTasteSimilarity([], [makeMember()]);
-    expect(result.mostSimilar).toBeNull();
-    expect(result.leastSimilar).toBeNull();
+    expect(result.mostSimilar).toBeUndefined();
+    expect(result.leastSimilar).toBeUndefined();
   });
 
-  it("returns nulls when no pair shares 3+ reviews", () => {
+  it("returns no pairs when no pair shares 3+ reviews", () => {
     const members = [makeMember({ id: "m1" }), makeMember({ id: "m2" })];
     const movies = [
       makeMovie({ userScores: { m1: 7, m2: 8 } }),
       makeMovie({ userScores: { m1: 6, m2: 5 } }),
     ];
     const result = computeTasteSimilarity(movies, members);
-    expect(result.mostSimilar).toBeNull();
-    expect(result.leastSimilar).toBeNull();
+    expect(result.mostSimilar).toBeUndefined();
+    expect(result.leastSimilar).toBeUndefined();
   });
 
   it("calculates 100% similarity for identical scores", () => {
@@ -424,11 +422,11 @@ describe("computeTasteSimilarity", () => {
       expect(mostSimilar.bestAgreements[0].scoreB).toBe(6);
     });
 
-    it("returns nulls for a member with no qualifying pairs", () => {
+    it("returns no pairs for a member with no qualifying pairs", () => {
       const withNewcomer = [...members, makeMember({ id: "m4", name: "D" })];
       const result = computeTasteSimilarity(movies, withNewcomer, "m4");
-      expect(result.mostSimilar).toBeNull();
-      expect(result.leastSimilar).toBeNull();
+      expect(result.mostSimilar).toBeUndefined();
+      expect(result.leastSimilar).toBeUndefined();
     });
   });
 });
@@ -599,11 +597,11 @@ describe("computeGuiltyPleasures", () => {
     const result = computeGuiltyPleasures(movies, members);
     expect(result).toHaveLength(1);
     expect(result[0].member.name).toBe("Alice");
-    expect(result[0].movies).toHaveLength(1);
-    expect(result[0].movies[0].title).toBe("Guilty Movie");
-    expect(result[0].movies[0].memberScore).toBe(8);
-    expect(result[0].movies[0].clubAverage).toBe(5);
-    expect(result[0].movies[0].difference).toBe(3);
+    expect(result[0].works).toHaveLength(1);
+    expect(result[0].works[0].title).toBe("Guilty Movie");
+    expect(result[0].works[0].memberScore).toBe(8);
+    expect(result[0].works[0].clubAverage).toBe(5);
+    expect(result[0].works[0].difference).toBe(3);
   });
 
   it("excludes movie where two members are both 2+ above average", () => {
@@ -676,8 +674,8 @@ describe("computeGuiltyPleasures", () => {
     ];
     const result = computeGuiltyPleasures(movies, members);
     expect(result).toHaveLength(1);
-    expect(result[0].movies[0].title).toBe("Big Gap");
-    expect(result[0].movies[1].title).toBe("Small Gap");
+    expect(result[0].works[0].title).toBe("Big Gap");
+    expect(result[0].works[1].title).toBe("Small Gap");
   });
 
   it("sorts members by number of guilty pleasures descending", () => {
@@ -705,9 +703,9 @@ describe("computeGuiltyPleasures", () => {
     ];
     const result = computeGuiltyPleasures(movies, members);
     expect(result[0].member.name).toBe("Bob");
-    expect(result[0].movies).toHaveLength(2);
+    expect(result[0].works).toHaveLength(2);
     expect(result[1].member.name).toBe("Alice");
-    expect(result[1].movies).toHaveLength(1);
+    expect(result[1].works).toHaveLength(1);
   });
 
   it("limits each member to top 5 movies", () => {
@@ -725,9 +723,9 @@ describe("computeGuiltyPleasures", () => {
     );
     const result = computeGuiltyPleasures(movies, members);
     expect(result).toHaveLength(1);
-    expect(result[0].movies).toHaveLength(5);
+    expect(result[0].works).toHaveLength(5);
     // Should keep the top 5 by difference (highest scores first)
-    expect(result[0].movies[0].title).toBe("Movie 6");
+    expect(result[0].works[0].title).toBe("Movie 6");
   });
 
   it("includes movie at exactly 2 point threshold", () => {
@@ -744,7 +742,7 @@ describe("computeGuiltyPleasures", () => {
     ];
     const result = computeGuiltyPleasures(movies, members);
     expect(result).toHaveLength(1);
-    expect(result[0].movies[0].difference).toBe(2);
+    expect(result[0].works[0].difference).toBe(2);
   });
 });
 
@@ -783,11 +781,11 @@ describe("computeClubCurmudgeons", () => {
     const result = computeClubCurmudgeons(movies, members);
     expect(result).toHaveLength(1);
     expect(result[0].member.name).toBe("Alice");
-    expect(result[0].movies).toHaveLength(1);
-    expect(result[0].movies[0].title).toBe("Panned Movie");
-    expect(result[0].movies[0].memberScore).toBe(2);
-    expect(result[0].movies[0].clubAverage).toBe(5);
-    expect(result[0].movies[0].difference).toBe(-3);
+    expect(result[0].works).toHaveLength(1);
+    expect(result[0].works[0].title).toBe("Panned Movie");
+    expect(result[0].works[0].memberScore).toBe(2);
+    expect(result[0].works[0].clubAverage).toBe(5);
+    expect(result[0].works[0].difference).toBe(-3);
   });
 
   it("excludes movie where two members are both 2+ below average", () => {
@@ -860,8 +858,8 @@ describe("computeClubCurmudgeons", () => {
     ];
     const result = computeClubCurmudgeons(movies, members);
     expect(result).toHaveLength(1);
-    expect(result[0].movies[0].title).toBe("Big Gap");
-    expect(result[0].movies[1].title).toBe("Small Gap");
+    expect(result[0].works[0].title).toBe("Big Gap");
+    expect(result[0].works[1].title).toBe("Small Gap");
   });
 
   it("sorts members by number of curmudgeon movies descending", () => {
@@ -889,9 +887,9 @@ describe("computeClubCurmudgeons", () => {
     ];
     const result = computeClubCurmudgeons(movies, members);
     expect(result[0].member.name).toBe("Bob");
-    expect(result[0].movies).toHaveLength(2);
+    expect(result[0].works).toHaveLength(2);
     expect(result[1].member.name).toBe("Alice");
-    expect(result[1].movies).toHaveLength(1);
+    expect(result[1].works).toHaveLength(1);
   });
 
   it("limits each member to top 5 movies", () => {
@@ -909,9 +907,9 @@ describe("computeClubCurmudgeons", () => {
     );
     const result = computeClubCurmudgeons(movies, members);
     expect(result).toHaveLength(1);
-    expect(result[0].movies).toHaveLength(5);
+    expect(result[0].works).toHaveLength(5);
     // Should keep the top 5 by difference (lowest scores first)
-    expect(result[0].movies[0].title).toBe("Movie 6");
+    expect(result[0].works[0].title).toBe("Movie 6");
   });
 
   it("includes movie at exactly 2 point threshold", () => {
@@ -928,7 +926,7 @@ describe("computeClubCurmudgeons", () => {
     ];
     const result = computeClubCurmudgeons(movies, members);
     expect(result).toHaveLength(1);
-    expect(result[0].movies[0].difference).toBe(-2);
+    expect(result[0].works[0].difference).toBe(-2);
   });
 });
 
@@ -939,7 +937,7 @@ describe("computeScoreVariance", () => {
     index: number,
     scores: Record<string, number>,
     title = `Movie ${index}`,
-  ): MovieData {
+  ): WorkStatsData {
     const day = String(index).padStart(2, "0");
     return makeMovie({
       id: String(index),
@@ -1003,7 +1001,7 @@ describe("computeScoreVariance", () => {
     const movies = Array.from({ length: 5 }, (_, i) => makeReviewedMovie(i + 1, { m1: 8, m2: 2 }));
     const points = computeScoreVariance(movies);
     const first = ensure(points[0]);
-    expect(first.movieStdDev).toBe(3);
+    expect(first.workStdDev).toBe(3);
     expect(first.rollingStdDev).toBe(3);
   });
 
@@ -1018,7 +1016,7 @@ describe("computeScoreVariance", () => {
 
     const points = computeScoreVariance(movies);
     expect(points).toHaveLength(1);
-    expect(points[0].movieTitle).toBe("E");
+    expect(points[0].workTitle).toBe("E");
     for (let i = 1; i < points.length; i++) {
       expect(points[i].date.getTime()).toBeGreaterThanOrEqual(points[i - 1].date.getTime());
     }
@@ -1139,7 +1137,7 @@ describe("score-based computers with book data", () => {
 
     expect(entries).toHaveLength(1);
     expect(entries[0].member.id).toBe("m1");
-    expect(entries[0].movies[0].title).toBe("Divisive Book");
+    expect(entries[0].works[0].title).toBe("Divisive Book");
   });
 
   it("computeTasteSimilarity compares members across book reviews", () => {
@@ -1265,23 +1263,6 @@ describe("computeTagStats", () => {
     expect(result[0].count).toBe(2);
   });
 
-  it("uses member-specific scores when a memberId is provided", () => {
-    const books = [
-      makeBook({
-        average: 5,
-        userScores: { m1: 9, m2: 1 },
-        externalData: makeBookData({ subjects: ["Sci-Fi"] }),
-      }),
-      makeBook({
-        average: 5,
-        userScores: { m1: 7, m2: 3 },
-        externalData: makeBookData({ subjects: ["Sci-Fi"] }),
-      }),
-    ];
-    expect(computeTagStats(books, bookSubjects, "m1")[0].averageScore).toBe(8);
-    expect(computeTagStats(books, bookSubjects)[0].averageScore).toBe(5);
-  });
-
   it("caps the result at the top 5 subjects by score", () => {
     const subjects = ["A", "B", "C", "D", "E", "F"];
     const books = subjects.flatMap((subject, i) => [
@@ -1338,11 +1319,7 @@ describe("computeTagCounts", () => {
 
 describe("computeClubRecords", () => {
   it("returns no records for fewer than two works", () => {
-    expect(computeClubRecords([makeMovie()])).toStrictEqual({
-      highest: null,
-      lowest: null,
-      mostDivisive: null,
-    });
+    expect(computeClubRecords([makeMovie()])).toStrictEqual({});
   });
 
   it("finds the highest and lowest rated works", () => {

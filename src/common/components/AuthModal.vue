@@ -1,34 +1,34 @@
 <template>
-  <v-modal size="sm" @close="handleClose">
+  <v-modal size="sm" :label="isSignUp ? 'Sign Up' : 'Sign In'" @close="handleClose">
     <h2 class="text-text mb-6 text-2xl font-bold">
       {{ isSignUp ? "Sign Up" : "Sign In" }}
     </h2>
 
-    <!-- Tab Switcher -->
     <div class="mb-6 flex border-b border-gray-600">
       <button
-        :class="[
-          'flex-1 pb-3 font-medium transition-colors',
-          !isSignUp
-            ? 'border-primary text-primary border-b-2'
-            : 'text-gray-400 hover:text-gray-300',
-        ]"
+        type="button"
+        :aria-pressed="!isSignUp"
+        class="flex-1 pb-3 font-medium transition-colors"
+        :class="
+          isSignUp ? 'text-gray-400 hover:text-gray-300' : 'border-primary text-primary border-b-2'
+        "
         @click="isSignUp = false"
       >
         Sign In
       </button>
       <button
-        :class="[
-          'flex-1 pb-3 font-medium transition-colors',
-          isSignUp ? 'border-primary text-primary border-b-2' : 'text-gray-400 hover:text-gray-300',
-        ]"
+        type="button"
+        :aria-pressed="isSignUp"
+        class="flex-1 pb-3 font-medium transition-colors"
+        :class="
+          isSignUp ? 'border-primary text-primary border-b-2' : 'text-gray-400 hover:text-gray-300'
+        "
         @click="isSignUp = true"
       >
         Sign Up
       </button>
     </div>
 
-    <!-- Google Login Button -->
     <button
       type="button"
       :disabled="loading"
@@ -39,7 +39,6 @@
       {{ isSignUp ? "Sign up with Google" : "Log in with Google" }}
     </button>
 
-    <!-- Divider -->
     <div class="relative mb-4">
       <div class="absolute inset-0 flex items-center">
         <div class="w-full border-t border-gray-600"></div>
@@ -49,7 +48,6 @@
       </div>
     </div>
 
-    <!-- Error Message -->
     <div v-if="errorMessage" class="mb-4 rounded bg-red-900/50 p-3 text-sm text-red-300">
       {{ errorMessage }}
       <button
@@ -62,9 +60,7 @@
       </button>
     </div>
 
-    <!-- Form -->
     <form class="space-y-4" @submit.prevent="handleSubmit">
-      <!-- Name (Sign Up only) -->
       <div v-if="isSignUp">
         <label for="name" class="mb-1 block text-sm font-medium text-gray-300">Name</label>
         <input
@@ -77,7 +73,6 @@
         />
       </div>
 
-      <!-- Email -->
       <div>
         <label for="email" class="mb-1 block text-sm font-medium text-gray-300">Email</label>
         <input
@@ -90,7 +85,6 @@
         />
       </div>
 
-      <!-- Password -->
       <div>
         <label for="password" class="mb-1 block text-sm font-medium text-gray-300">Password</label>
         <input
@@ -98,11 +92,10 @@
           v-model="password"
           type="password"
           required
-          minlength="8"
+          :minlength="PASSWORD_MIN_LENGTH"
           class="focus:border-primary focus:ring-primary w-full rounded border border-gray-600 bg-gray-700 px-3 py-2 text-white placeholder-gray-400 focus:ring-1 focus:outline-hidden"
           placeholder="Min 8 characters"
         />
-        <!-- Forgot Password Link (Sign In only) -->
         <div v-if="!isSignUp" class="mt-1 text-right">
           <a
             href="/forgot-password"
@@ -114,14 +107,9 @@
         </div>
       </div>
 
-      <!-- Submit Button -->
-      <button
-        type="submit"
-        :disabled="loading"
-        class="bg-primary text-text w-full rounded px-4 py-2 font-medium transition-all hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-50"
-      >
+      <v-btn type="submit" :disabled="loading" class="w-full py-1 disabled:cursor-not-allowed">
         {{ loading ? "Loading..." : isSignUp ? "Sign Up" : "Sign In" }}
-      </button>
+      </v-btn>
     </form>
   </v-modal>
 </template>
@@ -133,6 +121,7 @@ import { useToast } from "vue-toastification";
 
 import { isString } from "../../../lib/checks/checks.js";
 import googleLogo from "@/assets/images/google-logo.svg";
+import { PASSWORD_MIN_LENGTH, passwordSchema } from "@/common/passwordSchema";
 import { authClient } from "@/lib/auth-client";
 import { useAuthStore } from "@/stores/auth";
 
@@ -154,7 +143,6 @@ const errorMessage = ref("");
 const showResendVerification = ref(false);
 
 const handleClose = () => {
-  // Reset form
   email.value = "";
   password.value = "";
   name.value = "";
@@ -195,11 +183,19 @@ const getRedirectUrl = (): string | undefined => {
 const handleSubmit = async () => {
   errorMessage.value = "";
   showResendVerification.value = false;
+
+  if (isSignUp.value) {
+    const parsed = passwordSchema("Password").safeParse(password.value);
+    if (!parsed.success) {
+      errorMessage.value = parsed.error.issues[0]?.message ?? "Invalid password";
+      return;
+    }
+  }
+
   loading.value = true;
 
   try {
     if (isSignUp.value) {
-      // Sign Up
       // callbackURL is baked into the verification email link, so after
       // verifying (which auto-signs-in) the user lands back where they
       // started — e.g. the club invite page instead of the app root.
@@ -221,7 +217,6 @@ const handleSubmit = async () => {
         },
       );
     } else {
-      // Sign In
       // No callbackURL here: Better Auth would hard-redirect to it, racing
       // the SPA navigation below. navigateAfterAuth handles the redirect
       // target (or default club) via the router instead.
@@ -239,7 +234,7 @@ const handleSubmit = async () => {
             void authStore.navigateAfterAuth(getRedirectUrl());
           },
           onError: (ctx) => {
-            // Handle email verification required error
+            // The server refuses an unverified email with a 403.
             if (ctx.error.status === 403) {
               errorMessage.value =
                 "Please verify your email address before signing in. Check your inbox for a verification link.";

@@ -6,11 +6,11 @@ import {
   integerTickStep,
   memberSummary,
   percentOf,
-  pluralize,
   rateFraction,
   ratePercent,
   thinLabels,
-} from "./formatMetrics";
+} from "../formatMetrics";
+import { countLabel } from "@/common/countLabel";
 
 describe("formatCount", () => {
   it("groups thousands", () => {
@@ -38,7 +38,7 @@ describe("ratePercent / rateFraction", () => {
   });
 
   it("has no percentage at all over an empty denominator", () => {
-    expect(ratePercent({ numerator: 0, denominator: 0 })).toBeNull();
+    expect(ratePercent({ numerator: 0, denominator: 0 })).toBeUndefined();
     expect(rateFraction({ numerator: 0, denominator: 0 })).toBe("0 of 0");
   });
 });
@@ -69,8 +69,8 @@ describe("formatChange", () => {
     });
   });
 
-  it("is null when there is no previous period to compare with", () => {
-    expect(formatChange({ current: 12, previous: null })).toBeNull();
+  it("is undefined when there is no previous period to compare with", () => {
+    expect(formatChange({ current: 12 })).toBeUndefined();
   });
 });
 
@@ -121,11 +121,11 @@ describe("memberSummary", () => {
   });
 });
 
-describe("pluralize", () => {
+describe("countLabel", () => {
   it("agrees the noun with the count", () => {
-    expect(pluralize(1, "review")).toBe("1 review");
-    expect(pluralize(0, "review")).toBe("0 reviews");
-    expect(pluralize(1200, "list add")).toBe("1,200 list adds");
+    expect(countLabel(1, "review")).toBe("1 review");
+    expect(countLabel(0, "review")).toBe("0 reviews");
+    expect(countLabel(1200, "list add")).toBe("1,200 list adds");
   });
 });
 

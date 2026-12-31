@@ -32,7 +32,7 @@ const movie: DetailedWorkListItem = {
 };
 
 const baseProps = {
-  movie,
+  work: movie,
   clubSlug: "test-club",
   isNextWork: false,
   isDesktop: true,
@@ -171,7 +171,7 @@ describe("ListItemDetailsContent", () => {
 
     render(ListItemDetailsContent, { props: baseProps });
 
-    expect(await screen.findByTitle("Netflix")).toBeVisible();
+    expect(await screen.findByRole("img", { name: "Netflix" })).toBeVisible();
     expect(screen.getByText("Where to watch")).toBeVisible();
   });
 
@@ -179,10 +179,10 @@ describe("ListItemDetailsContent", () => {
     streamingOn("Netflix");
 
     render(ListItemDetailsContent, {
-      props: { ...baseProps, movie: { ...movie, externalData: undefined } },
+      props: { ...baseProps, work: { ...movie, externalData: undefined } },
     });
 
-    expect(await screen.findByTitle("Netflix")).toBeVisible();
+    expect(await screen.findByRole("img", { name: "Netflix" })).toBeVisible();
     expect(screen.getByText("Where to watch")).toBeVisible();
   });
 
@@ -194,10 +194,11 @@ describe("ListItemDetailsContent", () => {
     expect(await screen.findByRole("button", { name: "Mark as read" })).toBeInTheDocument();
   });
 
-  it("hides the review action when reviewing is not allowed", () => {
-    render(ListItemDetailsContent, {
-      props: { ...baseProps, canReview: false },
-    });
+  it("hides the review action when reviewing is not allowed", async () => {
+    const rendered = render(ListItemDetailsContent, { props: baseProps });
+    await screen.findByRole("button", { name: "Mark as watched" });
+
+    await rendered.rerender({ ...baseProps, canReview: false });
 
     expect(screen.queryByRole("button", { name: /^Mark as/ })).not.toBeInTheDocument();
   });
@@ -219,7 +220,7 @@ describe("ListItemDetailsContent", () => {
     const rendered = render(ListItemDetailsContent, {
       props: {
         ...baseProps,
-        movie: { ...movie, addedBy: alice.id },
+        work: { ...movie, addedBy: alice.id },
         members: [alice, bob],
         addedByMember: alice,
       },
@@ -239,7 +240,7 @@ describe("ListItemDetailsContent", () => {
     const rendered = render(ListItemDetailsContent, {
       props: {
         ...baseProps,
-        movie: { ...movie, addedBy: alice.id },
+        work: { ...movie, addedBy: alice.id },
         members: [alice],
         addedByMember: alice,
       },
@@ -254,7 +255,7 @@ describe("ListItemDetailsContent", () => {
   it("offers No one only while the adder is a current member", async () => {
     const alice: Member = { id: "u1", name: "Alice", email: "a@test.com" };
     const rendered = render(ListItemDetailsContent, {
-      props: { ...baseProps, movie: { ...movie, addedBy: "former-member" }, members: [alice] },
+      props: { ...baseProps, work: { ...movie, addedBy: "former-member" }, members: [alice] },
     });
 
     await rendered.user.click(screen.getByRole("button", { name: "Change who added" }));
@@ -280,10 +281,37 @@ describe("ListItemDetailsContent", () => {
     expect(rendered.emitted().delete).toHaveLength(1);
   });
 
+  it("lists a movie's release date, directors and TMDB rating", async () => {
+    render(ListItemDetailsContent, {
+      props: {
+        ...baseProps,
+        work: {
+          ...movie,
+          externalData: {
+            kind: "movie",
+            majorCastNames: [],
+            directors: [{ name: "Joel Coen" }, { name: "Ethan Coen" }],
+            genres: [],
+            production_companies: [],
+            production_countries: [],
+            release_date: "1994-09-23",
+            vote_average: 8.267,
+          },
+        },
+      },
+    });
+
+    await expect(screen.findByText("Sep 23, 1994")).resolves.toBeInTheDocument();
+    expect(screen.getByText("Directors")).toBeInTheDocument();
+    expect(screen.getByText("Joel Coen, Ethan Coen")).toBeInTheDocument();
+    expect(screen.getByText("8.3")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Reveal TMDB rating" })).not.toBeInTheDocument();
+  });
+
   it("describes a game by its developer, publisher and platforms", async () => {
     server.use(http.get("/api/club/:id", () => HttpResponse.json<ClubPreview>(gameClub)));
     const [balatro] = gameReviews.filter((review) => review.title === "Balatro");
-    render(ListItemDetailsContent, { props: { ...baseProps, movie: balatro } });
+    render(ListItemDetailsContent, { props: { ...baseProps, work: balatro } });
 
     expect(await screen.findByRole("button", { name: "Mark as played" })).toBeInTheDocument();
     expect(screen.getByText("LocalThunk · Card & Board Game, Strategy, Indie")).toBeInTheDocument();

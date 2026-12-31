@@ -1,13 +1,14 @@
-import { isDefined } from "../../lib/checks/checks";
+import { hasValue } from "../../lib/checks/checks";
 
-const TMDB_PROFILE_BASE_URL = "https://image.tmdb.org/t/p/w185";
+/** The widths TMDB serves that this app uses. */
+type TmdbImageSize = "w92" | "w154" | "w185" | "w300" | "w500" | "w780" | "w1280";
 
-/**
- * Builds a TMDB profile (cast/crew headshot) image URL.
- *
- * Returns `undefined` when no profile path is available so callers can fall back
- * to an initials placeholder instead of requesting a broken `…/w185null` image.
- */
-export function profileImageUrl(profilePath: string | null): string | undefined {
-  return isDefined(profilePath) ? `${TMDB_PROFILE_BASE_URL}${profilePath}` : undefined;
+/** A ready-to-render url for a TMDB image path, or undefined when there is no path. */
+export function tmdbImageUrl(size: TmdbImageSize, path: string | null | undefined) {
+  return hasValue(path) ? `https://image.tmdb.org/t/p/${size}${path}` : undefined;
+}
+
+/** A cast or crew headshot, or undefined so callers can show initials instead. */
+export function profileImageUrl(profilePath: string | undefined): string | undefined {
+  return tmdbImageUrl("w185", profilePath);
 }

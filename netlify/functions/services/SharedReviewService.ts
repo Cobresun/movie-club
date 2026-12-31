@@ -1,35 +1,39 @@
 import { hasValue, isDefined } from "../../../lib/checks/checks.js";
 import { type SharedReviewResponse } from "../../../lib/types/lists";
 import ClubRepository from "../repositories/ClubRepository";
-import ListRepository from "../repositories/ListRepository";
 import ReviewRepository from "../repositories/ReviewRepository";
 import UserRepository from "../repositories/UserRepository";
 import WorkCommentRepository from "../repositories/WorkCommentRepository";
+import WorkRepository from "../repositories/WorkRepository";
 import { getExternalDataForWorks } from "../utils/providers";
+import { toWorkCommentDto } from "../utils/workComments";
 
 class SharedReviewService {
   /**
    * Fetches all data needed for a shared review including:
    * - Review scores from all members
    * - Club member information
-   * - Work/movie details with external data
+   * - The work with its external data
    * - Club name
    *
    * @param clubId - The ID of the club
-   * @param workId - The ID of the work/movie
-   * @returns Shared review data if work exists, null otherwise
+   * @param workId - The ID of the work
+   * @returns Shared review data, or undefined if the club has no such work
    */
-  async getSharedReviewData(clubId: string, workId: string): Promise<SharedReviewResponse | null> {
+  async getSharedReviewData(
+    clubId: string,
+    workId: string,
+  ): Promise<SharedReviewResponse | undefined> {
     const [reviews, members, workDetails, club, comments] = await Promise.all([
       ReviewRepository.getReviewsByWorkId(clubId, workId),
       UserRepository.getMembersByClubId(clubId),
-      ListRepository.getWorkDetails(workId),
+      WorkRepository.getById(clubId, workId),
       ClubRepository.getById(clubId),
       WorkCommentRepository.getByWorkAndClub(workId, clubId),
     ]);
 
     if (!workDetails || !club) {
-      return null;
+      return undefined;
     }
 
     const externalData = hasValue(workDetails.external_id)
@@ -69,7 +73,7 @@ class SharedReviewService {
         name: member.name,
         image: member.image ?? undefined,
       })),
-      comments,
+      comments: comments.map(toWorkCommentDto),
       work,
       clubName: club.name ?? "Movie Club",
     };

@@ -196,9 +196,6 @@ function systemListId(
 `database.md` → "Every query is typed Kysely" lists what may be raw.
 
 ```typescript
-// Typed raw expression
-sql<number>`COALESCE(MAX(position), 0) + 1`.as("next_position");
-
 // Identifier escaping (for DDL)
 await sql`DROP DATABASE IF EXISTS ${sql.id(dbName)}`.execute(db);
 
@@ -209,7 +206,7 @@ await db.schema
   .execute();
 ```
 
-An existence check selects a literal through the builder: `.select((eb) => eb.lit(1).as("one"))`.
+An aggregate has a builder, so it is never raw: `eb(eb.fn.coalesce(eb.fn.max("position"), eb.lit(0)), "+", "1").as("next_position")`. An existence check selects a literal through the builder: `.select((eb) => eb.lit(1).as("one"))`.
 
 ---
 

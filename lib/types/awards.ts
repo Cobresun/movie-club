@@ -11,13 +11,13 @@ export enum AwardsStep {
 }
 
 // Zod schemas - source of truth for validation
-export const baseAwardNominationSchema = z.object({
+const baseAwardNominationSchema = z.object({
   movieId: z.number(),
   nominatedBy: z.array(z.string()),
   ranking: z.record(z.string(), z.number()),
 });
 
-export const baseAwardSchema = z.object({
+const baseAwardSchema = z.object({
   title: z.string(),
   nominations: z.array(baseAwardNominationSchema),
 });
@@ -27,7 +27,7 @@ export const awardsDataSchema = z.object({
   awards: z.array(baseAwardSchema),
 });
 
-export const baseClubAwardsSchema = awardsDataSchema.extend({
+const baseClubAwardsSchema = awardsDataSchema.extend({
   year: z.number(),
 });
 
@@ -35,7 +35,7 @@ export const baseClubAwardsSchema = awardsDataSchema.extend({
 export type BaseAwardNomination = z.infer<typeof baseAwardNominationSchema>;
 export type BaseAward = z.infer<typeof baseAwardSchema>;
 export type AwardsData = z.infer<typeof awardsDataSchema>;
-export type BaseClubAwards = z.infer<typeof baseClubAwardsSchema>;
+type BaseClubAwards = z.infer<typeof baseClubAwardsSchema>;
 
 // Extended types for frontend (with movie details)
 export type AwardNomination = BaseAwardNomination & DetailedMovie;

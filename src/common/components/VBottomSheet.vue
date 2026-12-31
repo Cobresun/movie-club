@@ -17,11 +17,12 @@
         ref="sheetRef"
         role="dialog"
         aria-modal="true"
+        :aria-label="label"
         tabindex="-1"
-        class="sheet bg-background duration-slow ease-emphasized fixed inset-x-0 bottom-0 min-h-0 w-full overflow-y-auto overscroll-contain rounded-t-2xl outline-hidden transition-[transform,min-height,max-height,bottom]"
+        class="sheet bg-background duration-slow ease-emphasized transition-sheet fixed inset-x-0 bottom-0 min-h-0 w-full overflow-y-auto overscroll-contain rounded-t-2xl outline-hidden"
         :class="contentZIndexClass"
         :style="sheetStyle"
-        @click.stop=""
+        @click.stop
         @touchstart.passive="handleTouchStart"
         @touchmove="handleTouchMove"
         @touchend.passive="handleTouchEnd"
@@ -59,10 +60,13 @@ const {
   contentClass = "px-4 pb-8",
   zIndex = "50",
   transparentHandle = false,
+  label = undefined,
 } = defineProps<{
   contentClass?: string;
   zIndex?: ZIndex;
   transparentHandle?: boolean;
+  /** The dialog's accessible name. */
+  label?: string;
 }>();
 
 const emit = defineEmits<{
@@ -176,7 +180,7 @@ const handleTouchStart = (event: TouchEvent) => {
   if (event.target.closest('[aria-modal="true"]') !== sheet) return;
 
   const touch = event.touches[0];
-  const fromHandle = handleRef.value?.contains(event.target as Node) ?? false;
+  const fromHandle = handleRef.value?.contains(event.target) ?? false;
   gesture = {
     startX: touch.clientX,
     startY: touch.clientY,

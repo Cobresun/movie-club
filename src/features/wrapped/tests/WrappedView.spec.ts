@@ -1,12 +1,14 @@
 import { screen, within } from "@testing-library/vue";
-import { config } from "@vue/test-utils";
 import { domToCanvas } from "modern-screenshot";
 import { http, HttpResponse } from "msw";
 import { useRouter } from "vue-router";
 
-import { type ClubPreview } from "../../../../lib/types/club";
+import { type ClubPreview, type Member } from "../../../../lib/types/club";
+import { ClubType, WorkType } from "../../../../lib/types/generated/db";
+import { type DetailedReviewListItem } from "../../../../lib/types/lists";
 import WrappedView from "../views/WrappedView.vue";
 import { mockCanvas } from "@/mocks/canvas";
+import club from "@/mocks/data/club";
 import members from "@/mocks/data/members.json";
 import { gameClub, gameReviews } from "@/mocks/data/videoGames";
 import { mockDownloads } from "@/mocks/downloads";
@@ -15,10 +17,6 @@ import { render } from "@/tests/utils";
 
 vi.mock("modern-screenshot", async () => import("@/mocks/modernScreenshot"));
 
-// vue-toastification renders inside a <transition-group>, whose default VTU
-// stub drops the toast text; un-stub it so the save toasts can be read.
-config.global.stubs = { transition: false, "transition-group": false };
-
 // Members from `src/mocks/data/members.json`: 1 "dev", 2 "user", 3 "cole".
 function movieReview(
   id: string,
@@ -26,13 +24,13 @@ function movieReview(
   date: string,
   scores: Record<string, number>,
   { director = "Someone Else", runtime = 100 } = {},
-) {
+): DetailedReviewListItem {
   const values = Object.values(scores);
   const created = `${date}T20:00:00.000Z`;
   return {
     id,
     title,
-    type: "movie",
+    type: WorkType.MOVIE,
     createdDate: created,
     imageUrl: `https://image.tmdb.org/${id}.jpg`,
     externalId: id,
@@ -51,9 +49,8 @@ function movieReview(
     },
     externalData: {
       kind: "movie",
-      castNames: [],
       majorCastNames: [],
-      directors: [{ name: director, profilePath: null }],
+      directors: [{ name: director }],
       genres: [],
       production_companies: [],
       production_countries: [],
@@ -84,8 +81,8 @@ const MOVIE_REVIEWS = [
   movieReview("5", "Barbie", "2024-08-01", { 1: 7, 2: 8 }, { runtime: 114 }),
 ];
 
-const reviews = (body: unknown[]) =>
-  http.get("/api/club/:id/list/reviews", () => HttpResponse.json(body));
+const reviews = (body: DetailedReviewListItem[]) =>
+  http.get("/api/club/:id/list/reviews", () => HttpResponse.json<DetailedReviewListItem[]>(body));
 
 const renderWrapped = (year?: string) => render(WrappedView, { props: { year } });
 
@@ -223,7 +220,7 @@ describe("WrappedView", () => {
   it("lists a pair who are each other's closest match once", async () => {
     const wes = { id: "4", email: "wes@test.com", name: "wes" };
     server.use(
-      http.get("/api/club/:id/members", () => HttpResponse.json([...members, wes])),
+      http.get("/api/club/:id/members", () => HttpResponse.json<Member[]>([...members, wes])),
       reviews(
         ["Dune", "Arrival", "Morbius", "Cats"].map((title, index) =>
           movieReview(String(index + 1), title, `2025-0${index + 1}-10`, {
@@ -381,9 +378,13 @@ describe("WrappedView", () => {
   });
 
   it("switches to pages and authors for a book club", async () => {
-    const book = (id: string, title: string, scores: Record<string, number>) => ({
+    const book = (
+      id: string,
+      title: string,
+      scores: Record<string, number>,
+    ): DetailedReviewListItem => ({
       ...movieReview(id, title, "2025-02-01", scores),
-      type: "book",
+      type: WorkType.BOOK,
       externalData: {
         kind: "book",
         title,
@@ -394,7 +395,7 @@ describe("WrappedView", () => {
     });
     server.use(
       http.get("/api/club/:id", () =>
-        HttpResponse.json({ clubId: 1, clubName: "Test club", type: "book" }),
+        HttpResponse.json<ClubPreview>({ ...club, type: ClubType.BOOK }),
       ),
       reviews([
         book("1", "The Dispossessed", { 1: 9, 2: 8 }),

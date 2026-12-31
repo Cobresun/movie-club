@@ -1,6 +1,7 @@
 import { screen, waitFor } from "@testing-library/vue";
 import { http, HttpResponse } from "msw";
 
+import { ClubType } from "../../../../lib/types/generated/db";
 import { listInsertDtoSchema } from "../../../../lib/types/lists";
 import AddReviewPrompt from "../components/AddReviewPrompt.vue";
 import ReviewView from "../views/ReviewView.vue";
@@ -75,7 +76,7 @@ const tmdbSearch = (title: string) =>
 describe("AddReviewPrompt", () => {
   it("lists the works already on the club's lists", async () => {
     server.use(allItems());
-    render(AddReviewPrompt);
+    render(AddReviewPrompt, { props: { clubType: ClubType.MOVIE } });
 
     await expect(screen.findByText("From your lists")).resolves.toBeInTheDocument();
     expect(screen.getByText("The Super Mario Bros. Movie")).toBeInTheDocument();
@@ -83,7 +84,7 @@ describe("AddReviewPrompt", () => {
 
   it("shows a search box for finding works that are not on a list", async () => {
     server.use(allItems());
-    render(AddReviewPrompt);
+    render(AddReviewPrompt, { props: { clubType: ClubType.MOVIE } });
 
     await expect(
       screen.findByPlaceholderText("Type to filter or search"),
@@ -97,7 +98,7 @@ describe("AddReviewPrompt", () => {
         { ...listItems[0], id: "item-2", externalId: "438631", title: "Dune" },
       ]),
     );
-    const { user } = render(AddReviewPrompt);
+    const { user } = render(AddReviewPrompt, { props: { clubType: ClubType.MOVIE } });
 
     await screen.findByText("Dune");
     await user.type(screen.getByPlaceholderText("Type to filter or search"), "Mario");
@@ -124,7 +125,7 @@ describe("AddReviewPrompt", () => {
         });
       }),
     );
-    const { user } = render(AddReviewPrompt);
+    const { user } = render(AddReviewPrompt, { props: { clubType: ClubType.MOVIE } });
 
     const searchBox = await screen.findByPlaceholderText("Type to filter or search");
     await user.type(searchBox, "Fight");
@@ -144,7 +145,7 @@ describe("AddReviewPrompt", () => {
 
   it("closes once a work has been picked", async () => {
     server.use(allItems(), ...reviewsApi());
-    const rendered = render(AddReviewPrompt);
+    const rendered = render(AddReviewPrompt, { props: { clubType: ClubType.MOVIE } });
 
     await rendered.user.click(await screen.findByText("The Super Mario Bros. Movie"));
 
@@ -155,7 +156,7 @@ describe("AddReviewPrompt", () => {
 
   it("closes when the user presses Escape", async () => {
     server.use(allItems());
-    const rendered = render(AddReviewPrompt);
+    const rendered = render(AddReviewPrompt, { props: { clubType: ClubType.MOVIE } });
 
     await screen.findByText("From your lists");
     await rendered.user.keyboard("{Escape}");
@@ -164,7 +165,7 @@ describe("AddReviewPrompt", () => {
   });
 
   it("spins while the club's lists are still loading", () => {
-    render(AddReviewPrompt);
+    render(AddReviewPrompt, { props: { clubType: ClubType.MOVIE } });
 
     expect(screen.queryByText("From your lists")).not.toBeInTheDocument();
   });

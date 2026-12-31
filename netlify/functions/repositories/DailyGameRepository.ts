@@ -4,11 +4,9 @@ import { hasElements, isDefined } from "../../../lib/checks/checks.js";
 import { improvesOn, mergeFinishes } from "../../../lib/dailyGame.js";
 import { type DailyGameFinish } from "../../../lib/types/dailyGame";
 import { type DB, type WorkType } from "../../../lib/types/generated/db";
+import { asDay } from "../utils/calendarDays";
+import { type CatalogCandidate } from "../utils/catalogCandidate";
 import { db } from "../utils/database";
-import { type CatalogCandidate } from "../utils/providers/types";
-
-/** A `YYYY-MM-DD` calendar day as the midnight-UTC instant the date column compares against. */
-const asDay = (date: string) => new Date(`${date}T00:00:00Z`);
 
 const selectFinish = <O>(query: SelectQueryBuilder<DB, "daily_game_history", O>) =>
   query

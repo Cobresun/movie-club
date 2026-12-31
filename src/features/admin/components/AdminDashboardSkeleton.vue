@@ -57,7 +57,12 @@
             <div class="flex min-w-0 flex-1 flex-col gap-2">
               <SkeletonBlock
                 class="h-3.5 max-w-full rounded"
-                :class="LINE_WIDTHS[(row + i) % LINE_WIDTHS.length]"
+                :class="{
+                  'w-40': (row + i) % 4 === 0,
+                  'w-32': (row + i) % 4 === 1,
+                  'w-48': (row + i) % 4 === 2,
+                  'w-36': (row + i) % 4 === 3,
+                }"
               />
               <SkeletonBlock class="h-3 w-28 max-w-full rounded" />
             </div>
@@ -98,8 +103,6 @@
 import SkeletonBlock from "@/common/components/SkeletonBlock.vue";
 
 const BAR_HEIGHTS = [38, 62, 24, 80, 46, 30, 68, 52, 88, 34, 58, 42, 72, 28];
-
-const LINE_WIDTHS = ["w-40", "w-32", "w-48", "w-36"];
 
 const LIST_CARDS = [
   { leading: "poster", tabs: true },

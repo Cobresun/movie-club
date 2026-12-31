@@ -1,11 +1,15 @@
-import { screen, waitFor } from "@testing-library/vue";
+import { screen, waitFor, within } from "@testing-library/vue";
 import { http, HttpResponse } from "msw";
 
 import { WorkType } from "../../../../lib/types/generated/db";
 import { type MemberScoredWork } from "../../../../lib/types/lists";
 import ScoreEntryPanel from "../components/ScoreEntryPanel.vue";
 import { ScoreAssistKey } from "../scoreAssist";
+import ReviewView from "../views/ReviewView.vue";
+import memberData from "@/mocks/data/member.json";
+import reviews from "@/mocks/data/reviews";
 import { mockIntersectionObserver } from "@/mocks/IntersectionObserver";
+import { scoredReviewsApi } from "@/mocks/reviews";
 import { server } from "@/mocks/server";
 import { logIn, render } from "@/tests/utils";
 
@@ -38,10 +42,24 @@ function withAssist(isEligible: boolean) {
   return {
     global: {
       provide: {
-        [ScoreAssistKey]: { isEligible: () => isEligible, open: vi.fn<() => void>() },
+        [ScoreAssistKey]: { isEligible: () => isEligible },
       },
     },
   };
+}
+
+/** The reviews page with `title`'s details open and its score being entered,
+ * over a list that keeps the scores it is sent. */
+async function enterScoreFor(title: string) {
+  server.use(...scoredReviewsApi({ reviews, userId: memberData.id }));
+  const rendered = render(ReviewView, { props: { clubSlug: "test-club" } });
+  logIn(rendered.pinia);
+  await rendered.user.click(await screen.findByRole("button", { name: title }));
+  const details = within(await screen.findByRole("dialog", { name: title }));
+  await rendered.user.click(
+    await details.findByRole("button", { name: /^(Rate this movie|Edit score)$/u }),
+  );
+  return { ...rendered, details };
 }
 
 describe("ScoreEntryPanel", () => {
@@ -82,80 +100,55 @@ describe("ScoreEntryPanel", () => {
     expect(screen.getByText("Meh")).toBeInTheDocument();
   });
 
-  it("clamps typed scores above the max, explains it, and shakes the input", async () => {
+  it("clamps typed scores above the max, and explains it", async () => {
     const { user } = render(ScoreEntryPanel, { props: { work: TARGET } });
 
     const input = screen.getByRole("spinbutton", { name: "Score" });
     await user.type(input, "12");
 
     expect(input).toHaveValue(10);
-    expect(screen.getByText("Max is 10 — set to 10.0")).toBeInTheDocument();
-    expect(input).toHaveClass("score-shake");
+    expect(screen.getByRole("alert")).toHaveTextContent("Max is 10 — set to 10.0");
   });
 
-  it("truncates typing beyond two decimals and shakes the input", async () => {
+  it("truncates typing beyond two decimals and says so", async () => {
     const { user } = render(ScoreEntryPanel, { props: { work: TARGET } });
 
     const input = screen.getByRole("spinbutton", { name: "Score" });
     await user.type(input, "8.555");
 
     expect(input).toHaveValue(8.55);
-    expect(input).toHaveClass("score-shake");
+    expect(screen.getByRole("alert")).toHaveTextContent("Set to 8.55");
   });
 
-  it("creates a new score via POST and emits submit", async () => {
-    let posted: unknown;
-    server.use(
-      http.post("/api/club/test-club/reviews", async ({ request }) => {
-        posted = await request.json();
-        return HttpResponse.json({});
-      }),
-    );
-
-    const rendered = render(ScoreEntryPanel, { props: { work: TARGET } });
-    const { user } = rendered;
+  it("saves a new score", async () => {
+    const { user, details } = await enterScoreFor("The Empire Strikes Back");
 
     await user.type(screen.getByRole("spinbutton", { name: "Score" }), "8.5");
     await user.click(screen.getByRole("button", { name: "Save score" }));
 
-    await waitFor(() => {
-      expect(posted).toStrictEqual({ workId: "target", score: 8.5 });
-    });
-    expect(rendered.emitted().submit).toHaveLength(1);
+    expect(screen.queryByRole("spinbutton", { name: "Score" })).not.toBeInTheDocument();
+    expect(await details.findByText("8.5")).toBeInTheDocument();
+    // The club average the server worked out from the 8 and the new 8.5.
+    expect(await details.findByText("8.25")).toBeInTheDocument();
   });
 
-  it("updates an existing review via PUT, prefilled with the current score", async () => {
-    let put: unknown;
-    server.use(
-      http.put("/api/club/test-club/reviews/rev1", async ({ request }) => {
-        put = await request.json();
-        return HttpResponse.json({});
-      }),
-    );
-
-    const { user } = render(ScoreEntryPanel, {
-      props: { work: TARGET, reviewId: "rev1", score: 6 },
-    });
+  it("changes an existing score, prefilled with the current one", async () => {
+    const { user, details } = await enterScoreFor("12 Angry Men");
 
     const input = screen.getByRole("spinbutton", { name: "Score" });
-    expect(input).toHaveValue(6);
+    expect(input).toHaveValue(10);
     await user.clear(input);
     await user.type(input, "7");
     await user.click(screen.getByRole("button", { name: "Save score" }));
 
+    // The member's score and, once the server has it, the club average.
     await waitFor(() => {
-      expect(put).toStrictEqual({ score: 7 });
+      expect(details.getAllByText("7")).toHaveLength(2);
     });
   });
 
-  it("autofocuses a prefilled field with the caret at the end, not selecting it", async () => {
-    // Asserted through the calls rather than `selectionStart`: jsdom reports a
-    // null caret for `type="number"` and resets the selection when the field
-    // flips back from text, so the placement itself is unobservable here.
-    const setSelectionRange = vi.spyOn(HTMLInputElement.prototype, "setSelectionRange");
-    const select = vi.spyOn(HTMLInputElement.prototype, "select");
-
-    render(ScoreEntryPanel, {
+  it("autofocuses a prefilled field without selecting it, so typing keeps the score", async () => {
+    const { user } = render(ScoreEntryPanel, {
       props: { work: TARGET, reviewId: "rev1", score: 8.5, autofocus: true },
     });
 
@@ -163,17 +156,14 @@ describe("ScoreEntryPanel", () => {
     await waitFor(() => {
       expect(input).toHaveFocus();
     });
+    await user.keyboard("5");
 
-    // "8.5" — caret past the last character, so a keystroke appends instead of
-    // replacing the whole score.
-    expect(setSelectionRange).toHaveBeenCalledWith(3, 3);
-    expect(select).not.toHaveBeenCalled();
+    // Only the kept digits are checked: jsdom loses the caret when the field
+    // flips back to a number, so where the new one lands differs from a browser.
+    expect(input).not.toHaveValue(5);
   });
 
-  it("re-seeds the field when the score prop changes out from under it", async () => {
-    // Mirrors returning from Score Assist: the saved suggestion flows in as a new
-    // `score` prop, and the (mount-seeded) field must follow it rather than keep
-    // the pre-assist value.
+  it("follows a score saved from elsewhere", async () => {
     const rendered = render(ScoreEntryPanel, {
       props: { work: TARGET, reviewId: "rev1", score: 6 },
     });
@@ -191,58 +181,31 @@ describe("ScoreEntryPanel", () => {
     expect(screen.queryByRole("button", { name: "Remove my score" })).not.toBeInTheDocument();
   });
 
-  it("deletes an existing score once the inline confirm is accepted", async () => {
-    let deleted = false;
-    server.use(
-      http.delete("/api/club/test-club/reviews/rev1", () => {
-        deleted = true;
-        return HttpResponse.json({});
-      }),
-    );
-
-    const rendered = render(ScoreEntryPanel, {
-      props: { work: TARGET, reviewId: "rev1", score: 6 },
-    });
-    const { user } = rendered;
+  it("removes a score once the inline confirm is accepted", async () => {
+    const { user, details } = await enterScoreFor("12 Angry Men");
 
     await user.click(screen.getByRole("button", { name: "Remove my score" }));
     expect(screen.getByText(/Remove your score\?/)).toBeInTheDocument();
-
     await user.click(screen.getByRole("button", { name: "Remove" }));
 
-    await waitFor(() => {
-      expect(deleted).toBe(true);
-    });
-    // The panel closes without the saved-score animation.
-    expect(rendered.emitted().submit).toHaveLength(1);
-    expect(rendered.emitted().saved).toBeUndefined();
+    expect(screen.queryByRole("spinbutton", { name: "Score" })).not.toBeInTheDocument();
+    expect(await details.findByRole("button", { name: "Rate this movie" })).toBeInTheDocument();
+    expect(details.getByText(/No scores yet/)).toBeInTheDocument();
   });
 
-  it("sends nothing when the removal confirm is dismissed", async () => {
-    let deleted = false;
-    server.use(
-      http.delete("/api/club/test-club/reviews/rev1", () => {
-        deleted = true;
-        return HttpResponse.json({});
-      }),
-    );
-
-    const rendered = render(ScoreEntryPanel, {
-      props: { work: TARGET, reviewId: "rev1", score: 6 },
-    });
-    const { user } = rendered;
+  it("keeps the score when the removal confirm is dismissed", async () => {
+    const { user, details } = await enterScoreFor("12 Angry Men");
 
     await user.click(screen.getByRole("button", { name: "Remove my score" }));
     await user.click(screen.getByRole("button", { name: "Keep it" }));
 
     expect(screen.getByRole("button", { name: "Remove my score" })).toBeInTheDocument();
-    expect(deleted).toBe(false);
-    expect(rendered.emitted().submit).toBeUndefined();
+    expect(screen.getByRole("spinbutton", { name: "Score" })).toHaveValue(10);
+    expect(details.getByRole("button", { name: "Edit score" })).toBeInTheDocument();
   });
 
   it("emits assist from the labeled button when eligible", async () => {
-    // The panel doesn't open the flow itself: the host decides whether to swap
-    // its own overlay content or open the standalone modal.
+    // The panel doesn't open the flow itself: its host swaps it in.
     const rendered = render(ScoreEntryPanel, {
       props: { work: TARGET },
       ...withAssist(true),

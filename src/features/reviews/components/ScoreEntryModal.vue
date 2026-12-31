@@ -1,5 +1,5 @@
 <template>
-  <v-modal size="sm" z-index="60" @close="emit('close')">
+  <v-modal size="sm" z-index="60" :label="`Score ${target.title}`" @close="emit('close')">
     <!-- One overlay, swappable content: "Not sure?" replaces the dial with the
          assist flow in place rather than opening a second modal/sheet on top. -->
     <template v-if="mode === 'entry'">
@@ -25,6 +25,7 @@
         <span>Back</span>
       </button>
       <ScoreAssistFlow
+        v-if="isDefined(clubType)"
         :target="target"
         :candidates="candidates"
         :club-type="clubType"
@@ -38,6 +39,7 @@
 <script setup lang="ts">
 import { ref } from "vue";
 
+import { isDefined } from "../../../../lib/checks/checks.js";
 import { type DetailedReviewListItem } from "../../../../lib/types/lists";
 import { useScoreAssistCandidates } from "../composables/useScoreAssistCandidates";
 import ScoreAssistFlow from "./ScoreAssistFlow.vue";

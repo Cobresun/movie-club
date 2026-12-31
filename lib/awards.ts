@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { isDefined } from "./checks/checks.js";
 import {
   type AwardsData,
   AwardsStep,
@@ -9,8 +10,8 @@ import {
 
 export const NOMINATIONS_PER_AWARD = 2;
 export const AWARD_TITLE_MAX_LENGTH = 60;
-export const AWARDS_YEAR_MIN = 1900;
-export const AWARDS_YEAR_MAX = 2100;
+const AWARDS_YEAR_MIN = 1900;
+const AWARDS_YEAR_MAX = 2100;
 
 export const isSameCategoryTitle = (a: string, b: string) =>
   a.trim().toLocaleLowerCase() === b.trim().toLocaleLowerCase();
@@ -21,7 +22,7 @@ export const awardTitleSchema = z
   .min(1, "Give the category a name")
   .max(AWARD_TITLE_MAX_LENGTH, `Keep it under ${AWARD_TITLE_MAX_LENGTH} characters`);
 
-export const awardsYearSchema = z
+const awardsYearSchema = z
   .number()
   .int("Enter a whole year")
   .min(AWARDS_YEAR_MIN, `Pick a year from ${AWARDS_YEAR_MIN}`)
@@ -42,9 +43,9 @@ export const createAwardsYearSchema = z.object({
 export const needsRanking = (award: BaseAward) => award.nominations.length > 1;
 
 export const hasRankedAward = (award: BaseAward, voterId: string) =>
-  award.nominations.every((nomination) => nomination.ranking[voterId] !== undefined);
+  award.nominations.every((nomination) => isDefined(nomination.ranking[voterId]));
 
-export const hasFinishedVoting = (awards: BaseAward[], voterId: string) =>
+const hasFinishedVoting = (awards: BaseAward[], voterId: string) =>
   awards.filter(needsRanking).every((award) => hasRankedAward(award, voterId));
 
 /**
@@ -52,7 +53,7 @@ export const hasFinishedVoting = (awards: BaseAward[], voterId: string) =>
  * Backing a movie someone else already nominated counts, so a member is never
  * stuck on a category they have no fresh pick for.
  */
-export const hasFinishedNominating = (awards: BaseAward[], userId: string) =>
+const hasFinishedNominating = (awards: BaseAward[], userId: string) =>
   awards.every((award) =>
     award.nominations.some((nomination) => nomination.nominatedBy.includes(userId)),
   );
@@ -140,7 +141,7 @@ export function stepChangeError(
   return undefined;
 }
 
-export interface ScoredNomination<T extends BaseAwardNomination> {
+interface ScoredNomination<T extends BaseAwardNomination> {
   nomination: T;
   /** Sum of every voter's rank for this nominee; lower is better. */
   score: number;

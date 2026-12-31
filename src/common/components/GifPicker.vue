@@ -48,9 +48,7 @@
       </div>
     </div>
 
-    <p class="mt-2 text-right text-[10px] tracking-wide text-gray-500 uppercase">
-      Powered by GIPHY
-    </p>
+    <p class="text-3xs mt-2 text-right tracking-wide text-gray-500 uppercase">Powered by GIPHY</p>
   </div>
 </template>
 

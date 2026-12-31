@@ -207,13 +207,7 @@ export const useAuthStore = defineStore("auth", () => {
   const logout = async () => {
     // Sign out first, then navigate — if we navigate before signing out,
     // the router guard still sees isLoggedIn=true and redirects back to the club
-    await authClient.signOut({
-      fetchOptions: {
-        onSuccess: () => {
-          // Session will automatically update via the reactive hook
-        },
-      },
-    });
+    await authClient.signOut();
 
     await leaveEndedSession();
   };

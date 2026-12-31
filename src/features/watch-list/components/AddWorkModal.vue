@@ -1,6 +1,5 @@
 <template>
-  <WorkSearchSkeleton v-if="!club" />
-  <div v-else class="flex h-full flex-col">
+  <div class="flex h-full flex-col">
     <div class="mb-2 flex gap-1 overflow-x-auto">
       <button
         v-for="tab in tabs"
@@ -34,30 +33,25 @@
 <script setup lang="ts">
 import { computed, ref } from "vue";
 
-import { hasElements, isDefined } from "../../../../lib/checks/checks";
+import { hasElements } from "../../../../lib/checks/checks";
 import { ClubType } from "../../../../lib/types/generated/db";
 import { clubTypeConfig, clubTypeStats, workTypeForClub } from "@/common/clubType";
 import WorkSearchPrompt from "@/common/components/WorkSearchPrompt.vue";
-import WorkSearchSkeleton from "@/common/components/WorkSearchSkeleton.vue";
-import { useClub, useClubSlug } from "@/service/useClub";
+import { useClubSlug } from "@/service/useClub";
 import { useAddListItem } from "@/service/useList";
 import { useBrowse, WorkSearchResult } from "@/service/useMediaSearch";
 import { useRecommendations } from "@/service/useRecommendations";
 
-const { listId } = defineProps<{ listId: string }>();
+const { listId, clubType } = defineProps<{ listId: string; clubType: ClubType }>();
 const emit = defineEmits<{ (e: "close"): void }>();
 
 const clubSlug = useClubSlug();
-const { data: club } = useClub(clubSlug);
-const clubType = computed(() => club.value?.type ?? ClubType.MOVIE);
-const config = computed(() => clubTypeConfig(clubType.value));
+const config = computed(() => clubTypeConfig(clubType));
 
 const { mutate } = useAddListItem(clubSlug, listId);
 
 // -- Recommendations, for club types with a source of similar works --
-const offersRecommendations = computed(
-  () => isDefined(club.value) && config.value.supportsRecommendations,
-);
+const offersRecommendations = computed(() => config.value.supportsRecommendations);
 const recommendedSelected = ref(true);
 const showingRecommendations = computed(
   () => offersRecommendations.value && recommendedSelected.value,
@@ -81,7 +75,7 @@ const recommendationResults = computed<WorkSearchResult[]>(() =>
 const recommendationsHint = computed(() => {
   if (!showingRecommendations.value) return undefined;
   if (recommendationsFailed.value) return "Recommendations couldn't be loaded. Try again later.";
-  const plural = clubTypeStats(clubType.value).pluralNoun.toLowerCase();
+  const plural = clubTypeStats(clubType).pluralNoun.toLowerCase();
   return `No recommendations yet. They're drawn from the ${plural} your club has scored.`;
 });
 
@@ -99,16 +93,15 @@ const {
   hasNextPage,
   isFetchingNextPage,
 } = useBrowse(
-  clubType,
+  () => clubType,
   computed(() => activeBrowseTab.value.key),
-  computed(() => isDefined(club.value)),
+  true,
 );
 
 const browseResults = computed<WorkSearchResult[]>(
   () => browseData.value?.pages.flatMap((page) => page.results) ?? [],
 );
 
-// -- Shared --
 interface Tab {
   key: string;
   label: string;
@@ -147,7 +140,7 @@ const browsing = computed(() => !showingRecommendations.value);
 
 const onSelectWork = (work: WorkSearchResult) => {
   mutate({
-    type: workTypeForClub(clubType.value),
+    type: workTypeForClub(clubType),
     title: work.title,
     externalId: work.externalId,
     imageUrl: work.imageUrl,

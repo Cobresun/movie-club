@@ -1,3 +1,7 @@
+import { z } from "zod";
+
+import { isDefined } from "../../lib/checks/checks";
+
 /**
  * The app's HTTP client: `fetch`, with the two things every caller wants on
  * top of it — a JSON body in and out, and a thrown error for a response that
@@ -5,19 +9,26 @@
  */
 
 /** A request that did not succeed. `response` is absent when no answer came back at all. */
-export class HttpError<T = unknown> extends Error {
-  readonly response?: { status: number; data: T };
+export class HttpError extends Error {
+  readonly response?: { status: number; data: unknown };
 
-  constructor(message: string, response?: { status: number; data: T }) {
+  constructor(message: string, response?: { status: number; data: unknown }) {
     super(message);
     this.name = "HttpError";
     this.response = response;
   }
 }
 
-/** Narrows to an {@link HttpError}; `T` names the error body the caller expects to read. */
-export function isHttpError<T = unknown>(error: unknown): error is HttpError<T> {
+export function isHttpError(error: unknown): error is HttpError {
   return error instanceof HttpError;
+}
+
+const errorBodySchema = z.object({ error: z.string() });
+
+/** What our API said was wrong with a refused request, when it said anything. */
+export function httpErrorMessage(error: unknown): string | undefined {
+  if (!isHttpError(error)) return undefined;
+  return errorBodySchema.safeParse(error.response?.data).data?.error;
 }
 
 interface RequestOptions {
@@ -56,8 +67,8 @@ async function request<T>(
       method,
       signal,
       // A form sets its own multipart content type, boundary included.
-      headers: body === undefined || isForm ? undefined : { "Content-Type": "application/json" },
-      body: body === undefined || isForm ? body : JSON.stringify(body),
+      headers: isDefined(body) && !isForm ? { "Content-Type": "application/json" } : undefined,
+      body: isForm ? body : isDefined(body) ? JSON.stringify(body) : undefined,
     });
   } catch (error) {
     if (signal?.aborted === true) throw error;
@@ -73,7 +84,6 @@ async function request<T>(
   }
   // The response's shape is the caller's contract with the endpoint (the type
   // its handler passes to `ok<T>()`); nothing here can check it.
-  // oxlint-disable-next-line typescript/no-unsafe-type-assertion
   return { data: data as T };
 }
 

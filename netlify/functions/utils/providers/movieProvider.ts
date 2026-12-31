@@ -56,11 +56,15 @@ async function similarMovies(
 export function toMovieDataSummary(row: MovieSummaryRow): MovieDataSummary {
   return {
     kind: "movie",
-    majorCastNames: row.major_cast_names?.filter(Boolean) ?? [],
-    directors: row.directors?.filter(isDefined) ?? [],
-    genres: row.genres?.filter(Boolean) ?? [],
-    production_companies: row.production_companies?.filter(Boolean) ?? [],
-    production_countries: row.production_countries?.filter(Boolean) ?? [],
+    majorCastNames: row.major_cast_names?.filter(hasValue) ?? [],
+    directors:
+      row.directors?.filter(isDefined).map(({ name, profilePath }) => ({
+        name,
+        profilePath: profilePath ?? undefined,
+      })) ?? [],
+    genres: row.genres?.filter(hasValue) ?? [],
+    production_companies: row.production_companies?.filter(hasValue) ?? [],
+    production_countries: row.production_countries?.filter(hasValue) ?? [],
     adult: row.adult ?? undefined,
     backdrop_path: row.backdrop_path ?? undefined,
     budget: numOrUndefined(row.budget),
@@ -133,8 +137,8 @@ class MovieProvider implements MediaProvider {
       const cast = map.get(row.external_id) ?? [];
       cast.push({
         name: row.actor_name,
-        character: row.character_name,
-        profilePath: row.profile_path,
+        character: row.character_name ?? undefined,
+        profilePath: row.profile_path ?? undefined,
       });
       map.set(row.external_id, cast);
     }
@@ -143,7 +147,7 @@ class MovieProvider implements MediaProvider {
 
   async getCastNames(externalIds: string[]): Promise<Map<string, string[]>> {
     const names = await MovieDetailsRepository.getCastNames(externalIds);
-    return new Map([...names].map(([externalId, cast]) => [externalId, cast.filter(Boolean)]));
+    return new Map([...names].map(([externalId, cast]) => [externalId, cast.filter(hasValue)]));
   }
 
   resolveChild(): Promise<ListInsertDto | undefined> {

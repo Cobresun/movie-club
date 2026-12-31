@@ -6,7 +6,7 @@
       <li v-for="option in trivia.options" :key="option.id">
         <button
           type="button"
-          class="duration-fast ease-standard flex min-h-[48px] w-full items-center gap-3 rounded-xl px-3 py-2 text-left transition-colors"
+          class="duration-fast ease-standard flex min-h-12 w-full items-center gap-3 rounded-xl px-3 py-2 text-left transition-colors"
           :class="
             isAnswered
               ? option.id === trivia.answerId
@@ -48,7 +48,7 @@
         </button>
       </li>
     </ul>
-    <p role="status" class="mt-4 min-h-[3.5rem] text-sm leading-snug">
+    <p role="status" class="mt-4 min-h-14 text-sm leading-snug">
       <template v-if="isAnswered">
         <span class="font-bold">{{
           chosenId === trivia.answerId ? "Correct!" : "Not quite."

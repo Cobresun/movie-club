@@ -53,7 +53,7 @@ describe("NewClubView", () => {
     const { pinia } = render(NewClubView);
     logIn(pinia);
 
-    await expect(screen.findByPlaceholderText("Club name")).resolves.toBeInTheDocument();
+    await expect(screen.findByRole("textbox", { name: "Club name" })).resolves.toBeInTheDocument();
   });
 
   it("shows a validation error when submitting with no club name", async () => {
@@ -63,6 +63,27 @@ describe("NewClubView", () => {
     await user.click(await screen.findByRole("button", { name: /Create club/i }));
 
     expect(screen.getByText("Club name is required")).toBeInTheDocument();
+  });
+
+  it("says so when the club can't be created", async () => {
+    server.use(http.post("/api/club", () => new HttpResponse(null, { status: 500 })));
+    const { pinia, user } = render(NewClubView);
+    logIn(pinia);
+
+    await user.type(await screen.findByRole("textbox", { name: "Club name" }), "My New Club");
+    await user.click(screen.getByRole("button", { name: /Create club/i }));
+
+    expect(await screen.findAllByText("Failed to create club")).not.toHaveLength(0);
+  });
+
+  it("holds a club name to the length a club can be renamed to", async () => {
+    const { pinia, user } = render(NewClubView);
+    logIn(pinia);
+
+    await user.type(await screen.findByRole("textbox", { name: "Club name" }), "a".repeat(101));
+    await user.click(screen.getByRole("button", { name: /Create club/i }));
+
+    expect(screen.getByText("Name must be 100 characters or fewer")).toBeInTheDocument();
   });
 
   it("offers every club type a club can be created as", async () => {
@@ -103,7 +124,7 @@ describe("NewClubView", () => {
     const { pinia, user } = render(NewClubView);
     logIn(pinia);
 
-    await user.type(await screen.findByPlaceholderText("Club name"), "My New Club");
+    await user.type(await screen.findByRole("textbox", { name: "Club name" }), "My New Club");
     await user.click(screen.getByRole("button", { name: /Create club/i }));
 
     const router = vi.mocked(useRouter());
@@ -161,7 +182,7 @@ describe("NewClubView", () => {
     const paste = async (value: string) => {
       const { pinia, user } = render(NewClubView);
       logIn(pinia);
-      await user.type(await screen.findByPlaceholderText("Paste invite link"), value);
+      await user.type(await screen.findByRole("textbox", { name: "Invite link" }), value);
       await user.click(screen.getByRole("button", { name: "Join" }));
       return vi.mocked(useRouter());
     };

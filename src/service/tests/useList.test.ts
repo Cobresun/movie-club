@@ -12,6 +12,7 @@ import {
   useDeleteReview,
   useList,
   useMoveListItem,
+  useReorderClubLists,
   useReorderList,
   useReviewsList,
   useUpdateAddedDate,
@@ -44,7 +45,7 @@ function listsApi(initial: ReturnType<typeof list>[]) {
     lists.map(({ id, title, items }) => ({
       id,
       title,
-      systemType: id === "rev-list" ? "reviews" : null,
+      systemType: id === "rev-list" ? "reviews" : undefined,
       itemCount: items.length,
     }));
   const ok = () => new HttpResponse(null, { status: 200 });
@@ -59,7 +60,7 @@ function listsApi(initial: ReturnType<typeof list>[]) {
       const { title } = listTitleSchema.parse(await request.json());
       const created = list(`list-${lists.length + 1}`, title);
       lists = [...lists, created];
-      return HttpResponse.json({ ...created, systemType: null, itemCount: 0 });
+      return HttpResponse.json({ ...created, itemCount: 0 });
     }),
     http.delete("/api/club/:id/list/:listId", ({ params }) => {
       lists = lists.filter((entry) => entry.id !== String(params.listId));
@@ -163,7 +164,6 @@ describe("useList", () => {
 describe("useAllUserListItems", () => {
   it("returns every list's items in one request, tagged with their source list", async () => {
     server.use(
-      // #421 replaced the per-list fan-out with a single aggregated endpoint.
       http.get("/api/club/:id/list/all-items", () =>
         HttpResponse.json([
           {
@@ -351,6 +351,51 @@ describe("useReorderList", () => {
     await vi.waitFor(() => {
       expect(titles(result.items)).toStrictEqual(["Barbie", "Alien"]);
     });
+  });
+});
+
+// ---------------------------------------------------------------------------
+// useReorderClubLists (optimistic reorder of the lists themselves)
+// ---------------------------------------------------------------------------
+
+describe("useReorderClubLists", () => {
+  it("leaves the items across all lists in place while the order saves", async () => {
+    let finishSaving = () => {};
+    const saved = new Promise<void>((resolve) => {
+      finishSaving = resolve;
+    });
+    server.use(
+      http.get("/api/club/:id/list/all-items", () =>
+        HttpResponse.json([
+          { ...item("item-1", "Dune"), sourceListId: "list-1", sourceListTitle: "Watchlist" },
+        ]),
+      ),
+      http.put("/api/club/:id/list/reorder", async () => {
+        await saved;
+        return new HttpResponse(null, { status: 200 });
+      }),
+      ...listsApi([list("list-1", "Watchlist"), list("list-2", "Backlog")]),
+    );
+
+    const { result } = withSetup(() => ({
+      lists: useClubLists("test-club"),
+      allItems: useAllUserListItems("test-club"),
+      reorder: useReorderClubLists("test-club"),
+    }));
+
+    await vi.waitFor(() => {
+      expect(titles(result.lists)).toStrictEqual(["Watchlist", "Backlog"]);
+      expect(titles(result.allItems)).toStrictEqual(["Dune"]);
+    });
+
+    result.reorder.mutate(["list-2", "list-1"]);
+
+    await vi.waitFor(() => {
+      expect(titles(result.lists)).toStrictEqual(["Backlog", "Watchlist"]);
+    });
+    expect(titles(result.allItems)).toStrictEqual(["Dune"]);
+
+    finishSaving();
   });
 });
 

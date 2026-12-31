@@ -8,8 +8,8 @@
          WorkDetailsContent) so the collapse can animate — a v-if would empty
          the row and snap it shut. -->
     <div
-      class="duration-slow ease-emphasized grid transition-[grid-template-rows]"
-      :class="expanded ? 'grid-rows-[1fr]' : 'grid-rows-[0fr]'"
+      class="duration-slow ease-emphasized transition-grid-rows grid"
+      :class="expanded ? 'grid-rows-expanded' : 'grid-rows-collapsed'"
     >
       <!-- overflow-hidden also zeroes the row's automatic minimum size, which
            is what lets 0fr fully collapse it. -->
@@ -23,7 +23,7 @@
              autofocus re-fires and a previous session's assist progress is
              discarded. Capped height keeps the assist flow usable on short
              viewports by scrolling inside the panel. -->
-        <div :key="openCount" class="max-h-[min(60vh,34rem)] overflow-y-auto pt-1">
+        <div :key="openCount" class="max-h-dock overflow-y-auto pt-1">
           <div class="mb-3 flex items-center justify-between gap-2">
             <button
               v-if="mode === 'assist'"
@@ -66,7 +66,7 @@
                 @assist="mode = 'assist'"
               />
               <ScoreAssistFlow
-                v-else
+                v-else-if="isDefined(clubType)"
                 :target="target"
                 :candidates="candidates"
                 :club-type="clubType"
@@ -81,8 +81,8 @@
 
     <!-- CTA row: mirrors the panel's grid animation in reverse. -->
     <div
-      class="duration-slow ease-emphasized grid transition-[grid-template-rows]"
-      :class="expanded ? 'grid-rows-[0fr]' : 'grid-rows-[1fr]'"
+      class="duration-slow ease-emphasized transition-grid-rows grid"
+      :class="expanded ? 'grid-rows-collapsed' : 'grid-rows-expanded'"
     >
       <div
         :inert="expanded"
@@ -100,7 +100,7 @@
             ref="ctaButton"
             type="button"
             :aria-expanded="expanded"
-            class="flex flex-1 items-center justify-center gap-2 rounded-lg py-3 font-bold tracking-wide transition hover:brightness-110 active:scale-[0.98]"
+            class="flex flex-1 items-center justify-center gap-2 rounded-lg py-3 font-bold tracking-wide transition hover:brightness-110 active:scale-98"
             :class="
               isDefined($slots['secondary-action'])
                 ? 'bg-lowBackground text-gray-200'
@@ -156,7 +156,7 @@ const mode = ref<"entry" | "assist">("entry");
 // so the initial (collapsed, inert) mount doesn't try to autofocus.
 const openCount = ref(0);
 
-const ctaButton = ref<HTMLButtonElement | null>(null);
+const ctaButton = ref<HTMLButtonElement>();
 
 // The assist flow doesn't save; it hands its suggestion back so the panel
 // swaps back to the dial pre-filled, leaving the actual save to the user.

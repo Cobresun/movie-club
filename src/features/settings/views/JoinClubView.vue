@@ -35,7 +35,7 @@
 import { computed, watchEffect } from "vue";
 import { useRoute, useRouter } from "vue-router";
 
-import { hasValue } from "../../../../lib/checks/checks.js";
+import { hasValue, isString } from "../../../../lib/checks/checks.js";
 import { setLastClubSlug } from "@/common/composables/useLastClubSlug";
 import { useJoinClub, useClubDetails, useIsInClub } from "@/service/useClub";
 import { useAuthStore } from "@/stores/auth";
@@ -43,7 +43,9 @@ import { useAuthStore } from "@/stores/auth";
 const route = useRoute();
 const router = useRouter();
 const authStore = useAuthStore();
-const inviteToken = route.params.inviteToken as string;
+const inviteToken = computed(() =>
+  isString(route.params.inviteToken) ? route.params.inviteToken : "",
+);
 
 const isLoggedIn = computed(() => authStore.isLoggedIn);
 
@@ -65,7 +67,9 @@ const handleJoinClub = () => {
 // Redirects to the club once the user is a member — either immediately for
 // users who were already members, or after the join mutation refreshes the
 // membership list. `replace` keeps the invite page out of history so the back
-// button doesn't bounce the user through the redirect again.
+// button doesn't bounce the user through the redirect again. A route guard
+// can't do this: logging in or joining here makes them a member with no
+// navigation for a guard to run on.
 watchEffect(() => {
   if (isInClub.value === true && hasValue(clubSlug.value)) {
     setLastClubSlug(clubSlug.value);

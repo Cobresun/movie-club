@@ -12,7 +12,7 @@
     <button
       v-if="showAssist"
       type="button"
-      class="bg-primary/10 text-primary ring-primary/20 duration-fast ease-standard hover:bg-primary/20 flex items-center gap-2 rounded-full px-4 py-1.5 text-sm font-medium ring-1 transition ring-inset active:scale-[0.98]"
+      class="bg-primary/10 text-primary ring-primary/20 duration-fast ease-standard hover:bg-primary/20 flex items-center gap-2 rounded-full px-4 py-1.5 text-sm font-medium ring-1 transition ring-inset active:scale-98"
       @click="openAssist"
     >
       <mdicon name="creation" size="16" />
@@ -24,7 +24,7 @@
         v-for="other in otherClubScores"
         :key="other.clubId"
         type="button"
-        class="bg-lowBackground duration-fast ease-standard flex max-w-full items-center gap-2 rounded-full px-4 py-1.5 text-sm font-medium text-gray-200 transition hover:brightness-110 active:scale-[0.98]"
+        class="bg-lowBackground duration-fast ease-standard flex max-w-full items-center gap-2 rounded-full px-4 py-1.5 text-sm font-medium text-gray-200 transition hover:brightness-110 active:scale-98"
         @click="scoreModel = formatScore(other.score)"
       >
         <mdicon name="content-copy" size="16" class="shrink-0" />
@@ -34,18 +34,11 @@
       </button>
     </div>
 
-    <!-- Styled to mirror the drawer's "Rate this ..." CTA (rounded-lg, py-3)
-         so the footer button keeps one consistent size/shape across the
-         collapsed and expanded states. -->
-    <button
-      type="button"
-      :disabled="!canSave"
-      class="text-text duration-fast ease-standard w-full rounded-lg py-3 text-center font-bold tracking-wide transition"
-      :class="canSave ? 'bg-primary hover:brightness-110 active:scale-[0.98]' : 'bg-gray-600'"
-      @click="save"
-    >
+    <!-- Shaped like the drawer's "Rate this ..." CTA, so the footer button
+         keeps one size across the collapsed and expanded states. -->
+    <v-btn type="button" :disabled="!canSave" class="w-full rounded-lg! py-2" @click="save">
       Save score
-    </button>
+    </v-btn>
 
     <!-- The confirm step is inline rather than an overlay: the panel already
          sits inside a drawer or a modal, so an overlay would be a third layer. -->
@@ -64,14 +57,14 @@
         <div class="flex w-full gap-2">
           <button
             type="button"
-            class="duration-fast ease-standard flex-1 rounded-lg bg-gray-600 py-2 text-sm font-bold text-white transition hover:brightness-110 active:scale-[0.98]"
+            class="duration-fast ease-standard flex-1 rounded-lg bg-gray-600 py-2 text-sm font-bold text-white transition hover:brightness-110 active:scale-98"
             @click="confirmingRemove = false"
           >
             Keep it
           </button>
           <button
             type="button"
-            class="duration-fast ease-standard flex-1 rounded-lg bg-red-500 py-2 text-sm font-bold text-white transition hover:brightness-110 active:scale-[0.98]"
+            class="duration-fast ease-standard flex-1 rounded-lg bg-red-500 py-2 text-sm font-bold text-white transition hover:brightness-110 active:scale-98"
             @click="removeScore"
           >
             Remove
@@ -83,13 +76,13 @@
 </template>
 
 <script setup lang="ts">
-import { computed, inject, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
+import { computed, inject, nextTick, onBeforeUnmount, onMounted, ref, useTemplateRef } from "vue";
 
 import { hasValue, isDefined, isTrue } from "../../../../lib/checks/checks.js";
 import { type ScoreAssistTarget } from "../composables/scoreAssistLogic";
 import { scoresFromOtherClubs } from "../otherClubScores";
 import { ScoreAssistKey } from "../scoreAssist";
-import { clampScore, formatScore, isValidScore } from "../scoreScale";
+import { clampScore, formatScore, isValidScore, roundScore } from "../scoreScale";
 import ScoreDial from "./ScoreDial.vue";
 import { useClub, useClubSlug } from "@/service/useClub";
 import { useDeleteScore, useSubmitScore } from "@/service/useReviews";
@@ -111,9 +104,8 @@ const {
   // without touching `score`, which stays the persisted value — so saving the
   // draft still counts as a change and actually submits.
   draftScore?: number;
-  // When true, focus (and scroll to) the field once mounted. The table popover
-  // uses this immediately; the drawer's ScoreEntryDock sets `autofocusDelay`
-  // so focus waits for its expansion to finish rather than scrolling
+  // When true, focus (and scroll to) the field once mounted, after
+  // `autofocusDelay` for a host whose entrance would otherwise be scrolled
   // mid-transition.
   autofocus?: boolean;
   autofocusDelay?: number;
@@ -126,37 +118,24 @@ const emit = defineEmits<{
   // when the save actually persists a new/changed score (not when the user
   // re-confirms their existing value). Lets the host animate the
   // freshly-saved score.
-  // "assist" fires when the user tapped "Not sure?". The panel only gates the
-  // button (via the injected eligibility check); the host decides how to
-  // present the assist flow — an already-open overlay swaps ScoreAssistFlow
-  // into itself, while non-overlay hosts open the standalone ScoreAssistModal.
+  // "assist" fires when the user tapped "Not sure?"; the host swaps the assist
+  // flow in where the panel was.
   (e: "submit" | "saved" | "assist"): void;
 }>();
 
 const clubSlug = useClubSlug();
 
-const scoreModel = ref(draftScore?.toString() ?? score?.toString() ?? "");
-
-// Typed by the dial's exposed surface rather than InstanceType<typeof ScoreDial>:
-// ESLint's type-aware program cannot resolve .vue module types, so the latter
-// collapses to `any` under lint even though vue-tsc resolves it fine.
-interface ScoreDialExposed {
-  focusInput: () => void;
-}
-const scoreDial = ref<ScoreDialExposed | null>(null);
-
-// Re-seed the field when the persisted score changes out from under us (e.g.
-// a save landing while the drawer reappears). `scoreModel` is seeded only at
-// mount, so this keeps it in sync without re-keying the panel (a remount would
-// re-run onMounted and wrongly re-fire autofocus). The drawer has no second
-// writer of the current user's score, so replacing the draft on every change
-// is always correct and never discards real in-progress typing.
-watch(
-  () => score,
-  (newScore) => {
-    scoreModel.value = newScore?.toString() ?? "";
+// Follows the persisted score until the user types, so a score saved from
+// elsewhere shows here too.
+const typedScore = ref<string>();
+const scoreModel = computed({
+  get: () => typedScore.value ?? (draftScore ?? score)?.toString() ?? "",
+  set: (value: string) => {
+    typedScore.value = value;
   },
-);
+});
+
+const scoreDial = useTemplateRef<InstanceType<typeof ScoreDial>>("scoreDial");
 
 const canSave = computed(() => isValidScore(Number.parseFloat(scoreModel.value)));
 
@@ -182,7 +161,7 @@ const save = () => {
   if (!isValidScore(parsedScore)) return;
   // Typed input allows arbitrary decimals; persist at most two, matching the
   // precision every score display rounds to (formatScore).
-  const clamped = clampScore(Math.round(parsedScore * 100) / 100);
+  const clamped = clampScore(roundScore(parsedScore));
   if (clamped !== score) {
     if (isDefined(saveScore)) {
       saveScore(clamped);

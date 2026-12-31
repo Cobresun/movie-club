@@ -1,12 +1,8 @@
 import { type BucketUnit } from "../../../lib/types/metrics.js";
+import { toIsoDate } from "./calendarDays";
 
 /** Guards against a malformed range sending the fill loop unbounded. */
 const MAX_BUCKETS = 1000;
-
-/** UTC calendar date, `YYYY-MM-DD`. */
-function toIsoDate(value: Date): string {
-  return value.toISOString().slice(0, 10);
-}
 
 /**
  * The UTC start of the bucket containing `at`, matching what the database's

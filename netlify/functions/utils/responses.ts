@@ -11,7 +11,7 @@ export function ok<T = never>(data: NoInfer<T>): HandlerResponse;
 export function ok(data?: unknown): HandlerResponse {
   return {
     statusCode: 200,
-    body: data === undefined ? undefined : JSON.stringify(data),
+    body: JSON.stringify(data),
     headers: {
       "Content-Type": "application/json",
     },
@@ -24,20 +24,20 @@ export const cdnCached = (response: HandlerResponse, cacheControl: string): Hand
   headers: { ...response.headers, "Netlify-CDN-Cache-Control": cacheControl },
 });
 
-export const svg = (body: string, cacheControl?: string) => ({
+export const svg = (body: string) => ({
   statusCode: 200,
   headers: {
     "Content-Type": "image/svg+xml",
-    "Cache-Control": cacheControl ?? "public, max-age=31536000, immutable",
+    "Cache-Control": "public, max-age=31536000, immutable",
   },
   body,
 });
 
-export const redirect = (location: string, cacheControl?: string) => ({
+export const redirect = (location: string) => ({
   statusCode: 302,
   headers: {
     Location: location,
-    "Cache-Control": cacheControl ?? "public, max-age=86400",
+    "Cache-Control": "public, max-age=86400",
   },
   body: "",
 });
@@ -68,9 +68,9 @@ export const notFound = (body?: string) => ({
   },
 });
 
-export const methodNotAllowed = (body?: string) => ({
+export const methodNotAllowed = () => ({
   statusCode: 405,
-  body: JSON.stringify({ error: body ?? "Method not allowed" }),
+  body: JSON.stringify({ error: "Method not allowed" }),
   headers: {
     "Content-Type": "application/json",
   },

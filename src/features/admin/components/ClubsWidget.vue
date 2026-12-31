@@ -66,8 +66,8 @@ import { ClubRow, MetricsRange } from "../../../../lib/types/metrics";
 import { formatCount, formatRelativeTime, memberSummary } from "../formatMetrics";
 import { rangeWithin } from "../ranges";
 import { clubTypeIcon, clubTypeLabel } from "@/common/clubType";
+import SegmentedToggle from "@/common/components/SegmentedToggle.vue";
 import WidgetShell from "@/common/components/WidgetShell.vue";
-import SegmentedToggle from "@/features/statistics/components/SegmentedToggle.vue";
 
 const BOARD_OPTIONS = [
   { value: "busiest", label: "Busiest" },

@@ -1,13 +1,17 @@
-import { screen, waitFor } from "@testing-library/vue";
+import { screen, waitFor, within } from "@testing-library/vue";
 import { http, HttpResponse } from "msw";
 
 import { WorkType } from "../../../../lib/types/generated/db";
 import { type DetailedReviewListItem } from "../../../../lib/types/lists";
 import ScoreEntryDock from "../components/ScoreEntryDock.vue";
 import { ScoreAssistKey } from "../scoreAssist";
+import ReviewView from "../views/ReviewView.vue";
+import memberData from "@/mocks/data/member.json";
+import reviews from "@/mocks/data/reviews";
 import { mockIntersectionObserver } from "@/mocks/IntersectionObserver";
+import { scoredReviewsApi } from "@/mocks/reviews";
 import { server } from "@/mocks/server";
-import { logIn, render } from "@/tests/utils";
+import { logIn, render, setViewport } from "@/tests/utils";
 
 mockIntersectionObserver();
 
@@ -40,48 +44,48 @@ function withAssist(isEligible: boolean) {
   return {
     global: {
       provide: {
-        [ScoreAssistKey]: { isEligible: () => isEligible, open: vi.fn<() => void>() },
+        [ScoreAssistKey]: { isEligible: () => isEligible },
       },
     },
   };
 }
 
+/** The reviews page with `title`'s details open and its score being entered,
+ * over a list that keeps the scores it is sent. */
+async function enterScoreFor(title: string) {
+  setViewport(true);
+  server.use(...scoredReviewsApi({ reviews, userId: memberData.id }));
+  const rendered = render(ReviewView, { props: { clubSlug: "test-club" } });
+  logIn(rendered.pinia);
+  await rendered.user.click(await screen.findByRole("button", { name: title }));
+  const details = within(await screen.findByRole("dialog", { name: title }));
+  await rendered.user.click(
+    await details.findByRole("button", { name: /^(Rate this movie|Edit score)$/u }),
+  );
+  return { ...rendered, details };
+}
+
 describe("ScoreEntryDock", () => {
   it("expands from the CTA, saves the score, and collapses back", async () => {
-    let posted: unknown;
-    server.use(
-      http.post("/api/club/test-club/reviews", async ({ request }) => {
-        posted = await request.json();
-        return HttpResponse.json({});
-      }),
-    );
+    const { user, details } = await enterScoreFor("The Empire Strikes Back");
 
-    const { user } = render(ScoreEntryDock, {
-      props: { target: makeTarget() },
-      ...withAssist(false),
-    });
-
-    // Collapsed: only the CTA is accessible; the panel is aria-hidden.
-    expect(screen.queryByRole("spinbutton")).not.toBeInTheDocument();
-
-    await user.click(screen.getByRole("button", { name: /Rate this movie/u }));
+    // Expanded in place: the CTA gave way to the panel.
+    expect(details.queryByRole("button", { name: /Rate this movie/u })).not.toBeInTheDocument();
 
     // The dock focuses the field once its expansion finishes; typing before
     // that lands lets the delayed focus interrupt the keystrokes mid-value.
-    const input = await screen.findByRole("spinbutton", { name: "Score" });
+    const input = await details.findByRole("spinbutton", { name: "Score" });
     await waitFor(() => expect(input).toHaveFocus());
     await user.type(input, "8.5");
-    await user.click(screen.getByRole("button", { name: "Save score" }));
-
-    await waitFor(() => {
-      expect(posted).toStrictEqual({ workId: "target", score: 8.5 });
-    });
+    await user.click(details.getByRole("button", { name: "Save score" }));
 
     // Saving collapses the panel and restores the CTA.
     await waitFor(() => {
-      expect(screen.queryByRole("spinbutton")).not.toBeInTheDocument();
+      expect(details.queryByRole("spinbutton")).not.toBeInTheDocument();
     });
-    expect(screen.getByRole("button", { name: /Rate this movie/u })).toBeInTheDocument();
+    expect(await details.findByRole("button", { name: /Edit score/u })).toBeInTheDocument();
+    // The club average the server worked out from the 8 and the new 8.5.
+    expect(await details.findByText("8.25")).toBeInTheDocument();
   });
 
   it("labels the CTA as an edit when the user already has a review", () => {
@@ -94,45 +98,31 @@ describe("ScoreEntryDock", () => {
   });
 
   it("swaps to the assist flow in place and prefills the dial with its suggestion", async () => {
-    let posted: unknown;
     server.use(
       http.get("/api/member/scores", () =>
         HttpResponse.json([2, 3, 4, 5, 6, 7].map((n) => memberScore(`m${n}`, n))),
       ),
-      http.post("/api/club/test-club/reviews", async ({ request }) => {
-        posted = await request.json();
-        return HttpResponse.json({});
-      }),
     );
+    const { user, details } = await enterScoreFor("The Empire Strikes Back");
 
-    const { user, pinia } = render(ScoreEntryDock, {
-      props: { target: makeTarget() },
-      ...withAssist(true),
-    });
-    logIn(pinia);
-
-    await user.click(screen.getByRole("button", { name: /Rate this movie/u }));
-    await user.click(await screen.findByRole("button", { name: /Compare to decide/u }));
+    await user.click(await details.findByRole("button", { name: /Compare to decide/u }));
 
     // The dial gave way to the comparison flow inside the same panel.
-    await expect(screen.findByText("Which movie did you like more?")).resolves.toBeInTheDocument();
-    expect(screen.queryByRole("spinbutton")).not.toBeInTheDocument();
+    await expect(details.findByText("Which movie did you like more?")).resolves.toBeInTheDocument();
+    expect(details.queryByRole("spinbutton")).not.toBeInTheDocument();
 
     // Finishing the flow swaps back to the dial pre-filled with the
     // suggestion (the first pivot's score, 5) — nothing is saved yet.
-    await user.click(screen.getByRole("button", { name: "Too close to call" }));
-    await expect(screen.findByRole("spinbutton", { name: "Score" })).resolves.toHaveValue(5);
-    expect(posted).toBeUndefined();
+    await user.click(details.getByRole("button", { name: "Too close to call" }));
+    await expect(details.findByRole("spinbutton", { name: "Score" })).resolves.toHaveValue(5);
+    expect(details.queryByText("6.5")).not.toBeInTheDocument();
 
     // Saving is still the user's call; it persists and collapses the dock
     // back to the CTA.
-    await user.click(screen.getByRole("button", { name: "Save score" }));
-    await waitFor(() => {
-      expect(posted).toStrictEqual({ workId: "target", score: 5 });
-    });
-    await waitFor(() => {
-      expect(screen.getByRole("button", { name: /Rate this movie/u })).toBeInTheDocument();
-    });
+    await user.click(details.getByRole("button", { name: "Save score" }));
+    expect(await details.findByRole("button", { name: /Edit score/u })).toBeInTheDocument();
+    // The club average the server worked out from the 8 and the new 5.
+    expect(await details.findByText("6.5")).toBeInTheDocument();
   });
 
   it("collapses on Escape without letting the event reach the drawer", async () => {

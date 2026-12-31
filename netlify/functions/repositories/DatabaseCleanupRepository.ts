@@ -4,6 +4,8 @@ import { Pool } from "pg";
 import { z } from "zod";
 
 import { hasValue } from "../../../lib/checks/checks.js";
+import { buildConnectionString, parseConnectionString } from "../utils/connectionString";
+import { PROTECTED_DATABASES } from "../utils/protectedDatabases";
 
 // CockroachDB SHOW DATABASES WITH COMMENT result type
 interface ShowDatabaseRow {
@@ -39,40 +41,6 @@ interface DatabaseInfo {
 interface CleanupResult {
   count: number;
   deleted: string[];
-}
-
-const PROTECTED_DATABASES = ["dev", "prod", "defaultdb", "postgres", "system"];
-
-/**
- * Parses a PostgreSQL connection string and returns its components
- */
-function parseConnectionString(connString: string): {
-  user: string;
-  password: string;
-  host: string;
-  port: string;
-  database: string;
-  sslmode: string;
-} {
-  const url = new URL(connString);
-  const params = new URLSearchParams(url.search);
-
-  return {
-    user: url.username,
-    password: decodeURIComponent(url.password),
-    host: url.hostname,
-    port: url.port !== "" ? url.port : "26257",
-    database: url.pathname.slice(1), // Remove leading slash
-    sslmode: params.get("sslmode") ?? "verify-full",
-  };
-}
-
-function buildConnectionString(
-  base: ReturnType<typeof parseConnectionString>,
-  newDatabase: string,
-): string {
-  const password = encodeURIComponent(base.password);
-  return `postgresql://${base.user}:${password}@${base.host}:${base.port}/${newDatabase}?sslmode=${base.sslmode}`;
 }
 
 /**

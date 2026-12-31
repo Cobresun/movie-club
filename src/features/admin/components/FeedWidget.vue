@@ -10,7 +10,7 @@
         :key="`${event.kind}-${event.at}-${index}`"
         class="flex items-center gap-3 py-2.5"
       >
-        <v-avatar :src="event.userImage ?? undefined" :name="event.userName" :size="32" />
+        <v-avatar :src="event.userImage" :name="event.userName" :size="32" />
         <div class="min-w-0 flex-1">
           <p class="text-sm text-slate-300">
             <span class="font-semibold text-white">{{ event.userName }}</span>
@@ -28,7 +28,7 @@
           </p>
         </div>
         <span
-          v-if="event.score !== null"
+          v-if="isDefined(event.score)"
           class="bg-primary/15 text-highlight shrink-0 rounded-full px-2.5 py-1 text-sm font-semibold tabular-nums"
         >
           {{ formatScore(event.score) }}
@@ -47,6 +47,7 @@
 </template>
 
 <script setup lang="ts">
+import { isDefined } from "../../../../lib/checks/checks.js";
 import { FeedEvent } from "../../../../lib/types/metrics";
 import { formatRelativeTime } from "../formatMetrics";
 import WidgetShell from "@/common/components/WidgetShell.vue";

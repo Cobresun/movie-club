@@ -38,7 +38,7 @@ const props = defineProps<{
   comparison: string;
 }>();
 
-const valueEl = ref<HTMLElement | null>(null);
+const valueEl = ref<HTMLElement>();
 const shownValue = useCountUp(() => props.count.current, valueEl);
 
 const change = computed(() => formatChange(props.count));

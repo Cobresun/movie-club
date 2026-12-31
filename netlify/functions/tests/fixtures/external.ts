@@ -272,7 +272,7 @@ export function tmdbTvSeason(showId: number, seasonNumber: number): TMDBTvSeason
 export const IGDB_ACCESS_TOKEN = "test-igdb-access-token";
 
 /** 2017-03-03, as IGDB sends dates: unix seconds. */
-export const IGDB_RELEASE_DATE = Date.UTC(2017, 2, 3) / 1000;
+const IGDB_RELEASE_DATE = Date.UTC(2017, 2, 3) / 1000;
 
 /** A game as IGDB lists it in search, browse and `similar_games`. */
 export function igdbGameSummary(
@@ -293,7 +293,7 @@ export function igdbGameSummary(
   };
 }
 
-export type IgdbFixtureGame = IgdbGame & { similar_games?: IgdbGameSummary[] };
+type IgdbFixtureGame = IgdbGame & { similar_games?: IgdbGameSummary[] };
 
 /**
  * A game with every field the provider caches. IGDB lists two similar games

@@ -80,8 +80,8 @@ type _EveryTableHandled = AssertEveryTableHandled<
  * Empty every domain table between tests.
  *
  * `DELETE` rather than `TRUNCATE`: Cockroach implements TRUNCATE as a schema
- * change that costs ~750ms per call, while deleting from all twenty tables in
- * one round trip takes ~15ms.
+ * change that costs ~750ms per call, while deleting from every table in one
+ * round trip takes ~15ms.
  */
 export async function resetDatabase() {
   await pool.query(DOMAIN_TABLES.map((table) => `DELETE FROM "${table}"`).join("; "));

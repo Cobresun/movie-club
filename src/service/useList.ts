@@ -99,6 +99,9 @@ export function useClubLists(
 
 const TEMP_LIST_ID = "temp-list";
 
+/** A list shown before the server has made it, which can't be changed yet. */
+export const isPendingList = (list: { id: string }) => list.id === TEMP_LIST_ID;
+
 export function useCreateList(clubSlug: MaybeRefOrGetter<string>) {
   const auth = useAuthStore();
   const queryClient = useQueryClient();
@@ -114,7 +117,7 @@ export function useCreateList(clubSlug: MaybeRefOrGetter<string>) {
       const previous = queryClient.getQueryData<ClubListSummary[]>(clubListsKey(toValue(clubSlug)));
       queryClient.setQueryData<ClubListSummary[]>(clubListsKey(toValue(clubSlug)), (current) => [
         ...(current ?? []),
-        { id: TEMP_LIST_ID, title, systemType: null, itemCount: 0 },
+        { id: TEMP_LIST_ID, title, itemCount: 0 },
       ]);
       return { previous };
     },
@@ -125,7 +128,7 @@ export function useCreateList(clubSlug: MaybeRefOrGetter<string>) {
     },
     onSuccess: (newList) => {
       queryClient.setQueryData<ClubListSummary[]>(clubListsKey(toValue(clubSlug)), (current) =>
-        current?.map((l) => (l.id === TEMP_LIST_ID ? newList : l)),
+        current?.map((l) => (isPendingList(l) ? newList : l)),
       );
     },
     onSettled: () => queryClient.invalidateQueries({ queryKey: clubListsKey(toValue(clubSlug)) }),
@@ -140,9 +143,8 @@ export function useRenameList(clubSlug: MaybeRefOrGetter<string>) {
       auth.request.put(`/api/club/${toValue(clubSlug)}/list/${listId}`, { title }),
     onMutate: async ({ listId, title }) => {
       await queryClient.cancelQueries({ queryKey: clubListsKey(toValue(clubSlug)) });
-      queryClient.setQueriesData<ClubListSummary[]>(
-        { queryKey: clubListsKey(toValue(clubSlug)) },
-        (current) => current?.map((l) => (l.id === listId ? { ...l, title } : l)),
+      queryClient.setQueryData<ClubListSummary[]>(clubListsKey(toValue(clubSlug)), (current) =>
+        current?.map((l) => (l.id === listId ? { ...l, title } : l)),
       );
     },
     onSettled: () =>
@@ -161,21 +163,17 @@ export function useReorderClubLists(clubSlug: MaybeRefOrGetter<string>) {
       auth.request.put(`/api/club/${toValue(clubSlug)}/list/reorder`, { listIds }),
     onMutate: async (listIds) => {
       await queryClient.cancelQueries({ queryKey: clubListsKey(toValue(clubSlug)) });
-      const snapshots = queryClient.getQueriesData<ClubListSummary[]>({
-        queryKey: clubListsKey(toValue(clubSlug)),
+      const previous = queryClient.getQueryData<ClubListSummary[]>(clubListsKey(toValue(clubSlug)));
+      queryClient.setQueryData<ClubListSummary[]>(clubListsKey(toValue(clubSlug)), (current) => {
+        if (!current) return current;
+        const byId = new Map(current.map((l) => [l.id, l]));
+        return listIds.map((id) => byId.get(id)).filter(isDefined);
       });
-      for (const [key, data] of snapshots) {
-        if (!data) continue;
-        const byId = new Map(data.map((l) => [l.id, l]));
-        const reordered = listIds.map((id) => byId.get(id)).filter(isDefined);
-        queryClient.setQueryData(key, reordered);
-      }
-      return { snapshots };
+      return { previous };
     },
     onError: (_err, _listIds, context) => {
-      if (!context) return;
-      for (const [key, data] of context.snapshots) {
-        queryClient.setQueryData(key, data);
+      if (context?.previous) {
+        queryClient.setQueryData(clubListsKey(toValue(clubSlug)), context.previous);
       }
     },
     onSettled: () =>
@@ -226,7 +224,7 @@ export function useList(
           `/api/club/${toValue(clubSlug)}/list/${listIdRef.value}`,
         )
       ).data,
-    enabled: () => listIdRef.value !== "",
+    enabled: () => hasValue(listIdRef.value),
   });
 }
 
@@ -303,7 +301,7 @@ export function useWorkDetails(
     // Cast/crew of a released work is effectively immutable; cache it for the
     // session so reopening a drawer doesn't refetch.
     staleTime: Infinity,
-    enabled: () => workIdRef.value !== "" && workIdRef.value !== OPTIMISTIC_WORK_ID,
+    enabled: () => hasValue(workIdRef.value) && workIdRef.value !== OPTIMISTIC_WORK_ID,
   });
 }
 

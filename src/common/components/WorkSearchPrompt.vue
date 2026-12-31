@@ -4,6 +4,7 @@
       v-model="searchText"
       class="focus:border-primary rounded-md border-2 border-gray-300 bg-white p-1 text-base font-bold text-black outline-hidden"
       placeholder="Type to filter or search"
+      aria-label="Type to filter or search"
     />
     <div class="mt-3 overflow-y-auto">
       <p v-if="noResults">Sorry, your search did not return any results</p>
@@ -15,8 +16,7 @@
           tag="div"
           name="result"
           appear
-          class="mt-2 grid justify-items-center"
-          style="grid-template-columns: repeat(auto-fill, minmax(136px, 1fr))"
+          class="grid-cols-auto-sm mt-2 grid justify-items-center"
         >
           <WorkSearchCard
             v-for="(item, index) in filteredDefaultList"
@@ -42,8 +42,7 @@
           tag="div"
           name="result"
           appear
-          class="mt-2 grid justify-items-center"
-          style="grid-template-columns: repeat(auto-fill, minmax(136px, 1fr))"
+          class="grid-cols-auto-sm mt-2 grid justify-items-center"
         >
           <WorkSearchCard
             v-for="(item, index) in searchResults"
@@ -140,9 +139,9 @@ watch(trimmedText, (text) => {
 onUnmounted(() => clearTimeout(debounceTimer));
 
 const { data: searchData, isFetching: fetchingSearch } = useMediaSearch(
-  clubType,
+  () => clubType,
   searchQuery,
-  includeSearch,
+  () => includeSearch,
 );
 
 const searchResults = computed(() => (hasValue(trimmedText.value) ? (searchData.value ?? []) : []));

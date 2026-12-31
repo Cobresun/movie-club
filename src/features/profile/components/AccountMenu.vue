@@ -1,44 +1,62 @@
 <template>
-  <div ref="root" class="relative">
-    <button
-      class="duration-fast ease-standard block rounded-full transition-shadow"
-      :class="{ 'ring-highlight ring-offset-background ring-2 ring-offset-2': isOpen }"
-      aria-label="Account"
-      aria-haspopup="dialog"
-      :aria-expanded="isOpen"
-      @click="toggle"
-    >
-      <v-avatar :name="fullName" :src="avatarURL" :size="44" />
-    </button>
-
-    <!-- Desktop: a popover anchored under the avatar, mirroring how
-         ClubSwitcher splits desktop menu from mobile sheet. -->
-    <transition
-      enter-active-class="transition duration-fast ease-standard"
-      enter-from-class="-translate-y-1 scale-95 opacity-0"
-      leave-active-class="transition duration-fast ease-standard"
-      leave-to-class="-translate-y-1 scale-95 opacity-0"
-    >
-      <div
-        v-if="isDesktop && isOpen"
-        role="dialog"
+  <div class="relative">
+    <!-- Desktop: a popover anchored under the avatar. -->
+    <Popover v-if="isDesktop" v-slot="{ open }">
+      <PopoverButton
+        class="duration-fast ease-standard block rounded-full transition-shadow"
+        :class="{ 'ring-highlight ring-offset-background ring-2 ring-offset-2': open }"
         aria-label="Account"
-        class="bg-lowBackground absolute top-full right-0 z-50 mt-1 w-[300px] origin-top-right overflow-hidden rounded-xl pb-1 shadow-lg"
+        aria-haspopup="dialog"
       >
-        <AccountPanel dense @close="close" />
-      </div>
-    </transition>
+        <v-avatar :name="fullName" :src="avatarURL" :size="44" />
+      </PopoverButton>
+
+      <transition
+        enter-active-class="transition duration-fast ease-standard"
+        enter-from-class="-translate-y-1 scale-95 opacity-0"
+        leave-active-class="transition duration-fast ease-standard"
+        leave-to-class="-translate-y-1 scale-95 opacity-0"
+      >
+        <PopoverPanel
+          v-slot="{ close }"
+          role="dialog"
+          aria-label="Account"
+          class="bg-lowBackground absolute top-full right-0 z-50 mt-1 w-75 origin-top-right overflow-hidden rounded-xl pb-1 shadow-lg"
+        >
+          <AccountPanel dense @close="close()" />
+        </PopoverPanel>
+      </transition>
+    </Popover>
 
     <!-- Mobile: a bottom sheet, so the account view is something you dismiss
          rather than a screen you have to find your way out of. -->
-    <v-bottom-sheet v-if="!isDesktop && isOpen" content-class="pb-6" @close="close">
-      <AccountPanel @close="close" />
-    </v-bottom-sheet>
+    <template v-else>
+      <button
+        class="duration-fast ease-standard block rounded-full transition-shadow"
+        :class="{ 'ring-highlight ring-offset-background ring-2 ring-offset-2': isMobileOpen }"
+        aria-label="Account"
+        aria-haspopup="dialog"
+        :aria-expanded="isMobileOpen"
+        @click="isMobileOpen = !isMobileOpen"
+      >
+        <v-avatar :name="fullName" :src="avatarURL" :size="44" />
+      </button>
+
+      <VBottomSheet
+        v-if="isMobileOpen"
+        label="Account"
+        content-class="pb-6"
+        @close="isMobileOpen = false"
+      >
+        <AccountPanel @close="isMobileOpen = false" />
+      </VBottomSheet>
+    </template>
   </div>
 </template>
 
 <script setup lang="ts">
-import { computed, onUnmounted, ref, watch } from "vue";
+import { Popover, PopoverButton, PopoverPanel } from "@headlessui/vue";
+import { computed, ref } from "vue";
 
 import AccountPanel from "./AccountPanel.vue";
 import VBottomSheet from "@/common/components/VBottomSheet.vue";
@@ -49,56 +67,8 @@ import { useAuthStore } from "@/stores/auth";
 const store = useAuthStore();
 const user = useUser();
 const isDesktop = useIsDesktop();
-const isOpen = ref(false);
+const isMobileOpen = ref(false);
 
 const fullName = computed(() => store.user?.name ?? "");
 const avatarURL = computed(() => user.value?.image);
-
-const root = ref<HTMLElement | null>(null);
-
-const close = () => {
-  isOpen.value = false;
-};
-
-const toggle = () => {
-  isOpen.value = !isOpen.value;
-};
-
-// The bottom sheet brings its own dismissal (grabber, backdrop, back button);
-// the desktop popover has to grow its own.
-const onPointerDown = (event: PointerEvent) => {
-  const target = event.target;
-  const insideMenu = target instanceof Node && root.value?.contains(target) === true;
-  if (!insideMenu) close();
-};
-
-const onKeyDown = (event: KeyboardEvent) => {
-  if (event.key === "Escape") close();
-};
-
-const stopListening = () => {
-  document.removeEventListener("pointerdown", onPointerDown);
-  document.removeEventListener("keydown", onKeyDown);
-};
-
-watch(
-  [isOpen, isDesktop],
-  ([open, desktop]) => {
-    stopListening();
-    if (!open || !desktop) return;
-    document.addEventListener("pointerdown", onPointerDown);
-    document.addEventListener("keydown", onKeyDown);
-  },
-  { immediate: true },
-);
-
-// A logged-out user has no menu to show.
-watch(
-  () => store.isLoggedIn,
-  (loggedIn) => {
-    if (!loggedIn) close();
-  },
-);
-
-onUnmounted(stopListening);
 </script>

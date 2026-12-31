@@ -1,6 +1,7 @@
 import { http, HttpResponse } from "msw";
 import { z } from "zod";
 
+import { isDefined } from "../../lib/checks/checks";
 import { WorkType } from "../../lib/types/generated/db";
 import { type DetailedReviewListItem } from "../../lib/types/lists";
 import {
@@ -10,7 +11,7 @@ import {
   type TvDataSummary,
 } from "../../lib/types/tv";
 import { asTv } from "../common/clubType/tv/data";
-import { withMemberScore } from "../features/reviews/episodeCards";
+import { withMemberScore } from "../features/reviews/reviewScores";
 
 const addBodySchema = z.object({ externalId: z.string() });
 
@@ -47,7 +48,7 @@ export const tvReviewsApi = ({
   /** The child of `parentId` at `externalId`, created from `data` if nobody has scored it. */
   const workAt = (parentId: string, externalId: string, data: TvDataSummary) => {
     const existing = list.find((item) => item.externalId === externalId);
-    if (existing !== undefined) return existing;
+    if (isDefined(existing)) return existing;
     const created: DetailedReviewListItem = {
       id: `work-${externalId}`,
       parentId,
@@ -64,20 +65,20 @@ export const tvReviewsApi = ({
 
   /** What a score on `work`, or on the child of it the body names, lands on. */
   const resolveTarget = (work: DetailedReviewListItem, childExternalId: string | undefined) => {
-    if (childExternalId === undefined) return work;
+    if (!isDefined(childExternalId)) return work;
     const show = asTv(work.externalData);
     const child = parseTvAddress(childExternalId);
     if (show?.level !== "show" || child?.showId !== show.showId) return undefined;
 
     // A season is never scored on its own, so only an episode can be named.
     const { seasonNumber, episodeNumber } = child;
-    if (seasonNumber === undefined || episodeNumber === undefined) return undefined;
+    if (!isDefined(seasonNumber) || !isDefined(episodeNumber)) return undefined;
     const series = { ...show, seasons: undefined, numberOfSeasons: undefined };
 
     const episode = seasons[seasonNumber]?.find(
       (option) => option.episode_number === episodeNumber,
     );
-    if (episode === undefined) return undefined;
+    if (!isDefined(episode)) return undefined;
     const externalId = formatTvAddress({ showId: show.showId, seasonNumber, episodeNumber });
     return workAt(work.id, externalId, {
       ...series,
@@ -93,7 +94,7 @@ export const tvReviewsApi = ({
     http.post("/api/club/:id/list/:listId/items", async ({ request }) => {
       const { externalId } = addBodySchema.parse(await request.json());
       const show = catalog.find((item) => item.externalId === externalId);
-      if (show === undefined) return new HttpResponse(null, { status: 400 });
+      if (!isDefined(show)) return new HttpResponse(null, { status: 400 });
       list = [{ ...show, createdDate: new Date().toISOString() }, ...list];
       return new HttpResponse(null, { status: 200 });
     }),
@@ -103,15 +104,15 @@ export const tvReviewsApi = ({
     }),
     http.post("/api/club/:id/list/:listId/items/:workId/move", ({ params }) => {
       const show = catalog.find((item) => item.id === params.workId);
-      if (show === undefined) return new HttpResponse(null, { status: 400 });
+      if (!isDefined(show)) return new HttpResponse(null, { status: 400 });
       list = [{ ...show, createdDate: new Date().toISOString() }, ...list];
       return new HttpResponse(null, { status: 200 });
     }),
     http.post("/api/club/:id/reviews", async ({ request }) => {
       const body = scoreBodySchema.parse(await request.json());
       const work = list.find((item) => item.id === body.workId);
-      const target = work === undefined ? undefined : resolveTarget(work, body.childExternalId);
-      if (target === undefined) return new HttpResponse(null, { status: 400 });
+      const target = isDefined(work) ? resolveTarget(work, body.childExternalId) : undefined;
+      if (!isDefined(target)) return new HttpResponse(null, { status: 400 });
 
       list = list.map((item) =>
         item.id === target.id

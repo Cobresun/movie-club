@@ -1,179 +1,76 @@
 /**
  * Tests for netlify/functions/utils/email.ts
  *
- * Resend is mocked at the module level so no real HTTP calls are made.
- * The tests verify that the correct email fields are assembled and that errors
- * from the Resend client are re-thrown.
+ * The real Resend SDK runs against a fake of Resend's HTTP API, which keeps the
+ * mail it accepts in a mailbox.
  */
+import { http, HttpResponse } from "msw";
+import { z } from "zod";
 
-import { type Resend } from "resend";
+import { server } from "../../tests/mocks/server";
 
-import { sendPasswordResetEmail, sendVerificationEmail } from "../email";
+const RESEND_EMAILS = "https://api.resend.com/emails";
 
-// ─── Mock: resend ─────────────────────────────────────────────────────────────
-// vi.mock factories are hoisted above all variable declarations by Vitest's
-// transform, so we must use vi.hoisted() to share a reference between the
-// factory closure and the test bodies.
-type SendPayload = {
-  from?: string;
-  to: string[];
-  subject: string;
-  html: string;
-};
-type SendResult = {
-  data: { id: string } | null;
-  error: { message: string } | null;
-};
+const mailSchema = z.object({ to: z.array(z.string()), subject: z.string(), html: z.string() });
 
-const { mockSend } = vi.hoisted(() => ({
-  mockSend: vi.fn<(payload: SendPayload) => Promise<SendResult>>(),
-}));
+const mailbox: z.infer<typeof mailSchema>[] = [];
 
-vi.mock(import("resend"), () => ({
-  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- a stub class can't structurally match the real Resend constructor; the SUT only calls emails.send
-  Resend: class {
-    emails = { send: mockSend };
-  } as unknown as typeof Resend,
-}));
+// email.ts builds its client at import, so the environment has to be set first.
+const importEmail = () => import("../email");
 
 beforeEach(() => {
-  vi.clearAllMocks();
+  vi.stubEnv("RESEND_API_KEY", "test-resend-key");
+  vi.stubEnv("RESEND_BASE_URL", "");
+  mailbox.length = 0;
+  server.use(
+    http.post(RESEND_EMAILS, async ({ request }) => {
+      mailbox.push(mailSchema.parse(await request.json()));
+      return HttpResponse.json({ id: "msg-1" });
+    }),
+  );
 });
 
-// ─── sendVerificationEmail ────────────────────────────────────────────────────
-
-describe("sendVerificationEmail", () => {
-  it("calls resend.emails.send with the correct to address", async () => {
-    mockSend.mockResolvedValue({ data: { id: "msg-1" }, error: null });
-
-    await sendVerificationEmail("user@example.com", "https://example.com/verify");
-
-    expect(mockSend).toHaveBeenCalledOnce();
-    const call = mockSend.mock.calls[0]?.[0];
-    expect(call?.to).toStrictEqual(["user@example.com"]);
-  });
-
-  it("uses the verification email subject", async () => {
-    mockSend.mockResolvedValue({ data: { id: "msg-1" }, error: null });
-
-    await sendVerificationEmail("user@example.com", "https://example.com/verify");
-
-    const call = mockSend.mock.calls[0]?.[0];
-    expect(call?.subject).toContain("Verify");
-  });
-
-  it("includes the verification URL in the HTML body", async () => {
-    mockSend.mockResolvedValue({ data: { id: "msg-1" }, error: null });
-
-    await sendVerificationEmail("user@example.com", "https://example.com/verify/token-abc");
-
-    const call = mockSend.mock.calls[0]?.[0];
-    expect(call?.html).toContain("https://example.com/verify/token-abc");
-  });
-
-  it("includes a personalised greeting when userName is provided", async () => {
-    mockSend.mockResolvedValue({ data: { id: "msg-1" }, error: null });
-
-    await sendVerificationEmail("user@example.com", "https://example.com/verify", "Alice");
-
-    const call = mockSend.mock.calls[0]?.[0];
-    expect(call?.html).toContain("Hi Alice");
-  });
-
-  it("uses a generic greeting when userName is omitted", async () => {
-    mockSend.mockResolvedValue({ data: { id: "msg-1" }, error: null });
-
-    await sendVerificationEmail("user@example.com", "https://example.com/verify");
-
-    const call = mockSend.mock.calls[0]?.[0];
-    expect(call?.html).toContain("Hi there");
-  });
-
-  it("throws when resend returns an error", async () => {
-    mockSend.mockResolvedValue({
-      data: null,
-      error: { message: "Invalid API key" },
-    });
-
-    await expect(
-      sendVerificationEmail("user@example.com", "https://example.com/verify"),
-    ).rejects.toThrow("Invalid API key");
-  });
-
-  it("does not throw when resend succeeds", async () => {
-    mockSend.mockResolvedValue({ data: { id: "msg-1" }, error: null });
-
-    await expect(
-      sendVerificationEmail("user@example.com", "https://example.com/verify"),
-    ).resolves.toBeUndefined();
-  });
+afterEach(() => {
+  vi.unstubAllEnvs();
 });
 
-// ─── sendPasswordResetEmail ───────────────────────────────────────────────────
+describe.each([
+  { name: "sendVerificationEmail", subject: "Verify", error: "Invalid API key" },
+  { name: "sendPasswordResetEmail", subject: "Reset", error: "Rate limit exceeded" },
+] as const)("$name", ({ name, subject, error }) => {
+  async function send(userName?: string) {
+    const email = await importEmail();
+    await email[name]("user@example.com", "https://example.com/follow/token-abc", userName);
+  }
 
-describe("sendPasswordResetEmail", () => {
-  it("calls resend.emails.send with the correct to address", async () => {
-    mockSend.mockResolvedValue({ data: { id: "msg-2" }, error: null });
+  it("mails the link to the address", async () => {
+    await send();
 
-    await sendPasswordResetEmail("user@example.com", "https://example.com/reset");
-
-    expect(mockSend).toHaveBeenCalledOnce();
-    const call = mockSend.mock.calls[0]?.[0];
-    expect(call?.to).toStrictEqual(["user@example.com"]);
+    expect(mailbox).toHaveLength(1);
+    expect(mailbox[0]?.to).toStrictEqual(["user@example.com"]);
+    expect(mailbox[0]?.subject).toContain(subject);
+    expect(mailbox[0]?.html).toContain("https://example.com/follow/token-abc");
   });
 
-  it("uses the password reset subject", async () => {
-    mockSend.mockResolvedValue({ data: { id: "msg-2" }, error: null });
+  it("greets the recipient by name", async () => {
+    await send("Alice");
 
-    await sendPasswordResetEmail("user@example.com", "https://example.com/reset");
-
-    const call = mockSend.mock.calls[0]?.[0];
-    expect(call?.subject).toContain("Reset");
+    expect(mailbox[0]?.html).toContain("Hi Alice");
   });
 
-  it("includes the reset URL in the HTML body", async () => {
-    mockSend.mockResolvedValue({ data: { id: "msg-2" }, error: null });
+  it("uses a generic greeting without a name", async () => {
+    await send();
 
-    await sendPasswordResetEmail("user@example.com", "https://example.com/reset/token-xyz");
-
-    const call = mockSend.mock.calls[0]?.[0];
-    expect(call?.html).toContain("https://example.com/reset/token-xyz");
+    expect(mailbox[0]?.html).toContain("Hi there");
   });
 
-  it("includes a personalised greeting when userName is provided", async () => {
-    mockSend.mockResolvedValue({ data: { id: "msg-2" }, error: null });
+  it("throws with Resend's reason when the send is refused", async () => {
+    server.use(
+      http.post(RESEND_EMAILS, () =>
+        HttpResponse.json({ name: "validation_error", message: error }, { status: 422 }),
+      ),
+    );
 
-    await sendPasswordResetEmail("user@example.com", "https://example.com/reset", "Bob");
-
-    const call = mockSend.mock.calls[0]?.[0];
-    expect(call?.html).toContain("Hi Bob");
-  });
-
-  it("uses a generic greeting when userName is omitted", async () => {
-    mockSend.mockResolvedValue({ data: { id: "msg-2" }, error: null });
-
-    await sendPasswordResetEmail("user@example.com", "https://example.com/reset");
-
-    const call = mockSend.mock.calls[0]?.[0];
-    expect(call?.html).toContain("Hi there");
-  });
-
-  it("throws when resend returns an error", async () => {
-    mockSend.mockResolvedValue({
-      data: null,
-      error: { message: "Rate limit exceeded" },
-    });
-
-    await expect(
-      sendPasswordResetEmail("user@example.com", "https://example.com/reset"),
-    ).rejects.toThrow("Rate limit exceeded");
-  });
-
-  it("does not throw when resend succeeds", async () => {
-    mockSend.mockResolvedValue({ data: { id: "msg-2" }, error: null });
-
-    await expect(
-      sendPasswordResetEmail("user@example.com", "https://example.com/reset"),
-    ).resolves.toBeUndefined();
+    await expect(send()).rejects.toThrow(error);
   });
 });

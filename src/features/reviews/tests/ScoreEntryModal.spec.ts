@@ -1,25 +1,15 @@
-import { screen, waitFor } from "@testing-library/vue";
+import { screen, waitFor, within } from "@testing-library/vue";
 import { http, HttpResponse } from "msw";
 
-import { WorkType } from "../../../../lib/types/generated/db";
-import { type DetailedReviewListItem } from "../../../../lib/types/lists";
-import ScoreEntryModal from "../components/ScoreEntryModal.vue";
-import { ScoreAssistKey } from "../scoreAssist";
+import ReviewView from "../views/ReviewView.vue";
+import memberData from "@/mocks/data/member.json";
+import reviews from "@/mocks/data/reviews";
 import { mockIntersectionObserver } from "@/mocks/IntersectionObserver";
+import { scoredReviewsApi } from "@/mocks/reviews";
 import { server } from "@/mocks/server";
 import { logIn, render } from "@/tests/utils";
 
 mockIntersectionObserver();
-
-function makeTarget(): DetailedReviewListItem {
-  return {
-    id: "target",
-    type: WorkType.MOVIE,
-    title: "Target Movie",
-    createdDate: "2024-01-01",
-    scores: {},
-  };
-}
 
 /** A work the mock user has scored, for the assist candidate pool. */
 function memberScore(id: string, score: number) {
@@ -35,62 +25,48 @@ function memberScore(id: string, score: number) {
   };
 }
 
-/** Provide the Score Assist eligibility gate the entry panel reads. */
-function withAssist(isEligible: boolean) {
-  return {
-    global: {
-      provide: {
-        [ScoreAssistKey]: { isEligible: () => isEligible, open: vi.fn<() => void>() },
-      },
-    },
-  };
+/** Enough works scored elsewhere for the assist to compare against. */
+function withMemberScores() {
+  server.use(
+    http.get("/api/member/scores", () =>
+      HttpResponse.json([2, 3, 4, 5, 6, 7].map((n) => memberScore(`m${n}`, n))),
+    ),
+  );
+}
+
+/** The reviews page with `title`'s details open and its score being entered,
+ * over a list that keeps the scores it is sent. */
+async function enterScoreFor(title: string) {
+  server.use(...scoredReviewsApi({ reviews, userId: memberData.id }));
+  const rendered = render(ReviewView, { props: { clubSlug: "test-club" } });
+  logIn(rendered.pinia);
+  await rendered.user.click(await screen.findByRole("button", { name: title }));
+  const details = within(await screen.findByRole("dialog", { name: title }));
+  await rendered.user.click(
+    await details.findByRole("button", { name: /^(Rate this movie|Edit score)$/u }),
+  );
+  return { ...rendered, details };
 }
 
 describe("ScoreEntryModal", () => {
   it("shows the dial for the target work and closes after saving", async () => {
-    let posted: unknown;
-    server.use(
-      http.post("/api/club/test-club/reviews", async ({ request }) => {
-        posted = await request.json();
-        return HttpResponse.json({});
-      }),
-    );
+    const { user, details } = await enterScoreFor("The Empire Strikes Back");
 
-    const rendered = render(ScoreEntryModal, {
-      props: { target: makeTarget() },
-      ...withAssist(false),
-    });
-    const { user } = rendered;
+    const modal = within(screen.getByRole("dialog", { name: "Score The Empire Strikes Back" }));
+    expect(modal.getByRole("heading", { name: "The Empire Strikes Back" })).toBeInTheDocument();
+    await user.type(modal.getByRole("spinbutton", { name: "Score" }), "8.5");
+    await user.click(modal.getByRole("button", { name: "Save score" }));
 
-    expect(screen.getByText("Target Movie")).toBeInTheDocument();
-
-    await user.type(screen.getByRole("spinbutton", { name: "Score" }), "8.5");
-    await user.click(screen.getByRole("button", { name: "Save score" }));
-
-    await waitFor(() => {
-      expect(posted).toStrictEqual({ workId: "target", score: 8.5 });
-    });
-    expect(rendered.emitted().close).toHaveLength(1);
+    expect(
+      screen.queryByRole("dialog", { name: "Score The Empire Strikes Back" }),
+    ).not.toBeInTheDocument();
+    // The club average the server worked out from the 8 and the new 8.5.
+    expect(await details.findByText("8.25")).toBeInTheDocument();
   });
 
   it("swaps to the assist flow in place instead of stacking a second overlay", async () => {
-    let posted: unknown;
-    server.use(
-      http.get("/api/member/scores", () =>
-        HttpResponse.json([2, 3, 4, 5, 6, 7].map((n) => memberScore(`m${n}`, n))),
-      ),
-      http.post("/api/club/test-club/reviews", async ({ request }) => {
-        posted = await request.json();
-        return HttpResponse.json({});
-      }),
-    );
-
-    const rendered = render(ScoreEntryModal, {
-      props: { target: makeTarget() },
-      ...withAssist(true),
-    });
-    const { user, pinia } = rendered;
-    logIn(pinia);
+    withMemberScores();
+    const { user, details } = await enterScoreFor("The Empire Strikes Back");
 
     await user.click(await screen.findByRole("button", { name: /Compare to decide/u }));
 
@@ -104,13 +80,42 @@ describe("ScoreEntryModal", () => {
     // nothing is saved until the user says so.
     await user.click(screen.getByRole("button", { name: "Too close to call" }));
     await expect(screen.findByRole("spinbutton", { name: "Score" })).resolves.toHaveValue(5);
-    expect(posted).toBeUndefined();
-    expect(rendered.emitted().close).toBeUndefined();
+    expect(details.getByRole("button", { name: "Rate this movie" })).toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: "Save score" }));
+
+    expect(screen.queryByRole("spinbutton")).not.toBeInTheDocument();
+    // The club average the server worked out from the 8 and the new 5.
+    expect(await details.findByText("6.5")).toBeInTheDocument();
+  });
+
+  it("names the score the comparisons settled on", async () => {
+    withMemberScores();
+    const { user } = await enterScoreFor("The Empire Strikes Back");
+    await user.click(await screen.findByRole("button", { name: /Compare to decide/u }));
+
+    // Preferred to everything it is put against, it lands just above the
+    // member's top score of 7.
+    await user.click(
+      await screen.findByRole("button", { name: "I liked The Empire Strikes Back more" }),
+    );
+    await user.click(screen.getByRole("button", { name: "I liked The Empire Strikes Back more" }));
+
+    expect(await screen.findByText("We picked 7.5/10")).toBeInTheDocument();
+    await expect(screen.findByRole("spinbutton", { name: "Score" })).resolves.toHaveValue(7.5);
+  });
+
+  it("changes a score the member already has to the suggestion", async () => {
+    withMemberScores();
+    const { user, details } = await enterScoreFor("12 Angry Men");
+    await user.click(await screen.findByRole("button", { name: /Compare to decide/u }));
+
+    await user.click(await screen.findByRole("button", { name: "Too close to call" }));
+    await user.click(await screen.findByRole("button", { name: "Save score" }));
+
+    // The member's score and, once the server has it, the club average.
     await waitFor(() => {
-      expect(posted).toStrictEqual({ workId: "target", score: 5 });
+      expect(details.getAllByText("5")).toHaveLength(2);
     });
-    expect(rendered.emitted().close).toHaveLength(1);
   });
 });

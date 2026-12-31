@@ -1,6 +1,12 @@
 <template>
   <div>
-    <v-bottom-sheet v-if="!isDesktop" content-class="p-8" :z-index="zIndex" @close="emit('close')">
+    <v-bottom-sheet
+      v-if="!isDesktop"
+      content-class="p-8"
+      :z-index="zIndex"
+      :label="label"
+      @close="emit('close')"
+    >
       <slot />
     </v-bottom-sheet>
 
@@ -10,9 +16,20 @@
       <Transition name="fade" appear @after-leave="onTransitionEnd">
         <div
           v-if="isVisible"
-          class="bg-background fixed p-8"
-          :class="[desktopClasses, zIndexClass]"
-          @click.stop=""
+          role="dialog"
+          aria-modal="true"
+          :aria-label="label"
+          class="bg-background fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 rounded-lg p-8"
+          :class="[
+            zIndexClass(zIndex),
+            {
+              'w-full max-w-md': size === 'sm',
+              'h-2/3 w-1/2': size === 'default',
+              'h-3/4 w-2/3': size === 'lg',
+              'h-full w-full': size === 'full',
+            },
+          ]"
+          @click.stop
         >
           <slot />
         </div>
@@ -22,19 +39,25 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, ref } from "vue";
+import { onMounted, onUnmounted, ref } from "vue";
 
 import { useBodyScrollLock } from "../composables/useBodyScrollLock";
 import { useIsDesktop } from "../composables/useIsDesktop.js";
-import { type ZIndex, zIndexClass as zIndexClassOf } from "../zIndex.js";
+import { type ZIndex, zIndexClass } from "../zIndex.js";
 import VBackdrop from "./VBackdrop.vue";
 import VBottomSheet from "./VBottomSheet.vue";
 
 type ModalSize = "default" | "sm" | "lg" | "full";
 
-const { size = "default", zIndex = "50" } = defineProps<{
+const {
+  size = "default",
+  zIndex = "50",
+  label = undefined,
+} = defineProps<{
   size?: ModalSize;
   zIndex?: ZIndex;
+  /** The dialog's accessible name. */
+  label?: string;
 }>();
 
 const emit = defineEmits<{
@@ -66,20 +89,6 @@ onMounted(() => document.addEventListener("keydown", onEscapeKey));
 onUnmounted(() => document.removeEventListener("keydown", onEscapeKey));
 
 useBodyScrollLock(isVisible, isDesktop);
-
-const desktopSizeMap: Record<ModalSize, string> = {
-  sm: "w-full max-w-md",
-  default: "h-2/3 w-1/2",
-  lg: "h-3/4 w-2/3",
-  full: "h-full w-full",
-};
-
-const desktopClasses = computed(() => {
-  const sizeClass = desktopSizeMap[size];
-  return `left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 rounded-lg ${sizeClass}`;
-});
-
-const zIndexClass = computed(() => zIndexClassOf(zIndex));
 </script>
 
 <style scoped>

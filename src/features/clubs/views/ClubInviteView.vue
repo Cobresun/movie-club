@@ -34,28 +34,28 @@
             :value="inviteLink"
             readonly
             aria-label="Invite link"
-            class="bg-background min-h-[44px] min-w-0 grow rounded-md border-2 border-slate-600 px-3 text-sm text-white/70"
+            class="bg-background min-h-11 min-w-0 grow rounded-md border-2 border-slate-600 px-3 text-sm text-white/70"
           />
-          <v-btn class="h-[44px] min-w-[44px]" :aria-label="copyLabel" @click="copyInviteLink">
+          <v-btn class="h-11 min-w-11" :aria-label="copyLabel" @click="copyInviteLink">
             <mdicon :name="copyIcon" />
           </v-btn>
         </div>
         <v-btn
           v-if="canUseNativeShare()"
-          class="min-h-[44px] w-full bg-gray-600 hover:bg-gray-700"
+          class="min-h-11 w-full bg-gray-600 hover:bg-gray-700"
           @click="shareInviteLink()"
         >
           <mdicon name="share-variant" :size="20" class="mr-2" />
           Share link
         </v-btn>
-        <p class="text-[13px] text-white/55">
+        <p class="text-compact text-white/55">
           Anyone with the link can join. It stays in Club settings, so you can send it again later.
         </p>
       </div>
 
       <div class="flex flex-col gap-3">
-        <v-btn class="min-h-[44px] w-full" @click="goToClub()">Go to the club</v-btn>
-        <p class="text-center text-[13px] font-light text-white/45">
+        <v-btn class="min-h-11 w-full" @click="goToClub()">Go to the club</v-btn>
+        <p class="text-compact text-center font-light text-white/45">
           Your first review is waiting on the other side.
         </p>
       </div>

@@ -8,25 +8,29 @@
       <SegmentedToggle v-model="mode" :options="modeOptions" />
     </template>
 
-    <PersonLeaderboard :entries="activeEntries" :empty-message="`No ${mode} data available yet.`" />
+    <PersonLeaderboard
+      :entries="activeEntries"
+      item-noun="film"
+      :empty-message="`No ${mode} data available yet.`"
+    />
   </WidgetShell>
 </template>
 
 <script setup lang="ts">
 import { computed, ref } from "vue";
 
-import { computeTopActors, computeTopDirectors } from "../statsComputers";
-import { type MovieData } from "../types";
-import PersonLeaderboard from "./PersonLeaderboard.vue";
-import SegmentedToggle from "./SegmentedToggle.vue";
+import { computeTopActors, computeTopDirectors } from "../../metadata/movie";
+import { type WorkStatsData } from "../../types";
+import PersonLeaderboard from "../PersonLeaderboard.vue";
+import SegmentedToggle from "@/common/components/SegmentedToggle.vue";
 import WidgetShell from "@/common/components/WidgetShell.vue";
 import { useClubSlug } from "@/service/useClub";
 import { useReviewsCast } from "@/service/useReviews";
 
 type Mode = "directors" | "actors";
 
-const { movieData } = defineProps<{
-  movieData: MovieData[];
+const { movies } = defineProps<{
+  movies: WorkStatsData[];
 }>();
 
 // Cast lists ride a dedicated bulk endpoint (the reviews payload only carries
@@ -34,8 +38,8 @@ const { movieData } = defineProps<{
 const clubSlug = useClubSlug();
 const { data: reviewsCast } = useReviewsCast(clubSlug);
 
-const topDirectors = computed(() => computeTopDirectors(movieData));
-const topActors = computed(() => computeTopActors(movieData, reviewsCast.value));
+const topDirectors = computed(() => computeTopDirectors(movies));
+const topActors = computed(() => computeTopActors(movies, reviewsCast.value));
 
 const modeOptions = computed(() => {
   const options: { value: Mode; label: string }[] = [];
@@ -50,8 +54,7 @@ const modeOptions = computed(() => {
 
 const hasData = computed(() => modeOptions.value.length > 0);
 
-// Fall back to the first tab with data rather than watching for changes
-// (see code-quality.md on avoiding watch()).
+// The picked tab can lose its data when the works change; land on the first that has some.
 const selectedMode = ref<Mode>("directors");
 const mode = computed<Mode>({
   get: () =>

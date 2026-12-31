@@ -1,3 +1,4 @@
+import { hasValue, isDefined } from "../../lib/checks/checks";
 import {
   campaignFromLanding,
   classifyLanding,
@@ -30,10 +31,7 @@ function readCookie(name: string): string | undefined {
 export function recordLandingSource(href: string, referrer: string): void {
   const landing = new URL(href);
   const landingSource = classifyLanding(landing, referrer);
-  if (
-    landingSource.source === SignupSource.DIRECT &&
-    readCookie(SIGNUP_SOURCE_COOKIE) !== undefined
-  ) {
+  if (landingSource.source === SignupSource.DIRECT && hasValue(readCookie(SIGNUP_SOURCE_COOKIE))) {
     return;
   }
 
@@ -44,8 +42,7 @@ export function recordLandingSource(href: string, referrer: string): void {
   // The campaign belongs to the visit the channel was credited to, so a later
   // untagged visit that takes the credit (an invite) clears it.
   const campaign = campaignFromLanding(landing);
-  document.cookie =
-    campaign === undefined
-      ? `${SIGNUP_CAMPAIGN_COOKIE}=; Path=/; Max-Age=0; SameSite=Lax${secure}`
-      : `${SIGNUP_CAMPAIGN_COOKIE}=${serializeCampaign(campaign)}; ${attributes}`;
+  document.cookie = isDefined(campaign)
+    ? `${SIGNUP_CAMPAIGN_COOKIE}=${serializeCampaign(campaign)}; ${attributes}`
+    : `${SIGNUP_CAMPAIGN_COOKIE}=; Path=/; Max-Age=0; SameSite=Lax${secure}`;
 }

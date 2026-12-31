@@ -19,7 +19,7 @@
       </p>
       <div class="flex flex-wrap justify-center gap-2">
         <button
-          class="bg-lowBackground duration-slow ease-spring flex min-h-[44px] items-center gap-2 rounded-full px-4 text-sm font-semibold ring-1 ring-white/[0.12] transition ring-inset hover:bg-white/10 active:scale-92 active:duration-75"
+          class="bg-lowBackground duration-slow ease-spring flex min-h-11 items-center gap-2 rounded-full px-4 text-sm font-semibold ring-1 ring-white/12 transition ring-inset hover:bg-white/10 active:scale-92 active:duration-75"
           @click="showRules = true"
         >
           <mdicon name="help-circle-outline" :size="20" class="text-highlight" />
@@ -27,7 +27,7 @@
         </button>
         <button
           v-if="!game.finished.value"
-          class="bg-lowBackground duration-slow ease-spring flex min-h-[44px] items-center gap-2 rounded-full px-4 text-sm font-semibold ring-1 ring-white/[0.12] transition ring-inset hover:bg-white/10 active:scale-92 active:duration-75"
+          class="bg-lowBackground duration-slow ease-spring flex min-h-11 items-center gap-2 rounded-full px-4 text-sm font-semibold ring-1 ring-white/12 transition ring-inset hover:bg-white/10 active:scale-92 active:duration-75"
           @click="confirmingGiveUp = true"
         >
           <mdicon name="flag-outline" :size="20" class="text-highlight" />
@@ -150,7 +150,7 @@
     <template v-else>
       <GuessInput ref="guessInput" :pool="game.pool" :noun="noun" @pick="onPick">
         <button
-          class="bg-secondary duration-slow ease-spring ring-highlight/45 flex shrink-0 items-center gap-1.5 rounded-[10px] px-3.5 text-[15px] font-semibold ring-1 transition ring-inset enabled:hover:brightness-125 enabled:active:scale-92 enabled:active:duration-75 disabled:opacity-40"
+          class="bg-secondary duration-slow ease-spring ring-highlight/45 rounded-field text-md flex shrink-0 items-center gap-1.5 px-3.5 font-semibold ring-1 transition ring-inset enabled:hover:brightness-125 enabled:active:scale-92 enabled:active:duration-75 disabled:opacity-40"
           :disabled="!game.canHint.value"
           @click="takeHint"
         >
@@ -221,9 +221,15 @@
     </section>
 
     <Teleport to="body">
-      <v-modal v-if="showRules" size="sm" z-index="60" @close="showRules = false">
-        <section aria-labelledby="daily-game-rules" class="flex flex-col gap-4 text-left">
-          <h2 id="daily-game-rules" class="text-xl font-bold">How to play</h2>
+      <v-modal
+        v-if="showRules"
+        size="sm"
+        z-index="60"
+        label="How to play"
+        @close="showRules = false"
+      >
+        <section class="flex flex-col gap-4 text-left">
+          <h2 class="text-xl font-bold">How to play</h2>
           <ul class="list-disc space-y-1.5 pl-5 text-sm text-white/80">
             <li>Guess the mystery {{ noun }} from {{ game.poolSize }} well-known {{ noun }}s.</li>
             <li>Each guess is ranked by how similar it is. #1 is the answer.</li>
@@ -264,6 +270,7 @@ import { type DailyGameConfig } from "@/common/clubType";
 import DeleteConfirmationModal from "@/common/components/DeleteConfirmationModal.vue";
 import PosterImage from "@/common/components/PosterImage.vue";
 import { useShare } from "@/common/composables/useShare";
+import { countLabel } from "@/common/countLabel";
 import { archivePath, puzzlePath } from "@/features/daily-game/archive";
 import CatchUpLink from "@/features/daily-game/components/CatchUpLink.vue";
 import ConfettiBurst from "@/features/daily-game/components/ConfettiBurst.vue";
@@ -289,7 +296,7 @@ const { puzzle, dailyGame, today } = defineProps<{
 }>();
 
 const { noun } = dailyGame;
-const { data: history } = useDailyGameHistory(puzzle.clubType);
+const { data: history } = useDailyGameHistory(() => puzzle.clubType);
 const game = useDailyGame(puzzle, dailyGame.name, today, () => history.value?.finishes);
 const puzzleDate = formatPuzzleDate(puzzle.date);
 const failedHeading = game.fromArchive ? "Better luck next time" : "Better luck tomorrow";
@@ -297,7 +304,10 @@ const { shareText } = useShare();
 const { now } = useClock();
 const countdown = computed(() => untilMidnight(now.value));
 
-const { mutate: recordResult } = useRecordDailyGameResult(puzzle.clubType, puzzle.date);
+const { mutate: recordResult } = useRecordDailyGameResult(
+  () => puzzle.clubType,
+  () => puzzle.date,
+);
 
 // Only a game finished on this visit is sent; reopening a finished day isn't a
 // new result. The stats count each puzzle on its own day, so archive plays aren't sent.
@@ -406,19 +416,17 @@ const offerHint = computed(() => {
   );
 });
 
-const plural = (count: number, one: string, many: string) => `${count} ${count === 1 ? one : many}`;
-
-const hintText = computed(() => plural(game.hintCount.value, "hint", "hints"));
+const hintText = computed(() => countLabel(game.hintCount.value, "hint"));
 
 const guessSummary = computed(() => {
-  const guesses = plural(game.guessCount.value, "guess", "guesses");
+  const guesses = countLabel(game.guessCount.value, "guess", "guesses");
   return game.hintCount.value === 0
     ? `Solved in ${guesses}.`
     : `Solved in ${guesses} with ${hintText.value}.`;
 });
 
 const countSummary = computed(() => {
-  const guesses = plural(game.guessCount.value, "guess", "guesses");
+  const guesses = countLabel(game.guessCount.value, "guess", "guesses");
   return game.hintCount.value === 0 ? guesses : `${guesses} · ${hintText.value}`;
 });
 
@@ -447,7 +455,7 @@ const stats = computed(() => {
 // A player who finished today on another device has it in the count already.
 const streakLine = computed(() => {
   const { streak, finishedToday } = game.stats.value;
-  const run = `${plural(streak, "day", "days")} in a row`;
+  const run = `${countLabel(streak, "day")} in a row`;
   return finishedToday ? `${run}, today's included.` : `${run}. Solve today's to keep it going.`;
 });
 

@@ -1,4 +1,4 @@
-import { hasValue } from "./checks/checks.js";
+import { hasValue, isDefined } from "./checks/checks.js";
 import { type GoogleBooksVolume } from "./types/book";
 
 /**
@@ -31,7 +31,7 @@ export function normalizeTitle(title: string): string {
 export function titlesMatch(a: string, b: string): boolean {
   const normA = normalizeTitle(a);
   const normB = normalizeTitle(b);
-  if (normA.length === 0 || normB.length === 0) return false;
+  if (!hasValue(normA) || !hasValue(normB)) return false;
   return normA.startsWith(normB) || normB.startsWith(normA);
 }
 
@@ -43,7 +43,7 @@ function surname(name: string): string {
 /** True when any candidate author shares a surname with the target author. */
 export function authorsMatch(candidateAuthors: string[], targetAuthor: string): boolean {
   const target = surname(targetAuthor);
-  if (target.length === 0) return false;
+  if (!hasValue(target)) return false;
   return candidateAuthors.some((author) => surname(author) === target);
 }
 
@@ -75,8 +75,8 @@ export function selectBestVolume(
     if (hasValue(info?.title) && normalizeTitle(info.title) === normalizeTitle(targetTitle)) {
       value += 4;
     }
-    if (info?.imageLinks !== undefined) value += 2;
-    if (info?.pageCount !== undefined) value += 1;
+    if (isDefined(info?.imageLinks)) value += 2;
+    if (isDefined(info?.pageCount)) value += 1;
     return value;
   };
 

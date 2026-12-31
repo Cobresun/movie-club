@@ -1,10 +1,10 @@
 <template>
-  <v-modal size="lg" @close="close">
+  <v-modal size="lg" :label="`Import from ${source.name}`" @close="close">
     <div class="flex h-full flex-col gap-5 overflow-y-auto text-left">
       <h2 class="text-2xl font-bold">Import from {{ source.name }}</h2>
 
       <template v-if="phase.step === 'choose'">
-        <p class="text-[15px] leading-relaxed text-white/70">
+        <p class="text-md leading-relaxed text-white/70">
           Bring in every {{ noun }} you've logged on {{ source.name }}, with your ratings, your
           reviews and the day you {{ finishedVerb }} each, and the ones you saved for later. Nothing
           is added until you've seen what we found.
@@ -12,7 +12,7 @@
         <p class="text-sm leading-relaxed text-white/55">{{ source.exportHelp }}</p>
         <ExternalLink class="self-start" :href="source.exportUrl" :label="`Open ${source.name}`" />
         <label
-          class="bg-primary hover:bg-primary/85 flex min-h-[44px] cursor-pointer items-center justify-center gap-2 rounded-md px-4 font-medium text-white focus-within:ring-2 focus-within:ring-white"
+          class="bg-primary hover:bg-primary/85 flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-md px-4 font-medium text-white focus-within:ring-2 focus-within:ring-white"
         >
           <mdicon name="upload" :size="20" />
           Choose your export
@@ -30,7 +30,7 @@
       </template>
 
       <template v-else-if="phase.step === 'matching' || phase.step === 'importing'">
-        <p class="text-[15px] text-white/80">{{ progressLabel }}</p>
+        <p class="text-md text-white/80">{{ progressLabel }}</p>
         <div
           role="progressbar"
           :aria-label="progressLabel"
@@ -40,7 +40,7 @@
           class="h-2 w-full overflow-hidden rounded-full bg-white/10"
         >
           <div
-            class="bg-primary duration-base ease-standard h-full transition-[width]"
+            class="bg-primary duration-base ease-standard transition-width h-full"
             :style="{ width: `${phase.total === 0 ? 0 : (phase.done / phase.total) * 100}%` }"
           />
         </div>
@@ -57,12 +57,12 @@
         <ul class="bg-lowBackground flex flex-col overflow-hidden rounded-xl">
           <li class="flex items-center gap-3 px-4 py-3.5">
             <mdicon name="star-outline" :size="22" class="shrink-0 text-white/60" />
-            <span class="grow text-[15px]">{{ countLabel(rated.length, noun) }} you rated</span>
+            <span class="text-md grow">{{ countLabel(rated.length, noun) }} you rated</span>
           </li>
-          <li v-if="hasElements(unrated)" class="border-t border-white/[0.08]">
+          <li v-if="hasElements(unrated)" class="border-t border-white/8">
             <label class="flex cursor-pointer items-center gap-3 px-4 py-3.5">
               <mdicon name="eye-outline" :size="22" class="shrink-0 text-white/60" />
-              <span class="grow text-[15px]">
+              <span class="text-md grow">
                 {{ countLabel(unrated.length, noun) }} you {{ finishedVerb }} without rating
               </span>
               <input v-model="includeUnrated" type="checkbox" class="accent-primary h-5 w-5" />
@@ -70,11 +70,11 @@
           </li>
           <li
             v-if="hasElements(phase.matches.wanted) && isDefined(wantedList)"
-            class="border-t border-white/[0.08]"
+            class="border-t border-white/8"
           >
             <label class="flex cursor-pointer items-center gap-3 px-4 py-3.5">
               <mdicon name="bookmark-outline" :size="22" class="shrink-0 text-white/60" />
-              <span class="grow text-[15px]">
+              <span class="text-md grow">
                 {{ countLabel(phase.matches.wanted.length, noun) }} you saved for later, onto
                 {{ wantedList.title }}
               </span>
@@ -98,32 +98,32 @@
           :entries="phase.matches.unmatched"
         />
 
-        <v-btn class="min-h-[44px]" :disabled="!hasElements(items)" @click="startImport()">
+        <v-btn class="min-h-11" :disabled="!hasElements(items)" @click="startImport()">
           Import {{ countLabel(items.length, noun) }}
         </v-btn>
       </template>
 
       <template v-else-if="phase.step === 'finished'">
-        <p v-if="phase.added === 0" class="text-[15px] leading-relaxed text-white/80">
+        <p v-if="phase.added === 0" class="text-md leading-relaxed text-white/80">
           Your {{ diaryNoun }} already had everything you chose, so nothing changed.
         </p>
-        <p v-else class="text-[15px] leading-relaxed text-white/80">
+        <p v-else class="text-md leading-relaxed text-white/80">
           Added {{ countLabel(phase.added, noun) }} to your {{ diaryNoun }}.
           <template v-if="phase.existing > 0">
             {{ countLabel(phase.existing, noun) }} {{ phase.existing === 1 ? "was" : "were" }}
             already there and stayed as they were.
           </template>
         </p>
-        <v-btn class="min-h-[44px]" @click="close">See your {{ diaryNoun }}</v-btn>
+        <v-btn class="min-h-11" @click="close">See your {{ diaryNoun }}</v-btn>
       </template>
 
       <template v-else-if="phase.step === 'failed'">
-        <p role="alert" class="text-[15px] leading-relaxed text-white/80">
+        <p role="alert" class="text-md leading-relaxed text-white/80">
           <template v-if="phase.added === 0">The import didn't go through.</template>
           <template v-else>The import stopped after {{ countLabel(phase.added, noun) }}.</template>
           Try again to bring in the rest: what's already in your {{ diaryNoun }} is skipped.
         </p>
-        <v-btn class="min-h-[44px]" @click="sendBatches()">Try again</v-btn>
+        <v-btn class="min-h-11" @click="sendBatches()">Try again</v-btn>
       </template>
     </div>
   </v-modal>
@@ -171,7 +171,7 @@ const nouns = computed(() => config.value.stats.pluralNoun.toLowerCase());
 const diaryNoun = computed(() => config.value.diaryLabel.toLowerCase());
 const finishedVerb = computed(() => config.value.finishedVerb);
 
-const { data: lists } = useClubLists(club.slug);
+const { data: lists } = useClubLists(() => club.slug);
 // Wanted works go on the diary's first list, the one it was created with.
 const wantedList = computed(() => lists.value?.at(0));
 
@@ -270,7 +270,7 @@ const onFilesChosen = async (event: Event) => {
   }
 };
 
-const { mutateAsync: importItems } = useImportItems(club.slug);
+const { mutateAsync: importItems } = useImportItems(() => club.slug);
 
 // Kept outside the phase so "Try again" carries on from the batch that failed.
 let batches: { listId: string; items: ImportItem[] }[] = [];

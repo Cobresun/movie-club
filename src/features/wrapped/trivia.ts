@@ -12,7 +12,7 @@ interface Person {
   image?: string;
 }
 
-export interface TriviaOption {
+interface TriviaOption {
   id: string;
   label: string;
   imageUrl?: string;

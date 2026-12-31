@@ -1,7 +1,7 @@
 import axios from "axios";
-import { type AliasedRawBuilder, type Kysely, sql } from "kysely";
+import { type Kysely } from "kysely";
 
-import { hasElements } from "../../lib/checks/checks";
+import { hasElements, type NonEmptyArray } from "../../lib/checks/checks";
 
 interface TMDBCastMember {
   id: number;
@@ -26,68 +26,46 @@ async function fetchCredits(externalId: string): Promise<TMDBCreditsResponse> {
   return response.data;
 }
 
-// Minimal shapes of the columns this migration touches, for db.$extendTables().
-// The generated DB types can't be used here because they describe the
-// post-migration schema.
 type MigrationTables = {
-  movie_details: {
-    external_id: string;
-    title: string | null;
-  };
-  movie_actors: {
-    external_id: string;
-    actor_id: string;
-    character_name: string | null;
-  };
+  movie_details: { external_id: string; title: string | null };
+  movie_actors: { external_id: string; actor_id: number; character_name: string | null };
 };
 
-interface ActorCharacterUpdate {
-  externalId: string;
-  actorId: number;
-  character: string;
-}
-
-/**
- * Builds a `(VALUES ...) AS v(external_id, actor_id, character_name)` table
- * for the bulk update below. Kysely has no builder for VALUES lists, so the
- * row constructors stay raw SQL (the explicit casts let CockroachDB type the
- * placeholders); the UPDATE itself is composed with the query builder.
- */
-function characterValues(
-  updates: ActorCharacterUpdate[],
-): AliasedRawBuilder<MigrationTables["movie_actors"], "v"> {
-  const rows = sql.join(
-    updates.map(
-      (u) => sql`(${u.externalId}::VARCHAR, ${u.actorId}::INT8, ${u.character}::VARCHAR)`,
-    ),
-  );
-  return sql<MigrationTables["movie_actors"]>`(VALUES ${rows})`.as<"v">(
-    sql`v(external_id, actor_id, character_name)`,
-  );
-}
-
-// CockroachDB DDL isn't transactional, so a failure during the backfill below
-// leaves the column in place; guard the ALTERs to keep up()/down() re-runnable
-// (Kysely's alterTable has no ifNotExists()).
-async function characterNameColumnExists(db: Kysely<unknown>): Promise<boolean> {
-  const tables = await db.introspection.getTables();
-  return (
-    tables
-      .find((table) => table.name === "movie_actors")
-      ?.columns.some((column) => column.name === "character_name") ?? false
-  );
+async function updateCharacters(
+  db: Kysely<MigrationTables>,
+  externalId: string,
+  cast: NonEmptyArray<TMDBCastMember>,
+) {
+  const [first, ...rest] = cast;
+  await db
+    .updateTable("movie_actors")
+    .set((eb) => ({
+      character_name: rest
+        .reduce(
+          (characters, actor) => characters.when(actor.id).then(actor.character),
+          eb.case("actor_id").when(first.id).then(first.character),
+        )
+        .end(),
+    }))
+    .where("external_id", "=", externalId)
+    .where(
+      "actor_id",
+      "in",
+      cast.map((actor) => actor.id),
+    )
+    .execute();
 }
 
 async function up(db: Kysely<unknown>) {
-  if (!(await characterNameColumnExists(db))) {
-    await db.schema.alterTable("movie_actors").addColumn("character_name", "varchar").execute();
-  }
+  // IF NOT EXISTS keeps a rerun idempotent: CockroachDB has no transactional
+  // DDL, so a mid-run failure leaves the column behind.
+  await db.schema
+    .alterTable("movie_actors")
+    .addColumn("character_name", "varchar", (col) => col.ifNotExists())
+    .execute();
 
   const typedDb = db.$extendTables<MigrationTables>();
 
-  // Backfill character names for movies whose actor rows predate this column.
-  // Mirrors 20260315_AddPersonProfilePaths.ts: batch TMDB credits requests
-  // (40 req/10s limit) and bulk-UPDATE on the (external_id, actor_id) key.
   const movies = await typedDb
     .selectFrom("movie_details as md")
     .innerJoin("movie_actors as ma", "ma.external_id", "md.external_id")
@@ -103,7 +81,6 @@ async function up(db: Kysely<unknown>) {
   for (let i = 0; i < movies.length; i += BATCH_SIZE) {
     const batch = movies.slice(i, i + BATCH_SIZE);
 
-    // Fetch all credits in parallel (TMDB allows 40 req/10s)
     const results = await Promise.allSettled(
       batch.map((movie) =>
         fetchCredits(movie.external_id).then((credits) => ({
@@ -113,7 +90,9 @@ async function up(db: Kysely<unknown>) {
       ),
     );
 
-    const actorUpdates: ActorCharacterUpdate[] = [];
+    // One UPDATE per movie: one per cast member would be thousands of round
+    // trips per batch, enough to exceed the Netlify build time limit.
+    const updates: Promise<void>[] = [];
 
     for (const result of results) {
       if (result.status === "rejected") {
@@ -126,30 +105,17 @@ async function up(db: Kysely<unknown>) {
 
       const { movie, credits } = result.value;
 
-      for (const castMember of credits.cast) {
-        actorUpdates.push({
-          externalId: movie.external_id,
-          actorId: castMember.id,
-          character: castMember.character,
-        });
+      if (hasElements(credits.cast)) {
+        updates.push(updateCharacters(typedDb, movie.external_id, credits.cast));
       }
 
       processed++;
       console.log(`Processed: ${movie.title ?? movie.external_id}`);
     }
 
-    // Bulk UPDATE actors
-    if (hasElements(actorUpdates)) {
-      await typedDb
-        .updateTable("movie_actors as ma")
-        .from(characterValues(actorUpdates))
-        .set((eb) => ({ character_name: eb.ref("v.character_name") }))
-        .whereRef("ma.external_id", "=", "v.external_id")
-        .whereRef("ma.actor_id", "=", "v.actor_id")
-        .execute();
-    }
+    await Promise.all(updates);
 
-    // Delay between batches to respect TMDB rate limits
+    // TMDB allows 40 requests per 10 seconds.
     if (i + BATCH_SIZE < movies.length) {
       await new Promise((resolve) => {
         setTimeout(resolve, BATCH_DELAY_MS);
@@ -166,9 +132,10 @@ async function up(db: Kysely<unknown>) {
 }
 
 async function down(db: Kysely<unknown>) {
-  if (await characterNameColumnExists(db)) {
-    await db.schema.alterTable("movie_actors").dropColumn("character_name").execute();
-  }
+  await db.schema
+    .alterTable("movie_actors")
+    .dropColumn("character_name", (col) => col.ifExists())
+    .execute();
 }
 
 export default { name: "20260615_AddMovieActorCharacterNames", up, down };

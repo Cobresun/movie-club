@@ -85,7 +85,7 @@ function collectionClue(guess: MovieGameData, answer: MovieGameData): ScoredClue
  * Clues name major cast only: a full TMDB credit list runs to background
  * extras and stunt performers, who make no sense as "Also stars".
  */
-export function makeMovieClues(pool: readonly MovieGameData[]) {
+function makeMovieClues(pool: readonly MovieGameData[]) {
   const studioCount = tagCounts(pool, (movie) => movie.production_companies);
   const studioPoints = (studio: string) => {
     const count = studioCount(studio);

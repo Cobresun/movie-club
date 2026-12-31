@@ -2,10 +2,10 @@ import { type BrowsePage, type WorkSearchResult } from "../types";
 import { hasValue } from "@/../lib/checks/checks";
 import { type TMDBTvPageResponse, type TMDBTvSearchResult } from "@/../lib/types/tv";
 import { http } from "@/common/http";
+import { tmdbImageUrl } from "@/common/tmdbImages";
 import { searchTmdb } from "@/common/tmdbSearch";
 
 const TMDB_KEY = import.meta.env.VITE_TMDB_API_KEY;
-const TMDB_IMAGE_BASE = "https://image.tmdb.org/t/p/w154";
 
 /**
  * TV search and browse return shows, never seasons or episodes: a club adds a
@@ -17,7 +17,7 @@ function showToResult(show: TMDBTvSearchResult): WorkSearchResult {
     externalId: String(show.id),
     title: show.name,
     subtitle: hasValue(show.first_air_date) ? show.first_air_date.slice(0, 4) : undefined,
-    imageUrl: hasValue(show.poster_path) ? `${TMDB_IMAGE_BASE}${show.poster_path}` : undefined,
+    imageUrl: tmdbImageUrl("w154", show.poster_path),
   };
 }
 

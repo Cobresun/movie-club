@@ -1,10 +1,10 @@
 <template>
   <v-avatar :name="clubName" :size="30" class="shrink-0" />
   <span class="flex min-w-0 flex-col gap-px text-left">
-    <span class="max-w-[250px] truncate text-sm leading-tight font-semibold">
+    <span class="max-w-62.5 truncate text-sm leading-tight font-semibold">
       {{ clubName }}
     </span>
-    <span v-if="meta" class="truncate text-[11px] leading-tight text-white/55">
+    <span v-if="meta" class="text-2xs truncate leading-tight text-white/55">
       {{ meta }}
     </span>
   </span>

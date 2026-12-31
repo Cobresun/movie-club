@@ -2,19 +2,15 @@ import { type DetailedAlbumData } from "../../../../lib/types/album";
 import { type DetailedBookData } from "../../../../lib/types/book";
 import { type Member } from "../../../../lib/types/club";
 import { WorkType } from "../../../../lib/types/generated/db";
+import { type DetailedReviewListItem } from "../../../../lib/types/lists";
 import { type DetailedMovieData } from "../../../../lib/types/movie";
+import { type CastMember } from "../../../../lib/types/tmdb";
 import { type VideoGameDataSummary } from "../../../../lib/types/videoGame";
-import {
-  type AlbumData,
-  type BookData,
-  type GameData,
-  type HistogramData,
-  type MovieData,
-} from "../types";
+import { type WorkStatsData } from "../types";
 
-/** Shorthand for the `{ name, profilePath }` shape TMDB people arrive in. */
-export function person(name: string): { name: string; profilePath: string | null } {
-  return { name, profilePath: null };
+/** A cast or crew member with no headshot. */
+export function person(name: string): CastMember {
+  return { name };
 }
 
 export function makeExternalMovie(overrides: Partial<DetailedMovieData> = {}): DetailedMovieData {
@@ -61,32 +57,29 @@ export function makeExternalBook(overrides: Partial<DetailedBookData> = {}): Det
   };
 }
 
-export function makeMovie(overrides: Partial<MovieData> = {}): MovieData {
+export function makeMovie({
+  genres = [],
+  ...overrides
+}: Partial<WorkStatsData> & { genres?: string[] } = {}): WorkStatsData {
   return {
     id: "1",
-    type: WorkType.MOVIE,
     title: "Test Movie",
     createdDate: "2024-01-01T00:00:00.000Z",
     externalId: undefined,
     imageUrl: undefined,
-    genres: [],
-    production_companies: [],
-    production_countries: [],
     average: 7,
     userScores: {},
     scores: {},
-    externalData: makeExternalMovie(),
-    dateWatched: "1/1/2024",
+    externalData: makeExternalMovie({ genres }),
     ...overrides,
   };
 }
 
 // No externalData by default: book statistics are score-only, so a book
 // review without Google Books metadata still counts.
-export function makeBook(overrides: Partial<BookData> = {}): BookData {
+export function makeBook(overrides: Partial<WorkStatsData> = {}): WorkStatsData {
   return {
     id: "b1",
-    type: WorkType.BOOK,
     title: "Test Book",
     createdDate: "2024-01-01T00:00:00.000Z",
     externalId: undefined,
@@ -94,7 +87,6 @@ export function makeBook(overrides: Partial<BookData> = {}): BookData {
     average: 7,
     userScores: {},
     scores: {},
-    dateWatched: "1/1/2024",
     ...overrides,
   };
 }
@@ -113,10 +105,9 @@ export function makeExternalGame(
   };
 }
 
-export function makeGame(overrides: Partial<GameData> = {}): GameData {
+export function makeGame(overrides: Partial<WorkStatsData> = {}): WorkStatsData {
   return {
     id: "g1",
-    type: WorkType.VIDEO_GAME,
     title: "Test Game",
     createdDate: "2024-01-01T00:00:00.000Z",
     externalId: undefined,
@@ -124,7 +115,6 @@ export function makeGame(overrides: Partial<GameData> = {}): GameData {
     average: 7,
     userScores: {},
     scores: {},
-    dateWatched: "1/1/2024",
     ...overrides,
   };
 }
@@ -133,10 +123,9 @@ export function makeExternalAlbum(overrides: Partial<DetailedAlbumData> = {}): D
   return { kind: "album", title: "Test Album", artists: [], genres: [], ...overrides };
 }
 
-export function makeAlbum(overrides: Partial<AlbumData> = {}): AlbumData {
+export function makeAlbum(overrides: Partial<WorkStatsData> = {}): WorkStatsData {
   return {
     id: "a1",
-    type: WorkType.ALBUM,
     title: "Test Album",
     createdDate: "2024-01-01T00:00:00.000Z",
     externalId: undefined,
@@ -144,7 +133,6 @@ export function makeAlbum(overrides: Partial<AlbumData> = {}): AlbumData {
     average: 7,
     userScores: {},
     scores: {},
-    dateWatched: "1/1/2024",
     ...overrides,
   };
 }
@@ -161,10 +149,10 @@ export function makeMember(overrides: Partial<Member> = {}): Member {
 }
 
 /** One scored movie review, in the shape `/api/club/:id/list/reviews` returns. */
-export const SCORED_MOVIE_REVIEW = {
+export const SCORED_MOVIE_REVIEW: DetailedReviewListItem = {
   id: "1",
   title: "Dune",
-  type: "movie",
+  type: WorkType.MOVIE,
   createdDate: "2024-05-28T04:46:37.751Z",
   imageUrl: "https://image.tmdb.org/dune.jpg",
   externalId: "438631",
@@ -184,16 +172,3 @@ export const SCORED_MOVIE_REVIEW = {
     vote_average: 8,
   },
 };
-
-/**
- * An 11-bin (0–10) histogram, matching what `createHistogramData` produces, with
- * every listed member's per-bin counts zeroed. Widgets only pass this through to
- * the chart builder, so the counts rarely need to be meaningful.
- */
-export function makeHistogram(memberIds: string[] = []): HistogramData[] {
-  return Array.from({ length: 11 }, (_unused, bin) => {
-    const row: HistogramData = { bin };
-    for (const id of memberIds) row[id] = 0;
-    return row;
-  });
-}

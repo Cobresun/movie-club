@@ -24,7 +24,7 @@
               <div class="flex items-center gap-3 text-sm">
                 <span class="text-gray-400">{{ genre.count }} movies</span>
                 <span
-                  class="min-w-[3rem] rounded bg-emerald-900/40 px-2 py-1 text-center font-semibold text-emerald-300"
+                  class="min-w-12 rounded bg-emerald-900/40 px-2 py-1 text-center font-semibold text-emerald-300"
                 >
                   {{ genre.averageScore }}
                 </span>
@@ -50,7 +50,7 @@
               <div class="flex items-center gap-3 text-sm">
                 <span class="text-gray-400">{{ genre.count }} movies</span>
                 <span
-                  class="min-w-[3rem] rounded bg-rose-900/40 px-2 py-1 text-center font-semibold text-rose-300"
+                  class="min-w-12 rounded bg-rose-900/40 px-2 py-1 text-center font-semibold text-rose-300"
                 >
                   {{ genre.averageScore }}
                 </span>
@@ -86,7 +86,7 @@
                 </div>
               </div>
               <span
-                class="min-w-[3rem] rounded bg-emerald-900/40 px-2 py-1 text-center text-sm font-semibold text-emerald-300"
+                class="min-w-12 rounded bg-emerald-900/40 px-2 py-1 text-center text-sm font-semibold text-emerald-300"
               >
                 {{ genre.count }}
               </span>
@@ -117,7 +117,7 @@
                 </div>
               </div>
               <span
-                class="min-w-[3rem] rounded bg-rose-900/40 px-2 py-1 text-center text-sm font-semibold text-rose-300"
+                class="min-w-12 rounded bg-rose-900/40 px-2 py-1 text-center text-sm font-semibold text-rose-300"
               >
                 {{ genre.count }}
               </span>
@@ -132,11 +132,11 @@
 <script setup lang="ts">
 import { computed, ref } from "vue";
 
-import { type Member } from "../../../../lib/types/club.js";
-import { computeGenreStats, computeGenreWatchCounts } from "../statsComputers";
-import { type MovieData } from "../types";
-import MemberFilterChips from "./MemberFilterChips.vue";
-import SegmentedToggle from "./SegmentedToggle.vue";
+import { type Member } from "../../../../../lib/types/club.js";
+import { computeGenreStats, computeGenreWatchCounts } from "../../metadata/movie";
+import { type WorkStatsData } from "../../types";
+import MemberFilterChips from "../MemberFilterChips.vue";
+import SegmentedToggle from "@/common/components/SegmentedToggle.vue";
 import WidgetShell from "@/common/components/WidgetShell.vue";
 
 type Mode = "rated" | "watched";
@@ -146,17 +146,17 @@ const MODE_OPTIONS: { value: Mode; label: string }[] = [
   { value: "watched", label: "Most Watched" },
 ];
 
-const { members, movieData } = defineProps<{
+const { members, movies } = defineProps<{
   members: Member[];
-  movieData: MovieData[];
+  movies: WorkStatsData[];
 }>();
 
 const mode = ref<Mode>("rated");
-const selectedMemberId = ref<string | undefined>(undefined);
+const selectedMemberId = ref<string>();
 
-const genreStats = computed(() => computeGenreStats(movieData, selectedMemberId.value));
+const genreStats = computed(() => computeGenreStats(movies, selectedMemberId.value));
 
-const watchCounts = computed(() => computeGenreWatchCounts(movieData));
+const watchCounts = computed(() => computeGenreWatchCounts(movies));
 
 const hasData = computed(
   () =>

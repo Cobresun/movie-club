@@ -1,5 +1,5 @@
 <template>
-  <div class="lds-spinner" role="status" aria-label="Loading">
+  <div class="lds-spinner relative inline-block h-20 w-20" role="status" aria-label="Loading">
     <div />
     <div />
     <div />
@@ -16,13 +16,6 @@
 </template>
 
 <style scoped>
-.lds-spinner {
-  color: official;
-  display: inline-block;
-  position: relative;
-  width: 80px;
-  height: 80px;
-}
 .lds-spinner div {
   transform-origin: 40px 40px;
   animation: lds-spinner 1.2s linear infinite;

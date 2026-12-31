@@ -13,8 +13,8 @@ import { type AwardsStep, type ClubAwards } from "../../lib/types/awards";
 import { type DetailedReviewListItem, type WorkDataSummary } from "../../lib/types/lists";
 import { type DetailedMovieData } from "../../lib/types/movie";
 import { useUser } from "./useUser";
-import { http, type HttpError, isHttpError } from "@/common/http";
-import { asMovie } from "@/common/workDisplay";
+import { asMovie } from "@/common/clubType/movie/data";
+import { http, type HttpError, httpErrorMessage } from "@/common/http";
 import { useAuthStore } from "@/stores/auth";
 
 const awardYearsKey = (clubSlug: string) => ["awards-years", clubSlug];
@@ -39,10 +39,7 @@ function toDetailedMovieData(data: WorkDataSummary | undefined): DetailedMovieDa
 function useAwardsErrorToast() {
   const toast = useToast();
   return (error: unknown) => {
-    const message = isHttpError<{ error?: string }>(error)
-      ? error.response?.data?.error
-      : undefined;
-    toast.error(message ?? "Something went wrong. Please try again.");
+    toast.error(httpErrorMessage(error) ?? "Something went wrong. Please try again.");
   };
 }
 
@@ -72,7 +69,7 @@ export function useAwards(
   year: MaybeRefOrGetter<string>,
 ): UseQueryReturnType<ClubAwards, HttpError> {
   return useQuery({
-    queryKey: computed(() => ["awards", toValue(clubId), toValue(year)]),
+    queryKey: computed(() => awardsKey(toValue(clubId), toValue(year))),
     queryFn: async () =>
       (await http.get<ClubAwards>(`/api/club/${toValue(clubId)}/awards/${toValue(year)}`)).data,
     enabled: computed(() => hasValue(toValue(year))),
@@ -418,9 +415,9 @@ export function useSubmitRanking(
                     ...award,
                     nominations: award.nominations.map((nomination) => {
                       const rank = ranks.get(nomination.movieId);
-                      return rank === undefined
-                        ? nomination
-                        : { ...nomination, ranking: { ...nomination.ranking, [voter]: rank } };
+                      return isDefined(rank)
+                        ? { ...nomination, ranking: { ...nomination.ranking, [voter]: rank } }
+                        : nomination;
                     }),
                   }
                 : award,

@@ -46,8 +46,8 @@ describe("CastList", () => {
   });
 
   it("renders nothing when there is no cast", () => {
-    const { container } = render(CastList, { props: { actors: [] } });
+    render(CastList, { props: { actors: [] } });
 
-    expect(container.querySelector("section")).not.toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Cast" })).not.toBeInTheDocument();
   });
 });

@@ -15,7 +15,8 @@ export type ClubRequest<T extends Request = Request> = T & {
 
 export type ListRequest<T extends ClubRequest = ClubRequest> = T & {
   listId: string;
-  listSystemType: WorkListSystemType | null;
+  /** Absent for a list a member made. */
+  listSystemType?: WorkListSystemType;
 };
 
 /**
@@ -28,7 +29,6 @@ export const validClubSlug: MiddlewareCallback<Request, ClubRequest> = async (re
     return res(notFound());
   }
 
-  // Look up club by slug
   const club = await ClubRepository.getBySlug(slug);
 
   if (!club) {
@@ -50,9 +50,7 @@ export const validClubSlug: MiddlewareCallback<Request, ClubRequest> = async (re
 /**
  * Middleware that resolves a `:listId` path param, asserts the list belongs
  * to the resolved club, and exposes the list's `system_type` so handlers can
- * gate operations on system lists (e.g. preventing rename/delete of `reviews`
- * or `award_nominations`). Without this guard, the new ID-keyed list routes
- * would be a horizontal-access vector since list IDs are just integers.
+ * gate operations on system lists (e.g. preventing rename/delete of `reviews`).
  */
 export const validListId: MiddlewareCallback<ClubRequest, ListRequest> = async (req, res) => {
   const { listId } = req.params;
@@ -66,6 +64,6 @@ export const validListId: MiddlewareCallback<ClubRequest, ListRequest> = async (
   return {
     ...req,
     listId: list.id,
-    listSystemType: list.system_type,
+    listSystemType: list.system_type ?? undefined,
   };
 };

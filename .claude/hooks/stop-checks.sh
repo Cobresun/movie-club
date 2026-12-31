@@ -99,6 +99,7 @@ check npx oxfmt --check --no-error-on-unmatched-pattern "${changed[@]}"
 if [ ${#code[@]} -gt 0 ]; then
   check npm run --silent type-check
   check npx oxlint --deny-warnings "${code[@]}"
+  check node lint/templates.mjs
 fi
 
 unit_note=""

@@ -1,5 +1,6 @@
 import { isDefined, isTrue } from "@/../lib/checks/checks";
 import { type DailyGameClue, type DailyGameWork } from "@/../lib/types/dailyGame";
+import { countLabel } from "@/common/countLabel";
 
 /** The player's own calendar day, `YYYY-MM-DD` — the puzzle turns over at their midnight. */
 export function localDate(now: Date): string {
@@ -126,11 +127,11 @@ export function shareText({
 }): string {
   const guesses = trail.filter((entry) => !entry.hint).length;
   const hints = trail.length - guesses;
-  const guessWord = guesses === 1 ? "guess" : "guesses";
-  const hintNote = hints === 0 ? "" : ` and ${hints} ${hints === 1 ? "hint" : "hints"}`;
+  const guessNote = countLabel(guesses, "guess", "guesses");
+  const hintNote = hints === 0 ? "" : ` and ${countLabel(hints, "hint")}`;
   const outcome = solved
-    ? `I got it in ${guesses} ${guessWord}${hintNote}`
-    : `I gave up after ${guesses} ${guessWord}${hintNote}`;
+    ? `I got it in ${guessNote}${hintNote}`
+    : `I gave up after ${guessNote}${hintNote}`;
   const streakNote = solved && streak >= SHARED_STREAK_FROM ? ` 🔥 ${streak}` : "";
   const marks = trail.map((entry) =>
     entry.hint ? HINT_MARK : TEMPERATURE_SQUARES[temperature(entry.rank, poolSize)],
@@ -145,14 +146,14 @@ export function shareText({
  * `/reelated/tv` → `reelated-tv`: the tag that names a game mode in signup
  * tracking, which only keeps word characters, dots and hyphens.
  */
-export const gameTag = (path: string) => path.replace(/^\/+/, "").replaceAll("/", "-");
+const gameTag = (path: string) => path.replace(/^\/+/, "").replaceAll("/", "-");
 
 /**
  * The address of a puzzle as a player shares it. Tagged as a share, so a friend
  * who plays from it and later signs up is credited to the game's shares on
  * /admin — under the game, whichever day was shared.
  */
-export function sharedGameUrl(origin: string, gamePath: string, path = gamePath): string {
+export function sharedGameUrl(origin: string, gamePath: string, path: string): string {
   const tags = new URLSearchParams({ utm_source: "share", utm_campaign: gameTag(gamePath) });
   return `${origin}${path}?${tags.toString()}`;
 }
@@ -179,12 +180,10 @@ const normalize = (value: string) =>
     .replace(/[^a-z0-9]+/g, " ")
     .trim();
 
+const SEARCH_LIMIT = 6;
+
 /** Works whose titles match what the player has typed, closest match first. */
-export function searchPool(
-  query: string,
-  pool: readonly DailyGameWork[],
-  limit = 6,
-): DailyGameWork[] {
+export function searchPool(query: string, pool: readonly DailyGameWork[]): DailyGameWork[] {
   const needle = normalize(query);
   if (needle.length === 0) return [];
   return pool
@@ -200,6 +199,6 @@ export function searchPool(
     .sort((a, b) =>
       a.score === b.score ? a.work.title.localeCompare(b.work.title) : a.score - b.score,
     )
-    .slice(0, limit)
+    .slice(0, SEARCH_LIMIT)
     .map(({ work }) => work);
 }

@@ -1,6 +1,8 @@
 import { type Kysely } from "kysely";
 import { z } from "zod";
 
+import { isDefined } from "../../lib/checks/checks";
+
 /**
  * Rekeys awards_temp `ranking` / `nominatedBy` keys that are still display
  * names differing from a member's current name only by case or whitespace
@@ -62,7 +64,7 @@ async function up(db: Kysely<unknown>) {
   for (const m of memberRows) {
     const clubId = m.club_id;
     let entry = perClub.get(clubId);
-    if (entry === undefined) {
+    if (!isDefined(entry)) {
       entry = { ids: new Set(), byName: new Map() };
       perClub.set(clubId, entry);
     }
@@ -90,7 +92,7 @@ async function up(db: Kysely<unknown>) {
       .where("year", "=", year)
       .forUpdate()
       .executeTakeFirst();
-    if (current === undefined) continue;
+    if (!isDefined(current)) continue;
 
     const parsed = awardsDataSchema.safeParse(current.data);
     if (!parsed.success) {

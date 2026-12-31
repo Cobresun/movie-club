@@ -34,7 +34,7 @@
           type="button"
           aria-label="Add a GIF"
           :aria-expanded="pickerOpen"
-          class="rounded border px-1.5 text-[11px] leading-4 font-bold"
+          class="text-2xs rounded border px-1.5 leading-4 font-bold"
           :class="
             pickerOpen
               ? 'border-primary text-primary'

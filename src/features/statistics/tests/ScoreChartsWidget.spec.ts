@@ -1,7 +1,7 @@
 import { screen } from "@testing-library/vue";
 
 import ScoreChartsWidget from "../components/ScoreChartsWidget.vue";
-import { makeHistogram, makeMember, makeMovie } from "./fixtures";
+import { makeMember, makeMovie } from "./fixtures";
 import { chartSeriesNames } from "@/mocks/agCharts";
 import { mockIntersectionObserver } from "@/mocks/IntersectionObserver";
 import { render } from "@/tests/utils";
@@ -11,8 +11,6 @@ vi.mock("ag-charts-vue3", () => import("@/mocks/agCharts"));
 mockIntersectionObserver();
 
 const members = [makeMember({ id: "m1", name: "Ada" }), makeMember({ id: "m2", name: "Alan" })];
-
-const histogramData = makeHistogram(["m1", "m2"]);
 
 // Both rolling charts use a window of at least five points, so a club needs six
 // scored reviews before the Trend and Agreement tabs have anything to plot.
@@ -32,7 +30,7 @@ const workData = Array.from({ length: 6 }, (_unused, index) => {
   });
 });
 
-const props = { workData, members, histogramData };
+const props = { workData, members };
 
 describe("ScoreChartsWidget", () => {
   it("opens on the score distribution", () => {
@@ -82,7 +80,7 @@ describe("ScoreChartsWidget", () => {
   });
 
   it("offers only the distribution tab when there is nothing to trend or spread", () => {
-    render(ScoreChartsWidget, { props: { workData: [], members, histogramData } });
+    render(ScoreChartsWidget, { props: { workData: [], members } });
 
     expect(screen.getAllByRole("tab").map((tab) => tab.textContent?.trim())).toStrictEqual([
       "Distribution",
@@ -90,7 +88,7 @@ describe("ScoreChartsWidget", () => {
   });
 
   it("still renders a chart for a club with no reviews", () => {
-    render(ScoreChartsWidget, { props: { workData: [], members, histogramData } });
+    render(ScoreChartsWidget, { props: { workData: [], members } });
 
     expect(screen.getByRole("img", { name: "chart" })).toBeInTheDocument();
   });

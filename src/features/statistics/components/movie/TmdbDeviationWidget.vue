@@ -7,7 +7,7 @@
     <div class="space-y-2">
       <div
         v-for="entry in activeEntries"
-        :key="entry.title"
+        :key="entry.id"
         class="bg-background/50 flex items-center gap-3 rounded-lg border border-slate-700/30 px-3 py-2"
       >
         <img
@@ -52,18 +52,18 @@
 <script setup lang="ts">
 import { computed, ref } from "vue";
 
-import { computeTmdbDeviation } from "../statsComputers";
-import { type MovieData } from "../types";
-import SegmentedToggle from "./SegmentedToggle.vue";
+import { computeTmdbDeviation } from "../../metadata/movie";
+import { type WorkStatsData } from "../../types";
+import SegmentedToggle from "@/common/components/SegmentedToggle.vue";
 import WidgetShell from "@/common/components/WidgetShell.vue";
 
 type Mode = "higher" | "lower";
 
-const { movieData } = defineProps<{
-  movieData: MovieData[];
+const { movies } = defineProps<{
+  movies: WorkStatsData[];
 }>();
 
-const deviation = computed(() => computeTmdbDeviation(movieData));
+const deviation = computed(() => computeTmdbDeviation(movies));
 
 const modeOptions = computed(() => {
   const options: { value: Mode; label: string }[] = [];
@@ -78,8 +78,7 @@ const modeOptions = computed(() => {
 
 const hasData = computed(() => modeOptions.value.length > 0);
 
-// Fall back to the first tab with data rather than watching for changes
-// (see code-quality.md on avoiding watch()).
+// The picked tab can lose its data when the works change; land on the first that has some.
 const selectedMode = ref<Mode>("higher");
 const mode = computed<Mode>({
   get: () =>

@@ -34,5 +34,3 @@ process.env.DATABASE_URL = databaseUrl;
 const rootUrl = new URL(databaseUrl);
 rootUrl.searchParams.set("sslmode", "disable");
 process.env.DATABASE_URL_ROOT = rootUrl.toString();
-
-export { databaseUrl };

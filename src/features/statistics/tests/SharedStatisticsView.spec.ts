@@ -1,8 +1,12 @@
 import { screen } from "@testing-library/vue";
 import { http, HttpResponse } from "msw";
 
+import { type ClubPreview } from "../../../../lib/types/club";
+import { ClubType } from "../../../../lib/types/generated/db";
+import { type DetailedReviewListItem } from "../../../../lib/types/lists";
 import SharedStatisticsView from "../views/SharedStatisticsView.vue";
 import { SCORED_MOVIE_REVIEW } from "./fixtures";
+import club from "@/mocks/data/club";
 import { mockIntersectionObserver } from "@/mocks/IntersectionObserver";
 import { server } from "@/mocks/server";
 import { render } from "@/tests/utils";
@@ -11,15 +15,16 @@ vi.mock("ag-charts-vue3", () => import("@/mocks/agCharts"));
 
 mockIntersectionObserver();
 
-const noReviews = () => http.get("/api/club/:id/list/reviews", () => HttpResponse.json([]));
+const noReviews = () =>
+  http.get("/api/club/:id/list/reviews", () => HttpResponse.json<DetailedReviewListItem[]>([]));
 
 const bookClub = () =>
-  http.get("/api/club/:id", () =>
-    HttpResponse.json({ clubId: 1, clubName: "Test club", type: "book" }),
-  );
+  http.get("/api/club/:id", () => HttpResponse.json<ClubPreview>({ ...club, type: ClubType.BOOK }));
 
 const scoredReviews = () =>
-  http.get("/api/club/:id/list/reviews", () => HttpResponse.json([SCORED_MOVIE_REVIEW]));
+  http.get("/api/club/:id/list/reviews", () =>
+    HttpResponse.json<DetailedReviewListItem[]>([SCORED_MOVIE_REVIEW]),
+  );
 
 describe("SharedStatisticsView", () => {
   it("heads the page with the club's name", async () => {
@@ -34,7 +39,7 @@ describe("SharedStatisticsView", () => {
     server.use(scoredReviews());
     render(SharedStatisticsView);
 
-    await expect(screen.findByText("movies watched all time")).resolves.toBeInTheDocument();
+    await expect(screen.findByText("movie watched all time")).resolves.toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Scores" })).toBeInTheDocument();
   });
 
@@ -42,8 +47,8 @@ describe("SharedStatisticsView", () => {
     server.use(scoredReviews());
     render(SharedStatisticsView);
 
-    await screen.findByText("movies watched all time");
-    expect(screen.queryByTitle("Share statistics")).not.toBeInTheDocument();
+    await screen.findByText("movie watched all time");
+    expect(screen.queryByRole("button", { name: "Share statistics" })).not.toBeInTheDocument();
   });
 
   it("shows a visitor-facing empty state for a club with no reviews", async () => {

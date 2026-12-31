@@ -8,13 +8,19 @@
     </template>
 
     <div v-if="activePair" class="text-left">
-      <div class="mb-4 flex items-center justify-center gap-3">
+      <div
+        role="group"
+        :aria-label="`${memberLabel(activePair.memberA)} and ${memberLabel(activePair.memberB)}`"
+        class="mb-4 flex items-center justify-center gap-3"
+      >
         <div class="flex flex-col items-center">
           <v-avatar :src="activePair.memberA.image" :name="activePair.memberA.name" :size="48" />
           <span class="mt-1 text-xs text-slate-300">{{ memberLabel(activePair.memberA) }}</span>
         </div>
         <div class="flex flex-col items-center px-3">
-          <span class="text-2xl font-bold" :class="accentTextClass"
+          <span
+            class="text-2xl font-bold"
+            :class="mode === 'most' ? 'text-emerald-400' : 'text-rose-400'"
             >{{ activePair.similarityPercent }}%</span
           >
           <span class="text-xs text-slate-400">similar</span>
@@ -30,23 +36,27 @@
         :class="mode === 'most' ? 'bg-emerald-900/20' : 'bg-rose-900/20'"
       >
         Average score difference:
-        <span class="font-semibold" :class="accentTextClass">{{ activePair.avgDifference }}</span>
+        <span
+          class="font-semibold"
+          :class="mode === 'most' ? 'text-emerald-400' : 'text-rose-400'"
+          >{{ activePair.avgDifference }}</span
+        >
         points across {{ activePair.sharedCount }} shared reviews
       </div>
 
-      <div v-if="highlightMovies.length > 0">
+      <div v-if="highlights.length > 0">
         <p class="mb-2 text-xs font-semibold tracking-wide text-slate-400 uppercase">
           {{ mode === "most" ? "Top agreements" : "Biggest disagreements" }}
         </p>
         <ul class="space-y-1">
           <li
-            v-for="movie in highlightMovies"
-            :key="movie.title"
+            v-for="work in highlights"
+            :key="work.id"
             class="flex items-center justify-between text-sm"
           >
-            <span class="truncate text-slate-300" :title="movie.title">{{ movie.title }}</span>
+            <span class="truncate text-slate-300" :title="work.title">{{ work.title }}</span>
             <span class="ml-2 shrink-0 text-xs text-slate-400">
-              {{ movie.scoreA }} vs {{ movie.scoreB }}
+              {{ work.scoreA }} vs {{ work.scoreB }}
             </span>
           </li>
         </ul>
@@ -62,7 +72,7 @@ import { hasValue, isDefined } from "../../../../lib/checks/checks.js";
 import { Member } from "../../../../lib/types/club";
 import { computeTasteSimilarity } from "../statsComputers";
 import { type WorkStatsData } from "../types";
-import SegmentedToggle from "./SegmentedToggle.vue";
+import SegmentedToggle from "@/common/components/SegmentedToggle.vue";
 import VAvatar from "@/common/components/VAvatar.vue";
 import WidgetShell from "@/common/components/WidgetShell.vue";
 import { firstName } from "@/common/memberName";
@@ -86,7 +96,7 @@ const clubSimilarity = computed(() => computeTasteSimilarity(workData, members))
 // Only worth computing when the viewer is actually one of this club's members
 // — an anonymous or non-member viewer has no pairs of their own.
 const userSimilarity = computed(() => {
-  if (!hasValue(currentUserId)) return { mostSimilar: null, leastSimilar: null };
+  if (!hasValue(currentUserId)) return {};
   return computeTasteSimilarity(workData, members, currentUserId);
 });
 
@@ -98,8 +108,7 @@ const scopeOptions = computed(() => {
   return options;
 });
 
-// Fall back to the first tab with data rather than watching for changes
-// (see code-quality.md on avoiding watch()).
+// "You" goes away if the viewer stops having a pair of their own; fall back to the club.
 const selectedScope = ref<Scope>("club");
 const scope = computed<Scope>({
   get: () =>
@@ -143,14 +152,10 @@ const activePair = computed(() =>
   mode.value === "most" ? tasteSimilarity.value.mostSimilar : tasteSimilarity.value.leastSimilar,
 );
 
-const highlightMovies = computed(() => {
+const highlights = computed(() => {
   if (!isDefined(activePair.value)) return [];
   return mode.value === "most" ? activePair.value.bestAgreements : activePair.value.worstAgreements;
 });
-
-const accentTextClass = computed(() =>
-  mode.value === "most" ? "text-emerald-400" : "text-rose-400",
-);
 
 const SUBTITLES: Record<Scope, Record<Mode, string>> = {
   club: {

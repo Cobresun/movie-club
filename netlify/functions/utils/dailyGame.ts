@@ -1,12 +1,8 @@
 import { isDefined } from "../../../lib/checks/checks.js";
 import { pickAnswer } from "../../../lib/dailyGame.js";
 import DailyGameRepository from "../repositories/DailyGameRepository";
-import {
-  type CatalogCandidate,
-  type DailyGame,
-  type DailyGamePool,
-  type MediaProvider,
-} from "./providers/types";
+import { type CatalogCandidate } from "./catalogCandidate";
+import { type DailyGame, type DailyGamePool, type MediaProvider } from "./providers/types";
 
 /** Fewer works than this and the ranks give the answer away. */
 export const MIN_POOL_SIZE = 10;

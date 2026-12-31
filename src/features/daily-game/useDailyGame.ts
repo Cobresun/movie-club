@@ -38,7 +38,7 @@ const storageKey = (clubType: ClubType) => `movieclub:daily-game:${clubType}`;
 const readStored = (key: string): Stored => {
   try {
     const raw = localStorage.getItem(key);
-    if (raw === null) return { days: {} };
+    if (!isDefined(raw)) return { days: {} };
     const result = storedSchema.safeParse(JSON.parse(raw));
     return result.success ? result.data : { days: {} };
   } catch {
@@ -125,7 +125,7 @@ export function rankGuess(
   };
 }
 
-export type GuessOutcome = "added" | "duplicate";
+type GuessOutcome = "added" | "duplicate";
 
 /**
  * `today` is the player's own date; a puzzle from before it is played from the
@@ -301,7 +301,6 @@ export function useDailyGame(
     guessCount,
     hintCount,
     solved,
-    gaveUp,
     finished,
     canHint: computed(() => isDefined(nextHint.value)),
     guess,

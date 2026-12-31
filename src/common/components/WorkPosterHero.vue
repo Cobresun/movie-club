@@ -6,8 +6,8 @@
   <div class="-mx-4 -mt-8 mb-5">
     <div class="bg-lowBackground relative overflow-hidden" :class="isDesktop ? 'h-52' : 'h-44'">
       <img
-        v-if="hasBackdrop"
-        :src="`https://image.tmdb.org/t/p/w780/${backdropPath}`"
+        v-if="isDefined(backdropUrl)"
+        :src="backdropUrl"
         alt=""
         decoding="async"
         loading="eager"
@@ -31,7 +31,6 @@
         <h2 class="leading-tight font-bold" :class="isDesktop ? 'text-2xl' : 'text-xl'">
           {{ title }}<span v-if="year" class="font-normal text-gray-400"> ({{ year }})</span>
         </h2>
-        <!-- Media facts: runtime · genres for movies, authors · pages for books -->
         <div v-if="$slots.meta" class="mt-1 text-sm leading-snug text-gray-300">
           <slot name="meta" />
         </div>
@@ -46,19 +45,20 @@
 <script setup lang="ts">
 import { computed, ref } from "vue";
 
-import { hasValue } from "../../../lib/checks/checks.js";
+import { isDefined } from "../../../lib/checks/checks.js";
 import PosterImage from "@/common/components/PosterImage.vue";
+import { tmdbImageUrl } from "@/common/tmdbImages";
 
 const {
-  posterUrl = null,
-  backdropPath = null,
+  posterUrl = undefined,
+  backdropPath = undefined,
   title,
   year = undefined,
   dateLabel = "",
   isDesktop,
 } = defineProps<{
-  posterUrl?: string | null;
-  backdropPath?: string | null;
+  posterUrl?: string;
+  backdropPath?: string;
   title: string;
   year?: string | number;
   dateLabel?: string;
@@ -66,5 +66,5 @@ const {
 }>();
 
 const backdropLoaded = ref(false);
-const hasBackdrop = computed(() => hasValue(backdropPath));
+const backdropUrl = computed(() => tmdbImageUrl("w780", backdropPath));
 </script>

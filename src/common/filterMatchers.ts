@@ -1,3 +1,4 @@
+import { isDefined } from "@/../lib/checks/checks";
 import {
   type DetailedReviewListItem,
   type DetailedWorkListItem,
@@ -21,10 +22,10 @@ function choiceIncludes(values: string[], selection: ChoiceSelection): boolean {
 
 /** A work with no value for a range filter never matches an active one. */
 export function rangeIncludes(value: number | undefined, selection: RangeSelection): boolean {
-  if (value === undefined) return false;
+  if (!isDefined(value)) return false;
   return (
-    (selection.from === undefined || value >= selection.from) &&
-    (selection.to === undefined || value <= selection.to)
+    (!isDefined(selection.from) || value >= selection.from) &&
+    (!isDefined(selection.to) || value <= selection.to)
   );
 }
 
@@ -42,11 +43,11 @@ export function matchesSelection(
 /** "1990 – 1999", "8+", "Up to 1h 30m" — how an applied range reads back. */
 export function describeRange(selection: RangeSelection, format: (value: number) => string) {
   const { from, to } = selection;
-  if (from !== undefined && to !== undefined) {
+  if (isDefined(from) && isDefined(to)) {
     return from === to ? format(from) : `${format(from)} – ${format(to)}`;
   }
-  if (from !== undefined) return `${format(from)}+`;
-  if (to !== undefined) return `Up to ${format(to)}`;
+  if (isDefined(from)) return `${format(from)}+`;
+  if (isDefined(to)) return `Up to ${format(to)}`;
   return "Any";
 }
 

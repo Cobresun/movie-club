@@ -69,15 +69,15 @@
               :members="members"
               :reviews-list-id="reviewsListId"
               :random-picker-open="randomOpenListId === list.id"
-              :selected-item-id="selectedInfo?.listId === list.id ? selectedInfo.workId : null"
+              :selected-item-id="selectedInfo?.listId === list.id ? selectedInfo.workId : undefined"
               :visible-ids="visibleIds"
               @update:random-picker-open="
                 (v) => {
-                  if (!v) randomOpenListId = null;
+                  if (!v) randomOpenListId = undefined;
                 }
               "
               @select="(workId) => (selectedInfo = { listId: list.id, workId })"
-              @deselect="selectedInfo = null"
+              @deselect="selectedInfo = undefined"
             />
           </div>
         </section>
@@ -92,11 +92,17 @@
       @action="managingLists = true"
     />
 
-    <v-modal v-if="addingToListId !== null" size="lg" @close="addingToListId = null">
+    <v-modal
+      v-if="isDefined(addingToListId) && isDefined(club)"
+      size="lg"
+      label="Add to list"
+      @close="addingToListId = undefined"
+    >
       <AddWorkModal
         :key="addingToListId"
         :list-id="addingToListId"
-        @close="addingToListId = null"
+        :club-type="club.type"
+        @close="addingToListId = undefined"
       />
     </v-modal>
 
@@ -133,15 +139,13 @@ const otherLists = (listId: string) =>
 
 const { isCollapsed, toggle } = useCollapsedLists(clubSlug);
 
-// -- single selected item across all lists --
-const selectedInfo = shallowRef<{ listId: string; workId: string } | null>(null);
+// One selected item across all lists.
+const selectedInfo = shallowRef<{ listId: string; workId: string }>();
 
-// -- manage lists modal --
 const managingLists = shallowRef(false);
 
-// -- add movie (to a specific list) --
-const addingToListId = shallowRef<string | null>(null);
-const randomOpenListId = shallowRef<string | null>(null);
+const addingToListId = shallowRef<string>();
+const randomOpenListId = shallowRef<string>();
 const startAdd = (listId: string) => {
   addingToListId.value = listId;
 };
@@ -157,11 +161,11 @@ const excludedFilterKeys = ["average_score", "review_date"];
 const filteredItems = ref<DetailedWorkListItem[]>([]);
 const hasActiveFilters = ref(false);
 
-// When filters are active, pass the matching work ids down to each list; null
-// tells a list to show all of its items (avoids hiding everything before the
+// When filters are active, pass the matching work ids down to each list;
+// undefined tells a list to show all of its items (avoids hiding everything before the
 // SearchFilterBar has synced its first result).
 const visibleIds = computed(() =>
-  hasActiveFilters.value ? new Set(filteredItems.value.map((i) => i.id)) : null,
+  hasActiveFilters.value ? new Set(filteredItems.value.map((i) => i.id)) : undefined,
 );
 
 const { share } = useShare();

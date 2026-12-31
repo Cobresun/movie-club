@@ -7,7 +7,7 @@ import {
 } from "@tanstack/vue-query";
 import { computed, type MaybeRefOrGetter, toValue } from "vue";
 
-import { hasValue, isDefined } from "../../lib/checks/checks.js";
+import { hasElements, hasValue, isDefined } from "../../lib/checks/checks.js";
 import { type Member } from "../../lib/types/club";
 import {
   type DetailedReviewListItem,
@@ -71,11 +71,7 @@ function startScorePoll(
       // to wait for. (`data` also carries a synthetic `average` key, which we
       // ignore by checking each member id directly.)
       const members = queryClient.getQueryData<Member[]>(["members", clubSlug]);
-      if (
-        isDefined(members) &&
-        members.length > 0 &&
-        members.every((member) => isDefined(data[member.id]))
-      ) {
+      if (hasElements(members) && members.every((member) => isDefined(data[member.id]))) {
         activeScorePolls.delete(pollKey);
         return;
       }
@@ -214,11 +210,8 @@ function useUpdateReviewScore(clubSlug: MaybeRefOrGetter<string>) {
 }
 
 /**
- * Create-or-update a score in one call: picks the right mutation based on
- * whether the user already has a review for the work. Collapses the identical
- * `reviewId ? update : create` branch that ReviewScore, ScoreEntryPanel, and
- * ScoreAssistModal all otherwise repeat. Callers are responsible for validating
- * the score (see `isValidScore` in scoreScale.ts) before calling.
+ * Creates the member's score on a work, or updates it when they already have
+ * one. Callers validate the score first (`isValidScore` in scoreScale.ts).
  */
 export function useSubmitScore(clubSlug: MaybeRefOrGetter<string>) {
   // mutateAsync rather than mutate: a mutate-level callback only fires for the
@@ -303,9 +296,10 @@ export function useDeleteScore(clubSlug: MaybeRefOrGetter<string>) {
       );
     },
     onSettled: () =>
-      queryClient.invalidateQueries({
-        queryKey: reviewsListKey(toValue(clubSlug)),
-      }),
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: reviewsListKey(toValue(clubSlug)) }),
+        queryClient.invalidateQueries({ queryKey: memberScoresKey }),
+      ]),
   });
 }
 

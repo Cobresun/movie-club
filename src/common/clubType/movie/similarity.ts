@@ -1,8 +1,8 @@
 import { type WorkSimilarityScorer } from "../types";
+import { asMovie } from "./data";
 import { isDefined } from "@/../lib/checks/checks";
 import { makeMovieScorer } from "@/../lib/movie/similarity";
 import { type WorkDataSummary } from "@/../lib/types/lists";
-import { asMovie } from "@/common/workDisplay";
 
 export const makeMovieSimilarity = (
   corpus: readonly (WorkDataSummary | undefined)[],

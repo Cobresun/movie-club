@@ -23,11 +23,14 @@ const { clubAward, clubSlug, year } = defineProps<{
   year: string;
 }>();
 
-const { data: members } = useMembers(clubSlug);
+const { data: members } = useMembers(() => clubSlug);
 
 const revealedAwards = ref<string[]>([]);
 
-const { mutate } = useUpdateStep(clubSlug, year);
+const { mutate } = useUpdateStep(
+  () => clubSlug,
+  () => year,
+);
 
 const revealHandler = (awardTitle: string) => {
   revealedAwards.value.push(awardTitle);

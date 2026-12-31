@@ -1,10 +1,10 @@
 <template>
   <div class="relative flex flex-col gap-1.5 text-left">
-    <label :for="inputId" class="text-[13px] font-medium text-white/60">Guess a {{ noun }}</label>
+    <label :for="inputId" class="text-compact font-medium text-white/60">Guess a {{ noun }}</label>
     <div class="flex gap-2">
       <div
         ref="field"
-        class="bg-lowBackground focus-within:ring-primary flex min-w-0 grow items-center rounded-[10px] ring-1 ring-white/[0.12] ring-inset focus-within:ring-2"
+        class="bg-lowBackground focus-within:ring-primary rounded-field flex min-w-0 grow items-center ring-1 ring-white/12 ring-inset focus-within:ring-2"
       >
         <mdicon name="magnify" :size="21" class="ml-3 text-white/40" aria-hidden="true" />
         <input
@@ -18,7 +18,8 @@
           :aria-expanded="isOpen"
           :aria-controls="listId"
           :aria-activedescendant="isOpen ? optionId(activeIndex) : undefined"
-          class="min-h-[50px] min-w-0 grow bg-transparent px-3 text-[15px] text-white placeholder-white/35 focus:outline-hidden"
+          class="text-md min-h-12.5 min-w-0 grow bg-transparent px-3 text-white placeholder-white/35 focus:outline-hidden"
+          @input="onType"
           @focus="open = true"
           @blur="open = false"
           @keydown.down.prevent="move(1)"
@@ -39,7 +40,7 @@
         :id="listId"
         role="listbox"
         :aria-label="`Matching ${noun}s`"
-        class="bg-secondary absolute inset-x-0 top-full z-10 mt-1 overflow-hidden rounded-[10px] shadow-lg ring-1 ring-white/[0.12]"
+        class="bg-secondary rounded-field absolute inset-x-0 top-full z-10 mt-1 overflow-hidden shadow-lg ring-1 ring-white/12"
       >
         <!-- mousedown is prevented so the input keeps focus (and the list stays open) until the click lands. -->
         <li
@@ -74,7 +75,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref, useId, useTemplateRef, watch } from "vue";
+import { computed, ref, useId, useTemplateRef } from "vue";
 
 import { hasElements, hasValue, isDefined } from "@/../lib/checks/checks";
 import { type DailyGameWork } from "@/../lib/types/dailyGame";
@@ -99,10 +100,10 @@ const open = ref(false);
 const matches = computed(() => searchPool(query.value, pool));
 const isOpen = computed(() => open.value && hasElements(matches.value));
 
-watch(query, () => {
+const onType = () => {
   activeIndex.value = 0;
   open.value = true;
-});
+};
 
 const move = (step: number) => {
   if (!hasElements(matches.value)) return;
@@ -126,7 +127,7 @@ const onEnter = () => {
 // restarts it: remove, force a reflow, re-add.
 const shake = () => {
   const el = field.value;
-  if (el === null) return;
+  if (!isDefined(el)) return;
   el.classList.remove("field-shake");
   void el.offsetWidth;
   el.classList.add("field-shake");

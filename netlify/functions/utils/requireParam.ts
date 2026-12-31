@@ -8,9 +8,7 @@ import { type StringRecord } from "./types";
 /**
  * path-parser resolves an unmatched or empty path segment to `undefined` in
  * StringRecord rather than erroring, so any handler that uses a param beyond
- * the clubSlug/listId/year already resolved by middleware needs its own
- * check. Centralizes the hasValue-guard-and-400 that was hand-rolled per
- * param per route, with one consistent message.
+ * the clubSlug/listId/year already resolved by middleware needs this check.
  */
 export function requireParam(
   params: StringRecord,

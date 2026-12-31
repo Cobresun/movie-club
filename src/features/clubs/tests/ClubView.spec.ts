@@ -1,7 +1,10 @@
 import { screen, waitFor } from "@testing-library/vue";
 import { http, HttpResponse } from "msw";
+import { z } from "zod";
 
 import ClubView from "../views/ClubView.vue";
+import { type ClubPreview } from "@/../lib/types/club";
+import club from "@/mocks/data/club";
 import members from "@/mocks/data/members.json";
 import { server } from "@/mocks/server";
 import { logIn, render } from "@/tests/utils";
@@ -114,26 +117,28 @@ describe("ClubView", () => {
     });
 
     it("saves an edited club name", async () => {
-      let body: unknown = null;
+      // Keeps the name it is sent, so a fresh visit shows what was saved.
+      let clubName = club.clubName;
       server.use(
+        http.get("/api/club/:id", () => HttpResponse.json<ClubPreview>({ ...club, clubName })),
         http.put("/api/club/:id/name", async ({ request }) => {
-          body = await request.json();
+          const { name } = z.object({ name: z.string() }).parse(await request.json());
+          clubName = name;
           return new HttpResponse(null, { status: 200 });
         }),
       );
-
-      const { user } = render(ClubView);
+      const { user, unmount } = render(ClubView);
 
       await user.click(await screen.findByRole("button", { name: /Club name/ }));
-
       const nameInput = screen.getByLabelText("Club name");
       await user.clear(nameInput);
       await user.type(nameInput, "Renamed Club");
       await user.click(screen.getByRole("button", { name: "Save" }));
+      expect(await screen.findAllByText("Club name updated successfully")).not.toHaveLength(0);
+      unmount();
+      render(ClubView);
 
-      await waitFor(() => {
-        expect(body).toMatchObject({ name: "Renamed Club" });
-      });
+      expect(await screen.findByRole("heading", { name: "Renamed Club" })).toBeInTheDocument();
     });
 
     it("shows the new club name while the save is still in flight", async () => {
@@ -172,6 +177,18 @@ describe("ClubView", () => {
       expect(screen.getByRole("heading", { name: "Test club" })).toBeInTheDocument();
     });
 
+    it("rejects a club link that ends with a hyphen", async () => {
+      const { user } = render(ClubView);
+
+      await user.click(await screen.findByRole("button", { name: /Club link/ }));
+      const slugInput = screen.getByLabelText("Club link");
+      await user.clear(slugInput);
+      await user.type(slugInput, "movie-night-");
+      await user.click(screen.getByRole("button", { name: "Save" }));
+
+      expect(await screen.findByText("Link cannot start or end with a hyphen")).toBeInTheDocument();
+    });
+
     it("rejects a club link that breaks the slug rules", async () => {
       const { user } = render(ClubView);
 
@@ -198,6 +215,19 @@ describe("ClubView", () => {
 
       expect(await screen.findByLabelText("Fun facts & trivia")).toBeInTheDocument();
     });
+  });
+
+  it("says so when leaving the club fails", async () => {
+    server.use(
+      http.delete("/api/club/:id/members/self", () => new HttpResponse(null, { status: 500 })),
+    );
+    const { user } = render(ClubView);
+
+    await user.click(await screen.findByRole("button", { name: "Leave club" }));
+    await user.click(screen.getByRole("button", { name: "Leave" }));
+
+    expect(await screen.findAllByText("Failed to leave club")).not.toHaveLength(0);
+    expect(screen.queryByText("Leave club?")).not.toBeInTheDocument();
   });
 
   it("confirms before leaving the club", async () => {

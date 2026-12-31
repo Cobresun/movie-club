@@ -6,6 +6,7 @@ import {
   streamingFilter,
 } from "../filterOptions";
 import { type ClubTypeConfig } from "../types";
+import { asMovie } from "./data";
 import { movieDisplay } from "./display";
 import { movieLandingPreview } from "./landingPreview";
 import { letterboxdImport } from "./letterboxd";
@@ -14,7 +15,7 @@ import { makeMovieSimilarity } from "./similarity";
 import { isDefined } from "@/../lib/checks/checks";
 import { releaseYear } from "@/../lib/movie/releaseYear";
 import { ClubType, WorkType } from "@/../lib/types/generated/db";
-import { asMovie, formatRuntime } from "@/common/workDisplay";
+import { formatRuntime } from "@/common/workDisplay";
 
 export const movieClubConfig: ClubTypeConfig = {
   clubType: ClubType.MOVIE,
@@ -45,7 +46,7 @@ export const movieClubConfig: ClubTypeConfig = {
       icon: "calendar-range",
       value: (work) => {
         const movie = asMovie(work.externalData);
-        return movie === undefined ? undefined : releaseYear(movie);
+        return isDefined(movie) ? releaseYear(movie) : undefined;
       },
       step: 1,
       bucket: 5,
@@ -120,7 +121,7 @@ export const movieClubConfig: ClubTypeConfig = {
   browse: browseMovies,
   stats: {
     pluralNoun: "Movies",
-    countLabel: "movies watched",
+    countLabel: (count) => (count === 1 ? "movie watched" : "movies watched"),
     countIcon: "filmstrip",
     shareTitle: "Movie Club Statistics",
   },

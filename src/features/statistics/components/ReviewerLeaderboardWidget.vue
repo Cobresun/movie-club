@@ -30,14 +30,17 @@
                 <span
                   v-if="entry.title"
                   class="shrink-0 rounded px-2 py-0.5 text-xs font-semibold"
-                  :class="titleBadgeClass(entry.title)"
+                  :class="
+                    entry.title === 'The Softie'
+                      ? 'bg-emerald-900/40 text-emerald-300'
+                      : 'bg-rose-900/40 text-rose-300'
+                  "
                 >
                   {{ entry.title }}
                 </span>
               </div>
               <p class="mt-0.5 text-xs text-slate-400">
-                {{ entry.reviewCount }}
-                {{ entry.reviewCount === 1 ? "review" : "reviews" }}
+                {{ countLabel(entry.reviewCount, "review") }}
               </p>
             </div>
           </div>
@@ -68,6 +71,7 @@ import { computeMemberLeaderboard } from "../statsComputers";
 import { type WorkStatsData } from "../types";
 import { memberSeriesColor } from "@/common/chartPalette";
 import WidgetShell from "@/common/components/WidgetShell.vue";
+import { countLabel } from "@/common/countLabel";
 
 const { workData, members } = defineProps<{
   workData: WorkStatsData[];
@@ -80,10 +84,5 @@ const leaderboard = computed(() => computeMemberLeaderboard(workData, members));
 function memberColor(memberId: string): string {
   const index = members.findIndex((member) => member.id === memberId);
   return memberSeriesColor(Math.max(0, index));
-}
-
-function titleBadgeClass(title: string): string {
-  if (title === "The Softie") return "bg-emerald-900/40 text-emerald-300";
-  return "bg-rose-900/40 text-rose-300";
 }
 </script>

@@ -31,7 +31,7 @@ const { clubType, dailyGame, today, finishedOn } = defineProps<{
   finishedOn: (date: string) => boolean;
 }>();
 
-const { data } = useDailyGameArchive(clubType);
+const { data } = useDailyGameArchive(() => clubType);
 
 // The newest past day the player hasn't finished. Today has its own link.
 const missed = computed(() =>

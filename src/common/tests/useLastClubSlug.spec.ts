@@ -6,6 +6,7 @@ import {
   setLastClubSection,
   setLastClubSlug,
 } from "../composables/useLastClubSlug";
+import { isDefined } from "@/../lib/checks/checks";
 import { DEFAULT_CLUB_SETTINGS } from "@/../lib/types/club";
 import { ClubType } from "@/../lib/types/generated/db";
 
@@ -38,7 +39,7 @@ describe("last club slug", () => {
   });
 
   it("has no default when the member has no clubs", () => {
-    expect(resolveDefaultClubSlug([])).toBeNull();
+    expect(resolveDefaultClubSlug([])).toBeUndefined();
   });
 });
 
@@ -85,7 +86,7 @@ describe("rememberClubSection", () => {
     clubSlug: string | undefined,
     ...names: (string | undefined)[]
   ): Parameters<typeof rememberClubSection>[0] => ({
-    params: clubSlug === undefined ? {} : { clubSlug },
+    params: isDefined(clubSlug) ? { clubSlug } : {},
     matched: names.map((name) => ({ name })),
   });
 

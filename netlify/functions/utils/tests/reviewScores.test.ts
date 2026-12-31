@@ -1,10 +1,8 @@
 /**
  * Tests for netlify/functions/utils/reviewScores.ts
  *
- * `buildReviewScores` is the single place the reviews payload's `scores` map is
- * assembled (#421 extracted it so the list endpoint and the per-work polling
- * endpoint cannot drift), so its filtering and averaging rules are worth
- * pinning down.
+ * The list endpoint and the per-work polling endpoint both assemble the `scores`
+ * map here, so its filtering and averaging rules are worth pinning down.
  */
 
 import { buildReviewScores, type ScoreEntry } from "../reviewScores";

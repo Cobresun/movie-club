@@ -1,6 +1,6 @@
 <template>
   <div>
-    <div v-if="errorMessage" class="mb-4 rounded bg-red-900/50 p-3 text-sm text-red-300">
+    <div v-if="hasValue(errorMessage)" class="mb-4 rounded bg-red-900/50 p-3 text-sm text-red-300">
       {{ errorMessage }}
     </div>
 
@@ -19,42 +19,28 @@
         type="password"
         required
         revealable
-        :minlength="8"
+        :minlength="PASSWORD_MIN_LENGTH"
         placeholder="At least 8 characters"
         hint="At least 8 characters."
       />
 
       <label
-        class="duration-fast ease-standard -mx-2 flex min-h-[56px] cursor-pointer items-center gap-3 rounded-lg border-t border-white/10 px-2 transition-colors hover:bg-white/5"
+        class="duration-fast ease-standard -mx-2 flex min-h-14 cursor-pointer items-center gap-3 rounded-lg border-t border-white/10 px-2 transition-colors hover:bg-white/5"
       >
         <span class="flex grow flex-col gap-0.5">
-          <span class="text-text text-[15px] font-medium">Sign out of all other devices</span>
+          <span class="text-text text-md font-medium">Sign out of all other devices</span>
           <span class="text-xs text-white/40">Ends every session except this one</span>
         </span>
-        <input
-          v-model="revokeOtherSessions"
-          type="checkbox"
-          class="peer sr-only"
-          aria-label="Sign out of all other devices"
-        />
-        <span
-          class="duration-base ease-standard peer-checked:bg-primary peer-focus-visible:ring-highlight relative h-[22px] w-11 shrink-0 rounded-full py-0.5 pl-1 transition-colors peer-focus-visible:ring-2"
-          :class="revokeOtherSessions ? 'bg-primary' : 'bg-gray-600'"
-        >
-          <span
-            class="duration-base ease-standard block h-[18px] w-[18px] transform rounded-full bg-white shadow transition-transform"
-            :class="{ 'translate-x-full': revokeOtherSessions }"
-          />
-        </span>
+        <VSwitch v-model="revokeOtherSessions" aria-label="Sign out of all other devices" />
       </label>
 
-      <button
+      <v-btn
         type="submit"
         :disabled="isLoading"
-        class="bg-primary text-text duration-fast ease-standard flex min-h-[52px] w-full items-center justify-center rounded-md text-base font-bold tracking-wide transition hover:brightness-110 active:scale-[0.99] disabled:cursor-not-allowed disabled:bg-gray-600"
+        class="min-h-13 w-full disabled:cursor-not-allowed"
       >
         {{ isLoading ? "Updating…" : "Update password" }}
-      </button>
+      </v-btn>
     </form>
   </div>
 </template>
@@ -63,7 +49,9 @@
 import { ref } from "vue";
 import { useToast } from "vue-toastification";
 
-import { isDefined } from "../../../../lib/checks/checks.js";
+import { hasValue } from "../../../../lib/checks/checks.js";
+import VSwitch from "@/common/components/VSwitch.vue";
+import { PASSWORD_MIN_LENGTH, passwordSchema } from "@/common/passwordSchema";
 import { authClient } from "@/lib/auth-client";
 
 const toast = useToast();
@@ -77,8 +65,9 @@ const errorMessage = ref("");
 const handleSubmit = async () => {
   errorMessage.value = "";
 
-  if (newPassword.value.length < 8) {
-    errorMessage.value = "New password must be at least 8 characters.";
+  const parsed = passwordSchema("New password").safeParse(newPassword.value);
+  if (!parsed.success) {
+    errorMessage.value = parsed.error.issues[0]?.message ?? "Invalid password";
     return;
   }
 
@@ -97,16 +86,12 @@ const handleSubmit = async () => {
     });
 
     if (error) {
-      if (
-        isDefined(error.message) &&
-        (error.message?.toLowerCase().includes("incorrect") ||
-          error.message?.toLowerCase().includes("invalid"))
-      ) {
+      const message = error.message?.toLowerCase() ?? "";
+      if (message.includes("incorrect") || message.includes("invalid")) {
         errorMessage.value = "Current password is incorrect.";
       } else {
         errorMessage.value = error.message ?? "Failed to change password. Please try again.";
       }
-      isLoading.value = false;
       return;
     }
 

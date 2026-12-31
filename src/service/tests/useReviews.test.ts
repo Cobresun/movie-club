@@ -1,6 +1,7 @@
 import { http, HttpResponse } from "msw";
 import { z } from "zod";
 
+import { isDefined } from "../../../lib/checks/checks";
 import { type ReviewScores } from "../../../lib/types/lists";
 import { useReviewsList } from "../useList";
 import {
@@ -35,14 +36,6 @@ function contents(thread: ReturnType<typeof useReviewComments>) {
   return thread.data.value?.map((c) => (c.spoiler ? `${c.content} (spoiler)` : c.content));
 }
 
-// ---------------------------------------------------------------------------
-// useSubmitScore
-//
-// The create and update mutations it picks between are module-private, so both
-// paths are driven through this — the surface ReviewScore, ScoreEntryPanel and
-// ScoreAssistModal actually call.
-// ---------------------------------------------------------------------------
-
 describe("useSubmitScore", () => {
   /**
    * One work on the reviews list, behind an API that scores it the way the real
@@ -59,7 +52,7 @@ describe("useSubmitScore", () => {
       externalId: "550",
       createdDate: "2024-05-28T04:46:37.751Z",
       reviewId: existing.reviewId,
-      scores: existing.score === undefined ? {} : scoresOf(existing.score),
+      scores: isDefined(existing.score) ? scoresOf(existing.score) : {},
     };
 
     return [
@@ -68,7 +61,7 @@ describe("useSubmitScore", () => {
       http.post("/api/club/:id/reviews", async ({ request }) => {
         const { workId, score } = createReviewSchema.parse(await request.json());
         if (workId !== work.id) return new HttpResponse(null, { status: 404 });
-        if (work.reviewId !== undefined) return new HttpResponse(null, { status: 409 });
+        if (isDefined(work.reviewId)) return new HttpResponse(null, { status: 409 });
         work.reviewId = "rev-42";
         work.scores = scoresOf(score);
         return HttpResponse.json({});
@@ -148,10 +141,7 @@ describe("useDeleteScore", () => {
       createdDate: "2024-05-28T04:46:37.751Z",
       scores,
     };
-    let release!: () => void;
-    const answered = new Promise<void>((resolve) => {
-      release = resolve;
-    });
+    const { promise: answered, resolve: release } = Promise.withResolvers<void>();
 
     return {
       handlers: [

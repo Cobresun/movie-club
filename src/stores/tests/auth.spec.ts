@@ -125,8 +125,7 @@ describe("the remembered member", () => {
   });
 
   it("predicts nothing for a cold load whose last session was signed out", async () => {
-    // The reported bug: with nobody remembered, a still-resolving session must
-    // not put a club home on screen — the visitor may well be headed for the
+    // With nobody remembered, a still-resolving session must not put a club home on screen — the visitor may well be headed for the
     // landing page. The router still waits (isAppLoading), it just waits on a
     // blank.
     const store = await mountWithPendingSession();
@@ -187,8 +186,8 @@ describe("navigateAfterAuth", () => {
 
   it("keeps the loading gate up until the router has landed", async () => {
     // A push left pending, so the flag can be inspected in the window between
-    // "clubs resolved" and "navigation complete" — the window where the app
-    // used to drop the gate and paint the logged-out landing page.
+    // "clubs resolved" and "navigation complete" — where dropping the
+    // gate would paint the logged-out landing page.
     let landOnDestination = (): void => undefined;
     router().push.mockReturnValueOnce(
       new Promise<void>((resolve) => {

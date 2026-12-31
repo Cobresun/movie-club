@@ -32,7 +32,7 @@
 import { useTemplateRef } from "vue";
 
 import { isDefined } from "../../../../../lib/checks/checks.js";
-import { SeasonNode, seasonPanelId, seasonTabId } from "../../reviewTree";
+import { SeasonNode, seasonPanelId, seasonTabId } from "../../tv/reviewTree";
 
 const props = defineProps<{
   showId: string;

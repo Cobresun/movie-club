@@ -1,6 +1,6 @@
 <template>
   <section class="mt-6 border-t border-white/10 pt-5">
-    <h2 class="pb-3 text-[11px] font-semibold tracking-widest text-white/45 uppercase">
+    <h2 class="text-2xs pb-3 font-semibold tracking-widest text-white/45 uppercase">
       Delete account
     </h2>
 
@@ -11,14 +11,18 @@
 
     <button
       v-if="!isConfirming"
-      class="duration-fast ease-standard min-h-[52px] w-full rounded-md border border-red-500 font-bold text-red-400 transition-colors hover:bg-red-500/10"
+      class="duration-fast ease-standard min-h-13 w-full rounded-md border border-red-500 font-bold text-red-400 transition-colors hover:bg-red-500/10"
       @click="isConfirming = true"
     >
       Delete account
     </button>
 
     <form v-else class="flex flex-col gap-4" @submit.prevent="confirmDelete">
-      <div v-if="errorMessage" role="alert" class="rounded bg-red-900/50 p-3 text-sm text-red-300">
+      <div
+        v-if="hasValue(errorMessage)"
+        role="alert"
+        class="rounded bg-red-900/50 p-3 text-sm text-red-300"
+      >
         {{ errorMessage }}
       </div>
 
@@ -34,7 +38,7 @@
       <div class="flex gap-3">
         <button
           type="button"
-          class="min-h-[52px] flex-1 rounded-md bg-gray-600 font-bold text-white hover:brightness-110 disabled:opacity-50"
+          class="min-h-13 flex-1 rounded-md bg-gray-600 font-bold text-white hover:brightness-110 disabled:opacity-50"
           :disabled="isPending"
           @click="cancel"
         >
@@ -42,7 +46,7 @@
         </button>
         <button
           type="submit"
-          class="min-h-[52px] flex-1 rounded-md bg-red-500 font-bold text-white hover:brightness-110 disabled:opacity-50"
+          class="min-h-13 flex-1 rounded-md bg-red-500 font-bold text-white hover:brightness-110 disabled:opacity-50"
           :disabled="isPending || isCheckingPassword"
         >
           {{ isPending ? "Deleting…" : "Delete my account" }}
@@ -55,7 +59,7 @@
 <script setup lang="ts">
 import { ref } from "vue";
 
-import { isTrue } from "../../../../lib/checks/checks.js";
+import { hasValue, isTrue } from "../../../../lib/checks/checks.js";
 import { useDeleteAccount, useHasPassword } from "@/service/useUser";
 
 const isConfirming = ref(false);

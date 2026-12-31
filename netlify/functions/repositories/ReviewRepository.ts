@@ -1,5 +1,6 @@
 import { WorkListSystemType } from "../../../lib/types/generated/db";
 import { db } from "../utils/database";
+import { clubListId, clubListIds } from "./ListRepository";
 
 class ReviewRepository {
   // Media-agnostic: one row per (work, review), for every work on the
@@ -89,12 +90,12 @@ class ReviewRepository {
    * client could update, so two quick saves both arrive here; they leave one
    * row, which keeps the date of the first.
    */
-  async setScore(listId: string, workId: string, userId: string, score: number) {
+  async setScore(clubId: string, listId: string, workId: string, userId: string, score: number) {
     return db.transaction().execute(async (trx) => {
       const updated = await trx
         .updateTable("review")
         .set({ score })
-        .where("list_id", "=", listId)
+        .where("list_id", "=", clubListId(clubId, listId))
         .where("user_id", "=", userId)
         .where("work_id", "=", workId)
         .executeTakeFirst();
@@ -102,7 +103,8 @@ class ReviewRepository {
 
       await trx
         .insertInto("review")
-        .values({ list_id: listId, work_id: workId, user_id: userId, score })
+
+        .values({ list_id: clubListId(clubId, listId), work_id: workId, user_id: userId, score })
         .execute();
     });
   }
@@ -121,17 +123,22 @@ class ReviewRepository {
       .executeTakeFirst();
   }
 
-  updateScore(id: string, score: number) {
+  updateScore(clubId: string, id: string, score: number) {
     return db
       .updateTable("review")
       .set("score", score)
       .set("created_date", new Date())
       .where("id", "=", id)
+      .where("list_id", "in", clubListIds(clubId))
       .execute();
   }
 
-  async deleteById(id: string) {
-    return db.deleteFrom("review").where("id", "=", id).execute();
+  async deleteById(clubId: string, id: string) {
+    return db
+      .deleteFrom("review")
+      .where("id", "=", id)
+      .where("list_id", "in", clubListIds(clubId))
+      .execute();
   }
 
   async getReviewsByWorkId(clubId: string, workId: string) {

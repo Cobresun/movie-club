@@ -257,8 +257,8 @@ class TvProvider implements MediaProvider {
       const cast = byShow.get(row.external_id) ?? [];
       cast.push({
         name: row.actor_name,
-        character: row.character_name,
-        profilePath: row.profile_path,
+        character: row.character_name ?? undefined,
+        profilePath: row.profile_path ?? undefined,
       });
       byShow.set(row.external_id, cast);
     }

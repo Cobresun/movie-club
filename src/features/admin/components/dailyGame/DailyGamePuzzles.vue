@@ -94,11 +94,12 @@ import {
   MIN_RATED_PLAYERS,
   puzzleDifficulty,
 } from "../../dailyGameMetrics";
-import { formatBucket, formatCount, percentOf, pluralize } from "../../formatMetrics";
+import { formatBucket, formatCount, percentOf } from "../../formatMetrics";
 import { rangeWithin } from "../../ranges";
 import DifficultyBadge from "./DifficultyBadge.vue";
+import SegmentedToggle from "@/common/components/SegmentedToggle.vue";
 import WidgetShell from "@/common/components/WidgetShell.vue";
-import SegmentedToggle from "@/features/statistics/components/SegmentedToggle.vue";
+import { countLabel } from "@/common/countLabel";
 
 const ORDER_OPTIONS = [
   { value: "newest", label: "Newest" },
@@ -129,7 +130,7 @@ const summary = computed(() => {
   const counts: Record<Difficulty | "unrated", number> = { easy: 0, fair: 0, hard: 0, unrated: 0 };
   for (const puzzle of props.puzzles) counts[puzzleDifficulty(puzzle) ?? "unrated"] += 1;
   return [
-    pluralize(counts.easy, "easy puzzle", "easy puzzles"),
+    countLabel(counts.easy, "easy puzzle"),
     `${formatCount(counts.fair)} fair`,
     `${formatCount(counts.hard)} hard`,
     `${formatCount(counts.unrated)} with too few players`,

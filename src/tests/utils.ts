@@ -5,9 +5,8 @@ import userEvent from "@testing-library/user-event";
 import { type RenderOptions, render as testingLibraryRender } from "@testing-library/vue";
 import mdiVue from "mdi-vue/v3";
 import { TransitionGroup, createApp } from "vue";
-import { type RouteLocationMatched } from "vue-router";
-import { useRoute } from "vue-router";
-import Toast from "vue-toastification";
+import { type RouteLocationMatched, useRoute } from "vue-router";
+import Toast, { EventBus } from "vue-toastification";
 
 import PiniaStoreHelperTest from "./PiniaStoreHelper.test.vue";
 import EmptyState from "@/common/components/EmptyState.vue";
@@ -24,6 +23,17 @@ import LazyLoad from "@/directives/LazyLoad";
 import Reveal from "@/directives/Reveal";
 import memberData from "@/mocks/data/member.json";
 import { useAuthStore } from "@/stores/auth";
+
+/**
+ * Toast options that keep a render's toasts to itself. By default every
+ * installed plugin shows every toast, in a container that outlives its test.
+ */
+const isolatedToasts = () => {
+  const container = document.createElement("div");
+  document.body.append(container);
+  onTestFinished(() => container.remove());
+  return { container, eventBus: new EventBus() };
+};
 
 export const render = <C>(component: C, options: Partial<RenderOptions<C>> = {}) => {
   const user = userEvent.setup();
@@ -61,7 +71,7 @@ export const render = <C>(component: C, options: Partial<RenderOptions<C>> = {})
           ],
           pinia,
           [mdiVue, { icons: mdijs }],
-          Toast,
+          [Toast, isolatedToasts()],
         ],
         directives: { "lazy-load": LazyLoad, reveal: Reveal },
         stubs: {
@@ -75,6 +85,12 @@ export const render = <C>(component: C, options: Partial<RenderOptions<C>> = {})
             template: "<a :href=\"typeof to === 'string' ? to : '#'\"><slot /></a>",
           },
           "router-view": true,
+          // VTU's own stub drops the children's wrapper, and vue-toastification
+          // keeps its toasts in a transition group: this keeps them findable.
+          "transition-group": {
+            props: ["tag"],
+            template: '<component :is="tag" v-if="tag"><slot /></component><slot v-else />',
+          },
           ...(Array.isArray(options.global?.stubs)
             ? Object.fromEntries(options.global.stubs.map((s: string) => [s, true]))
             : options.global?.stubs),
@@ -126,18 +142,19 @@ export const returnToPage = () => {
  */
 export const logIn = (pinia: TestingPinia) => {
   const authStore = useAuthStore(pinia);
-  // @ts-expect-error Overwriting readonly property for testing purposes
-  authStore.user = {
-    id: memberData.id,
-    email: memberData.email,
-    name: memberData.name,
-    image: memberData.image,
-    createdAt: new Date(),
-    updatedAt: new Date(),
-    emailVerified: true,
-  };
-  // @ts-expect-error Forcing logged in to true for testing
-  authStore.isLoggedIn = true;
+  // Both are readonly on the real store; testing pinia makes them writable.
+  Object.assign(authStore, {
+    user: {
+      id: memberData.id,
+      email: memberData.email,
+      name: memberData.name,
+      image: memberData.image,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+      emailVerified: true,
+    },
+    isLoggedIn: true,
+  });
   // Views that mutate the profile call `refreshSession()` in a mutation's
   // `onSettled` and chain onto it; a bare testing-pinia action stub returns
   // undefined, so the chained `.catch()` would throw.
@@ -156,11 +173,11 @@ export const logIn = (pinia: TestingPinia) => {
  */
 export const withSetup = <T>(composable: () => T) => {
   const pinia = createTestingPinia();
-  let result!: T;
+  const results: T[] = [];
 
   const app = createApp({
     setup() {
-      result = composable();
+      results.push(composable());
       return () => null;
     },
   });
@@ -170,11 +187,11 @@ export const withSetup = <T>(composable: () => T) => {
   app.use(VueQueryPlugin, {
     queryClientConfig: { defaultOptions: { queries: { retry: false } } },
   });
-  app.use(Toast);
+  app.use(Toast, isolatedToasts());
   app.mount(document.createElement("div"));
 
   return {
-    result,
+    result: results[0],
     pinia,
     unmount: () => {
       app.unmount();

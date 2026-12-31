@@ -1,4 +1,5 @@
 import { screen, waitFor } from "@testing-library/vue";
+import { http } from "msw";
 
 import ManageListsModal from "../components/ManageListsModal.vue";
 import { clubList, clubListsApi } from "@/mocks/lists";
@@ -24,10 +25,38 @@ describe("ManageListsModal", () => {
     await screen.findByText("Watch List");
 
     await user.type(screen.getByPlaceholderText("New list name…"), "Sci-Fi");
-    await user.click(screen.getByRole("button", { name: "+ Create" }));
+    await user.click(screen.getByRole("button", { name: "Create" }));
 
     await expect(screen.findByText("Sci-Fi")).resolves.toBeInTheDocument();
     expect(screen.getByText("Watch List")).toBeInTheDocument();
+  });
+
+  it("holds a new list's rename and delete until the server has made it", async () => {
+    let finishCreate = () => {};
+    const created = new Promise<void>((resolve) => {
+      finishCreate = resolve;
+    });
+    server.use(
+      http.post("/api/club/:id/list", async () => {
+        await created;
+      }),
+      ...clubListsApi(),
+    );
+
+    const { user } = render(ManageListsModal, { props });
+    await screen.findByText("Watch List");
+
+    await user.type(screen.getByLabelText("New list name"), "Sci-Fi");
+    await user.click(screen.getByRole("button", { name: "Create" }));
+
+    await expect(screen.findByRole("button", { name: "Rename Sci-Fi" })).resolves.toBeDisabled();
+    expect(screen.getByRole("button", { name: "Delete Sci-Fi" })).toBeDisabled();
+
+    finishCreate();
+
+    await waitFor(() => {
+      expect(screen.getByRole("button", { name: "Rename Sci-Fi" })).toBeEnabled();
+    });
   });
 
   it("renames an existing list", async () => {

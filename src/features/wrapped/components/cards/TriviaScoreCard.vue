@@ -7,13 +7,15 @@
     <p class="mt-2 text-3xl font-semibold">guessed right</p>
     <p class="mt-6 text-lg text-white/80">{{ verdict }}</p>
     <p v-if="skippedCount > 0" class="mt-2 text-sm text-white/60">
-      {{ skippedCount }} {{ skippedCount === 1 ? "question" : "questions" }} skipped
+      {{ countLabel(skippedCount, "question") }} skipped
     </p>
   </div>
 </template>
 
 <script setup lang="ts">
 import { computed } from "vue";
+
+import { countLabel } from "@/common/countLabel";
 
 const props = defineProps<{
   correctCount: number;

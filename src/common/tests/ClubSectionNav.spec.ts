@@ -44,7 +44,7 @@ describe("ClubSectionNav", () => {
     ]);
   });
 
-  it("no longer offers a Club tab", async () => {
+  it("has no Club tab", async () => {
     render(ClubSectionNav, { props: { clubSlug: "test-club" } });
 
     expect(await screen.findByRole("link", { name: "Reviews" })).toBeInTheDocument();

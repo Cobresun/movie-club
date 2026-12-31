@@ -7,7 +7,7 @@
     <div class="space-y-2">
       <div
         v-for="work in activeEntries"
-        :key="work.title"
+        :key="work.id"
         class="bg-background/50 flex items-center gap-3 rounded-lg border border-slate-700/30 px-3 py-2.5"
       >
         <img
@@ -29,7 +29,7 @@
           <div class="mt-1 flex flex-wrap gap-1">
             <span
               v-for="s in work.scores"
-              :key="s.name"
+              :key="s.memberId"
               class="rounded bg-slate-700/40 px-1.5 py-0.5 text-xs text-slate-400"
             >
               {{ firstName(s.name) }}: {{ s.score }}
@@ -57,7 +57,7 @@ import { computed, ref } from "vue";
 import { Member } from "../../../../lib/types/club";
 import { computeClubConsensus } from "../statsComputers";
 import { type WorkStatsData } from "../types";
-import SegmentedToggle from "./SegmentedToggle.vue";
+import SegmentedToggle from "@/common/components/SegmentedToggle.vue";
 import WidgetShell from "@/common/components/WidgetShell.vue";
 import { firstName } from "@/common/memberName";
 

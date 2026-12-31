@@ -43,7 +43,7 @@ const film = (overrides: Partial<MovieDataSummary> = {}): MovieDataSummary => ({
   ...overrides,
 });
 
-const director = (name: string) => ({ name, profilePath: null });
+const director = (name: string) => ({ name });
 
 /** Ranks `works` against the first, which is the answer. */
 const rank = (works: Record<string, MovieGameData>) =>

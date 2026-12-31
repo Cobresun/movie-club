@@ -11,7 +11,7 @@
   >
     <div
       aria-hidden="true"
-      class="duration-slow ease-emphasized absolute inset-y-0 left-0 transition-[width]"
+      class="duration-slow ease-emphasized transition-width absolute inset-y-0 left-0"
       :class="{
         'bg-green-600/40': guess.temperature === 'hot',
         'bg-yellow-500/30': guess.temperature === 'warm',
@@ -142,7 +142,7 @@ watch(
   () => nudge,
   () => {
     const el = row.value;
-    if (el === null) return;
+    if (!isDefined(el)) return;
     el.classList.remove("nudge");
     void el.offsetWidth;
     el.classList.add("nudge");

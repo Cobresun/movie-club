@@ -1,8 +1,8 @@
 import { screen } from "@testing-library/vue";
 
 import NameLeaderboardWidget from "../components/NameLeaderboardWidget.vue";
-import { bookAuthors } from "../statsComputers";
-import { type BookData } from "../types";
+import { bookAuthors } from "../metadata/book";
+import { type WorkStatsData } from "../types";
 import { makeBook, makeExternalBook } from "./fixtures";
 import { ClubType } from "@/../lib/types/generated/db";
 import { mockIntersectionObserver } from "@/mocks/IntersectionObserver";
@@ -10,7 +10,7 @@ import { render } from "@/tests/utils";
 
 mockIntersectionObserver();
 
-const renderAuthors = (bookData: BookData[]) =>
+const renderAuthors = (bookData: WorkStatsData[]) =>
   render(NameLeaderboardWidget, {
     props: {
       works: bookData,

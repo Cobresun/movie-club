@@ -9,9 +9,8 @@ import {
   type NonEmptyArray,
 } from "../checks";
 
-// The "narrows the type inside the guard" tests let the guard's `asserts`
-// signature drive TypeScript's narrowing. The conditionals that provide it are
-// declared here (module scope) rather than inside the test bodies.
+// `asserts` wrappers let the "narrows" tests type-check the guards' narrowing
+// without a conditional in the test body.
 function guardDefined<T>(value: T | null | undefined): asserts value is T {
   if (!isDefined(value)) {
     throw new Error("Expected value to be defined");
@@ -43,8 +42,6 @@ function guardHasElements<T>(
     throw new Error("Expected array to have elements");
   }
 }
-
-// ---------- isDefined ----------
 
 describe("isDefined", () => {
   it("returns true for a string value", () => {
@@ -82,12 +79,9 @@ describe("isDefined", () => {
   it("narrows the type to non-nullable T", () => {
     const value: string | null = "test";
     guardDefined(value);
-    // TypeScript should infer value as string here
     expect(value.toUpperCase()).toBe("TEST");
   });
 });
-
-// ---------- hasValue ----------
 
 describe("hasValue", () => {
   it("returns true for a non-empty string", () => {
@@ -95,7 +89,6 @@ describe("hasValue", () => {
   });
 
   it("returns true for a single space", () => {
-    // A space is a non-empty string
     expect(hasValue(" ")).toBe(true);
   });
 
@@ -121,8 +114,6 @@ describe("hasValue", () => {
     expect(value.length).toBeGreaterThan(0);
   });
 });
-
-// ---------- isString ----------
 
 describe("isString", () => {
   it("returns true for a string literal", () => {
@@ -164,8 +155,6 @@ describe("isString", () => {
   });
 });
 
-// ---------- isTrue ----------
-
 describe("isTrue", () => {
   it("returns true for the boolean true", () => {
     expect(isTrue(true)).toBe(true);
@@ -194,12 +183,9 @@ describe("isTrue", () => {
   it("narrows unknown to true inside the guard", () => {
     const value: unknown = true;
     guardIsTrue(value);
-    // TypeScript should see value as `true`
     expect(value).toBe(true);
   });
 });
-
-// ---------- hasElements ----------
 
 describe("hasElements", () => {
   it("returns true for a non-empty array", () => {
@@ -235,12 +221,9 @@ describe("hasElements", () => {
   it("narrows to NonEmptyArray inside the guard", () => {
     const arr: string[] | null = ["a", "b"];
     guardHasElements(arr);
-    // The first element is guaranteed to exist by the NonEmptyArray type
     expect(arr[0]).toBe("a");
   });
 });
-
-// ---------- ensure ----------
 
 describe("ensure", () => {
   it("returns the value when it is defined", () => {
@@ -289,8 +272,6 @@ describe("ensure", () => {
     expect(ensure(arr)).toBe(arr);
   });
 });
-
-// ---------- filterUndefinedProperties ----------
 
 describe("filterUndefinedProperties", () => {
   it("returns the same key-value pairs when all values are defined", () => {

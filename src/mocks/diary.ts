@@ -37,7 +37,7 @@ export const diaryApi = () => {
     http.get("/api/club/:id/members", () => HttpResponse.json<Member[]>([member])),
     http.get("/api/club/:id/list", () =>
       HttpResponse.json<ClubListSummary[]>([
-        { id: WATCH_LIST_ID, title: "Watch List", systemType: null, itemCount: watchList.length },
+        { id: WATCH_LIST_ID, title: "Watch List", itemCount: watchList.length },
       ]),
     ),
     http.get("/api/club/:id/list/reviews", () =>

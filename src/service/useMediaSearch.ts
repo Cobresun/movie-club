@@ -1,6 +1,7 @@
 import { keepPreviousData, useInfiniteQuery, useQuery } from "@tanstack/vue-query";
 import { computed, type MaybeRefOrGetter, toValue } from "vue";
 
+import { hasValue } from "@/../lib/checks/checks";
 import { type ClubType } from "@/../lib/types/generated/db";
 import { clubTypeConfig, type WorkSearchResult } from "@/common/clubType";
 
@@ -32,17 +33,17 @@ export function useBrowse(
 export function useMediaSearch(
   clubType: MaybeRefOrGetter<ClubType>,
   query: MaybeRefOrGetter<string>,
-  enabled: boolean,
+  enabled: MaybeRefOrGetter<boolean>,
 ) {
   return useQuery<WorkSearchResult[]>({
     queryKey: computed(() => ["media-search", toValue(clubType), toValue(query)]),
-    enabled,
+    enabled: () => toValue(enabled),
     // Each new query is a new key; hold the last results until it answers
     // rather than emptying the grid between them.
     placeholderData: keepPreviousData,
     queryFn: async ({ signal }) => {
       const trimmed = toValue(query).trim();
-      if (trimmed.length === 0) return [];
+      if (!hasValue(trimmed)) return [];
       return clubTypeConfig(toValue(clubType)).search(trimmed, signal);
     },
   });

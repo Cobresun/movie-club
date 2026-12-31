@@ -1,6 +1,6 @@
 import { screen } from "@testing-library/vue";
 
-import GenresWidget from "../components/GenresWidget.vue";
+import GenresWidget from "../components/movie/GenresWidget.vue";
 import { makeMember, makeMovie } from "./fixtures";
 import { mockIntersectionObserver } from "@/mocks/IntersectionObserver";
 import { render } from "@/tests/utils";
@@ -18,7 +18,7 @@ const movieData = [
   makeMovie({ id: "5", genres: ["Horror"], average: 3, userScores: { m1: 1, m2: 5 } }),
 ];
 
-const props = { movieData, members };
+const props = { movies: movieData, members };
 
 describe("GenresWidget", () => {
   it("opens on the top-rated view, split into most and least loved", () => {
@@ -64,7 +64,7 @@ describe("GenresWidget", () => {
 
   it("still shows watch counts when no genre reaches the two-movie scoring minimum", async () => {
     const { user } = render(GenresWidget, {
-      props: { members, movieData: [makeMovie({ genres: ["Documentary"], average: 8 })] },
+      props: { members, movies: [makeMovie({ genres: ["Documentary"], average: 8 })] },
     });
 
     expect(screen.getByRole("heading", { name: "Genres" })).toBeInTheDocument();
@@ -75,13 +75,13 @@ describe("GenresWidget", () => {
   });
 
   it("renders nothing when no movie carries any genre", () => {
-    render(GenresWidget, { props: { members, movieData: [makeMovie({ genres: [] })] } });
+    render(GenresWidget, { props: { members, movies: [makeMovie({ genres: [] })] } });
 
     expect(screen.queryByRole("heading", { name: "Genres" })).not.toBeInTheDocument();
   });
 
   it("renders nothing for a club with no movies", () => {
-    render(GenresWidget, { props: { members, movieData: [] } });
+    render(GenresWidget, { props: { members, movies: [] } });
 
     expect(screen.queryByRole("heading", { name: "Genres" })).not.toBeInTheDocument();
   });

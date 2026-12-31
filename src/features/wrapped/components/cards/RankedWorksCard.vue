@@ -14,7 +14,7 @@
       </p>
       <p class="flex shrink-0 flex-col items-end">
         <span class="text-3xl font-bold tabular-nums">{{ work.average.toFixed(1) }}</span>
-        <span class="text-[10px] font-semibold tracking-widest text-white/60 uppercase">avg</span>
+        <span class="text-3xs font-semibold tracking-widest text-white/60 uppercase">avg</span>
       </p>
     </li>
   </ol>

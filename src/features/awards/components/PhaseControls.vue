@@ -27,7 +27,12 @@
       </v-btn>
     </div>
 
-    <v-modal v-if="confirming" size="sm" @close="confirming = undefined">
+    <v-modal
+      v-if="confirming"
+      size="sm"
+      :label="`${confirming.label}?`"
+      @close="confirming = undefined"
+    >
       <div class="flex flex-col gap-4 text-left">
         <h2 class="text-xl font-bold">{{ confirming.label }}?</h2>
         <p>{{ confirming.confirm }}</p>
@@ -83,15 +88,17 @@ const progress = computed(() => {
   const work = PHASE_WORK[clubAward.step];
   if (!hasValue(work)) return undefined;
   const finished = members.length - waitingOn.value.length;
-  return `${finished} of ${members.length} members have finished ${work}`;
+  const have = members.length === 1 ? "member has" : "members have";
+  return `${finished} of ${members.length} ${have} finished ${work}`;
 });
 
-const listNames = (people: Member[]) => {
-  const names = people.map((member) => member.name);
-  return names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names.at(-1)}` : names[0];
-};
+const nameList = new Intl.ListFormat("en-GB");
+const listNames = (people: Member[]) => nameList.format(people.map((member) => member.name));
 
-const { mutate } = useUpdateStep(clubSlug, year);
+const { mutate } = useUpdateStep(
+  () => clubSlug,
+  () => year,
+);
 const confirming = ref<PhaseTransition>();
 const move = (step: AwardsStep) => {
   confirming.value = undefined;

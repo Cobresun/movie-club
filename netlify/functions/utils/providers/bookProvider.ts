@@ -51,7 +51,7 @@ class BookProvider implements MediaProvider {
 
   async fetchAndCacheDetails(externalId: string): Promise<void> {
     // Skip the Google Books round trip when details are already cached — the
-    // scheduled refresh keeps them fresh (mirrors the movie provider).
+    // scheduled refresh keeps them fresh.
     if (await BookDetailsRepository.exists(externalId)) return;
     await BookDetailsRepository.insert(externalId, await fetchBookData(externalId));
   }
@@ -66,8 +66,8 @@ class BookProvider implements MediaProvider {
         kind: "book",
         title: row.title ?? "",
         description: row.description ?? undefined,
-        authors: row.authors?.filter(Boolean) ?? [],
-        subjects: row.subjects?.filter(Boolean) ?? [],
+        authors: row.authors?.filter(hasValue) ?? [],
+        subjects: row.subjects?.filter(hasValue) ?? [],
         firstPublishYear: numOrUndefined(row.first_publish_year),
         numberOfPages: numOrUndefined(row.number_of_pages),
         coverUrl: row.cover_url ?? undefined,

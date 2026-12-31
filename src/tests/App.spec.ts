@@ -1,20 +1,21 @@
 import { screen } from "@testing-library/vue";
+import { delay, http } from "msw";
+import { nextTick } from "vue";
 
 import App from "@/App.vue";
+import { authClient } from "@/lib/auth-client";
+import memberData from "@/mocks/data/member.json";
+import { server } from "@/mocks/server";
 import { render } from "@/tests/utils";
 
-// Plain object, mutated per test: each render reads it fresh, so the gate can
-// be exercised without needing reactivity in the stub.
-const { authStore } = vi.hoisted(() => ({
-  authStore: {
-    isAppLoading: false,
-    isLoadingClubHome: false,
-    showAuthModal: false,
-    closeAuthModal: vi.fn(),
-  },
-}));
-
-vi.mock("@/stores/auth", () => ({ useAuthStore: () => authStore }));
+/** Leaves the session check out, as it is while a page first loads. */
+const startColdLoad = async () => {
+  const session = authClient.useSession();
+  await session.value.refetch();
+  server.use(http.get("/api/auth/get-session", () => delay("infinite")));
+  void session.value.refetch();
+  await nextTick();
+};
 
 // The routed page is stubbed with visible text rather than VTU's default
 // `<router-view-stub>`, so the assertions can ask whether the page is on
@@ -31,21 +32,22 @@ const renderApp = () =>
   });
 
 describe("App loading gate", () => {
-  beforeEach(() => {
-    authStore.isAppLoading = false;
-    authStore.isLoadingClubHome = false;
+  afterEach(() => {
+    localStorage.clear();
   });
 
-  it("renders the routed page once nothing is loading", () => {
+  it("renders the routed page once nothing is loading", async () => {
     renderApp();
 
-    expect(screen.getByText("Routed page")).toBeInTheDocument();
+    await expect(screen.findByText("Routed page")).resolves.toBeInTheDocument();
     expect(screen.queryByRole("status")).not.toBeInTheDocument();
   });
 
-  it("shows the reviews placeholder when a club is what's loading", () => {
-    authStore.isAppLoading = true;
-    authStore.isLoadingClubHome = true;
+  it("shows the reviews placeholder when a club is what's loading", async () => {
+    await startColdLoad();
+    server.use(http.get("/api/member/clubs", () => delay("infinite")));
+    // The last session on this browser was signed in.
+    localStorage.setItem("rememberedUser", JSON.stringify(memberData));
 
     renderApp();
 
@@ -54,12 +56,11 @@ describe("App loading gate", () => {
     expect(screen.queryByText("Routed page")).not.toBeInTheDocument();
   });
 
-  it("paints nothing while a load that isn't a club home is pending", () => {
-    // The reported bug: refreshing while logged out flashed a club home on the
-    // way to the landing page. The gate still holds the router back — routes
-    // without a guard branch on isLoggedIn and would paint their logged-out
-    // half mid-check — it just holds a blank frame instead of a wrong page.
-    authStore.isAppLoading = true;
+  it("paints nothing while a load that isn't a club home is pending", async () => {
+    // The gate holds the router back, since routes without a guard branch on
+    // isLoggedIn and would paint their logged-out half mid-check, but a visitor
+    // bound for the landing page must not see a club on the way.
+    await startColdLoad();
 
     renderApp();
 

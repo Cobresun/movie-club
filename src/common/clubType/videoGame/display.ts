@@ -1,6 +1,7 @@
 import { type WorkDisplay, type WorkFact } from "../types";
 import { asVideoGame, videoGameReleaseYear } from "./data";
 import { hasElements, hasValue, isDefined } from "@/../lib/checks/checks";
+import { listLabel } from "@/common/listLabel";
 import { formatDate } from "@/common/workDisplay";
 
 const listFormat = new Intl.ListFormat("en", { type: "conjunction" });
@@ -13,7 +14,7 @@ export const videoGameDisplay: WorkDisplay = {
   metaLine: (data) => {
     const game = asVideoGame(data);
     if (!isDefined(game)) return undefined;
-    const parts = [listFormat.format(game.developers), game.genres.join(", ")].filter(hasValue);
+    const parts = [listFormat.format(game.developers), listLabel(game.genres)].filter(hasValue);
     return hasElements(parts) ? parts.join(" · ") : undefined;
   },
   // Only the full shape carries the summary.

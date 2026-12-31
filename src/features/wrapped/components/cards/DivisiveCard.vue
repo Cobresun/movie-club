@@ -15,7 +15,11 @@
       </div>
     </div>
     <ul class="mt-6 flex flex-col gap-2.5">
-      <li v-for="entry in shownScores" :key="entry.name" class="flex items-center gap-3 text-sm">
+      <li
+        v-for="entry in shownScores"
+        :key="entry.memberId"
+        class="flex items-center gap-3 text-sm"
+      >
         <span class="w-20 shrink-0 truncate font-medium">{{ firstName(entry.name) }}</span>
         <div class="h-2.5 flex-1 overflow-hidden rounded-full bg-white/15">
           <div class="h-full rounded-full bg-white" :style="{ width: `${entry.score * 10}%` }" />
@@ -40,7 +44,7 @@ const props = defineProps<{
   imageUrl: string | undefined;
   average: number;
   spread: number;
-  scores: { name: string; score: number }[];
+  scores: { memberId: string; name: string; score: number }[];
 }>();
 
 const shownScores = computed(() => props.scores.slice(0, MAX_SCORES));

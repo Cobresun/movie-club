@@ -1,6 +1,7 @@
 import { isDefined } from "../../../lib/checks/checks.js";
 import { type Member } from "../../../lib/types/club";
 import { type DetailedReviewListItem, type ReviewScores } from "../../../lib/types/lists";
+import { roundScore } from "./scoreScale";
 
 /** One score to show for a work: a member's, or the club's average. */
 export interface ScoreEntry {
@@ -11,8 +12,16 @@ export interface ScoreEntry {
   /** Absent on the club average. */
   memberId?: string;
   value: number;
-  /** A TV show score the member did not set, averaged from their seasons. */
+  /** Not set by the member, but averaged from their scores on the child works. */
   averaged?: boolean;
+}
+
+/** A work's scores, each member's either set on it or averaged from their
+ * scores on its child works. */
+export interface LevelScores {
+  scores: ReviewScores;
+  /** Members whose score here is averaged from the level below, not set. */
+  averagedMemberIds: ReadonlySet<string>;
 }
 
 export const AVERAGE_SCORE_ID = "score_average";
@@ -24,9 +33,6 @@ export const memberScoreId = (memberId: string) => `${MEMBER_SCORE_PREFIX}${memb
 export const scoreIdMemberId = (scoreId: string) =>
   scoreId.startsWith(MEMBER_SCORE_PREFIX) ? scoreId.slice(MEMBER_SCORE_PREFIX.length) : undefined;
 
-/** Scores are stored to full precision but only ever read to two decimals. */
-const roundScore = (score: number) => Math.round(score * 100) / 100;
-
 /**
  * The scores a work actually has, in club-member order with the average last.
  * Members who have not scored the work are left out rather than shown blank,
@@ -36,7 +42,7 @@ const roundScore = (score: number) => Math.round(score * 100) / 100;
 export const workScoreEntries = (work: DetailedReviewListItem, members: Member[]): ScoreEntry[] =>
   scoreEntries(work.scores, members);
 
-/** {@link workScoreEntries} for a bare score map, such as a TV show's, whose
+/** {@link workScoreEntries} for a bare score map, whose
  * `averagedMemberIds` are marked as averaged rather than set. */
 export const scoreEntries = (
   scores: ReviewScores,
@@ -45,7 +51,7 @@ export const scoreEntries = (
 ): ScoreEntry[] => {
   const entries = members.flatMap<ScoreEntry>((member) => {
     const score = scores[member.id]?.score;
-    if (score === undefined) return [];
+    if (!isDefined(score)) return [];
     return [
       {
         id: memberScoreId(member.id),
@@ -74,8 +80,8 @@ export const scoreEntries = (
 export const isOthersScore = (entry: ScoreEntry, currentUserId?: string) =>
   !isDefined(currentUserId) || entry.memberId !== currentUserId;
 
-/** Whether the reader has a score of their own in `scores` — set there, or,
- * for a TV season or show, averaged from theirs one level down. */
+/** Whether the reader has a score of their own in `scores` — set there, or
+ * averaged from theirs one level down. */
 export const hasOwnScore = (scores: ReviewScores, currentUserId?: string) =>
   isDefined(currentUserId) && isDefined(scores[currentUserId]);
 
@@ -84,3 +90,30 @@ export const isScoreBlurred = (
   currentUserId: string | undefined,
   revealed: boolean,
 ) => !revealed && isOthersScore(entry, currentUserId);
+
+/**
+ * A score map with one member's score written in and the average recomputed,
+ * mirroring the server's `buildReviewScores` — what a card shows while that
+ * member's save is still in flight, under `reviewId` once it has one.
+ */
+export function withMemberScore(
+  scores: ReviewScores,
+  memberId: string,
+  score: number,
+  reviewId = "pending",
+): ReviewScores {
+  const createdDate = new Date().toISOString();
+  const members: ReviewScores = Object.fromEntries(
+    Object.entries(scores).filter(([key]) => key !== "average"),
+  );
+  members[memberId] = { id: reviewId, created_date: createdDate, score };
+  const values = Object.values(members).map((review) => review.score);
+  return {
+    ...members,
+    average: {
+      id: "average",
+      created_date: createdDate,
+      score: values.reduce((total, value) => total + value, 0) / values.length,
+    },
+  };
+}

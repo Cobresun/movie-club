@@ -1,4 +1,6 @@
 import { type WorkSimilarityScorer } from "../types";
+import { asBook } from "./data";
+import { isDefined } from "@/../lib/checks/checks";
 import {
   buildIdf,
   ERA_HALF_LIFE_YEARS,
@@ -7,7 +9,6 @@ import {
   weightedJaccard,
 } from "@/../lib/similarity";
 import { type WorkDataSummary } from "@/../lib/types/lists";
-import { asBook } from "@/common/workDisplay";
 
 /** Page-count difference at which the book-length signal halves. */
 const PAGE_HALF_LIFE = 300;
@@ -30,7 +31,7 @@ export const makeBookSimilarity = (
   return (target, candidate) => {
     const a = asBook(target);
     const b = asBook(candidate);
-    if (a === undefined || b === undefined) return 0;
+    if (!isDefined(a) || !isDefined(b)) return 0;
     const weighted =
       BOOK_FIELD_WEIGHTS.author * weightedJaccard(a.authors, b.authors, authorIdf) +
       BOOK_FIELD_WEIGHTS.subject * weightedJaccard(a.subjects, b.subjects, subjectIdf) +

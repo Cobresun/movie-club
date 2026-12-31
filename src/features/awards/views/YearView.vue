@@ -83,10 +83,7 @@ const { data: clubAward, isPending } = useAwards(clubSlug, year);
 const { data: members } = useMembers(clubSlug);
 
 const confirmingDelete = ref(false);
-const { mutate: deleteMutation, isPending: isDeleting } = useDeleteAwardsYear(
-  props.clubSlug,
-  props.year,
-);
+const { mutate: deleteMutation, isPending: isDeleting } = useDeleteAwardsYear(clubSlug, year);
 const deleteYear = () =>
   deleteMutation(undefined, {
     onSuccess: () => {

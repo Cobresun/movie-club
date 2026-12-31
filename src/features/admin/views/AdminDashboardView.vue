@@ -143,8 +143,8 @@ import { type DailyGameMode } from "../dailyGameMetrics";
 import { formatRelativeTime, rateFraction, ratePercent } from "../formatMetrics";
 import { RANGE_OPTIONS, rangePrevious, rangeWithin } from "../ranges";
 import { clubTypeConfig, dailyGameClubTypes } from "@/common/clubType";
+import SegmentedToggle from "@/common/components/SegmentedToggle.vue";
 import { type HttpError, isHttpError } from "@/common/http";
-import SegmentedToggle from "@/features/statistics/components/SegmentedToggle.vue";
 import { useAdminMetrics, useAdminMetricsHistory } from "@/service/useAdminMetrics";
 
 const range = ref<MetricsRange>(DEFAULT_METRICS_RANGE);
@@ -184,7 +184,7 @@ const dailyGames = computed((): DailyGameMode[] =>
 
 const pulseTiles = computed(() => {
   const pulse = dashboard.value?.pulse;
-  if (pulse === undefined) return [];
+  if (!isDefined(pulse)) return [];
   return [
     { label: "Active clubs", count: pulse.activeClubs },
     { label: "Active people", count: pulse.activeUsers },

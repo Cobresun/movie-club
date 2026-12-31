@@ -30,7 +30,7 @@ afterEach(() => {
 /** Renders the modal and runs the reel to its landing. */
 async function pickFrom(
   items: DetailedWorkListItem[],
-  otherLists = [] as { id: string; title: string }[],
+  otherLists: { id: string; title: string }[] = [],
 ) {
   const rendered = render(RandomPickerModal, { props: { items, otherLists } });
   await vi.runAllTimersAsync();
@@ -70,7 +70,7 @@ describe("RandomPickerModal", () => {
     const rendered = await pickFrom([targetItem], [{ id: "9", title: "Sci-Fi" }]);
 
     await screen.findByRole("button", { name: "Make up next" });
-    await rendered.user.selectOptions(screen.getByRole("combobox"), "9");
+    await rendered.user.selectOptions(screen.getByRole("combobox", { name: "Move to list" }), "9");
 
     await waitFor(() => {
       expect(rendered.emitted().moveToList).toStrictEqual([[{ item: targetItem, listId: "9" }]]);

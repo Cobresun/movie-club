@@ -3,7 +3,8 @@
 import { Pool } from "pg";
 import { z } from "zod";
 
-import { hasValue } from "../lib/checks/checks.js";
+import { hasValue, isDefined } from "../lib/checks/checks.js";
+import { SYSTEM_DATABASES } from "../netlify/functions/utils/protectedDatabases.js";
 
 interface DatabaseInfo {
   name: string;
@@ -16,10 +17,7 @@ interface DatabaseInfo {
   };
 }
 
-/**
- * The metadata embedded in a database's SHOW DATABASES WITH COMMENT value.
- * Parsing validates the shape instead of casting it.
- */
+/** The JSON a spawned database carries as its comment. */
 const databaseMetadataSchema = z
   .object({
     created_at: z.string(),
@@ -28,8 +26,6 @@ const databaseMetadataSchema = z
     branch: z.string(),
   })
   .partial();
-
-const PROTECTED_DATABASES = ["defaultdb", "postgres", "system"];
 
 function formatDate(dateString: string): string {
   const date = new Date(dateString);
@@ -40,6 +36,7 @@ function formatDate(dateString: string): string {
   if (diffDays === 0) return "today";
   if (diffDays === 1) return "yesterday";
   if (diffDays < 7) return `${diffDays} days ago`;
+  if (diffDays < 14) return "1 week ago";
   if (diffDays < 30) return `${Math.floor(diffDays / 7)} weeks ago`;
   return date.toLocaleDateString();
 }
@@ -63,13 +60,11 @@ async function listDatabases(): Promise<DatabaseInfo[]> {
     `,
     );
 
-    // Filter out protected databases and CockroachDB internal databases
     const filteredRows = result.rows.filter(
       (row) =>
-        !PROTECTED_DATABASES.includes(row.database_name) && !row.database_name.startsWith("crdb_"),
+        !SYSTEM_DATABASES.includes(row.database_name) && !row.database_name.startsWith("crdb_"),
     );
 
-    // Sort by name
     filteredRows.sort((a, b) => a.database_name.localeCompare(b.database_name));
 
     return filteredRows.map((row) => {
@@ -78,7 +73,7 @@ async function listDatabases(): Promise<DatabaseInfo[]> {
       const { comment } = row;
       if (hasValue(comment)) {
         try {
-          metadata = pickMetadata(JSON.parse(comment));
+          metadata = databaseMetadataSchema.parse(JSON.parse(comment));
         } catch {
           // Not JSON, ignore
         }
@@ -95,17 +90,6 @@ async function listDatabases(): Promise<DatabaseInfo[]> {
   }
 }
 
-/**
- * Parses the known metadata fields out of a database comment, ignoring
- * anything unexpected.
- */
-function pickMetadata(value: unknown): DatabaseInfo["metadata"] {
-  return databaseMetadataSchema.parse(value);
-}
-
-/**
- * Displays databases in a formatted table
- */
 function displayDatabases(databases: DatabaseInfo[]): void {
   if (databases.length === 0) {
     console.log("No databases found.");
@@ -115,7 +99,6 @@ function displayDatabases(databases: DatabaseInfo[]): void {
   console.log("\n📊 Database List\n");
   console.log("─".repeat(80));
 
-  // Group databases by type
   const prodDatabases = databases.filter((db) => db.name === "prod");
   const devDatabases = databases.filter((db) => db.name === "dev");
   const prDatabases = databases.filter((db) => db.name.startsWith("pr_"));
@@ -128,7 +111,6 @@ function displayDatabases(databases: DatabaseInfo[]): void {
       db.name !== "prod",
   );
 
-  // Display production database
   if (prodDatabases.length > 0) {
     console.log("\n🚀 Production Database:");
     prodDatabases.forEach((db) => {
@@ -136,7 +118,6 @@ function displayDatabases(databases: DatabaseInfo[]): void {
     });
   }
 
-  // Display main dev database
   if (devDatabases.length > 0) {
     console.log("\n🔧 Main Development Database:");
     devDatabases.forEach((db) => {
@@ -144,7 +125,6 @@ function displayDatabases(databases: DatabaseInfo[]): void {
     });
   }
 
-  // Display PR preview databases
   if (prDatabases.length > 0) {
     console.log("\n🔀 PR Preview Databases:");
     prDatabases.forEach((db) => {
@@ -152,7 +132,6 @@ function displayDatabases(databases: DatabaseInfo[]): void {
     });
   }
 
-  // Display personal dev databases
   if (personalDatabases.length > 0) {
     console.log("\n👤 Personal Development Databases:");
     personalDatabases.forEach((db) => {
@@ -160,7 +139,6 @@ function displayDatabases(databases: DatabaseInfo[]): void {
     });
   }
 
-  // Display other databases
   if (otherDatabases.length > 0) {
     console.log("\n📦 Other Databases:");
     otherDatabases.forEach((db) => {
@@ -170,14 +148,10 @@ function displayDatabases(databases: DatabaseInfo[]): void {
 
   console.log(`\n${"─".repeat(80)}\n`);
 
-  // Display summary
-  console.log(`Total: ${databases.length} databases`);
+  console.log(`Total: ${databases.length} ${databases.length === 1 ? "database" : "databases"}`);
   console.log();
 }
 
-/**
- * Displays a single database entry
- */
 function displayDatabase(db: DatabaseInfo): void {
   let info = `  ${db.name.padEnd(40)}`;
 
@@ -193,7 +167,7 @@ function displayDatabase(db: DatabaseInfo): void {
   }
 
   const prNumber = db.metadata?.pr_number;
-  if (typeof prNumber === "number" && prNumber !== 0) {
+  if (isDefined(prNumber) && prNumber !== 0) {
     info += `  PR #${prNumber}`;
   }
 
@@ -205,9 +179,6 @@ function displayDatabase(db: DatabaseInfo): void {
   console.log(info);
 }
 
-/**
- * CLI entry point
- */
 async function main() {
   const args = process.argv.slice(2);
 
@@ -225,7 +196,6 @@ async function main() {
   }
 }
 
-// Run if called directly
 if (import.meta.url === `file://${process.argv[1]}`) {
   void main();
 }

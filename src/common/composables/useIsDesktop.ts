@@ -2,7 +2,7 @@ import { onMounted, onUnmounted, ref } from "vue";
 
 export function useIsDesktop() {
   const isDesktop = ref(false);
-  let mediaQuery: MediaQueryList | null = null;
+  let mediaQuery: MediaQueryList | undefined;
 
   const updateMedia = (e: MediaQueryListEvent | MediaQueryList) => {
     isDesktop.value = e.matches;

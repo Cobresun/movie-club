@@ -1,6 +1,6 @@
 import { http as mock, HttpResponse } from "msw";
 
-import { http, isHttpError } from "./http";
+import { http, httpErrorMessage, isHttpError } from "./http";
 import { server } from "@/mocks/server";
 
 /** The error a failing request throws, so a test can read it. */
@@ -64,10 +64,17 @@ describe("http", () => {
 
     const error = await failureOf(http.put("/api/thing", { slug: "taken" }));
 
-    expect(isHttpError<{ error: string }>(error) && error.response?.status).toBe(400);
-    expect(isHttpError<{ error: string }>(error) && error.response?.data.error).toBe(
-      "This url is already in use",
-    );
+    expect(isHttpError(error) && error.response?.status).toBe(400);
+    expect(httpErrorMessage(error)).toBe("This url is already in use");
+  });
+
+  it("has no message for a refusal that isn't one of ours", async () => {
+    server.use(mock.put("/api/thing", () => new HttpResponse("<html>", { status: 502 })));
+
+    const error = await failureOf(http.put("/api/thing", { slug: "taken" }));
+
+    expect(isHttpError(error)).toBe(true);
+    expect(httpErrorMessage(error)).toBeUndefined();
   });
 
   it("throws without a response when none came back", async () => {

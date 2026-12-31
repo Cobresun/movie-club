@@ -1,10 +1,10 @@
 <template>
   <article
-    class="animate-fade-up border-primary/30 bg-primary/[0.04] rounded-lg border text-left"
+    class="animate-fade-up border-primary/30 bg-primary/4 rounded-lg border text-left"
     aria-busy="true"
   >
     <div class="flex items-center gap-3 p-2.5 md:gap-5 md:p-3">
-      <div class="relative h-[66px] w-11 shrink-0 overflow-hidden rounded-md md:h-[84px] md:w-14">
+      <div class="relative h-16.5 w-11 shrink-0 overflow-hidden rounded-md md:h-21 md:w-14">
         <img
           v-if="hasValue(review.imageUrl)"
           :src="review.imageUrl"
@@ -40,7 +40,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed } from "vue";
+import { computed, onMounted } from "vue";
 
 import { hasValue } from "../../../../../lib/checks/checks.js";
 import { DetailedReviewListItem } from "../../../../../lib/types/lists";
@@ -48,6 +48,16 @@ import SkeletonBlock from "@/common/components/SkeletonBlock.vue";
 import { OPTIMISTIC_WORK_ID } from "@/service/useList";
 
 const props = defineProps<{ review: DetailedReviewListItem }>();
+
+const emit = defineEmits<{
+  /** Names the show this row holds a place for, so the list can open it once
+   * it lands. */
+  (e: "pending", showId: string): void;
+}>();
+
+onMounted(() => {
+  if (hasValue(props.review.externalId)) emit("pending", props.review.externalId);
+});
 
 // Two waits look the same from here but differ in what is left: the add
 // itself, or TMDB's season and episode listing the server fetches after it.

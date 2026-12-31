@@ -3,16 +3,16 @@ import { type Component } from "vue";
 import { isDefined } from "../../../lib/checks/checks.js";
 import { type Member } from "../../../lib/types/club";
 import { ClubType } from "../../../lib/types/generated/db";
+import { bookAuthors, totalPages } from "../statistics/metadata/book";
+import { computeTopDirectors, totalWatchMinutes } from "../statistics/metadata/movie";
+import { gameDevelopers } from "../statistics/metadata/videoGame";
 import {
   computeClubConsensus,
   computeTasteSimilarity,
-  bookAuthors,
-  computeTopDirectors,
   computeTopNames,
-  gameDevelopers,
   type PersonStats,
 } from "../statistics/statsComputers";
-import { type BookData, type MovieData, type WorkStatsData } from "../statistics/types";
+import { type WorkStatsData } from "../statistics/types";
 import ClosestMatchesCard from "./components/cards/ClosestMatchesCard.vue";
 import DivisiveCard from "./components/cards/DivisiveCard.vue";
 import HotTakesCard from "./components/cards/HotTakesCard.vue";
@@ -36,12 +36,10 @@ import { countLabel } from "@/common/countLabel";
 export type WrappedTone = "violet" | "blue" | "emerald" | "rose" | "amber" | "sky";
 
 /** One year of one club, assembled once by WrappedView for every card builder. */
-export interface WrappedContext {
+interface WrappedContext {
   year: number;
   clubType: ClubType;
   workData: WorkStatsData[];
-  movieData: MovieData[];
-  bookData: BookData[];
   members: Member[];
 }
 
@@ -94,12 +92,6 @@ const MIN_WORKS_FOR_VOLUME_TRIVIA = 2;
 const countNoun = (ctx: WrappedContext): string =>
   clubTypeStats(ctx.clubType).pluralNoun.toLowerCase();
 
-const minutesWatched = (ctx: WrappedContext): number =>
-  ctx.movieData.reduce((sum, movie) => sum + (movie.externalData.runtime ?? 0), 0);
-
-const pagesInYear = (ctx: WrappedContext): number =>
-  ctx.bookData.reduce((sum, book) => sum + (book.externalData?.numberOfPages ?? 0), 0);
-
 const intro: WrappedCardDef = {
   key: "intro",
   label: "Club Wrapped",
@@ -110,7 +102,7 @@ const intro: WrappedCardDef = {
       year: ctx.year,
       clubIcon: clubTypeIcon(ctx.clubType),
       workCount: ctx.workData.length,
-      countLabel: clubTypeStats(ctx.clubType).countLabel,
+      countLabel: clubTypeStats(ctx.clubType).countLabel(ctx.workData.length),
       memberCount: activeMemberCount(ctx.workData, ctx.members),
     },
   ],
@@ -186,7 +178,7 @@ const tasteTwins: WrappedCardDef = {
     return [
       {
         twins: mostSimilar,
-        opposites: samePair ? undefined : (leastSimilar ?? undefined),
+        opposites: samePair ? undefined : leastSimilar,
         countNoun: countNoun(ctx),
       },
     ];
@@ -230,18 +222,20 @@ const hoursWatched: WrappedCardDef = {
   tone: "blue",
   component: VolumeCard,
   cards: (ctx) => {
-    const minutes = minutesWatched(ctx);
+    const minutes = totalWatchMinutes(ctx.workData);
     if (minutes === 0) return [];
+    const hours = Math.round(minutes / 60);
     const days = minutes / (60 * 24);
+    const movies = countLabel(ctx.workData.length, "movie");
     return [
       {
         unitIcon: "clock-outline",
-        value: Math.round(minutes / 60),
-        unit: "hours watched",
+        value: hours,
+        unit: hours === 1 ? "hour watched" : "hours watched",
         detail:
           days >= 1
-            ? `${ctx.movieData.length} movies, or ${days.toFixed(1)} days of non-stop viewing.`
-            : `Across ${ctx.movieData.length} movies.`,
+            ? `${movies}, or ${days.toFixed(1)} days of non-stop viewing.`
+            : `Across ${movies}.`,
       },
     ];
   },
@@ -253,14 +247,14 @@ const pagesRead: WrappedCardDef = {
   tone: "blue",
   component: VolumeCard,
   cards: (ctx) => {
-    const pages = pagesInYear(ctx);
+    const pages = totalPages(ctx.workData);
     if (pages === 0) return [];
     return [
       {
         unitIcon: "file-document-outline",
         value: pages,
-        unit: "pages read",
-        detail: `Across ${ctx.bookData.length} books.`,
+        unit: pages === 1 ? "page read" : "pages read",
+        detail: `Across ${countLabel(ctx.workData.length, "book")}.`,
       },
     ];
   },
@@ -271,7 +265,7 @@ const topDirector: WrappedCardDef = {
   label: "Most-watched director",
   tone: "amber",
   component: PersonCard,
-  cards: (ctx) => personCard(computeTopDirectors(ctx.movieData).at(0), countNoun(ctx)),
+  cards: (ctx) => personCard(computeTopDirectors(ctx.workData).at(0), countNoun(ctx)),
 };
 
 const topAuthor: WrappedCardDef = {
@@ -295,15 +289,15 @@ const hoursTrivia: TriviaCardDef = {
   label: "Guess the hours",
   tone: "blue",
   trivia: (ctx, seed) => {
-    if (ctx.movieData.length < MIN_WORKS_FOR_VOLUME_TRIVIA) return undefined;
-    const minutes = minutesWatched(ctx);
+    if (ctx.workData.length < MIN_WORKS_FOR_VOLUME_TRIVIA) return undefined;
+    const minutes = totalWatchMinutes(ctx.workData);
     const hours = Math.round(minutes / 60);
     return numberTrivia(
       seed,
       hours,
       "hour",
       `How many hours of movies did the club watch in ${ctx.year}?`,
-      `${countLabel(hours, "hour")} across ${countLabel(ctx.movieData.length, "movie")}.`,
+      `${countLabel(hours, "hour")} across ${countLabel(ctx.workData.length, "movie")}.`,
     );
   },
 };
@@ -313,14 +307,14 @@ const pagesTrivia: TriviaCardDef = {
   label: "Guess the pages",
   tone: "blue",
   trivia: (ctx, seed) => {
-    if (ctx.bookData.length < MIN_WORKS_FOR_VOLUME_TRIVIA) return undefined;
-    const pages = pagesInYear(ctx);
+    if (ctx.workData.length < MIN_WORKS_FOR_VOLUME_TRIVIA) return undefined;
+    const pages = totalPages(ctx.workData);
     return numberTrivia(
       seed,
       pages,
       "page",
       `How many pages did the club read in ${ctx.year}?`,
-      `${countLabel(pages, "page")} across ${countLabel(ctx.bookData.length, "book")}.`,
+      `${countLabel(pages, "page")} across ${countLabel(ctx.workData.length, "book")}.`,
     );
   },
 };

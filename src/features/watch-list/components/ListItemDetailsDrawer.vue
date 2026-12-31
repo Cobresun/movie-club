@@ -1,9 +1,8 @@
 <template>
   <div>
-    <!-- Mobile Bottom Sheet -->
-    <v-bottom-sheet v-if="!isDesktop" transparent-handle @close="close">
+    <v-bottom-sheet v-if="!isDesktop" transparent-handle :label="work.title" @close="close">
       <ListItemDetailsContent
-        :movie="movie"
+        :work="work"
         :club-slug="clubSlug"
         :is-next-work="isNextWork"
         :is-desktop="isDesktop"
@@ -11,7 +10,6 @@
         :other-lists="otherLists"
         :members="members"
         :added-by-member="addedByMember"
-        @close="close"
         @review="emit('review')"
         @set-next-work="emit('set-next-work')"
         @clear-next-work="emit('clear-next-work')"
@@ -21,10 +19,9 @@
       />
     </v-bottom-sheet>
 
-    <!-- Desktop Drawer (side panel) -->
-    <VSideDrawer v-if="isDesktop" @close="close">
+    <VSideDrawer v-if="isDesktop" :label="work.title" @close="close">
       <ListItemDetailsContent
-        :movie="movie"
+        :work="work"
         :club-slug="clubSlug"
         :is-next-work="isNextWork"
         :is-desktop="isDesktop"
@@ -32,7 +29,6 @@
         :other-lists="otherLists"
         :members="members"
         :added-by-member="addedByMember"
-        @close="close"
         @review="emit('review')"
         @set-next-work="emit('set-next-work')"
         @clear-next-work="emit('clear-next-work')"
@@ -53,7 +49,7 @@ import VSideDrawer from "@/common/components/VSideDrawer.vue";
 import { useIsDesktop } from "@/common/composables/useIsDesktop.js";
 
 defineProps<{
-  movie: DetailedWorkListItem;
+  work: DetailedWorkListItem;
   clubSlug: string;
   isNextWork: boolean;
   canReview: boolean;

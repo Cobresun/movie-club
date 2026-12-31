@@ -1,7 +1,7 @@
 import { screen } from "@testing-library/vue";
 
 import MemberFilterChips from "../components/MemberFilterChips.vue";
-import SegmentedToggle from "../components/SegmentedToggle.vue";
+import SegmentedToggle from "@/common/components/SegmentedToggle.vue";
 import { render } from "@/tests/utils";
 
 const members = [

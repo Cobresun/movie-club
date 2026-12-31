@@ -14,13 +14,13 @@
       <div class="flex min-w-0 flex-col gap-0.5">
         <span
           class="truncate leading-tight font-semibold"
-          :class="dense ? 'text-[15px]' : 'text-[17px]'"
+          :class="dense ? 'text-md' : 'text-title'"
         >
           {{ user?.name }}
         </span>
         <span
           class="truncate leading-tight text-white/50"
-          :class="dense ? 'text-xs' : 'text-[13px]'"
+          :class="dense ? 'text-xs' : 'text-compact'"
         >
           {{ user?.email }}
         </span>
@@ -29,47 +29,25 @@
 
     <div class="border-t border-white/10" />
 
-    <button
-      class="duration-fast ease-standard mt-1 flex w-full items-center text-left transition-colors hover:bg-white/10"
-      :class="
-        dense
-          ? 'min-h-[40px] gap-2.5 px-4 py-2 text-sm'
-          : 'min-h-[56px] gap-3 px-4 py-2.5 text-[15px] font-medium'
-      "
+    <AccountPanelRow
+      class="mt-1"
+      icon-name="account-outline"
+      :dense="dense"
       @click="goTo('Profile')"
     >
-      <mdicon name="account-outline" :size="dense ? 18 : 22" class="shrink-0 text-white/60" />
       <span class="grow">Profile</span>
       <mdicon name="chevron-right" :size="dense ? 16 : 20" class="shrink-0 text-white/35" />
-    </button>
+    </AccountPanelRow>
 
-    <button
-      class="duration-fast ease-standard flex w-full items-center text-left transition-colors hover:bg-white/10"
-      :class="
-        dense
-          ? 'min-h-[40px] gap-2.5 px-4 py-2 text-sm'
-          : 'min-h-[56px] gap-3 px-4 py-2.5 text-[15px] font-medium'
-      "
-      @click="goTo('Credits')"
-    >
-      <mdicon name="information-outline" :size="dense ? 18 : 22" class="shrink-0 text-white/60" />
+    <AccountPanelRow icon-name="information-outline" :dense="dense" @click="goTo('Credits')">
       <span class="grow">Credits</span>
       <mdicon name="chevron-right" :size="dense ? 16 : 20" class="shrink-0 text-white/35" />
-    </button>
+    </AccountPanelRow>
 
     <div class="mt-1 border-t border-white/10">
-      <button
-        class="duration-fast ease-standard flex w-full items-center text-left transition-colors hover:bg-white/10"
-        :class="
-          dense
-            ? 'min-h-[40px] gap-2.5 px-4 py-2 text-sm'
-            : 'min-h-[56px] gap-3 px-4 py-2.5 text-[15px] font-medium'
-        "
-        @click="logout"
-      >
-        <mdicon name="logout" :size="dense ? 18 : 22" class="shrink-0 text-white/60" />
+      <AccountPanelRow icon-name="logout" :dense="dense" @click="logout">
         <span class="grow text-orange-300">Log out</span>
-      </button>
+      </AccountPanelRow>
     </div>
   </div>
 </template>
@@ -77,6 +55,7 @@
 <script setup lang="ts">
 import { useRouter } from "vue-router";
 
+import AccountPanelRow from "./AccountPanelRow.vue";
 import { useUser } from "@/service/useUser";
 import { useAuthStore } from "@/stores/auth";
 

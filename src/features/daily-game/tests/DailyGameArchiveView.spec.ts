@@ -3,6 +3,7 @@ import { http, HttpResponse } from "msw";
 
 import DailyGameArchiveView from "../views/DailyGameArchiveView.vue";
 import DailyGameView from "../views/DailyGameView.vue";
+import { isDefined } from "@/../lib/checks/checks";
 import { type DailyGameArchive, type DailyGamePuzzle } from "@/../lib/types/dailyGame";
 import { ClubType } from "@/../lib/types/generated/db";
 import { dailyGameHistoryApi } from "@/mocks/dailyGame";
@@ -27,7 +28,7 @@ function serveArchive(archive: DailyGameArchive = ARCHIVE) {
     http.get("/api/daily-game/movie/:date", ({ params }) => {
       const date = String(params.date);
       const entry = archive.puzzles.find((puzzle) => puzzle.date === date);
-      return entry === undefined
+      return !isDefined(entry)
         ? HttpResponse.json({ error: "There was no puzzle that day" }, { status: 404 })
         : HttpResponse.json<DailyGamePuzzle>(dailyGamePuzzle(date, entry.puzzle));
     }),

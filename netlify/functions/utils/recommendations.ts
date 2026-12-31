@@ -1,3 +1,4 @@
+import { isDefined } from "../../../lib/checks/checks.js";
 import { type WorkType } from "../../../lib/types/generated/db";
 import { type SimilarWork, type WorkRecommendation } from "../../../lib/types/recommendations";
 
@@ -10,7 +11,7 @@ import { type SimilarWork, type WorkRecommendation } from "../../../lib/types/re
  *    become seeds.
  * 2. The external source lists works similar to each seed, and
  *    {@link rankRecommendations} sums, per candidate, each seed's affinity
- *    discounted by how far down that seed's list the candidate sits. A film
+ *    discounted by how far down that seed's list the candidate sits. A work
  *    several favourites point at rises; one that mostly resembles a flop sinks.
  *    Dislikes never add a candidate — they only push down what the likes found.
  */
@@ -101,7 +102,7 @@ export function selectSeeds(
   >();
   for (const score of scores) {
     const baseline = baselines.get(score.userId);
-    if (baseline === undefined) continue;
+    if (!isDefined(baseline)) continue;
     const work = works.get(score.externalId) ?? {
       type: score.type,
       title: score.title,

@@ -37,4 +37,19 @@ describe("AuthModal", () => {
     expect(useRouter().push).not.toHaveBeenCalled();
     expect(emitted()).not.toHaveProperty("close");
   });
+
+  it("refuses a new password longer than an account can have", async () => {
+    const { user } = render(AuthModal);
+
+    await user.click(screen.getByRole("button", { name: "Sign Up", pressed: false }));
+    await user.type(screen.getByLabelText("Name"), "Alice");
+    await user.type(screen.getByLabelText("Email"), "alice@example.com");
+    await user.click(screen.getByLabelText("Password"));
+    await user.paste("a".repeat(129));
+    await user.keyboard("{Enter}");
+
+    await expect(
+      screen.findByText("Password must be at most 128 characters."),
+    ).resolves.toBeInTheDocument();
+  });
 });

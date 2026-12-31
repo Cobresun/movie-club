@@ -1,7 +1,7 @@
 import axios from "axios";
 import { type Kysely } from "kysely";
 
-import { hasValue, isDefined } from "../../lib/checks/checks";
+import { hasElements, hasValue, isDefined } from "../../lib/checks/checks";
 
 interface TMDBMovieCollectionResponse {
   belongs_to_collection: { id: number; name: string } | null;
@@ -63,7 +63,7 @@ async function up(db: Kysely<unknown>) {
         collection: await fetchCollection(external_id),
       })),
     );
-    const updates = [];
+    const fetched: MigrationTables["movie_details"][] = [];
     for (const result of results) {
       if (result.status === "rejected") {
         errors++;
@@ -74,15 +74,25 @@ async function up(db: Kysely<unknown>) {
       }
       const { externalId, collection } = result.value;
       if (!isDefined(collection)) continue;
-      updates.push(
-        typedDb
-          .updateTable("movie_details")
-          .set({ collection_id: collection.id, collection_name: collection.name })
-          .where("external_id", "=", externalId)
-          .execute(),
-      );
+      fetched.push({
+        external_id: externalId,
+        collection_id: collection.id,
+        collection_name: collection.name,
+      });
     }
-    await Promise.all(updates);
+    if (hasElements(fetched)) {
+      // Every movie already exists, so the upsert only ever updates.
+      await typedDb
+        .insertInto("movie_details")
+        .values(fetched)
+        .onConflict((oc) =>
+          oc.column("external_id").doUpdateSet((eb) => ({
+            collection_id: eb.ref("excluded.collection_id"),
+            collection_name: eb.ref("excluded.collection_name"),
+          })),
+        )
+        .execute();
+    }
     if (i + BATCH_SIZE < movies.length) {
       await new Promise((resolve) => {
         setTimeout(resolve, BATCH_DELAY_MS);

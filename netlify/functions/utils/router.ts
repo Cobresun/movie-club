@@ -1,6 +1,7 @@
 import { type HandlerContext, type HandlerEvent, type HandlerResponse } from "@netlify/functions";
 import { Path } from "path-parser";
 
+import { isDefined, isRecord } from "../../../lib/checks/checks.js";
 import { internalServerError, methodNotAllowed, notFound } from "./responses";
 import { type StringRecord } from "./types";
 
@@ -19,12 +20,7 @@ export function createRouterResponse(response: HandlerResponse): RouterResponse 
 }
 
 export function isRouterResponse(response: unknown): response is RouterResponse {
-  return (
-    typeof response === "object" &&
-    response !== null &&
-    "type" in response &&
-    response.type === RouterResponseSym
-  );
+  return isRecord(response) && response.type === RouterResponseSym;
 }
 
 export interface Request {
@@ -171,14 +167,12 @@ export interface ChainMethod<TInput extends Request> {
     c7: UseItem<F, G>,
     c8: UseItem<G, H>,
     c9: UseItem<H, I>,
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any -- we can't keep enumerating
     ...rest: UseItem<any, RouterResponse>[]
   ): void;
 }
 
 interface Route {
   path: Path<StringRecord>;
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- storing as any. type is checked on setting up chain
   callbacks: readonly MiddlewareCallback<any, any>[];
 }
 
@@ -242,9 +236,7 @@ export class Router<T extends Request = Request> {
     this.put = this.createChainMethod(HTTPMethod.PUT);
     this.delete = this.createChainMethod(HTTPMethod.DELETE);
 
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any -- type checking is done on setting up chain
-    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the rest-param implementation cannot match the overloaded ChainMethod interface without a cast
-    this.use = ((path: string, ...items: UseItem<any, unknown>[]) => {
+    this.use = (path: string, ...items: (UseItem<any, any> | undefined)[]) => {
       // routeTable() lists only what get/post/put/delete and mounted routers
       // declare, so a bare callback here would answer requests unlisted.
       if (!(items.at(-1) instanceof Router)) {
@@ -257,24 +249,23 @@ export class Router<T extends Request = Request> {
         path: this.getPath(path),
         callbacks,
       });
-    }) as unknown as ChainMethod<T>;
+    };
   }
 
   private createChainMethod(method: HTTPMethod): ChainMethod<T> {
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any -- type checking is done on setting up chain
-    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the rest-param implementation cannot match the overloaded ChainMethod interface without a cast
-    return ((path: string, ...items: UseItem<any, unknown>[]) => {
+    return (path: string, ...items: (UseItem<any, any> | undefined)[]) => {
       const callbacks = this.toCallbacks(items);
       this.routes[method].push({
         path: this.getPath(path),
         callbacks,
       });
-    }) as unknown as ChainMethod<T>;
+    };
   }
 
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- type checking is done on setting up chain
-  private toCallbacks(items: UseItem<any, unknown>[]): MiddlewareCallback<unknown, unknown>[] {
-    return items.map((item) => {
+  private toCallbacks(
+    items: (UseItem<any, any> | undefined)[],
+  ): MiddlewareCallback<unknown, unknown>[] {
+    return items.filter(isDefined).map((item) => {
       if (!(item instanceof Router)) return item;
       this.mounted.push(item);
       return wrapRouterAsMiddleware(item);

@@ -30,8 +30,7 @@
             {{ entry.title }}
           </p>
           <p class="mt-1 text-xs text-slate-400">
-            {{ entry.workCount }}
-            {{ entry.workCount === 1 ? noun : `${noun}s` }} reviewed
+            {{ countLabel(entry.workCount, noun) }} reviewed
           </p>
         </div>
         <span
@@ -56,11 +55,12 @@ import {
   computeMonthlyActivity,
 } from "../statsComputers";
 import { type WorkStatsData } from "../types";
-import SegmentedToggle from "./SegmentedToggle.vue";
 import { clubTypeConfig, clubTypeStats } from "@/common/clubType";
+import SegmentedToggle from "@/common/components/SegmentedToggle.vue";
 import VChart from "@/common/components/VChart.vue";
 import WidgetShell from "@/common/components/WidgetShell.vue";
 import { useIsDesktop } from "@/common/composables/useIsDesktop";
+import { countLabel } from "@/common/countLabel";
 
 type Mode = "monthly" | "total" | "years";
 

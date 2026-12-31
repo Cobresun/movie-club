@@ -1,5 +1,5 @@
 <template>
-  <div class="skeleton" aria-hidden="true" />
+  <div class="skeleton relative overflow-hidden bg-slate-400/14" aria-hidden="true" />
 </template>
 
 <style scoped>
@@ -14,12 +14,6 @@
 
    The sweep is a pseudo-element rather than a background on the block itself
    so `overflow: hidden` clips it to whatever radius the caller chose. */
-.skeleton {
-  position: relative;
-  overflow: hidden;
-  background-color: rgb(148 163 184 / 0.14); /* slate-400 */
-}
-
 .skeleton::after {
   content: "";
   position: absolute;

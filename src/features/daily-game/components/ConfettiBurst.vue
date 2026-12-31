@@ -3,7 +3,7 @@
     <span
       v-for="piece in pieces"
       :key="piece.index"
-      class="confetti absolute left-1/2 h-2.5 w-1.5"
+      class="confetti absolute left-1/2 h-2.5 w-1.5 opacity-0"
       :class="[piece.color, { 'rounded-full': piece.round }]"
       :style="{
         '--x': `${piece.x}px`,
@@ -44,7 +44,6 @@ const pieces = Array.from({ length: COUNT }, (_, index) => {
 
 <style scoped>
 .confetti {
-  opacity: 0;
   animation: confetti 1400ms both;
 }
 

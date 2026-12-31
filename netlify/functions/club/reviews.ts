@@ -29,6 +29,7 @@ import { buildReviewScores } from "../utils/reviewScores";
 import { isRouterResponse, Router } from "../utils/router";
 import { secured } from "../utils/session";
 import { type ClubRequest } from "../utils/validation";
+import { toWorkCommentDto } from "../utils/workComments";
 
 const router = new Router<ClubRequest>("/api/club/:clubSlug/reviews");
 
@@ -80,7 +81,7 @@ router.post("/", secured, async ({ clubId, userId, event }, res) => {
   }
 
   const reviewsListId = await ListRepository.getReviewsListId(clubId);
-  if (!(await ListRepository.isOnList(reviewsListId, workId))) {
+  if (!(await ListRepository.isOnList(clubId, reviewsListId, workId))) {
     return res(badRequest("This work is not on the reviews list"));
   }
 
@@ -96,7 +97,7 @@ router.post("/", secured, async ({ clubId, userId, event }, res) => {
     scoredWorkId = (await WorkRepository.insertChild(clubId, workId, child)).id;
   }
 
-  await ReviewRepository.setScore(reviewsListId, scoredWorkId, userId, score);
+  await ReviewRepository.setScore(clubId, reviewsListId, scoredWorkId, userId, score);
   return res(ok());
 });
 
@@ -116,9 +117,9 @@ router.put(`/:reviewId`, secured, async ({ clubId, userId, params, event }, res)
     return res(notFound("Review not found"));
   }
   if (review.user_id !== userId) {
-    return res(badRequest("You are not allowed to edit this review"));
+    return res(unauthorized("You are not allowed to edit this review"));
   }
-  await ReviewRepository.updateScore(reviewId, score);
+  await ReviewRepository.updateScore(clubId, reviewId, score);
   return res(ok());
 });
 
@@ -136,7 +137,7 @@ router.delete(`/:reviewId`, secured, async ({ clubId, userId, params }, res) => 
     return res(unauthorized("You can only delete your own reviews"));
   }
 
-  await ReviewRepository.deleteById(reviewId);
+  await ReviewRepository.deleteById(clubId, reviewId);
   return res(ok());
 });
 
@@ -146,7 +147,7 @@ router.get("/:workId/comments", secured, async ({ clubId, params }, res) => {
   const workId = requireParam(params, "workId", res);
   if (isRouterResponse(workId)) return workId;
   const comments = await WorkCommentRepository.getByWorkAndClub(workId, clubId);
-  return res(ok<WorkCommentDto[]>(comments));
+  return res(ok<WorkCommentDto[]>(comments.map(toWorkCommentDto)));
 });
 
 router.post("/:workId/comments", secured, async ({ clubId, userId, params, event }, res) => {
@@ -154,6 +155,10 @@ router.post("/:workId/comments", secured, async ({ clubId, userId, params, event
   if (isRouterResponse(workId)) return workId;
   const body = parseBody(event, addCommentSchema, res);
   if (isRouterResponse(body)) return body;
+
+  if (!isDefined(await WorkRepository.getById(clubId, workId))) {
+    return res(notFound("Work not found"));
+  }
 
   await WorkCommentRepository.insert(
     workId,
@@ -166,45 +171,50 @@ router.post("/:workId/comments", secured, async ({ clubId, userId, params, event
   return res(ok());
 });
 
-router.put("/:workId/comments/:commentId", secured, async ({ userId, params, event }, res) => {
+router.put(
+  "/:workId/comments/:commentId",
+  secured,
+  async ({ clubId, userId, params, event }, res) => {
+    const workId = requireParam(params, "workId", res);
+    if (isRouterResponse(workId)) return workId;
+    const commentId = requireParam(params, "commentId", res);
+    if (isRouterResponse(commentId)) return commentId;
+    const body = parseBody(event, updateCommentSchema, res);
+    if (isRouterResponse(body)) return body;
+
+    const comment = await WorkCommentRepository.getById(clubId, commentId);
+    if (!comment) {
+      return res(badRequest("Comment not found"));
+    }
+    if (comment.user_id !== userId) {
+      return res(unauthorized("You can only edit your own comments"));
+    }
+
+    await WorkCommentRepository.updateContent(
+      clubId,
+      commentId,
+      userId,
+      body.content,
+      body.gifId,
+      body.spoiler,
+    );
+    return res(ok());
+  },
+);
+
+router.delete("/:workId/comments/:commentId", secured, async ({ clubId, userId, params }, res) => {
   const workId = requireParam(params, "workId", res);
   if (isRouterResponse(workId)) return workId;
   const commentId = requireParam(params, "commentId", res);
   if (isRouterResponse(commentId)) return commentId;
-  const body = parseBody(event, updateCommentSchema, res);
-  if (isRouterResponse(body)) return body;
-
-  const comment = await WorkCommentRepository.getById(commentId);
-  if (!comment) {
-    return res(badRequest("Comment not found"));
-  }
-  if (comment.user_id !== userId) {
-    return res(unauthorized("You can only edit your own comments"));
-  }
-
-  await WorkCommentRepository.updateContent(
-    commentId,
-    userId,
-    body.content,
-    body.gifId,
-    body.spoiler,
-  );
-  return res(ok());
-});
-
-router.delete("/:workId/comments/:commentId", secured, async ({ userId, params }, res) => {
-  const workId = requireParam(params, "workId", res);
-  if (isRouterResponse(workId)) return workId;
-  const commentId = requireParam(params, "commentId", res);
-  if (isRouterResponse(commentId)) return commentId;
-  const comment = await WorkCommentRepository.getById(commentId);
+  const comment = await WorkCommentRepository.getById(clubId, commentId);
   if (!comment) {
     return res(badRequest("Comment not found"));
   }
   if (comment.user_id !== userId) {
     return res(unauthorized("You can only delete your own comments"));
   }
-  await WorkCommentRepository.deleteById(commentId);
+  await WorkCommentRepository.deleteById(clubId, commentId, userId);
   return res(ok());
 });
 

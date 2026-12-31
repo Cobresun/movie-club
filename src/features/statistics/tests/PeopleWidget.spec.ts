@@ -1,7 +1,8 @@
 import { screen, waitFor } from "@testing-library/vue";
 import { http, HttpResponse } from "msw";
 
-import PeopleWidget from "../components/PeopleWidget.vue";
+import { type CastMember } from "../../../../lib/types/tmdb";
+import PeopleWidget from "../components/movie/PeopleWidget.vue";
 import { makeExternalMovie, makeMovie, person } from "./fixtures";
 import { mockIntersectionObserver } from "@/mocks/IntersectionObserver";
 import { server } from "@/mocks/server";
@@ -25,13 +26,17 @@ const movieData = [
 ];
 
 /** The bulk cast endpoint keys its payload by each work's provider id. */
-function castResponse(cast: Record<string, { name: string; profilePath: string | null }[]>) {
-  server.use(http.get("/api/club/:id/reviews/cast", () => HttpResponse.json(cast)));
+function castResponse(cast: Record<string, CastMember[]>) {
+  server.use(
+    http.get("/api/club/:id/reviews/cast", () =>
+      HttpResponse.json<Record<string, CastMember[]>>(cast),
+    ),
+  );
 }
 
 describe("PeopleWidget", () => {
   it("opens on the directors leaderboard", () => {
-    render(PeopleWidget, { props: { movieData } });
+    render(PeopleWidget, { props: { movies: movieData } });
 
     expect(screen.getByRole("heading", { name: "Filmmakers" })).toBeInTheDocument();
     expect(screen.getByRole("tab", { name: "Directors" })).toHaveAttribute("aria-selected", "true");
@@ -40,7 +45,7 @@ describe("PeopleWidget", () => {
   });
 
   it("offers no actors tab while the cast endpoint returns nothing", async () => {
-    render(PeopleWidget, { props: { movieData } });
+    render(PeopleWidget, { props: { movies: movieData } });
 
     await waitFor(() => {
       expect(screen.getAllByRole("tab").map((tab) => tab.textContent?.trim())).toStrictEqual([
@@ -51,7 +56,7 @@ describe("PeopleWidget", () => {
 
   it("adds an actors tab once cast data arrives", async () => {
     castResponse({ "tmdb-1": [person("Timothée Chalamet")], "tmdb-2": [person("Amy Adams")] });
-    render(PeopleWidget, { props: { movieData } });
+    render(PeopleWidget, { props: { movies: movieData } });
 
     await waitFor(() => {
       expect(screen.getByRole("tab", { name: "Actors" })).toBeInTheDocument();
@@ -64,7 +69,7 @@ describe("PeopleWidget", () => {
       "tmdb-2": [person("Timothée Chalamet")],
       "tmdb-3": [person("Margot Robbie")],
     });
-    const { user } = render(PeopleWidget, { props: { movieData } });
+    const { user } = render(PeopleWidget, { props: { movies: movieData } });
 
     await user.click(await screen.findByRole("tab", { name: "Actors" }));
 
@@ -77,9 +82,7 @@ describe("PeopleWidget", () => {
     castResponse({ "tmdb-1": [person("Timothée Chalamet")] });
     render(PeopleWidget, {
       props: {
-        movieData: [
-          makeMovie({ id: "1", externalId: "tmdb-1", externalData: makeExternalMovie() }),
-        ],
+        movies: [makeMovie({ id: "1", externalId: "tmdb-1", externalData: makeExternalMovie() })],
       },
     });
 
@@ -93,7 +96,7 @@ describe("PeopleWidget", () => {
 
   it("renders nothing when there are neither directors nor cast", async () => {
     render(PeopleWidget, {
-      props: { movieData: [makeMovie({ externalData: makeExternalMovie() })] },
+      props: { movies: [makeMovie({ externalData: makeExternalMovie() })] },
     });
 
     await waitFor(() => {
@@ -102,7 +105,7 @@ describe("PeopleWidget", () => {
   });
 
   it("renders nothing for a club with no movies", () => {
-    render(PeopleWidget, { props: { movieData: [] } });
+    render(PeopleWidget, { props: { movies: [] } });
 
     expect(screen.queryByText("Filmmakers")).not.toBeInTheDocument();
   });

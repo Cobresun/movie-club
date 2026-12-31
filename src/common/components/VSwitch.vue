@@ -1,35 +1,26 @@
 <template>
-  <div
-    class="inline-block cursor-pointer"
-    :class="{ 'opacity-50': disabled }"
-    @click="!disabled && emit('update:model-value', !modelValue)"
+  <button
+    type="button"
+    role="switch"
+    :aria-checked="modelValue"
+    class="inline-block disabled:opacity-50"
+    @click="emit('update:model-value', !modelValue)"
   >
-    <div
-      class="duration-base ease-standard relative h-[22px] w-11 rounded-full py-0.5 pl-1 transition-colors"
-      :class="{
-        'bg-gray-600': !modelValue,
-        'bg-primary': modelValue && color === 'primary',
-        'bg-gray-400': modelValue && color !== 'primary',
-      }"
+    <span
+      class="duration-base ease-standard relative block h-5.5 w-11 rounded-full py-0.5 pl-1 transition-colors"
+      :class="modelValue ? 'bg-primary' : 'bg-gray-600'"
     >
-      <div
-        class="duration-base ease-standard h-[18px] w-[18px] transform rounded-full bg-white shadow transition-transform"
+      <span
+        class="duration-base ease-standard block h-4.5 w-4.5 transform rounded-full bg-white shadow transition-transform"
         :class="{ 'translate-x-full': modelValue }"
-      ></div>
-    </div>
-  </div>
+      ></span>
+    </span>
+  </button>
 </template>
 
 <script setup lang="ts">
-const {
-  modelValue,
-  color = "",
-  disabled,
-} = defineProps<{
-  modelValue: boolean;
-  color?: string;
-  disabled?: boolean;
-}>();
+/** An on/off switch. Callers name it with `aria-label`. */
+defineProps<{ modelValue: boolean }>();
 
 const emit = defineEmits<{
   (e: "update:model-value", value: boolean): void;

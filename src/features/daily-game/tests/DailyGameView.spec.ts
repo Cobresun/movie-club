@@ -3,6 +3,7 @@ import { delay, http, HttpResponse } from "msw";
 import { useRouter } from "vue-router";
 
 import DailyGameView from "../views/DailyGameView.vue";
+import { isDefined } from "@/../lib/checks/checks";
 import {
   type DailyGameArchive,
   type DailyGameFinish,
@@ -20,7 +21,7 @@ function servePuzzles(days: Record<string, number>) {
     http.get("/api/daily-game/movie/:date", ({ params }) => {
       const date = String(params.date);
       const puzzle = days[date];
-      return puzzle === undefined
+      return !isDefined(puzzle)
         ? HttpResponse.json({ error: "Only today's puzzle can be played" }, { status: 400 })
         : HttpResponse.json<DailyGamePuzzle>(dailyGamePuzzle(date, puzzle));
     }),

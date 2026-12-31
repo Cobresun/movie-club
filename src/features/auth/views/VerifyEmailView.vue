@@ -1,13 +1,11 @@
 <template>
-  <div class="flex min-h-[60vh] items-center justify-center p-8">
+  <div class="min-h-page flex items-center justify-center p-8">
     <div class="bg-lowBackground w-full max-w-md rounded-lg p-8 text-center shadow-lg">
-      <!-- Loading State -->
       <div v-if="isVerifying" class="space-y-4">
         <loading-spinner />
         <p class="text-lg text-gray-300">Verifying your email...</p>
       </div>
 
-      <!-- Success State -->
       <div v-else-if="isSuccess" class="space-y-4">
         <div
           class="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-green-900/50"
@@ -21,7 +19,6 @@
         <v-btn class="mt-4" @click="goHome">Go to Home</v-btn>
       </div>
 
-      <!-- Error State -->
       <div v-else class="space-y-4">
         <div class="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-red-900/50">
           <mdicon name="alert-circle" size="32" class="text-red-400" />
@@ -30,7 +27,7 @@
         <p class="text-gray-300">{{ errorMessage }}</p>
         <div class="mt-4 space-y-2">
           <v-btn @click="resendVerification">Resend Verification Email</v-btn>
-          <p v-if="resendMessage" class="mt-2 text-sm text-green-400">
+          <p v-if="hasValue(resendMessage)" class="mt-2 text-sm text-green-400">
             {{ resendMessage }}
           </p>
         </div>
@@ -43,7 +40,7 @@
 import { ref, onMounted } from "vue";
 import { useRoute, useRouter } from "vue-router";
 
-import { isDefined } from "../../../../lib/checks/checks.js";
+import { hasValue, isDefined, isString } from "../../../../lib/checks/checks.js";
 import { authClient } from "@/lib/auth-client";
 import { useAuthStore } from "@/stores/auth";
 
@@ -57,9 +54,9 @@ const errorMessage = ref("");
 const resendMessage = ref("");
 
 onMounted(async () => {
-  const token = route.query.token as string;
+  const token = isString(route.query.token) ? route.query.token : undefined;
 
-  if (!token) {
+  if (!hasValue(token)) {
     isVerifying.value = false;
     errorMessage.value =
       "No verification token found. Please check your email for the verification link.";
@@ -73,9 +70,9 @@ onMounted(async () => {
 
     if (error) {
       isVerifying.value = false;
-      if (isDefined(error.message) && error.message?.includes("expired")) {
+      if (error.message?.includes("expired") === true) {
         errorMessage.value = "This verification link has expired. Please request a new one.";
-      } else if (isDefined(error.message) && error.message?.includes("invalid")) {
+      } else if (error.message?.includes("invalid") === true) {
         errorMessage.value = "This verification link is invalid. Please request a new one.";
       } else {
         errorMessage.value = error.message ?? "Failed to verify email. Please try again.";

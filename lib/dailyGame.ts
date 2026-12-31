@@ -132,13 +132,13 @@ export function rankPool<T>(
   rules: DailyGameRules<T>,
 ): DailyGameWork[] {
   const answer = pool.find((work) => work.id === answerId);
-  if (answer === undefined) return [];
+  if (!isDefined(answer)) return [];
   const answerYear = rules.year(answer.data);
   const yearGap = (data: T) => {
     const year = rules.year(data);
-    return year === undefined || answerYear === undefined
-      ? Number.MAX_SAFE_INTEGER
-      : Math.abs(year - answerYear);
+    return isDefined(year) && isDefined(answerYear)
+      ? Math.abs(year - answerYear)
+      : Number.MAX_SAFE_INTEGER;
   };
   const cluesFor = rules.makeClues(pool.map((work) => work.data));
   const others = pool

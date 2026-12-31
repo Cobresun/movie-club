@@ -1,39 +1,22 @@
-import { screen, waitFor } from "@testing-library/vue";
-import { http, HttpResponse } from "msw";
-import type * as vueToastification from "vue-toastification";
+import { screen } from "@testing-library/vue";
 
 import { ClubType, WorkType } from "../../../../lib/types/generated/db";
-import { type DetailedReviewListItem, type Review } from "../../../../lib/types/lists";
+import { type DetailedReviewListItem } from "../../../../lib/types/lists";
 import { type TvDataSummary } from "../../../../lib/types/tv";
-import ScoreAssistModal from "../components/ScoreAssistModal.vue";
+import ScoreAssistFlow from "../components/ScoreAssistFlow.vue";
 import { type ScoredCandidate } from "../composables/scoreAssistLogic";
-import memberData from "@/mocks/data/member.json";
 import { mockIntersectionObserver } from "@/mocks/IntersectionObserver";
-import { server } from "@/mocks/server";
-import { logIn, render } from "@/tests/utils";
+import { render } from "@/tests/utils";
 
 mockIntersectionObserver();
 
-// VTU stubs transitions process-wide in jsdom, so vue-toastification's
-// transition-group container never renders toast content into the DOM;
-// spy on useToast instead while keeping the plugin's default export intact.
-const toastSuccess = vi.fn<(message: string) => void>();
-vi.mock(import("vue-toastification"), async (importOriginal) => {
-  const actual = await importOriginal<typeof vueToastification>();
-  return {
-    ...actual,
-    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the stub only implements the success call the SUT uses; the real useToast surface is much larger
-    useToast: (() => ({ success: toastSuccess }) as unknown) as typeof vueToastification.useToast,
-  };
-});
-
-function makeTarget(scores: Record<string, Review> = {}): DetailedReviewListItem {
+function makeTarget(): DetailedReviewListItem {
   return {
     id: "target",
     type: WorkType.MOVIE,
     title: "Target Movie",
     createdDate: "2024-01-01",
-    scores,
+    scores: {},
   };
 }
 
@@ -48,9 +31,9 @@ const candidates: ScoredCandidate[] = [1, 2, 3, 4, 5].map((n) => ({
   clubName: "Movie Night",
 }));
 
-describe("ScoreAssistModal", () => {
+describe("ScoreAssistFlow", () => {
   it("asks the comparison question with the club-type noun", () => {
-    render(ScoreAssistModal, {
+    render(ScoreAssistFlow, {
       props: { target: makeTarget(), candidates, clubType: ClubType.MOVIE },
     });
     expect(screen.getByText("Which movie did you like more?")).toBeInTheDocument();
@@ -59,7 +42,7 @@ describe("ScoreAssistModal", () => {
   });
 
   it("answers through the poster buttons, with no separate choice buttons", () => {
-    render(ScoreAssistModal, {
+    render(ScoreAssistFlow, {
       props: { target: makeTarget(), candidates, clubType: ClubType.MOVIE },
     });
     expect(screen.getByRole("button", { name: "I liked Target Movie more" })).toBeInTheDocument();
@@ -73,7 +56,7 @@ describe("ScoreAssistModal", () => {
         ? { ...candidate, clubId: "club-2", clubName: "Sunday Cinema" }
         : candidate,
     );
-    render(ScoreAssistModal, {
+    render(ScoreAssistFlow, {
       props: {
         target: makeTarget(),
         candidates: fromElsewhere,
@@ -85,7 +68,7 @@ describe("ScoreAssistModal", () => {
   });
 
   it("leaves comparisons from this club unlabelled", () => {
-    render(ScoreAssistModal, {
+    render(ScoreAssistFlow, {
       props: {
         target: makeTarget(),
         candidates,
@@ -101,7 +84,7 @@ describe("ScoreAssistModal", () => {
     const sameName = candidates.map((candidate) =>
       candidate.workId === "w4" ? { ...candidate, clubId: "club-2" } : candidate,
     );
-    render(ScoreAssistModal, {
+    render(ScoreAssistFlow, {
       props: {
         target: makeTarget(),
         candidates: sameName,
@@ -113,7 +96,7 @@ describe("ScoreAssistModal", () => {
   });
 
   it("uses the book noun for book clubs", () => {
-    render(ScoreAssistModal, {
+    render(ScoreAssistFlow, {
       props: {
         target: { ...makeTarget(), type: WorkType.BOOK, title: "Target Book" },
         candidates,
@@ -157,7 +140,7 @@ describe("ScoreAssistModal", () => {
       externalData: episode(n, `Episode ${n}`),
     }));
 
-    render(ScoreAssistModal, {
+    render(ScoreAssistFlow, {
       props: { target, candidates: episodes, clubType: ClubType.TV },
     });
 
@@ -171,96 +154,17 @@ describe("ScoreAssistModal", () => {
     );
   });
 
-  it("prefills the entry panel with the converged suggestion, with a toast", async () => {
-    let postedBody: unknown;
-    server.use(
-      http.post("/api/club/test-club/reviews", async ({ request }) => {
-        postedBody = await request.json();
-        return HttpResponse.json({});
-      }),
-    );
-
-    const rendered = render(ScoreAssistModal, {
+  it("suggests a score just above the top one when the work beats it", async () => {
+    const rendered = render(ScoreAssistFlow, {
       props: { target: makeTarget(), candidates, clubType: ClubType.MOVIE },
     });
-    const { user, pinia } = rendered;
-    logIn(pinia);
 
-    // Beat Movie 4, then Movie 5 (the top): aboveAll -> 5 + 0.5. The
-    // suggestion lands in the dial, not the database — saving is the user's
-    // call.
-    await user.click(screen.getByRole("button", { name: "I liked Target Movie more" }));
-    await user.click(screen.getByRole("button", { name: "I liked Target Movie more" }));
+    // Beat Movie 4, then Movie 5 (the top): 5 + 0.5.
+    await rendered.user.click(screen.getByRole("button", { name: "I liked Target Movie more" }));
+    expect(screen.getByText("Comparison 2 of up to 5")).toBeInTheDocument();
+    await rendered.user.click(screen.getByRole("button", { name: "I liked Target Movie more" }));
 
-    expect(toastSuccess).toHaveBeenCalledWith("We picked 5.5/10");
-    await expect(screen.findByRole("spinbutton", { name: "Score" })).resolves.toHaveValue(5.5);
-    expect(postedBody).toBeUndefined();
-    expect(rendered.emitted().close).toBeUndefined();
-
-    await user.click(screen.getByRole("button", { name: "Save score" }));
-
-    await waitFor(() => {
-      expect(postedBody).toStrictEqual({ workId: "target", score: 5.5 });
-    });
-    expect(rendered.emitted().close).toHaveLength(1);
-  });
-
-  it("prefills the pivot's score on 'too close to call'", async () => {
-    let postedBody: unknown;
-    server.use(
-      http.post("/api/club/test-club/reviews", async ({ request }) => {
-        postedBody = await request.json();
-        return HttpResponse.json({});
-      }),
-    );
-
-    const rendered = render(ScoreAssistModal, {
-      props: { target: makeTarget(), candidates, clubType: ClubType.MOVIE },
-    });
-    const { user, pinia } = rendered;
-    logIn(pinia);
-
-    await user.click(screen.getByRole("button", { name: "Too close to call" }));
-
-    await expect(screen.findByRole("spinbutton", { name: "Score" })).resolves.toHaveValue(4);
-    expect(postedBody).toBeUndefined();
-
-    await user.click(screen.getByRole("button", { name: "Save score" }));
-
-    await waitFor(() => {
-      expect(postedBody).toStrictEqual({ workId: "target", score: 4 });
-    });
-    expect(rendered.emitted().close).toHaveLength(1);
-  });
-
-  it("updates an existing review with PUT when the suggestion is saved", async () => {
-    let putBody: unknown;
-    server.use(
-      http.put("/api/club/test-club/reviews/review-target", async ({ request }) => {
-        putBody = await request.json();
-        return HttpResponse.json({});
-      }),
-    );
-
-    const target = makeTarget({
-      [memberData.id]: {
-        id: "review-target",
-        created_date: "2024-01-01",
-        score: 6,
-      },
-    });
-    const rendered = render(ScoreAssistModal, {
-      props: { target, candidates, clubType: ClubType.MOVIE },
-    });
-    const { user, pinia } = rendered;
-    logIn(pinia);
-
-    await user.click(screen.getByRole("button", { name: "Too close to call" }));
-    await user.click(await screen.findByRole("button", { name: "Save score" }));
-
-    await waitFor(() => {
-      expect(putBody).toStrictEqual({ score: 4 });
-    });
-    expect(rendered.emitted().close).toHaveLength(1);
+    expect(await screen.findByText("We picked 5.5/10")).toBeInTheDocument();
+    expect(rendered.emitted().suggest).toStrictEqual([[5.5]]);
   });
 });

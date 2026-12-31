@@ -1,5 +1,6 @@
 import { screen } from "@testing-library/vue";
 import { http, HttpResponse } from "msw";
+import { useRoute } from "vue-router";
 
 import SharedListView from "../views/SharedListView.vue";
 import { mockIntersectionObserver } from "@/mocks/IntersectionObserver";
@@ -9,7 +10,15 @@ import { render } from "@/tests/utils";
 mockIntersectionObserver();
 
 const nextWorkHandler = () =>
-  http.get("/api/club/:id/nextWork", () => HttpResponse.json({ workId: null }));
+  http.get("/api/club/:id/nextWork", () => HttpResponse.json({ workId: undefined }));
+
+beforeEach(() => {
+  useRoute().params.listId = "1";
+});
+
+afterEach(() => {
+  delete useRoute().params.listId;
+});
 
 describe("SharedListView", () => {
   it("renders the shared list's items", async () => {

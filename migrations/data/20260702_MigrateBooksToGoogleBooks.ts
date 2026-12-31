@@ -1,7 +1,5 @@
-import { sql } from "kysely";
-
 import { selectBestVolume } from "../../lib/bookMatching";
-import { hasValue } from "../../lib/checks/checks.js";
+import { hasValue, isDefined } from "../../lib/checks/checks.js";
 import { type GoogleBooksVolume } from "../../lib/types/book";
 import { WorkType } from "../../lib/types/generated/db.js";
 import { OPEN_LIBRARY_ID_PATTERN } from "../../netlify/functions/repositories/BookDetailsRepository";
@@ -49,7 +47,7 @@ async function findMatch(
     maxResults: 5,
   });
   const scopedMatch = selectBestVolume(scopedResults, title, author);
-  if (scopedMatch !== undefined) return scopedMatch;
+  if (isDefined(scopedMatch)) return scopedMatch;
 
   await sleep(DELAY_MS);
   const plain = hasValue(author) ? `"${title}" ${author}` : `"${title}"`;
@@ -71,7 +69,7 @@ async function migrateBooksToGoogleBooks() {
     .select("external_id")
     .distinct()
     .where("type", "=", WorkType.BOOK)
-    .where(sql<boolean>`external_id ~ ${OPEN_LIBRARY_ID_PATTERN}`)
+    .where("external_id", "~", OPEN_LIBRARY_ID_PATTERN)
     .execute();
 
   console.log(
@@ -82,7 +80,7 @@ async function migrateBooksToGoogleBooks() {
   const misses: Miss[] = [];
 
   for (const { external_id: oldId } of oldIds) {
-    if (oldId === null) continue;
+    if (!isDefined(oldId)) continue;
 
     // Prefer the cached metadata for matching; fall back to the work title.
     const details = await db
@@ -116,7 +114,7 @@ async function migrateBooksToGoogleBooks() {
 
     try {
       const match = await findMatch(title, author);
-      if (match === undefined) {
+      if (!isDefined(match)) {
         misses.push({ externalId: oldId, title, reason: "no-match" });
         console.log(`✗ ${oldId} "${title}" — no acceptable Google match`);
         continue;

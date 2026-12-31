@@ -1,5 +1,4 @@
 import { screen, waitFor } from "@testing-library/vue";
-import { config } from "@vue/test-utils";
 import { delay, http, HttpResponse } from "msw";
 
 import ProfileView from "../views/ProfileView.vue";
@@ -8,10 +7,6 @@ import memberData from "@/mocks/data/member.json";
 import { server } from "@/mocks/server";
 import { useAuthStore } from "@/stores/auth";
 import { logIn, render } from "@/tests/utils";
-
-// vue-toastification renders inside a <transition-group>, whose default VTU
-// stub drops the toast text; un-stub it so the error toasts can be read.
-config.global.stubs = { transition: false, "transition-group": false };
 
 const renderProfile = () => {
   const { user, pinia } = render(ProfileView);
@@ -57,11 +52,10 @@ describe("ProfileView", () => {
     expect(screen.getByText("Shown to everyone in your clubs")).toBeInTheDocument();
   });
 
-  it("rejects an empty name without calling the API", async () => {
-    let requested = false;
+  it("rejects an empty name without starting a save", async () => {
     server.use(
-      http.put("/api/member/name", () => {
-        requested = true;
+      http.put("/api/member/name", async () => {
+        await delay("infinite");
         return new HttpResponse(null, { status: 200 });
       }),
     );
@@ -72,7 +66,8 @@ describe("ProfileView", () => {
     await user.click(screen.getByRole("button", { name: "Save name" }));
 
     expect(await screen.findByText("Name cannot be empty")).toBeInTheDocument();
-    expect(requested).toBe(false);
+    // A save in flight disables the button.
+    expect(screen.getByRole("button", { name: "Save name" })).toBeEnabled();
   });
 
   it("reports a name the server refused", async () => {

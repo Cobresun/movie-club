@@ -1,7 +1,7 @@
 <template>
   <div class="flex min-w-0 items-center gap-2">
     <VAvatar v-if="isDefined(entry.memberId)" :src="entry.image" :name="entry.name" :size="28" />
-    <img v-else :src="AverageImg" class="h-7 w-7 max-w-none" />
+    <img v-else :src="AverageImg" :alt="showName ? '' : entry.name" class="h-7 w-7 max-w-none" />
     <!-- Score chips are narrow, so the first name is all that fits — the
          avatar carries the rest. -->
     <span v-if="showName" class="truncate">{{ shortName }}</span>

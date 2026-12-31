@@ -34,7 +34,6 @@ class SettingsRepository {
         ...settings.features,
       },
     };
-    console.log("Merged", merged);
 
     await db
       .insertInto("club_settings")
@@ -49,18 +48,6 @@ class SettingsRepository {
       .execute();
 
     return merged;
-  }
-
-  async createDefaultSettings(clubId: string): Promise<void> {
-    await db
-      .insertInto("club_settings")
-      .values({
-        club_id: clubId,
-        key: "features",
-        value: JSON.stringify(DEFAULT_CLUB_SETTINGS),
-      })
-      .onConflict((eb) => eb.columns(["club_id", "key"]).doNothing())
-      .execute();
   }
 }
 

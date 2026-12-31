@@ -11,9 +11,8 @@ import {
 
 /**
  * Reactive shell around the pure session logic in scoreAssistLogic.ts. Takes
- * plain (non-reactive) arguments on purpose: ScoreAssistModal is mounted with
- * `v-if` + `:key="target.id"`, so a different target work means a fresh
- * component and a fresh session - no watchers needed.
+ * plain (non-reactive) arguments on purpose: the assist flow is
+ * mounted afresh for each target, so a different work means a fresh session.
  */
 export function useScoreAssist(
   target: DetailedReviewListItem,
@@ -26,10 +25,10 @@ export function useScoreAssist(
   };
 
   const pivot = computed(() => session.value.pivot);
-  const result = computed(() => session.value.result);
+  const suggestedScore = computed(() => session.value.suggestedScore);
   const progressLabel = computed(
     () => `Comparison ${session.value.comparisons + 1} of up to ${MAX_COMPARISONS}`,
   );
 
-  return { session, pivot, result, answer, progressLabel };
+  return { pivot, suggestedScore, answer, progressLabel };
 }

@@ -34,7 +34,7 @@ const { clubAward, clubSlug, year } = defineProps<{
   year: string;
 }>();
 
-const { data: members } = useMembers(clubSlug);
+const { data: members } = useMembers(() => clubSlug);
 const user = useUser();
 
 const toRank = computed(() => clubAward.awards.filter(needsRanking));
@@ -42,7 +42,10 @@ const rankedCount = computed(
   () => toRank.value.filter((award) => hasRankedAward(award, user.value?.id ?? "")).length,
 );
 
-const { mutate } = useSubmitRanking(clubSlug, year);
+const { mutate } = useSubmitRanking(
+  () => clubSlug,
+  () => year,
+);
 const toast = useToast();
 
 const submitRanking = (award: Award, movies: number[]) => {

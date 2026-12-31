@@ -51,8 +51,7 @@ export const CHART_SURFACE = "#393E46";
 
 /**
  * Shared frame for every ag-chart on the statistics page. `compact` is the
- * phone rendering: shorter plot, smaller axis labels, no padding overhead —
- * the charts previously overflowed or squeezed their plot area on mobile.
+ * phone rendering: shorter plot, smaller axis labels, no padding overhead.
  */
 export function baseChartOptions(compact: boolean): AgCartesianChartOptions {
   return {

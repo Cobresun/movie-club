@@ -23,7 +23,7 @@
       </li>
     </ol>
     <p v-if="funnel.shareSignups > 0" class="mt-3 text-sm text-slate-400">
-      Plus {{ pluralize(funnel.shareSignups, "signup") }} from shared results.
+      Plus {{ countLabel(funnel.shareSignups, "signup") }} from shared results.
     </p>
   </WidgetShell>
 </template>
@@ -32,8 +32,9 @@
 import { computed } from "vue";
 
 import { type DailyGameFunnel, type Rate } from "../../../../../lib/types/metrics";
-import { formatCount, percentOf, pluralize } from "../../formatMetrics";
+import { formatCount, percentOf } from "../../formatMetrics";
 import WidgetShell from "@/common/components/WidgetShell.vue";
+import { countLabel } from "@/common/countLabel";
 
 const props = defineProps<{
   funnel: DailyGameFunnel;

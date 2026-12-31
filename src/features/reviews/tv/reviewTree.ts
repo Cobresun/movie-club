@@ -1,7 +1,13 @@
-import { hasValue, isDefined } from "../../../lib/checks/checks.js";
-import { type DetailedReviewListItem, type ReviewScores } from "../../../lib/types/lists";
-import { formatTvAddress, type TvDataSummary, type TvSeasonSummary } from "../../../lib/types/tv";
+import { hasValue, isDefined } from "../../../../lib/checks/checks.js";
+import { type DetailedReviewListItem, type ReviewScores } from "../../../../lib/types/lists";
+import {
+  formatTvAddress,
+  type TvDataSummary,
+  type TvSeasonSummary,
+} from "../../../../lib/types/tv";
+import { type LevelScores } from "../reviewScores";
 import { asTv } from "@/common/clubType/tv/data";
+import { countLabel } from "@/common/countLabel";
 import { OPTIMISTIC_WORK_ID } from "@/service/useList";
 
 /** One episode on the reviews list. */
@@ -12,14 +18,6 @@ export interface EpisodeNode {
   airDate?: string;
   review: DetailedReviewListItem;
   scored: boolean;
-}
-
-/** A show's scores, each member's either set on the show or averaged from
- * their seasons. */
-export interface LevelScores {
-  scores: ReviewScores;
-  /** Members whose score here is averaged from the level below, not set. */
-  averagedMemberIds: ReadonlySet<string>;
 }
 
 export interface SeasonNode {
@@ -60,7 +58,7 @@ export interface ShowNode extends LevelScores {
  * every review row instead would let a member who scored only the two
  * episodes they loved outweigh one who scored all nine.
  */
-export function levelScores(own: ReviewScores, below: ReviewScores[]): LevelScores {
+function levelScores(own: ReviewScores, below: ReviewScores[]): LevelScores {
   const belowByMember = new Map<string, number[]>();
   for (const scores of below) {
     for (const [memberId, review] of Object.entries(scores)) {
@@ -114,11 +112,11 @@ export function buildShowTree(reviews: DetailedReviewListItem[]): ShowNode[] {
 
   for (const review of reviews) {
     const tv = asTv(review.externalData);
-    if (tv === undefined || isPendingShow(review)) continue;
+    if (!isDefined(tv) || isPendingShow(review)) continue;
 
     if (tv.level === "show") {
       shows.set(tv.showId, review);
-    } else if (tv.level === "episode" && tv.episodeNumber !== undefined) {
+    } else if (tv.level === "episode" && isDefined(tv.episodeNumber)) {
       const episodes = episodesByShow.get(tv.showId) ?? [];
       episodes.push({
         workId: review.id,
@@ -135,7 +133,7 @@ export function buildShowTree(reviews: DetailedReviewListItem[]): ShowNode[] {
   const nodes: ShowNode[] = [];
   for (const [showId, showReview] of shows) {
     const tv = asTv(showReview.externalData);
-    if (tv === undefined) continue;
+    if (!isDefined(tv)) continue;
 
     const seasons = buildSeasons(tv.seasons ?? [], episodesByShow.get(showId) ?? []);
     const allEpisodes = seasons.flatMap((season) => season.episodes);
@@ -209,7 +207,7 @@ function buildSeasons(seasonSummaries: TvSeasonSummary[], episodes: EpisodeNode[
   const bySeason = new Map<number, EpisodeNode[]>();
   for (const episode of episodes) {
     const seasonNumber = asTv(episode.review.externalData)?.seasonNumber;
-    if (seasonNumber === undefined) continue;
+    if (!isDefined(seasonNumber)) continue;
     bySeason.set(seasonNumber, [...(bySeason.get(seasonNumber) ?? []), episode]);
   }
 
@@ -251,7 +249,7 @@ export function currentSeasonNumber(show: ShowNode): number | undefined {
   let latest: { date: string; seasonNumber: number } | undefined;
   for (const season of show.seasons) {
     for (const review of season.episodes.map((episode) => episode.review)) {
-      if (latest === undefined || review.createdDate > latest.date) {
+      if (!isDefined(latest) || review.createdDate > latest.date) {
         latest = { date: review.createdDate, seasonNumber: season.seasonNumber };
       }
     }
@@ -273,7 +271,12 @@ export const formatRollup = (scores: ReviewScores) =>
 export const rollupLabel = (scores: ReviewScores) =>
   isDefined(scores.average) ? `average ${formatRollup(scores)}` : "no scores yet";
 
-export const coverageLabel = (scored: number, total: number) => `${scored}/${total} episodes`;
+export const coverageLabel = (scored: number, total: number) =>
+  `${scored}/${countLabel(total, "episode")}`;
+
+/** "E04": an episode's number within its season. */
+export const episodeNumberLabel = (episodeNumber: number) =>
+  `E${String(episodeNumber).padStart(2, "0")}`;
 
 /** How much of the coverage bar is filled, as a whole percentage. */
 export const coveragePercent = (scored: number, total: number) =>
@@ -304,7 +307,7 @@ function showMetaLine(tv: TvDataSummary): string | undefined {
   if (hasValue(network)) parts.push(network);
   const seasons = tv.numberOfSeasons;
   if (isDefined(seasons) && seasons > 0) {
-    parts.push(seasons === 1 ? "1 season" : `${seasons} seasons`);
+    parts.push(countLabel(seasons, "season"));
   }
   return parts.length > 0 ? parts.join(" · ") : undefined;
 }

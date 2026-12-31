@@ -2,28 +2,28 @@
   <div class="text-center">
     <page-header :has-back="false" page-name="Statistics">
       <button
-        v-if="!isLoading && hasReviews"
+        v-if="!loading && isDefined(club) && hasReviews"
         class="hover:text-primary text-white transition"
         title="Share statistics"
         aria-label="Share statistics"
-        @click="shareStats"
+        @click="shareStats(club.type)"
       >
         <mdicon name="share-variant" />
       </button>
     </page-header>
-    <StatsSkeleton v-if="isLoading" />
+    <StatsSkeleton v-if="loading || !isDefined(club)" />
 
     <div v-else-if="!hasReviews">
       <EmptyState
         title="No Statistics Yet"
-        :description="`Statistics will appear once your club has reviewed some ${workNoun}s. Get started by adding your first review!`"
+        :description="`Statistics will appear once your club has reviewed some ${clubTypeConfig(club.type).noun}s. Get started by adding your first review!`"
         action-label="Go to Reviews"
         action-icon="arrow-right"
         @action="navigateToReviews"
       />
     </div>
 
-    <div v-else-if="clubType !== undefined">
+    <div v-else>
       <!-- Wrapped leads the page for the first two weeks of January when
            last year's has just come out, and follows the statistics otherwise. -->
       <WrappedEntryCard
@@ -33,12 +33,7 @@
         :new-year="newYear"
         class="mb-6"
       />
-      <InsightsView
-        :work-data="workData"
-        :members="members"
-        :histogram-data="histogramData"
-        :club-type="clubType"
-      />
+      <InsightsView :work-data="workData" :members="members" :club-type="club.type" />
       <WrappedEntryCard
         v-if="!isDefined(newYear)"
         :club-slug="clubSlug"
@@ -55,6 +50,7 @@ import { computed } from "vue";
 import { useRouter } from "vue-router";
 
 import { isDefined } from "../../../../lib/checks/checks.js";
+import { type ClubType } from "../../../../lib/types/generated/db";
 import WrappedEntryCard from "../../wrapped/components/WrappedEntryCard.vue";
 import { newWrappedYear, wrappedYears } from "../../wrapped/wrapped";
 import { useStatisticsData } from "../composables/useStatisticsData";
@@ -65,18 +61,10 @@ import StatsSkeleton from "@/common/components/StatsSkeleton.vue";
 import { useShare } from "@/common/composables/useShare";
 import { useClub, useClubSlug } from "@/service/useClub";
 
-const { loading, workData, members, histogramData, hasReviews } = useStatisticsData();
+const { loading, workData, members, hasReviews } = useStatisticsData();
 
 const clubSlug = useClubSlug();
 const { data: club } = useClub(clubSlug);
-const clubType = computed(() => club.value?.type);
-
-// Wait for the club query too: the widget set and copy depend on club type.
-const isLoading = computed(() => loading.value || !isDefined(club.value));
-
-const workNoun = computed(() =>
-  isDefined(clubType.value) ? clubTypeConfig(clubType.value).noun : "movie",
-);
 
 const newYear = computed(() => newWrappedYear(workData.value));
 
@@ -88,10 +76,10 @@ const navigateToReviews = () => {
 
 const { share } = useShare();
 
-const shareStats = () => {
+const shareStats = (clubType: ClubType) => {
   share({
     url: `${window.location.origin}/share/club/${clubSlug}/statistics`,
-    title: isDefined(clubType.value) ? clubTypeStats(clubType.value).shareTitle : "Statistics",
+    title: clubTypeStats(clubType).shareTitle,
   }).catch(console.error);
 };
 </script>

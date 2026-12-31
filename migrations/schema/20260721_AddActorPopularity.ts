@@ -1,5 +1,5 @@
 import axios from "axios";
-import { type Kysely, sql } from "kysely";
+import { type Kysely } from "kysely";
 
 import { hasElements, type NonEmptyArray } from "../../lib/checks/checks";
 
@@ -34,12 +34,6 @@ async function fetchCredits(externalId: string): Promise<TMDBCreditsResponse> {
   return response.data;
 }
 
-/**
- * Snapshot of just the columns this backfill reads/writes, so the SELECT and
- * UPDATE below are type-checked against the schema rather than stringly-typed
- * SQL. The migration handle is `Kysely<unknown>`, so `$extendTables` is how we
- * teach it about the tables (including the freshly added `popularity` column).
- */
 type MigrationTables = {
   movie_details: { external_id: string; title: string | null };
   movie_actors: {
@@ -54,8 +48,7 @@ type MigrationTables = {
  * TMDB. The reviews-spotlight "Familiar face" fact uses it as a recognizability
  * signal so a genuinely famous actor billed just outside a large ensemble's
  * top-billed slice (e.g. Tom Holland in an Avengers movie) still counts as a
- * major presence. Mirrors the profile_path backfill in
- * 20260315_AddPersonProfilePaths.ts.
+ * major presence.
  */
 async function up(db: Kysely<unknown>) {
   // IF NOT EXISTS keeps re-runs idempotent: CockroachDB has no transactional
@@ -82,7 +75,6 @@ async function up(db: Kysely<unknown>) {
   for (let i = 0; i < movies.length; i += BATCH_SIZE) {
     const batch = movies.slice(i, i + BATCH_SIZE);
 
-    // Fetch all credits in parallel (TMDB allows 40 req/10s)
     const results = await Promise.allSettled(
       batch.map((movie) =>
         fetchCredits(movie.external_id).then((credits) => ({
@@ -92,9 +84,6 @@ async function up(db: Kysely<unknown>) {
       ),
     );
 
-    // Grouped by movie so each movie costs one UPDATE, not one per cast member.
-    // Non-empty by construction so the `case` builder below always has a first
-    // `when` branch to start the chain from.
     const actorUpdates = new Map<string, NonEmptyArray<ActorPopularity>>();
 
     for (const result of results) {
@@ -108,9 +97,7 @@ async function up(db: Kysely<unknown>) {
 
       const { movie, credits } = result.value;
 
-      // An empty cast would render an invalid `CASE actor_id END` / `IN ()`, so
-      // only movies with credits get an entry. Destructuring the head keeps the
-      // non-emptiness in the type rather than re-asserting it at the UPDATE.
+      // An empty cast would render an invalid `CASE actor_id END` / `IN ()`.
       if (hasElements(credits.cast)) {
         const [firstCastMember, ...restOfCast] = credits.cast;
         actorUpdates.set(movie.external_id, [
@@ -123,21 +110,14 @@ async function up(db: Kysely<unknown>) {
       console.log(`Processed: ${movie.title ?? movie.external_id}`);
     }
 
-    // One typed UPDATE per movie, with the per-actor values as a `case` over
-    // actor_id (the same bulk-positional-update shape as work_list_item's
-    // position rewrite). Kysely can't express UPDATE ... FROM (VALUES ...) with
-    // typed identifiers, and issuing one statement per cast member instead cost
-    // thousands of round trips per batch — enough to blow the Netlify build
-    // time limit. Grouping keeps the identifiers schema-checked while holding
-    // the statement count at one per movie.
+    // One UPDATE per movie: one per cast member would be thousands of round
+    // trips per batch, enough to exceed the Netlify build time limit.
     await Promise.all(
       [...actorUpdates].map(([externalId, actors]) =>
         typedDb
           .updateTable("movie_actors")
           .set((eb) => {
             const [firstActor, ...restOfActors] = actors;
-            // The simple-`case` form compares each `when` against actor_id, so
-            // the chain has to be folded rather than written out literally.
             let popularityCase = eb
               .case("actor_id")
               .when(firstActor.actorId)
@@ -157,7 +137,7 @@ async function up(db: Kysely<unknown>) {
       ),
     );
 
-    // Delay between batches to respect TMDB rate limits
+    // TMDB allows 40 requests per 10 seconds.
     if (i + BATCH_SIZE < movies.length) {
       await new Promise((resolve) => {
         setTimeout(resolve, BATCH_DELAY_MS);
@@ -174,7 +154,10 @@ async function up(db: Kysely<unknown>) {
 }
 
 async function down(db: Kysely<unknown>) {
-  await sql`ALTER TABLE movie_actors DROP COLUMN IF EXISTS popularity`.execute(db);
+  await db.schema
+    .alterTable("movie_actors")
+    .dropColumn("popularity", (col) => col.ifExists())
+    .execute();
 }
 
 export default { name: "20260721_AddActorPopularity", up, down };

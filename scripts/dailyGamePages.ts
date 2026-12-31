@@ -51,7 +51,7 @@ function pageHeadTags(page: PageHead, origin: string): string {
 }
 
 /** `index.html` with `page`'s own title, description, canonical URL and link preview. */
-export function pageHtml(indexHtml: string, page: PageHead, origin: string): string {
+function pageHtml(indexHtml: string, page: PageHead, origin: string): string {
   const withoutSiteHead = SITE_HEAD_TAGS.reduce((html, tag) => html.replace(tag, ""), indexHtml);
   // A replacer function, so no `$` sequence in the page's text is read as a pattern.
   return withoutSiteHead.replace("</head>", () => `${pageHeadTags(page, origin)}  </head>`);

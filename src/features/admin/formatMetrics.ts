@@ -13,9 +13,9 @@ export function percentOf(value: number, total: number): number {
   return total === 0 ? 0 : Math.round((value / total) * 100);
 }
 
-/** A {@link Rate} as a whole percentage, or null when there is no denominator to take one of. */
-export function ratePercent(rate: Rate): number | null {
-  return rate.denominator === 0 ? null : percentOf(rate.numerator, rate.denominator);
+/** A {@link Rate} as a whole percentage, or undefined when there is no denominator to take one of. */
+export function ratePercent(rate: Rate): number | undefined {
+  return rate.denominator === 0 ? undefined : percentOf(rate.numerator, rate.denominator);
 }
 
 /** A {@link Rate} as `"62%"`, or an em dash when there is no denominator. */
@@ -35,15 +35,15 @@ export interface Change {
 }
 
 /**
- * How a count moved against the period before it, or null when there is no
+ * How a count moved against the period before it, or undefined when there is no
  * period before (the all-time range).
  *
  * A percentage when there is a base to take one of; from zero, the absolute
  * change instead, since "+∞%" says nothing and "+3" says exactly what happened.
  */
-export function formatChange({ current, previous }: PeriodCount): Change | null {
-  if (previous === null) {
-    return null;
+export function formatChange({ current, previous }: PeriodCount): Change | undefined {
+  if (!isDefined(previous)) {
+    return undefined;
   }
   if (current === previous) {
     return { label: "No change", direction: "flat" };
@@ -102,6 +102,9 @@ export function formatBucket(bucket: string, unit: BucketUnit): string {
   return unit === "month" ? monthFormatter.format(date) : dayFormatter.format(date);
 }
 
+// A bare comma list: the "+N" tail follows it, so there is no "and".
+const nameList = new Intl.ListFormat("en-US", { type: "unit" });
+
 /** Names shown inline before the rest collapse into a "+N" tail. */
 const MAX_NAMES = 3;
 
@@ -115,14 +118,9 @@ export function memberSummary(names: string[]): string {
     return "No members";
   }
   if (names.length <= MAX_NAMES) {
-    return names.join(", ");
+    return nameList.format(names);
   }
-  return `${names.slice(0, MAX_NAMES).join(", ")} +${names.length - MAX_NAMES}`;
-}
-
-/** "1 review", "3 reviews" — a count with its noun agreeing. */
-export function pluralize(count: number, singular: string, plural = `${singular}s`): string {
-  return `${formatCount(count)} ${count === 1 ? singular : plural}`;
+  return `${nameList.format(names.slice(0, MAX_NAMES))} +${names.length - MAX_NAMES}`;
 }
 
 /**

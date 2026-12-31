@@ -1,6 +1,6 @@
 <template>
   <Teleport to="body">
-    <v-modal v-if="show" size="sm" z-index="60" @close="emit('cancel')">
+    <v-modal v-if="show" size="sm" z-index="60" :label="title" @close="emit('cancel')">
       <div class="flex flex-col gap-4">
         <h2 class="text-xl font-bold">{{ title }}</h2>
         <p>{{ message }}</p>

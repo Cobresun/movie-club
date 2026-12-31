@@ -1,7 +1,7 @@
 import { type RouteParamsGeneric } from "vue-router";
 import { z } from "zod";
 
-import { hasElements, hasValue, isDefined } from "../../../lib/checks/checks.js";
+import { hasElements, hasValue, isDefined, isString } from "../../../lib/checks/checks.js";
 import { type ClubPreview } from "../../../lib/types/club";
 import {
   DEFAULT_CLUB_SECTION,
@@ -13,9 +13,9 @@ import {
 const LAST_CLUB_SLUG_KEY = "lastClubSlug";
 const LAST_CLUB_SECTION_KEY = "lastClubSection";
 
-export function getLastClubSlug(): string | null {
+export function getLastClubSlug(): string | undefined {
   const slug = localStorage.getItem(LAST_CLUB_SLUG_KEY);
-  return hasValue(slug) ? slug : null;
+  return hasValue(slug) ? slug : undefined;
 }
 
 export function setLastClubSlug(slug: string): void {
@@ -35,8 +35,6 @@ function readLastSections(): LastSections {
   const raw = localStorage.getItem(LAST_CLUB_SECTION_KEY);
   if (!hasValue(raw)) return {};
   try {
-    // Anything that isn't a slug → name map (an older value, a hand-edited
-    // entry) is discarded rather than trusted — the fallback is a working default.
     const result = lastSectionsSchema.safeParse(JSON.parse(raw));
     return result.success ? result.data : {};
   } catch {
@@ -68,13 +66,15 @@ export function setLastClubSection(slug: string, section: string): void {
 export function rememberClubSection(route: SectionRoute & { params: RouteParamsGeneric }): void {
   const slug = route.params.clubSlug;
   const section = sectionNameForRoute(route);
-  if (typeof slug === "string" && isDefined(section)) {
+  if (isString(slug) && isDefined(section)) {
     setLastClubSection(slug, section);
   }
 }
 
-export function resolveDefaultClubSlug(clubs: readonly ClubPreview[] | undefined): string | null {
-  if (!hasElements(clubs)) return null;
+export function resolveDefaultClubSlug(
+  clubs: readonly ClubPreview[] | undefined,
+): string | undefined {
+  if (!hasElements(clubs)) return undefined;
 
   const lastSlug = getLastClubSlug();
   return hasValue(lastSlug) && clubs.some((c) => c.slug === lastSlug) ? lastSlug : clubs[0].slug;

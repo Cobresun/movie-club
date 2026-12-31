@@ -11,7 +11,7 @@ export function sameWorkKey(type: WorkType, externalId: string | undefined): str
   return hasValue(externalId) ? `${type}:${externalId}` : undefined;
 }
 
-export interface OtherClubScore {
+interface OtherClubScore {
   clubId: string;
   clubName: string;
   score: number;

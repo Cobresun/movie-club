@@ -3,7 +3,7 @@
     <ClubSectionNav :key="clubSlug" :club-slug="clubSlug" />
     <InstallAppBanner />
     <!-- Room for the fixed mobile section bar so it never covers the last row. -->
-    <div class="pb-[62px] md:pb-0">
+    <div class="pb-15.5 md:pb-0">
       <router-view :key="clubSlug" />
     </div>
   </div>

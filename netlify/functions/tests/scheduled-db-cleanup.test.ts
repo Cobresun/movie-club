@@ -43,15 +43,6 @@ function scheduledRequest(body: unknown) {
   });
 }
 
-// `JSON.parse` typed to what the caller expects — mirrors helpers/http.ts.
-const parseJson: <T>(input: string) => T = JSON.parse;
-
-type CleanupBody = {
-  success?: boolean;
-  count: number;
-  deleted: string[];
-};
-
 afterEach(async () => {
   for (const name of created.splice(0)) {
     await sql`DROP DATABASE IF EXISTS ${sql.id(name)}`.execute(db);
@@ -72,8 +63,11 @@ describe("scheduled database cleanup", () => {
     const response = await cleanupHandler(scheduledRequest({ next_run: "2026-01-01T00:00:00Z" }));
 
     expect(response.status).toBe(200);
-    const body = parseJson<CleanupBody>(await response.text());
-    expect(body).toMatchObject({ success: true, count: 1, deleted: ["pr_stale_cleanup_test"] });
+    await expect(response.json()).resolves.toMatchObject({
+      success: true,
+      count: 1,
+      deleted: ["pr_stale_cleanup_test"],
+    });
 
     const remaining = await DatabaseCleanupRepository.listDatabases();
     const names = remaining.map((database) => database.name);
@@ -87,8 +81,7 @@ describe("scheduled database cleanup", () => {
 
     const response = await cleanupHandler(scheduledRequest({ next_run: "2026-01-01T00:00:00Z" }));
 
-    const body = parseJson<CleanupBody>(await response.text());
-    expect(body).toMatchObject({ count: 0, deleted: [] });
+    await expect(response.json()).resolves.toMatchObject({ count: 0, deleted: [] });
   });
 
   it("reports success with nothing deleted when no database is stale", async () => {

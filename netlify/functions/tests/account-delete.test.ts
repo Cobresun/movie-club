@@ -7,6 +7,7 @@
  */
 import { http, HttpResponse } from "msw";
 
+import { isDefined } from "../../../lib/checks/checks";
 import { type Member } from "../../../lib/types/club";
 import { type ReviewScores, type WorkCommentDto } from "../../../lib/types/lists";
 import { handler } from "../account-delete";
@@ -32,8 +33,8 @@ const freshEmail = () => `leaving-${Date.now().toString(36)}-${(counter += 1)}@m
 
 const deleteAccount = (cookie: string | undefined, password?: string) =>
   api.post<{ success: boolean }>("/api/auth/delete-user", {
-    body: password === undefined ? {} : { password },
-    headers: { ...AUTH_HEADERS, ...(cookie === undefined ? {} : { cookie }) },
+    body: isDefined(password) ? { password } : {},
+    headers: { ...AUTH_HEADERS, ...(isDefined(cookie) ? { cookie } : {}) },
   });
 
 const signInAgain = (email: string) =>

@@ -12,7 +12,7 @@ import { ClubType, SignupSource, WorkType } from "./generated/db";
  */
 
 /** The time frames the dashboard can be viewed over. */
-export const METRICS_RANGES = ["7d", "30d", "90d", "1y", "all"] as const;
+const METRICS_RANGES = ["7d", "30d", "90d", "1y", "all"] as const;
 export const metricsRangeSchema = z.enum(METRICS_RANGES);
 export type MetricsRange = z.infer<typeof metricsRangeSchema>;
 
@@ -26,7 +26,7 @@ export const RANGE_DAYS: Record<Exclude<MetricsRange, "all">, number> = {
   "1y": 365,
 };
 
-export const bucketUnitSchema = z.enum(["day", "week", "month"]);
+const bucketUnitSchema = z.enum(["day", "week", "month"]);
 export type BucketUnit = z.infer<typeof bucketUnitSchema>;
 
 /** How finely the activity chart slices each range: roughly 7–30 bars at every setting. */
@@ -39,11 +39,10 @@ export const RANGE_BUCKET: Record<MetricsRange, BucketUnit> = {
 };
 
 /** A count over a rolling window, measured from "now" at query time. */
-export const activityCountsSchema = z.object({
+const activityCountsSchema = z.object({
   last7Days: z.number(),
   last30Days: z.number(),
 });
-export type ActivityCounts = z.infer<typeof activityCountsSchema>;
 
 /**
  * A proportion kept as its two parts rather than a pre-divided percentage.
@@ -52,7 +51,7 @@ export type ActivityCounts = z.infer<typeof activityCountsSchema>;
  * number, and on a site this size the denominator is routinely small enough
  * that the difference matters. The UI shows both.
  */
-export const rateSchema = z.object({
+const rateSchema = z.object({
   numerator: z.number(),
   denominator: z.number(),
 });
@@ -60,24 +59,24 @@ export type Rate = z.infer<typeof rateSchema>;
 
 /**
  * A count over the selected range beside the same count over the equally long
- * range just before it. `previous` is null for `all`, which has no "before".
+ * range just before it. `previous` is absent for `all`, which has no "before".
  */
-export const periodCountSchema = z.object({
+const periodCountSchema = z.object({
   current: z.number(),
-  previous: z.number().nullable(),
+  previous: z.number().optional(),
 });
 export type PeriodCount = z.infer<typeof periodCountSchema>;
 
-export const pulseSchema = z.object({
+const pulseSchema = z.object({
   /** Clubs with at least one review, comment, or list item in the range. */
   activeClubs: periodCountSchema,
   /** Distinct people who created a review, comment, or list item in the range. */
   activeUsers: periodCountSchema,
   newUsers: periodCountSchema,
   /**
-   * Clubs created in the range. Clubs predating {@link TRUSTED_CREATED_AT_SINCE}
-   * carry a `created_at` backfilled from their earliest activity, so older
-   * ranges are a floor rather than an exact count.
+   * Clubs created in the range. Clubs from before 2026-07-29 carry a
+   * `created_at` backfilled from their earliest activity, so older ranges are
+   * a floor rather than an exact count.
    */
   newClubs: periodCountSchema,
   reviews: periodCountSchema,
@@ -86,7 +85,7 @@ export const pulseSchema = z.object({
 export type Pulse = z.infer<typeof pulseSchema>;
 
 /** One slice of the activity chart. `bucket` is the UTC start date of the slice. */
-export const activityBucketSchema = z.object({
+const activityBucketSchema = z.object({
   bucket: z.string(),
   reviews: z.number(),
   comments: z.number(),
@@ -98,7 +97,7 @@ export type ActivityBucket = z.infer<typeof activityBucketSchema>;
  * Every club, sorted by how recently anything happened in it. Independent of
  * the selected range: this is where the club population stands today.
  */
-export const clubStatusSchema = z.object({
+const clubStatusSchema = z.object({
   /** Activity in the last 30 days. */
   active: z.number(),
   /** Last activity 30–90 days ago. */
@@ -112,7 +111,7 @@ export const clubStatusSchema = z.object({
 });
 export type ClubStatus = z.infer<typeof clubStatusSchema>;
 
-export const siteHealthSchema = z.object({
+const siteHealthSchema = z.object({
   /**
    * People who signed in over the last 30 days, and how many of them wrote
    * anything. Fixed to 30 days because sign-ins come from sessions, which
@@ -125,26 +124,17 @@ export const siteHealthSchema = z.object({
   discussion: rateSchema,
   clubStatus: clubStatusSchema,
 });
-export type SiteHealth = z.infer<typeof siteHealthSchema>;
-
-/**
- * The date from which `club.created_at` reflects an actual creation event.
- *
- * Clubs predating the observability migration carry a value backfilled from
- * their first review or list item, which is a floor, not a creation time.
- */
-export const TRUSTED_CREATED_AT_SINCE = "2026-07-29";
 
 /**
  * A title aggregated across every club that has it. Each club holds its own
  * `work` row, so the same movie in three clubs is three rows sharing an
  * external id; `key` is that shared identity.
  */
-export const workSummarySchema = z.object({
+const workSummarySchema = z.object({
   key: z.string(),
   title: z.string(),
   type: z.enum(WorkType),
-  imageUrl: z.string().nullable(),
+  imageUrl: z.string().optional(),
   clubs: z.number(),
 });
 
@@ -162,7 +152,7 @@ export const wantedWorkSchema = workSummarySchema.extend({
 });
 export type WantedWork = z.infer<typeof wantedWorkSchema>;
 
-export const workLeaderboardsSchema = z.object({
+const workLeaderboardsSchema = z.object({
   mostReviewed: z.array(reviewedWorkSchema),
   highestRated: z.array(reviewedWorkSchema),
   mostDivisive: z.array(reviewedWorkSchema),
@@ -185,38 +175,38 @@ export const clubRowSchema = z.object({
   reviews: z.number(),
   /** Reviews, comments, and list items in the selected range. */
   events: z.number(),
-  /** Most recent activity of any kind, ever; null when the club has never done anything. */
-  lastActiveAt: z.string().nullable(),
-  createdAt: z.string().nullable(),
+  /** Most recent activity of any kind, ever; absent when the club has never done anything. */
+  lastActiveAt: z.string().optional(),
+  createdAt: z.string().optional(),
 });
 export type ClubRow = z.infer<typeof clubRowSchema>;
 
-export const personRowSchema = z.object({
+const personRowSchema = z.object({
   userId: z.string(),
   name: z.string(),
-  image: z.string().nullable(),
+  image: z.string().optional(),
   reviews: z.number(),
   comments: z.number(),
   listAdds: z.number(),
   /** Distinct clubs the person belongs to. */
   clubs: z.number(),
-  /** Most recent activity of any kind, ever; null when they have never done anything. */
-  lastActiveAt: z.string().nullable(),
+  /** Most recent activity of any kind, ever; absent when they have never done anything. */
+  lastActiveAt: z.string().optional(),
   joinedAt: z.string(),
 });
 export type PersonRow = z.infer<typeof personRowSchema>;
 
-export const feedEventSchema = z.object({
+const feedEventSchema = z.object({
   kind: z.enum(["review", "comment"]),
   at: z.string(),
   userName: z.string(),
-  userImage: z.string().nullable(),
+  userImage: z.string().optional(),
   clubName: z.string(),
   clubSlug: z.string(),
   workTitle: z.string(),
-  workImageUrl: z.string().nullable(),
+  workImageUrl: z.string().optional(),
   /** The score given, for a review. */
-  score: z.number().nullable(),
+  score: z.number().optional(),
 });
 export type FeedEvent = z.infer<typeof feedEventSchema>;
 
@@ -231,32 +221,29 @@ const signupCountsSchema = z.object({
 });
 
 /**
- * Signups through one acquisition channel. `source` is null for accounts with
+ * Signups through one acquisition channel. `source` is absent for accounts with
  * nothing recorded: everyone who signed up before tracking began, and anyone
  * whose browser blocked the attribution cookie.
  */
-export const channelSignupsSchema = signupCountsSchema.extend({
-  source: z.enum(SignupSource).nullable(),
+const channelSignupsSchema = signupCountsSchema.extend({
+  source: z.enum(SignupSource).optional(),
 });
-export type ChannelSignups = z.infer<typeof channelSignupsSchema>;
 
 /** Referral signups credited to one named referrer: a `?ref=` tag or a referring site. */
-export const referrerSignupsSchema = signupCountsSchema.extend({
+const referrerSignupsSchema = signupCountsSchema.extend({
   referrer: z.string(),
 });
-export type ReferrerSignups = z.infer<typeof referrerSignupsSchema>;
 
 /**
  * Signups whose landing link carried a `utm_source`, per source and campaign —
  * the breakdown that tells one ad or post from another inside a channel.
  */
-export const campaignSignupsSchema = signupCountsSchema.extend({
+const campaignSignupsSchema = signupCountsSchema.extend({
   utmSource: z.string(),
-  utmCampaign: z.string().nullable(),
+  utmCampaign: z.string().optional(),
 });
-export type CampaignSignups = z.infer<typeof campaignSignupsSchema>;
 
-export const acquisitionSchema = z.object({
+const acquisitionSchema = z.object({
   /** One row per channel, every channel present even at zero. */
   channels: z.array(channelSignupsSchema),
   /** The busiest named referrers within the referral channel, most signups first. */
@@ -267,12 +254,12 @@ export const acquisitionSchema = z.object({
 export type Acquisition = z.infer<typeof acquisitionSchema>;
 
 /** One day's puzzle and how the players who finished it got on. */
-export const dailyGamePuzzleStatsSchema = z.object({
+const dailyGamePuzzleStatsSchema = z.object({
   /** `YYYY-MM-DD`. */
   date: z.string(),
   puzzle: z.number(),
-  /** The answer's title; null if it has left the catalog. */
-  answer: z.string().nullable(),
+  /** The answer's title; absent if it has left the catalog. */
+  answer: z.string().optional(),
   /** Players who finished it, solved or not. */
   players: z.number(),
   solved: z.number(),
@@ -287,7 +274,7 @@ export type DailyGamePuzzleStats = z.infer<typeof dailyGamePuzzleStatsSchema>;
  * How signed-out players get from a finished puzzle to a club. The call to
  * start a club shows only to them, so they are its audience.
  */
-export const dailyGameFunnelSchema = z.object({
+const dailyGameFunnelSchema = z.object({
   /** Signed-out players who finished one of the range's puzzles, and how many followed the call to start a club. */
   clicked: rateSchema,
   /** Players who followed it, and accounts created in the range through it. */
@@ -300,7 +287,7 @@ export const dailyGameFunnelSchema = z.object({
 export type DailyGameFunnel = z.infer<typeof dailyGameFunnelSchema>;
 
 /** How many finished games took one number of own guesses, by how they ended. */
-export const dailyGameGuessCountSchema = z.object({
+const dailyGameGuessCountSchema = z.object({
   guesses: z.number(),
   solved: z.number(),
   gaveUp: z.number(),
@@ -312,7 +299,7 @@ export type DailyGameGuessCount = z.infer<typeof dailyGameGuessCountSchema>;
  * Players need no account, so a "player" is their account when signed in and
  * their browser otherwise: a signed-out person on two devices counts twice.
  */
-export const dailyGameStatsSchema = z.object({
+const dailyGameStatsSchema = z.object({
   workType: z.enum(WorkType),
   /** Distinct players who finished one of the range's puzzles. */
   players: periodCountSchema,
@@ -401,7 +388,7 @@ export const snapshotHistoryMetricsSchema = z.object({
 });
 export type SnapshotMetrics = z.infer<typeof snapshotHistoryMetricsSchema>;
 
-export const snapshotHistoryPointSchema = z.object({
+const snapshotHistoryPointSchema = z.object({
   capturedOn: z.string(),
   metrics: snapshotHistoryMetricsSchema,
 });

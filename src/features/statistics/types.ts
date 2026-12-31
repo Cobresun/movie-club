@@ -1,16 +1,10 @@
-import { type DetailedAlbumData } from "../../../lib/types/album";
-import { type DetailedBookData } from "../../../lib/types/book";
-import { WorkType } from "../../../lib/types/generated/db";
-import { type MovieDataSummary } from "../../../lib/types/movie";
-import { type TvDataSummary } from "../../../lib/types/tv";
-import { type VideoGameDataSummary } from "../../../lib/types/videoGame";
+import { type WorkDataSummary } from "../../../lib/types/lists";
 
 /**
- * Score and review metadata shared by every reviewed work, regardless of
- * media type. Score-based widgets and computers should depend on this (via
- * WorkStatsData) so they work for any club type.
+ * One reviewed work, whatever its media type. A widget that needs a type's own
+ * metadata reads it through that type's module in `metadata/`.
  */
-export interface WorkStatsBase {
+export interface WorkStatsData {
   id: string;
   title: string;
   createdDate: string;
@@ -22,51 +16,8 @@ export interface WorkStatsBase {
   average: number;
   userScores: Record<string, number | undefined>;
   scores: Record<string, { id: string; created_date: string; score: number }>;
-  dateWatched: string;
-}
-
-export interface MovieData extends WorkStatsBase {
-  type: WorkType.MOVIE;
-  genres: string[];
-  production_companies: string[];
-  production_countries: string[];
-  externalData: MovieDataSummary;
-}
-
-export interface BookData extends WorkStatsBase {
-  type: WorkType.BOOK;
-  // Optional: book stats are score-only in Phase 1, so a book review without
-  // OpenLibrary metadata still counts toward statistics.
-  externalData?: DetailedBookData;
-}
-
-export interface TvData extends WorkStatsBase {
-  type: WorkType.TV;
-  // Only episodes count (`isScoredUnit`), and a work reads as one only once
-  // its metadata has cached — the same rule movie stats apply.
-  externalData?: TvDataSummary;
-}
-
-export interface GameData extends WorkStatsBase {
-  type: WorkType.VIDEO_GAME;
-  // Like a book, a game counts on its scores alone.
-  externalData?: VideoGameDataSummary;
-}
-
-export interface AlbumData extends WorkStatsBase {
-  type: WorkType.ALBUM;
-  // Optional, as for books: a scored album counts before its metadata caches.
-  externalData?: DetailedAlbumData;
-}
-
-export type WorkStatsData = MovieData | BookData | TvData | GameData | AlbumData;
-
-export function isMovieStats(work: WorkStatsData): work is MovieData {
-  return work.type === WorkType.MOVIE;
-}
-
-export function isBookStats(work: WorkStatsData): work is BookData {
-  return work.type === WorkType.BOOK;
+  /** Absent until the provider's metadata has been cached for the work. */
+  externalData?: WorkDataSummary;
 }
 
 export type HistogramData = {
@@ -104,7 +55,8 @@ export interface MemberLeaderboardEntry {
   title?: string;
 }
 
-export interface MovieAgreement {
+export interface WorkAgreement {
+  id: string;
   title: string;
   imageUrl: string | undefined;
   scoreA: number;
@@ -113,6 +65,7 @@ export interface MovieAgreement {
 }
 
 export interface TmdbDeviationEntry {
+  id: string;
   title: string;
   imageUrl: string | undefined;
   clubScore: number;
@@ -121,11 +74,12 @@ export interface TmdbDeviationEntry {
 }
 
 export interface ClubConsensusEntry {
+  id: string;
   title: string;
   imageUrl: string | undefined;
   average: number;
   stdDev: number;
-  scores: { name: string; score: number }[];
+  scores: { memberId: string; name: string; score: number }[];
 }
 
 export interface HighestRatedByYearEntry {
@@ -169,27 +123,29 @@ export interface PickerLeaderboardEntry {
 }
 
 export interface ClubRecords {
-  highest: ClubRecordEntry | null;
-  lowest: ClubRecordEntry | null;
+  highest?: ClubRecordEntry;
+  lowest?: ClubRecordEntry;
   /** Work with the widest member score spread (std dev as `value`). */
-  mostDivisive: ClubRecordEntry | null;
+  mostDivisive?: ClubRecordEntry;
 }
 
 export interface ScoreTrendPoint {
   date: Date;
-  movieTitle: string;
+  workTitle: string;
   actualScore: number;
   rollingAverage: number;
 }
 
 export interface ScoreVariancePoint {
   date: Date;
-  movieTitle: string;
-  movieStdDev: number;
+  workTitle: string;
+  workStdDev: number;
   rollingStdDev: number;
 }
 
-export interface GuiltyPleasureMovie {
+/** A work one member scored far from the club average. */
+export interface ScoreOutlier {
+  id: string;
   title: string;
   imageUrl: string | undefined;
   memberScore: number;
@@ -197,22 +153,9 @@ export interface GuiltyPleasureMovie {
   difference: number;
 }
 
-export interface GuiltyPleasureEntry {
+export interface ScoreOutlierEntry {
   member: { id: string; name: string; image?: string };
-  movies: GuiltyPleasureMovie[];
-}
-
-export interface ClubCurmudgeonMovie {
-  title: string;
-  imageUrl: string | undefined;
-  memberScore: number;
-  clubAverage: number;
-  difference: number;
-}
-
-export interface ClubCurmudgeonEntry {
-  member: { id: string; name: string; image?: string };
-  movies: ClubCurmudgeonMovie[];
+  works: ScoreOutlier[];
 }
 
 export interface MemberPairSimilarity {
@@ -221,6 +164,6 @@ export interface MemberPairSimilarity {
   similarityPercent: number;
   avgDifference: number;
   sharedCount: number;
-  bestAgreements: MovieAgreement[];
-  worstAgreements: MovieAgreement[];
+  bestAgreements: WorkAgreement[];
+  worstAgreements: WorkAgreement[];
 }

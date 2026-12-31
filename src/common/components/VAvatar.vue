@@ -9,6 +9,7 @@
       :width="size"
       :height="size"
       :src="src"
+      alt=""
       loading="lazy"
       decoding="async"
     />

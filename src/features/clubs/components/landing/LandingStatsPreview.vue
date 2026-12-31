@@ -50,7 +50,7 @@
           <li
             v-for="genre in GENRES"
             :key="genre.name"
-            class="grid grid-cols-[4rem_1fr_2.5rem] items-center gap-2"
+            class="grid-cols-labeled-bar grid items-center gap-2"
           >
             <span class="text-gray-300">{{ genre.name }}</span>
             <span class="bg-lowBackground h-2.5 overflow-hidden rounded-full" aria-hidden="true">

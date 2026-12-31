@@ -3,7 +3,7 @@ import { db } from "../utils/database";
 
 class UserRepository {
   getByEmail(email: string) {
-    return db.selectFrom("user").selectAll().where("email", "=", email).executeTakeFirstOrThrow();
+    return db.selectFrom("user").selectAll().where("email", "=", email).executeTakeFirst();
   }
 
   getUserById(userId: string) {
@@ -20,10 +20,18 @@ class UserRepository {
       .execute();
   }
 
-  updateImage(userId: string, imageUrl?: string | null, imageId?: string | null) {
+  updateImage(userId: string, imageUrl?: string, imageId?: string) {
     return db
       .updateTable("user")
       .set({ image_id: imageId, image: imageUrl })
+      .where("id", "=", userId)
+      .execute();
+  }
+
+  clearImage(userId: string) {
+    return db
+      .updateTable("user")
+      .set({ image_id: null, image: null })
       .where("id", "=", userId)
       .execute();
   }

@@ -8,7 +8,7 @@ import {
   metricsRangeSchema,
   type SnapshotHistoryPoint,
 } from "../../lib/types/metrics.js";
-import MetricsRepository from "./repositories/MetricsRepository.js";
+import MetricsService from "./services/MetricsService.js";
 import { allProviders } from "./utils/providers";
 import { ok } from "./utils/responses";
 import { Router } from "./utils/router";
@@ -30,13 +30,13 @@ const dailyGameTags = new Map(
 
 router.get("/metrics", siteAdmin, async ({ event }, res) => {
   const range = rangeSchema.parse(event.queryStringParameters?.range);
-  const dashboard = await MetricsRepository.getDashboard(range, dailyGameTags);
+  const dashboard = await MetricsService.getDashboard(range, dailyGameTags);
   return res(ok<AdminDashboard>(dashboard));
 });
 
 router.get("/metrics/history", siteAdmin, async ({ event }, res) => {
   const range = rangeSchema.parse(event.queryStringParameters?.range);
-  const snapshots = await MetricsRepository.getSnapshots(range);
+  const snapshots = await MetricsService.getSnapshots(range);
   return res(ok<SnapshotHistoryPoint[]>(snapshots));
 });
 

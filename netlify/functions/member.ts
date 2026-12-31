@@ -7,20 +7,24 @@ import { type MemberScoredWork } from "../../lib/types/lists";
 import ClubRepository from "./repositories/ClubRepository";
 import ReviewRepository from "./repositories/ReviewRepository";
 import UserRepository from "./repositories/UserRepository";
+import { toClubPreview } from "./utils/clubPreview";
+import { parseBody } from "./utils/parseBody";
 import { getExternalSummariesForWorks } from "./utils/providers";
 import { badRequest, ok } from "./utils/responses";
-import { Router } from "./utils/router";
+import { isRouterResponse, Router } from "./utils/router";
 import { loggedIn } from "./utils/session";
 
 const router = new Router("/api/member");
 
-const updateNameSchema = z.object({
-  name: z.string().trim().min(1, "Name cannot be empty").max(100, "Name is too long"),
-});
+const updateNameSchema = z.object({ name: z.string() });
 
-router.get("/clubs", loggedIn, async (req, res) =>
-  res(ok<ClubPreview[]>(await ClubRepository.getPreviewsByUserId(req.userId))),
-);
+/** Checked apart from the body, so a refusal can say what is wrong with the name. */
+const nameSchema = z.string().trim().min(1, "Name cannot be empty").max(100, "Name is too long");
+
+router.get("/clubs", loggedIn, async (req, res) => {
+  const previews = await ClubRepository.getPreviewsByUserId(req.userId);
+  return res(ok<ClubPreview[]>(previews.map(toClubPreview)));
+});
 
 // Every work the member has scored, in any club they belong to. Score Assist
 // draws its comparison pool from here so a member reviewing in one club can be
@@ -48,15 +52,15 @@ router.get("/scores", loggedIn, async (req, res) => {
 });
 
 router.put("/name", loggedIn, async (req, res) => {
-  const parsed = updateNameSchema.safeParse(JSON.parse(req.event.body ?? "{}"));
+  const body = parseBody(req.event, updateNameSchema, res);
+  if (isRouterResponse(body)) return body;
 
-  if (!parsed.success) {
-    return res(badRequest(parsed.error.issues[0]?.message ?? "Invalid name"));
+  const name = nameSchema.safeParse(body.name);
+  if (!name.success) {
+    return res(badRequest(name.error.issues[0].message));
   }
 
-  const { name } = parsed.data;
-
-  await UserRepository.updateName(req.userId, name);
+  await UserRepository.updateName(req.userId, name.data);
 
   return res(ok());
 });

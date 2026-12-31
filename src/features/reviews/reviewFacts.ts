@@ -1,11 +1,14 @@
 import { hasElements, hasValue, isDefined } from "../../../lib/checks/checks.js";
 import { WorkType } from "../../../lib/types/generated/db";
 import { type DetailedReviewListItem } from "../../../lib/types/lists";
-import { CLUB_TYPE_CONFIG, isScoredUnit } from "@/common/clubType";
+import { isScoredUnit, workNoun } from "@/common/clubType";
 import { asAlbum } from "@/common/clubType/album/data";
+import { asBook } from "@/common/clubType/book/data";
+import { asMovie } from "@/common/clubType/movie/data";
 import { asVideoGame, videoGameReleaseYear } from "@/common/clubType/videoGame/data";
+import { countLabel } from "@/common/countLabel";
 import { utcYear } from "@/common/dates";
-import { asBook, asMovie, formatRuntime } from "@/common/workDisplay";
+import { formatRuntime } from "@/common/workDisplay";
 
 /**
  * One spotlight fact about a fully-scored review ("highest-rated movie in club
@@ -49,7 +52,7 @@ export const FACT_ICONS = {
   criticDeviation: "scale-unbalanced",
 } as const;
 
-export type FactKind = keyof typeof FACT_ICONS;
+type FactKind = keyof typeof FACT_ICONS;
 
 interface FactContext {
   target: DetailedReviewListItem;
@@ -257,14 +260,14 @@ const yearRecord: FactGenerator = (ctx) => {
     return fact(
       "yearHigh",
       `Best of ${year}`,
-      `The highest-rated of the ${cohort.length} ${ctx.noun}s your club has reviewed in ${year}.`,
+      `The highest-rated of the ${countLabel(cohort.length, ctx.noun)} your club has reviewed in ${year}.`,
     );
   }
   if (ctx.targetAverage < Math.min(...others)) {
     return fact(
       "yearLow",
       `Rough one`,
-      `The lowest-rated of the ${cohort.length} ${ctx.noun}s your club has reviewed in ${year}.`,
+      `The lowest-rated of the ${countLabel(cohort.length, ctx.noun)} your club has reviewed in ${year}.`,
     );
   }
   return undefined;
@@ -573,9 +576,6 @@ const FACT_GENERATORS: Record<WorkType, FactGenerator[]> = {
   [WorkType.ALBUM]: [allTimeRecord, clubMilestone, divisiveRecord, yearRecord, artistRecord],
 };
 
-const nounFor = (type: WorkType): string =>
-  Object.values(CLUB_TYPE_CONFIG).find((config) => config.workType === type)?.noun ?? "work";
-
 /**
  * Picks the single most interesting fact about a review, or undefined.
  *
@@ -610,7 +610,7 @@ export function computeReviewFact(
     // Review timestamps are UTC; the year is read in UTC so facts don't shift
     // across timezones (same convention as the statistics computers).
     targetYear: utcYear(target.createdDate),
-    noun: nounFor(target.type),
+    noun: workNoun(target),
   };
 
   for (const generate of FACT_GENERATORS[target.type]) {

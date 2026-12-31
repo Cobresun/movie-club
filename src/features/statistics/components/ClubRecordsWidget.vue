@@ -3,7 +3,7 @@
     <div class="grid grid-cols-1 gap-3 sm:grid-cols-3">
       <div
         v-for="tile in tiles"
-        :key="tile.label"
+        :key="tile.key"
         class="bg-background/50 flex items-center gap-3 rounded-lg border border-slate-700/30 p-3 text-left"
       >
         <img
@@ -19,7 +19,14 @@
           ?
         </div>
         <div class="min-w-0 flex-1">
-          <p class="text-xs font-semibold tracking-wide uppercase" :class="tile.labelClass">
+          <p
+            class="text-xs font-semibold tracking-wide uppercase"
+            :class="{
+              'text-emerald-400': tile.key === 'highest',
+              'text-rose-400': tile.key === 'lowest',
+              'text-primary': tile.key === 'mostDivisive',
+            }"
+          >
             {{ tile.label }}
           </p>
           <p class="mt-0.5 truncate text-sm font-medium text-white" :title="tile.entry.title">
@@ -27,7 +34,11 @@
           </p>
           <span
             class="mt-1 inline-block rounded-full px-2 py-0.5 text-xs font-bold"
-            :class="tile.chipClass"
+            :class="{
+              'bg-emerald-900/30 text-emerald-300': tile.key === 'highest',
+              'bg-rose-900/30 text-rose-300': tile.key === 'lowest',
+              'bg-primary/15 text-highlight': tile.key === 'mostDivisive',
+            }"
           >
             {{ tile.value }}
           </span>
@@ -42,7 +53,7 @@ import { computed } from "vue";
 
 import { isDefined } from "../../../../lib/checks/checks.js";
 import { computeClubRecords } from "../statsComputers";
-import { type ClubRecordEntry, type WorkStatsData } from "../types";
+import { type ClubRecordEntry, type ClubRecords, type WorkStatsData } from "../types";
 import WidgetShell from "@/common/components/WidgetShell.vue";
 
 const { workData } = defineProps<{
@@ -52,9 +63,8 @@ const { workData } = defineProps<{
 const records = computed(() => computeClubRecords(workData));
 
 interface RecordTile {
+  key: keyof ClubRecords;
   label: string;
-  labelClass: string;
-  chipClass: string;
   entry: ClubRecordEntry;
   value: string;
 }
@@ -65,27 +75,24 @@ const tiles = computed<RecordTile[]>(() => {
 
   if (isDefined(highest)) {
     result.push({
+      key: "highest",
       label: "Highest Rated",
-      labelClass: "text-emerald-400",
-      chipClass: "bg-emerald-900/30 text-emerald-300",
       entry: highest,
       value: highest.value.toFixed(1),
     });
   }
   if (isDefined(lowest)) {
     result.push({
+      key: "lowest",
       label: "Lowest Rated",
-      labelClass: "text-rose-400",
-      chipClass: "bg-rose-900/30 text-rose-300",
       entry: lowest,
       value: lowest.value.toFixed(1),
     });
   }
   if (isDefined(mostDivisive)) {
     result.push({
+      key: "mostDivisive",
       label: "Most Divisive",
-      labelClass: "text-primary",
-      chipClass: "bg-primary/15 text-highlight",
       entry: mostDivisive,
       value: `±${mostDivisive.value.toFixed(1)} spread`,
     });

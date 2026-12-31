@@ -1,5 +1,7 @@
 import axios from "axios";
-import { type Kysely, sql } from "kysely";
+import { type Kysely } from "kysely";
+
+import { hasElements, type NonEmptyArray } from "../../lib/checks/checks";
 
 interface TMDBCastMember {
   id: number;
@@ -32,23 +34,95 @@ async function fetchCredits(externalId: string): Promise<TMDBCreditsResponse> {
   return response.data;
 }
 
-interface MovieRow {
-  external_id: string;
-  title: string | null;
+type MigrationTables = {
+  movie_details: { external_id: string; title: string | null };
+  movie_actors: { external_id: string; actor_id: number; profile_path: string | null };
+  movie_directors: {
+    external_id: string;
+    director_name: string;
+    director_id: number | null;
+    profile_path: string | null;
+  };
+};
+
+async function updateActors(
+  db: Kysely<MigrationTables>,
+  externalId: string,
+  cast: NonEmptyArray<TMDBCastMember>,
+) {
+  const [first, ...rest] = cast;
+  await db
+    .updateTable("movie_actors")
+    .set((eb) => ({
+      profile_path: rest
+        .reduce(
+          (paths, actor) => paths.when(actor.id).then(actor.profile_path),
+          eb.case("actor_id").when(first.id).then(first.profile_path),
+        )
+        .end(),
+    }))
+    .where("external_id", "=", externalId)
+    .where(
+      "actor_id",
+      "in",
+      cast.map((actor) => actor.id),
+    )
+    .execute();
+}
+
+async function updateDirectors(
+  db: Kysely<MigrationTables>,
+  externalId: string,
+  directors: NonEmptyArray<TMDBCrewMember>,
+) {
+  const [first, ...rest] = directors;
+  await db
+    .updateTable("movie_directors")
+    .set((eb) => ({
+      director_id: rest
+        .reduce(
+          (ids, director) => ids.when(director.name).then(director.id),
+          eb.case("director_name").when(first.name).then(first.id),
+        )
+        .end(),
+      profile_path: rest
+        .reduce(
+          (paths, director) => paths.when(director.name).then(director.profile_path),
+          eb.case("director_name").when(first.name).then(first.profile_path),
+        )
+        .end(),
+    }))
+    .where("external_id", "=", externalId)
+    .where(
+      "director_name",
+      "in",
+      directors.map((director) => director.name),
+    )
+    .execute();
 }
 
 async function up(db: Kysely<unknown>) {
-  await sql`ALTER TABLE movie_actors ADD COLUMN IF NOT EXISTS profile_path VARCHAR`.execute(db);
+  // IF NOT EXISTS keeps a rerun idempotent: CockroachDB has no transactional
+  // DDL, so a mid-run failure leaves the columns behind.
+  await db.schema
+    .alterTable("movie_actors")
+    .addColumn("profile_path", "varchar", (col) => col.ifNotExists())
+    .execute();
+  await db.schema
+    .alterTable("movie_directors")
+    .addColumn("director_id", "int8", (col) => col.ifNotExists())
+    .addColumn("profile_path", "varchar", (col) => col.ifNotExists())
+    .execute();
 
-  await sql`ALTER TABLE movie_directors ADD COLUMN IF NOT EXISTS director_id INT8`.execute(db);
-  await sql`ALTER TABLE movie_directors ADD COLUMN IF NOT EXISTS profile_path VARCHAR`.execute(db);
+  const typedDb = db.$extendTables<MigrationTables>();
 
-  const { rows: movies } = await sql<MovieRow>`
-      SELECT DISTINCT md.external_id, md.title
-      FROM movie_details md
-      INNER JOIN movie_actors ma ON ma.external_id = md.external_id
-      WHERE ma.profile_path IS NULL
-    `.execute(db);
+  const movies = await typedDb
+    .selectFrom("movie_details")
+    .innerJoin("movie_actors", "movie_actors.external_id", "movie_details.external_id")
+    .where("movie_actors.profile_path", "is", null)
+    .select(["movie_details.external_id", "movie_details.title"])
+    .distinct()
+    .execute();
 
   console.log(`Found ${movies.length} movies needing profile path backfill`);
   let processed = 0;
@@ -57,7 +131,6 @@ async function up(db: Kysely<unknown>) {
   for (let i = 0; i < movies.length; i += BATCH_SIZE) {
     const batch = movies.slice(i, i + BATCH_SIZE);
 
-    // Fetch all credits in parallel (TMDB allows 40 req/10s)
     const results = await Promise.allSettled(
       batch.map((movie) =>
         fetchCredits(movie.external_id).then((credits) => ({
@@ -67,17 +140,9 @@ async function up(db: Kysely<unknown>) {
       ),
     );
 
-    const actorUpdates: {
-      externalId: string;
-      actorId: number;
-      profilePath: string | null;
-    }[] = [];
-    const directorUpdates: {
-      externalId: string;
-      directorName: string;
-      directorId: number;
-      profilePath: string | null;
-    }[] = [];
+    // One UPDATE per movie and table: one per person would be thousands of
+    // round trips per batch, enough to exceed the Netlify build time limit.
+    const updates: Promise<void>[] = [];
 
     for (const result of results) {
       if (result.status === "rejected") {
@@ -90,62 +155,22 @@ async function up(db: Kysely<unknown>) {
 
       const { movie, credits } = result.value;
 
-      for (const castMember of credits.cast) {
-        actorUpdates.push({
-          externalId: movie.external_id,
-          actorId: castMember.id,
-          profilePath: castMember.profile_path,
-        });
+      if (hasElements(credits.cast)) {
+        updates.push(updateActors(typedDb, movie.external_id, credits.cast));
       }
 
       const directors = credits.crew.filter((c) => c.job === "Director");
-      for (const director of directors) {
-        directorUpdates.push({
-          externalId: movie.external_id,
-          directorName: director.name,
-          directorId: director.id,
-          profilePath: director.profile_path,
-        });
+      if (hasElements(directors)) {
+        updates.push(updateDirectors(typedDb, movie.external_id, directors));
       }
 
       processed++;
       console.log(`Processed: ${movie.title ?? movie.external_id}`);
     }
 
-    // Bulk UPDATE actors
-    if (actorUpdates.length > 0) {
-      const values = sql.join(
-        actorUpdates.map(
-          (u) => sql`(${u.externalId}::VARCHAR, ${u.actorId}::INT8, ${u.profilePath}::VARCHAR)`,
-        ),
-      );
-      await sql`
-          UPDATE movie_actors AS ma
-          SET profile_path = v.profile_path
-          FROM (VALUES ${values}) AS v(external_id, actor_id, profile_path)
-          WHERE ma.external_id = v.external_id
-            AND ma.actor_id = v.actor_id
-        `.execute(db);
-    }
+    await Promise.all(updates);
 
-    // Bulk UPDATE directors
-    if (directorUpdates.length > 0) {
-      const values = sql.join(
-        directorUpdates.map(
-          (u) =>
-            sql`(${u.externalId}::VARCHAR, ${u.directorName}::VARCHAR, ${u.directorId}::INT8, ${u.profilePath}::VARCHAR)`,
-        ),
-      );
-      await sql`
-          UPDATE movie_directors AS md
-          SET director_id = v.director_id, profile_path = v.profile_path
-          FROM (VALUES ${values}) AS v(external_id, director_name, director_id, profile_path)
-          WHERE md.external_id = v.external_id
-            AND md.director_name = v.director_name
-        `.execute(db);
-    }
-
-    // Delay between batches to respect TMDB rate limits
+    // TMDB allows 40 requests per 10 seconds.
     if (i + BATCH_SIZE < movies.length) {
       await new Promise((resolve) => {
         setTimeout(resolve, BATCH_DELAY_MS);
@@ -162,9 +187,15 @@ async function up(db: Kysely<unknown>) {
 }
 
 async function down(db: Kysely<unknown>) {
-  await sql`ALTER TABLE movie_directors DROP COLUMN IF EXISTS profile_path`.execute(db);
-  await sql`ALTER TABLE movie_directors DROP COLUMN IF EXISTS director_id`.execute(db);
-  await sql`ALTER TABLE movie_actors DROP COLUMN IF EXISTS profile_path`.execute(db);
+  await db.schema
+    .alterTable("movie_directors")
+    .dropColumn("profile_path", (col) => col.ifExists())
+    .dropColumn("director_id", (col) => col.ifExists())
+    .execute();
+  await db.schema
+    .alterTable("movie_actors")
+    .dropColumn("profile_path", (col) => col.ifExists())
+    .execute();
 }
 
 export default { name: "20260315_AddPersonProfilePaths", up, down };

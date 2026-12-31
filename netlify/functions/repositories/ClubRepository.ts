@@ -1,11 +1,10 @@
 import crypto from "crypto";
 
-import { isDefined } from "../../../lib/checks/checks.js";
-import { type ClubPreview } from "../../../lib/types/club";
+import { hasElements, isDefined } from "../../../lib/checks/checks.js";
+import { DEFAULT_CLUB_SETTINGS } from "../../../lib/types/club";
 import { type ClubType, WorkListSystemType } from "../../../lib/types/generated/db.js";
 import { db } from "../utils/database";
 import { generateSlugFromName, generateUniqueSlug } from "../utils/slug";
-import { settingsFromStored } from "./SettingsRepository";
 
 function previewQuery() {
   return db
@@ -30,7 +29,7 @@ function previewQuery() {
     ]);
 }
 
-interface ClubPreviewRow {
+export interface ClubPreviewRow {
   id: string;
   name: string;
   slug: string;
@@ -41,18 +40,7 @@ interface ClubPreviewRow {
   settings: unknown;
 }
 
-function toClubPreview(row: ClubPreviewRow): ClubPreview {
-  return {
-    clubId: row.id,
-    clubName: row.name,
-    slug: row.slug,
-    slugUpdatedAt: row.slug_updated_at ? String(row.slug_updated_at) : undefined,
-    type: row.type,
-    personal: row.personal,
-    reviewsListId: row.reviews_list_id ?? undefined,
-    settings: settingsFromStored(row.settings),
-  };
-}
+type ClubRole = "admin" | "member";
 
 interface JoinClubResult {
   success: boolean;
@@ -85,43 +73,83 @@ class ClubRepository {
     return results.length > 0;
   }
 
-  async insert(name: string, type: ClubType, personal: boolean) {
-    // Generate a unique slug from the club name
-    let slug = generateSlugFromName(name);
+  /**
+   * Creates a club with what every club starts with: one user-facing list, the
+   * invisible system list the reviews feature uses, default settings and its
+   * members. One transaction, so a failure leaves no partial club behind.
+   */
+  async create(club: {
+    name: string;
+    type: ClubType;
+    personal: boolean;
+    defaultListTitle: string;
+    members: { userId: string; role: ClubRole }[];
+  }) {
+    let slug = generateSlugFromName(club.name);
 
     // Check if slug already exists, generate unique one if needed
     while (await this.slugExists(slug)) {
       slug = generateUniqueSlug(slug);
     }
 
-    // Don't set slug_updated_at on creation so users can change slug immediately
-    return db
-      .insertInto("club")
-      .values({ name, type, slug, personal })
-      .returning(["id", "slug"])
-      .executeTakeFirst();
+    return db.transaction().execute(async (trx) => {
+      // Don't set slug_updated_at on creation so users can change slug immediately
+      const created = await trx
+        .insertInto("club")
+        .values({ name: club.name, type: club.type, slug, personal: club.personal })
+        .returning(["id", "slug"])
+        .executeTakeFirstOrThrow();
+
+      await trx
+        .insertInto("work_list")
+        .values([
+          { club_id: created.id, title: club.defaultListTitle },
+          { club_id: created.id, title: "Reviews", system_type: WorkListSystemType.REVIEWS },
+        ])
+        .execute();
+
+      await trx
+        .insertInto("club_settings")
+        .values({
+          club_id: created.id,
+          key: "features",
+          value: JSON.stringify(DEFAULT_CLUB_SETTINGS),
+        })
+        .execute();
+
+      if (hasElements(club.members)) {
+        await trx
+          .insertInto("club_member")
+          .values(
+            club.members.map(({ userId, role }) => ({
+              club_id: created.id,
+              user_id: userId,
+              role,
+            })),
+          )
+          .execute();
+      }
+
+      return created;
+    });
   }
 
   updateName(clubId: string, name: string) {
     return db.updateTable("club").set({ name }).where("id", "=", clubId).executeTakeFirst();
   }
 
-  async getPreviewsByUserId(userId: string): Promise<ClubPreview[]> {
-    const rows = await previewQuery()
+  async getPreviewsByUserId(userId: string): Promise<ClubPreviewRow[]> {
+    return previewQuery()
       .innerJoin("club_member", "club_member.club_id", "club.id")
       .where("club_member.user_id", "=", userId)
       .execute();
-    return rows.map(toClubPreview);
   }
 
-  async getPreview(clubId: string): Promise<ClubPreview | undefined> {
-    const row = await previewQuery().where("club.id", "=", clubId).executeTakeFirst();
-    return isDefined(row) ? toClubPreview(row) : undefined;
+  async getPreview(clubId: string): Promise<ClubPreviewRow | undefined> {
+    return previewQuery().where("club.id", "=", clubId).executeTakeFirst();
   }
 
   async isUserInClub(clubId: string, userId: string) {
-    // `secured` resolves the real club id before this runs, so membership is a
-    // single index lookup on club_member (no legacy_id join path anymore).
     return Boolean(
       await db
         .selectFrom("club_member")
@@ -132,12 +160,7 @@ class ClubRepository {
     );
   }
 
-  async addMember(clubId: string, userId: string, role: "admin" | "member") {
-    await db.insertInto("club_member").values({ club_id: clubId, user_id: userId, role }).execute();
-  }
-
   async joinClubWithInvite(token: string, userId: string): Promise<JoinClubResult> {
-    // Query invite using the provided token
     const invite = await db
       .selectFrom("club_invite")
       .selectAll()
@@ -157,7 +180,6 @@ class ClubRepository {
       return { success: false, error: "Invite token expired" };
     }
 
-    // Add the user as a club member
     await db
       .insertInto("club_member")
       .values({
@@ -177,7 +199,7 @@ class ClubRepository {
       .where("club_invite.token", "=", token)
       .select("club_invite.expires_at")
       .executeTakeFirst();
-    return isDefined(row) ? { club: toClubPreview(row), expiresAt: row.expires_at } : undefined;
+    return isDefined(row) ? { club: row, expiresAt: row.expires_at } : undefined;
   }
 
   async createClubInvite(clubId: string) {

@@ -1,4 +1,4 @@
-import { hasValue } from "../checks/checks.js";
+import { hasValue, isDefined } from "../checks/checks.js";
 import { type CastMember, type TMDBWatchProviderResults } from "./tmdb";
 
 /**
@@ -21,21 +21,21 @@ export interface TvAddress {
   episodeNumber?: number;
 }
 
-export type TvLevel = "show" | "season" | "episode";
+type TvLevel = "show" | "season" | "episode";
 
 const ADDRESS_SEPARATOR = ":";
 
 /** The level an address names, derived from how many parts it has. */
 export function tvLevel(address: TvAddress): TvLevel {
-  if (address.episodeNumber !== undefined) return "episode";
-  if (address.seasonNumber !== undefined) return "season";
+  if (isDefined(address.episodeNumber)) return "episode";
+  if (isDefined(address.seasonNumber)) return "season";
   return "show";
 }
 
 /** Render an address as the string stored in `work.external_id`. */
 export function formatTvAddress(address: TvAddress): string {
   return [address.showId, address.seasonNumber, address.episodeNumber]
-    .filter((part) => part !== undefined)
+    .filter(isDefined)
     .join(ADDRESS_SEPARATOR);
 }
 
@@ -50,18 +50,18 @@ export function parseTvAddress(externalId: string | null | undefined): TvAddress
   if (parts.length > 3) return undefined;
 
   const [showId, season, episode] = parts;
-  if (showId === undefined || showId === "" || !/^\d+$/.test(showId)) return undefined;
+  if (!/^\d+$/.test(showId)) return undefined;
 
   const seasonNumber = numericPart(season);
   const episodeNumber = numericPart(episode);
-  if (season !== undefined && seasonNumber === undefined) return undefined;
-  if (episode !== undefined && episodeNumber === undefined) return undefined;
+  if (isDefined(season) && !isDefined(seasonNumber)) return undefined;
+  if (isDefined(episode) && !isDefined(episodeNumber)) return undefined;
 
   return { showId, seasonNumber, episodeNumber };
 }
 
 function numericPart(part: string | undefined): number | undefined {
-  if (part === undefined || !/^\d+$/.test(part)) return undefined;
+  if (!isDefined(part) || !/^\d+$/.test(part)) return undefined;
   return Number.parseInt(part, 10);
 }
 
@@ -143,7 +143,7 @@ export interface TMDBTvSearchResult {
   overview?: string;
 }
 
-export interface TMDBTvSeasonSummary {
+interface TMDBTvSeasonSummary {
   season_number: number;
   name?: string;
   overview?: string;
@@ -152,7 +152,7 @@ export interface TMDBTvSeasonSummary {
   episode_count?: number;
 }
 
-export interface TMDBAggregateCastMember {
+interface TMDBAggregateCastMember {
   id: number;
   name: string;
   order: number;

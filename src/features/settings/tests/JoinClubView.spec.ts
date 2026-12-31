@@ -1,9 +1,9 @@
 import { screen, waitFor } from "@testing-library/vue";
 import { delay, http, HttpResponse } from "msw";
-import { useRouter } from "vue-router";
+import { useRoute, useRouter } from "vue-router";
 
 import JoinClubView from "../views/JoinClubView.vue";
-import { type ClubInviteDetails } from "@/../lib/types/club";
+import { type ClubInviteDetails, type ClubPreview } from "@/../lib/types/club";
 import club from "@/mocks/data/club";
 import { server } from "@/mocks/server";
 import { logIn, render } from "@/tests/utils";
@@ -17,6 +17,7 @@ const clubDetailsResponse: ClubInviteDetails = {
 
 describe("JoinClubView", () => {
   beforeEach(() => {
+    useRoute().params.inviteToken = "invite-token";
     server.use(
       http.get("/api/club/joinInfo/:token", () =>
         HttpResponse.json<ClubInviteDetails>(clubDetailsResponse),
@@ -54,11 +55,12 @@ describe("JoinClubView", () => {
     ).resolves.toBeInTheDocument();
   });
 
-  it("sends a join request to the API when 'Join Club' is clicked", async () => {
-    let joinRequested = false;
+  it("joins the club and heads into it when 'Join Club' is clicked", async () => {
+    const memberships: ClubPreview[] = [];
     server.use(
+      http.get("/api/member/clubs", () => HttpResponse.json<ClubPreview[]>(memberships)),
       http.post("/api/club/join", () => {
-        joinRequested = true;
+        memberships.push(club);
         return new HttpResponse(null, { status: 200 });
       }),
     );
@@ -69,7 +71,9 @@ describe("JoinClubView", () => {
     await user.click(await screen.findByRole("button", { name: "Join Club" }));
 
     await waitFor(() => {
-      expect(joinRequested).toBe(true);
+      expect(vi.mocked(useRouter()).replace.mock.calls).toContainEqual([
+        { name: "ClubHome", params: { clubSlug: club.slug } },
+      ]);
     });
   });
 

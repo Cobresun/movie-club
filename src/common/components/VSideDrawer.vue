@@ -5,7 +5,10 @@
     <Transition name="slide-in-right" appear @after-leave="onTransitionEnd">
       <div
         v-if="isVisible"
-        class="bg-background fixed inset-y-0 right-0 z-50 w-[35vw] max-w-full will-change-transform md:border-l md:border-gray-700 md:shadow-xl"
+        role="dialog"
+        aria-modal="true"
+        :aria-label="label"
+        class="bg-background w-side-drawer fixed inset-y-0 right-0 z-50 max-w-full will-change-transform md:border-l md:border-gray-700 md:shadow-xl"
         @click.stop
       >
         <div class="relative h-full overflow-y-auto px-4 pt-8">
@@ -24,7 +27,11 @@ import { computed, onBeforeUnmount, onMounted, ref } from "vue";
 
 import { type ZIndex, lowerZIndex } from "../zIndex.js";
 
-const { zIndex = "50" } = defineProps<{ zIndex?: ZIndex }>();
+const { zIndex = "50", label = undefined } = defineProps<{
+  zIndex?: ZIndex;
+  /** The dialog's accessible name. */
+  label?: string;
+}>();
 
 const emit = defineEmits<{
   (e: "close"): void;

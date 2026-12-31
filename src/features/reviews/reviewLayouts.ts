@@ -6,7 +6,7 @@ import GalleryView from "./components/GalleryView.vue";
 import ReviewsSkeleton from "./components/ReviewsSkeleton.vue";
 import ShowListSkeleton from "./components/tv/ShowListSkeleton.vue";
 import ShowListView from "./components/tv/ShowListView.vue";
-import { wholeShows } from "./reviewTree";
+import { wholeShows } from "./tv/reviewTree";
 
 interface ReviewLayout {
   component: Component;

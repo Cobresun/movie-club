@@ -1,11 +1,13 @@
 import { screen } from "@testing-library/vue";
+import { http, HttpResponse } from "msw";
 import type * as VueRouter from "vue-router";
 import { type Router, useRouter } from "vue-router";
 
 import ClubSwitcher from "../components/ClubSwitcher.vue";
 import { type ClubPreview, DEFAULT_CLUB_SETTINGS } from "@/../lib/types/club";
 import { ClubType } from "@/../lib/types/generated/db";
-import { render, setRouteMatched } from "@/tests/utils";
+import { server } from "@/mocks/server";
+import { logIn, render, setRouteMatched } from "@/tests/utils";
 
 // useRoute is mocked (setup.ts) to report the current club as "test-club".
 const makeClub = (slug: string, name: string, type = ClubType.MOVIE): ClubPreview => ({
@@ -22,15 +24,15 @@ const testClub = makeClub("test-club", "Test Club");
 const otherClub = makeClub("other-club", "Other Club");
 const bookClub = makeClub("book-club", "Book Club", ClubType.BOOK);
 
-const state = vi.hoisted((): { userClubs: ClubPreview[] } => ({ userClubs: [] }));
+const memberOf = (...clubs: ClubPreview[]) => {
+  server.use(http.get("/api/member/clubs", () => HttpResponse.json(clubs)));
+};
 
-vi.mock("@/stores/auth", () => ({
-  useAuthStore: () => state,
-}));
-
-vi.mock("@/common/composables/useLastClubSlug", () => ({
-  setLastClubSlug: vi.fn(),
-}));
+const renderSignedIn = () => {
+  const rendered = render(ClubSwitcher);
+  logIn(rendered.pinia);
+  return rendered;
+};
 
 // A real router so navigation runs real guards (which `useBackButtonClose`
 // depends on to detect that the overlay closed because of a navigation).
@@ -55,7 +57,7 @@ const makeRealRouter = async () => {
 };
 
 const openSheet = async (user: ReturnType<typeof render>["user"]) => {
-  await user.click(screen.getByRole("button", { name: /Club menu/ }));
+  await user.click(await screen.findByRole("button", { name: /Club menu/ }));
 };
 
 describe("ClubSwitcher", () => {
@@ -68,7 +70,7 @@ describe("ClubSwitcher", () => {
     vi.spyOn(window.history, "pushState").mockImplementation(() => {});
     back = vi.spyOn(window.history, "back").mockImplementation(() => {});
 
-    state.userClubs = [testClub, otherClub];
+    memberOf(testClub, otherClub);
 
     router = await makeRealRouter();
     vi.mocked(useRouter).mockReturnValue(router);
@@ -77,18 +79,19 @@ describe("ClubSwitcher", () => {
 
   afterEach(() => {
     vi.restoreAllMocks();
+    localStorage.clear();
   });
 
   it("switches to the chosen club without the navigation being undone", async () => {
-    const { user } = render(ClubSwitcher);
+    const { user } = renderSignedIn();
 
     await openSheet(user);
-    await user.click(screen.getByRole("button", { name: /Other Club/ }));
+    await user.click(await screen.findByRole("button", { name: /Other Club/ }));
 
     // The route actually changed to the selected club...
     expect(router.currentRoute.value.params.clubSlug).toBe("other-club");
     // ...and the overlay's history cleanup did not pop the entry we just added,
-    // which would have cancelled the switch (the original mobile bug).
+    // which would cancel the switch.
     expect(back).not.toHaveBeenCalled();
   });
 
@@ -96,24 +99,24 @@ describe("ClubSwitcher", () => {
     await router.push({ name: "Statistics", params: { clubSlug: "test-club" } });
     setRouteMatched(undefined, "Statistics");
 
-    const { user } = render(ClubSwitcher);
+    const { user } = renderSignedIn();
 
     await openSheet(user);
-    await user.click(screen.getByRole("button", { name: /Other Club/ }));
+    await user.click(await screen.findByRole("button", { name: /Other Club/ }));
 
     expect(router.currentRoute.value.name).toBe("Statistics");
     expect(router.currentRoute.value.params.clubSlug).toBe("other-club");
   });
 
   it("falls back to reviews when the target club has no awards", async () => {
-    state.userClubs = [testClub, bookClub];
+    memberOf(testClub, bookClub);
     await router.push({ name: "Awards", params: { clubSlug: "test-club" } });
     setRouteMatched(undefined, "Awards");
 
-    const { user } = render(ClubSwitcher);
+    const { user } = renderSignedIn();
 
     await openSheet(user);
-    await user.click(screen.getByRole("button", { name: /Book Club/ }));
+    await user.click(await screen.findByRole("button", { name: /Book Club/ }));
 
     expect(router.currentRoute.value.name).toBe("Reviews");
     expect(router.currentRoute.value.params.clubSlug).toBe("book-club");
@@ -121,7 +124,7 @@ describe("ClubSwitcher", () => {
 
   describe("the club panel", () => {
     it("opens the club page from the club row", async () => {
-      const { user } = render(ClubSwitcher);
+      const { user } = renderSignedIn();
 
       await openSheet(user);
       await user.click(screen.getByRole("button", { name: /Members & settings/ }));
@@ -133,7 +136,7 @@ describe("ClubSwitcher", () => {
     });
 
     it("leaves members and inviting to the club page", async () => {
-      const { user } = render(ClubSwitcher);
+      const { user } = renderSignedIn();
 
       await openSheet(user);
 
@@ -144,11 +147,11 @@ describe("ClubSwitcher", () => {
 
   describe("with a single club", () => {
     beforeEach(() => {
-      state.userClubs = [testClub];
+      memberOf(testClub);
     });
 
     it("opens the same panel, without a list to switch between", async () => {
-      const { user } = render(ClubSwitcher);
+      const { user } = renderSignedIn();
 
       await openSheet(user);
 

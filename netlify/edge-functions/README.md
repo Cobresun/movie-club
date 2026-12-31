@@ -7,7 +7,7 @@ This directory contains the implementation for generating rich link previews whe
 ### Architecture
 
 1. **Edge Function** (`netlify/edge-functions/shared-review.ts`)
-   - Intercepts requests to `/share/club/:clubId/review/:workId`
+   - Intercepts requests to `/share/club/:clubSlug/review/:workId`
    - Detects if the request is from a social media crawler (checks User-Agent)
    - For crawlers: Serves pre-rendered HTML with Open Graph meta tags
    - For regular users: Passes through to the Vue SPA
@@ -26,7 +26,7 @@ The edge function is configured in `netlify.toml`:
 
 ```toml
 [[edge_functions]]
-  path = "/share/club/:clubId/review/:workId"
+  path = "/share/club/:clubSlug/review/:workId"
   function = "shared-review"
 ```
 
@@ -50,10 +50,10 @@ You can test the edge function locally with curl:
 
 ```bash
 # Simulate a Discord bot request
-curl -A "Discordbot" http://localhost:8888/share/club/1/review/123
+curl -A "Discordbot" http://localhost:8888/share/club/my-club/review/123
 
 # Test the OG image endpoint directly
-curl http://localhost:8888/api/og-image?clubId=1&workId=123 > test.png
+curl "http://localhost:8888/api/og-image?clubSlug=my-club&workId=123" > test.png
 ```
 
 ### Social Media Debuggers

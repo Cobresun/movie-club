@@ -34,12 +34,19 @@ export default defineConfig({
     "@tanstack/query/stable-query-client": "error",
 
     // lint/review-plugin.mjs; the test-only rules are in overrides
+    "review/no-raw-sql": "error",
+    "review/no-type-branch": "error",
+    "review/presence-check": "error",
     "review/select-all-after-join": "error",
 
     // Restriction-category rules, which oxlint does not enable via categories
     "no-restricted-globals": ["error", "event", "length", "stop", "toString", "alert"],
     "no-var": "error",
     "typescript/no-non-null-assertion": "error",
+
+    // Narrow or parse instead of silencing the compiler (code-quality.md)
+    "typescript/consistent-type-assertions": ["error", { assertionStyle: "never" }],
+    "typescript/ban-ts-comment": ["error", { "ts-expect-error": true, "ts-ignore": true }],
 
     // Emit inline type imports so a module is never imported twice
     "typescript/consistent-type-imports": ["error", { fixStyle: "inline-type-imports" }],
@@ -152,8 +159,44 @@ export default defineConfig({
       rules: { "typescript/unbound-method": "off" },
     },
     {
+      // What a type's own module says about its type is the registry entry. A
+      // fixture picks a type, and a migration rewrites one.
+      files: [
+        "src/common/clubType/*/**",
+        "netlify/functions/utils/providers/**",
+        "netlify/functions/tests/**",
+        "migrations/**",
+        "src/mocks/**",
+        "**/*.spec.ts",
+        "**/*.test.ts",
+      ],
+      rules: { "review/no-type-branch": "off" },
+    },
+    {
+      // Gives a response the type its handler passes to `ok<T>()`, the one
+      // contract nothing in the client can check (code-quality.md)
+      files: ["src/common/http.ts"],
+      rules: {
+        "typescript/consistent-type-assertions": "off",
+        "typescript/no-unsafe-type-assertion": "off",
+      },
+    },
+    {
+      // Build plugins are plain JS that Netlify runs unbundled, so they can't import lib/
+      files: ["netlify/plugins/**"],
+      rules: { "review/presence-check": "off" },
+    },
+    {
+      // The helpers the rule points to
+      files: ["lib/checks/checks.ts"],
+      rules: { "review/presence-check": "off" },
+    },
+    {
       files: ["**/*.spec.ts", "**/*.test.ts"],
       rules: {
+        "review/test-no-module-mock": "error",
+        "review/test-no-request-capture": "error",
+        "review/test-user-queries": "error",
         "review/test-env-stubs": "error",
         "review/test-no-clipboard-spy": "error",
       },
