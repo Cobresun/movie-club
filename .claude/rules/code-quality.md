@@ -19,8 +19,8 @@ paths:
 
 ## Types and checks
 
-- Presence checks use `lib/checks/checks.ts` (`isDefined`, `hasValue`, `hasElements`, `isString`, `isRecord`, `ensure`), not `!== undefined`, `!= null` or `.trim() !== ""`. Lint does not catch the hand-written form; review does.
-- No `as`, `!`, `as never` or `@ts-expect-error`. Each hides a question the compiler was asking. Narrow instead:
+- Presence checks use `lib/checks/checks.ts` (`isDefined`, `hasValue`, `hasElements`, `isString`, `isRecord`, `ensure`), not `!== undefined`, `!= null` or `.trim() !== ""`. Lint rejects the hand-written forms, in templates too. `.length === 0` on an array that is always there is not a presence check; "missing or empty" is `!hasElements(…)`. Truthiness is fine on an object or a boolean; on a string it is `hasValue`.
+- No `as` (`as const` aside), `!`, `as never` or `@ts-expect-error`; lint rejects them all. Each hides a question the compiler was asking. The one assertion is in `src/common/http.ts`, where a response takes the type its handler passes to `ok<T>()`. Everywhere else, narrow:
 
   | Instead of                         | Write                                                    |
   | ---------------------------------- | -------------------------------------------------------- |
@@ -31,13 +31,13 @@ paths:
   | `event.body as Dto`                | `parseBody` (`backend-architecture.md`)                  |
   | a cast in a spec                   | `testing.md` → No casts                                  |
 
-- An absent value is `undefined`, not `null`. Convert `null` where the database or an external API hands it over. In our own request and response shapes an absent field is optional, not a `null` sentinel.
+- An absent value is `undefined`, not `null`. Convert `null` where the database or an external API hands it over. In our own request and response shapes an absent field is optional, not a `null` sentinel. `null` stays where something else dictates it: a column, an external payload, the DOM, a library's contract, and a query result or whole JSON body that is absent, since neither can be `undefined`.
 - Compare entities by id, never by display name. Two clubs or two works can share a name.
 
 ## Reactivity
 
 - Pass query data down as props and key the child on its identity (`<ClubDetails v-if="club" :key="club.id" :club="club" />`) rather than `watch()`-ing a query result. Vue rebuilds the child with clean state.
-- A watcher that derives state is a `computed`; one that mirrors a prop is `v-model`; one that redirects is a route guard. Keep `watch` for real side effects: localStorage, browser APIs, animation.
+- A watcher that derives state is a `computed`; one that mirrors a prop is `v-model`; one that redirects is a route guard. Keep `watch` for real side effects: localStorage, browser APIs, animation. The one copy of query data it may keep is a drag-and-drop list, which the library reorders before the cache does.
 
 ## Club-type variation goes in a registry
 
@@ -49,10 +49,10 @@ Anything that varies by club or work type (copy, icons, tabs, widgets, behavior,
 - Type registries as `Record<Enum, …>` so a new type fails to compile until every registry covers it.
 - An icon field added to `CLUB_TYPE_CONFIG` also needs `icons.test.ts`'s registry check extended; its static scan can't see computed names.
 
-These are branches too, and have each been sent back:
+Lint rejects a comparison with a `ClubType` or `WorkType` member, and a default to one, outside a type's own module. These are branches too, and have each been sent back:
 
-- A default club type while the club loads (`club.value?.type ?? ClubType.MOVIE`). Wait for the club, then look the type up. Existing fallbacks are not a model.
-- A type guard or type-specific field read in a component (`isMovieStats(…)`, `externalData.runtime`). It belongs with that type's registry entry.
+- A default club type while the club loads (`club.value?.type ?? ClubType.MOVIE`). Wait for the club, then look the type up.
+- A type guard or type-specific field read in a component (`asMovie(…)`, `externalData.runtime`). It belongs with that type's registry entry.
 - One club type importing from another (`tv/` from `movie/`, a TV provider using a movie-named type). Shared code goes in a neutral module with a neutral name.
 - A type-specific component among shared ones. Put it in a folder named for its type, like `reviews/components/tv/`.
 

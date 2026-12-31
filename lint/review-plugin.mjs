@@ -14,6 +14,29 @@ const JOIN_METHODS = new Set([
   "crossJoinLateral",
 ]);
 
+const EQUALITY_OPERATORS = new Set(["===", "!==", "==", "!="]);
+
+const RAW_STATEMENT = /^\s*(SELECT|INSERT|UPSERT|UPDATE|DELETE|WITH|CREATE|ALTER|DROP)\b/i;
+
+const BUILDERLESS_STATEMENT =
+  /^\s*((CREATE|DROP)\s+DATABASE\b|CREATE\s+(UNIQUE\s+)?INDEX\b.*\bSTORING\s*\()/is;
+
+const SELECTOR_METHODS = new Set([
+  "querySelector",
+  "querySelectorAll",
+  "getElementsByClassName",
+  "getElementsByTagName",
+  "getElementById",
+  "closest",
+]);
+
+const MOCK_METHODS = new Set(["mock", "doMock"]);
+
+// Libraries jsdom can't run, each with a shared stand-in in src/mocks/.
+const MOCKABLE_MODULES = new Set(["ag-charts-vue3", "modern-screenshot"]);
+
+const BODY_READERS = new Set(["json", "text", "formData"]);
+
 function unwrap(node) {
   let current = node;
   while (
@@ -111,6 +134,154 @@ const rules = {
         AssignmentExpression(node) {
           if (/^navigator\.clipboard\b/.test(context.sourceCode.getText(node.left))) {
             report(node, message);
+          }
+        },
+      };
+    },
+  },
+
+  "presence-check": {
+    description: "Hand-written presence or type check where lib/checks has a helper",
+    create(_context, report) {
+      const isUndefined = (node) => isIdentifier(node, "undefined");
+      const isNull = (node) => node.type === "Literal" && node.raw === "null";
+      const isTypeof = (node) => node.type === "UnaryExpression" && node.operator === "typeof";
+      const TYPEOF_HELPERS = { string: "isString", object: "isRecord" };
+      return {
+        BinaryExpression(node) {
+          if (!EQUALITY_OPERATORS.has(node.operator)) return;
+          const sides = [unwrap(node.left), unwrap(node.right)];
+          if (sides.some((side) => isUndefined(side) || isNull(side))) {
+            report(node, "Use isDefined() from lib/checks/checks.ts.");
+          } else if (sides.some((side) => isStringLiteral(side) && side.value === "")) {
+            report(node, "Use hasValue() from lib/checks/checks.ts.");
+          } else if (sides.some(isTypeof)) {
+            // `typeof window === "undefined"` asks whether a global exists, which no helper can.
+            const literal = sides.find(isStringLiteral);
+            const helper = literal && TYPEOF_HELPERS[literal.value];
+            if (helper) report(node, `Use ${helper}() from lib/checks/checks.ts.`);
+          }
+        },
+      };
+    },
+  },
+
+  "no-type-branch": {
+    description: "Branching on a club or work type outside its registry",
+    create(_context, report) {
+      const isTypeMember = (node) => {
+        const member = unwrap(node);
+        return (
+          member.type === "MemberExpression" &&
+          (isIdentifier(member.object, "ClubType") || isIdentifier(member.object, "WorkType"))
+        );
+      };
+      const message =
+        "Don't branch on a club or work type. Read a registry entry: CLUB_TYPE_CONFIG or a feature's Record<ClubType, …> in src/, the MediaProvider in netlify/ (code-quality.md).";
+      return {
+        BinaryExpression(node) {
+          if (!EQUALITY_OPERATORS.has(node.operator)) return;
+          if (isTypeMember(node.left) || isTypeMember(node.right)) report(node, message);
+        },
+        SwitchCase(node) {
+          if (node.test && isTypeMember(node.test)) report(node, message);
+        },
+        LogicalExpression(node) {
+          if (node.operator !== "&&" && isTypeMember(node.right)) {
+            report(
+              node,
+              "Don't default to a club type. Wait for the club to load, then look its type up (code-quality.md).",
+            );
+          }
+        },
+      };
+    },
+  },
+
+  "no-raw-sql": {
+    description: "Raw SQL statement the Kysely builder can express",
+    create(_context, report) {
+      return {
+        TaggedTemplateExpression(node) {
+          if (!isIdentifier(node.tag, "sql")) return;
+          const text = node.quasi.quasis.map((quasi) => quasi.value.raw).join("?");
+          if (RAW_STATEMENT.test(text) && !BUILDERLESS_STATEMENT.test(text)) {
+            report(
+              node,
+              "Write this with the Kysely builder. Raw sql is for DDL the builder can't express and typed scalar fragments (database.md).",
+            );
+          }
+        },
+      };
+    },
+  },
+
+  "test-user-queries": {
+    description: "Finding or asserting on an element by something a user can't perceive",
+    create(_context, report) {
+      const message =
+        "Query and assert the way a user perceives the page: getByRole, getByLabelText, getByText. If that can't find it, give the component a role or an accessible name (testing.md).";
+      return {
+        CallExpression(node) {
+          const name = calleeName(node);
+          if (name === undefined) return;
+          const [first] = node.arguments;
+          if (
+            SELECTOR_METHODS.has(name) ||
+            /By(Title|TestId)$/.test(name) ||
+            name === "toHaveClass" ||
+            name === "toHaveStyle" ||
+            (name === "toHaveAttribute" &&
+              first !== undefined &&
+              isStringLiteral(first) &&
+              (first.value === "class" || first.value === "style"))
+          ) {
+            report(node, message);
+          }
+        },
+        MemberExpression(node) {
+          const name = propertyName(node);
+          if (name === "className" || name === "classList") report(node, message);
+        },
+      };
+    },
+  },
+
+  "test-no-module-mock": {
+    description: "vi.mock() of a module the test should exercise or answer over the network",
+    create(_context, report) {
+      return {
+        CallExpression(node) {
+          const callee = unwrap(node.callee);
+          if (callee.type !== "MemberExpression" || !isIdentifier(callee.object, "vi")) return;
+          if (!MOCK_METHODS.has(propertyName(callee))) return;
+          const [first] = node.arguments;
+          if (first === undefined) return;
+          const specifier = first.type === "ImportExpression" ? first.source : first;
+          if (isStringLiteral(specifier) && MOCKABLE_MODULES.has(specifier.value)) return;
+          report(
+            node,
+            "Mock at the network with MSW, not between modules. A missing browser API or global belongs in src/tests/ (testing.md).",
+          );
+        },
+      };
+    },
+  },
+
+  "test-no-request-capture": {
+    description: "Capturing an outgoing request's body to assert on it",
+    create(_context, report) {
+      return {
+        AssignmentExpression(node) {
+          if (node.left.type !== "Identifier" || node.right.type !== "AwaitExpression") return;
+          const call = unwrap(node.right.argument);
+          if (call.type !== "CallExpression" || !BODY_READERS.has(calleeName(call))) return;
+          const callee = unwrap(call.callee);
+          if (callee.type === "MemberExpression" && isIdentifier(callee.object, "request")) {
+            report(
+              node,
+              "Assert on the result, not the request: answer with a stateful fake (src/mocks/) and check what is on screen or returned (testing.md).",
+            );
           }
         },
       };

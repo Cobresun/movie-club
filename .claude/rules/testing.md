@@ -16,8 +16,8 @@ Three Vitest projects, all run by `npm test`:
 
 ## What a test may assert on
 
-- **The result, never the request.** Don't capture an outgoing call and check its URL or body. Assert on what was returned or what is on screen. For an optimistic write that refetches, use a stateful fake (`commentsApi()`, `clubListsApi()` in `src/mocks/`).
-- **Query the way a user finds things**: `getByRole`, `getByLabelText`, `getByText`. Never `querySelector`, a class, `getByTitle` or `data-testid`. A modal or sheet is `getByRole("dialog", { name })`.
+- **The result, never the request.** Don't capture an outgoing call and check its URL or body (lint flags it). Assert on what was returned or what is on screen. For an optimistic write that refetches, use a stateful fake (`commentsApi()`, `clubListsApi()` in `src/mocks/`).
+- **Query the way a user finds things**: `getByRole`, `getByLabelText`, `getByText`. Never `querySelector`, a class, `getByTitle` or `data-testid`. A modal or sheet is `getByRole("dialog", { name })`, and a toast is `findByRole("alert")`. Lint rejects selectors, title and test-id queries.
 - **If an element can't be found without a selector, fix the component.** It has no role or accessible name, so a screen reader can't reach it either.
 - **Not styling.** No assertions on classes, colours or sizes.
 - **Read the clipboard, never spy on it** (lint flags a spy): `await navigator.clipboard.readText()`. `render()` installs a working clipboard, which also replaces any spy set up in `beforeEach`.
@@ -28,7 +28,7 @@ Three Vitest projects, all run by `npm test`:
 - Not constants, registry shape, or pass-through components. Test the behaviour they drive, through the view.
 - Service hooks and composables are covered through the components that use them. What's left (an error path, timing) goes in a spec that calls the composable through `withSetup()` from `@/tests/utils`.
 - **Fix the harness, not the spec.** A missing global goes in `src/tests/utils.ts`; a signed-in user is `logIn(pinia)`. No stubbed components, re-mocked router or hand-built `defineComponent` wrapper.
-- **Mock at the network, not between our own modules.** No `vi.mock` of `@/lib/auth-client`, `@/common/http`, `axios` or a repository. Answer `/api/auth/get-session` and external APIs with MSW.
+- **Mock at the network, not between our own modules.** No `vi.mock` of `@/lib/auth-client`, `@/common/http`, `axios`, `vue-toastification` or a repository. Lint allows only the chart and image-export mocks below. Answer `/api/auth/get-session` and external APIs with MSW.
 
 ## What `src/tests/setup.ts` already does
 
@@ -53,7 +53,7 @@ Three Vitest projects, all run by `npm test`:
 
 Arrange and assert through the interfaces a client has. Routers, middleware, BetterAuth, repositories and the schema are real. Only TMDB, Google Books, IGDB (with its Twitch token endpoint), Deezer, Gemini, Resend and Cloudinary are faked, with MSW.
 
-- **No `vi.mock` of repositories, `utils/database`, `utils/auth` or `utils/session`, and no direct database reads or seeds.** Lint rejects importing `utils/database`, a repository or `kysely` in a handler test. `helpers/database.ts` exports only `resetDatabase()`.
+- **No `vi.mock` of repositories, `utils/database`, `utils/auth` or `utils/session`, and no direct database reads or seeds.** Lint rejects importing `utils/database`, a repository or `kysely` in a handler test. `helpers/database.ts` exports only `resetDatabase()` and `closeDatabase()`.
 - Use the helpers: `requester(handler)` (`helpers/http.ts`), `signIn("alice")` for a real session cookie (`helpers/auth.ts`), `signInNewUser(email)` for an account a test deletes or otherwise can't hand back, and the factories (`createClub`, `addWork`, `scoreWork`), which drive real endpoints.
 - **Assert a write by reading it back** through the endpoint a client would use.
 - **`failOnRequest(method, path)`** asserts "must not call out again" by making that request throw.

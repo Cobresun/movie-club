@@ -7,7 +7,7 @@ Movie Club: a Vue 3 app for movie, book, TV, video game and album clubs, and one
 - Run the app with `netlify dev`, not `npm run dev`; the functions backend doesn't exist otherwise.
 - Sign in locally as `cobresunofficial@gmail.com`. The dev `.env` contents are in the Cobresun Notion.
 - `GEMINI_API_KEY`, `IGDB_CLIENT_ID`, `IGDB_CLIENT_SECRET` and `ADMIN_USER_EMAILS` are set only in the Netlify console, not in local `.env`. The IGDB pair is a Twitch app's client id and secret; without them game search, browse and metadata fail. `ADMIN_USER_EMAILS` (comma-separated) is the entire authorization for `/api/admin/*` and fails closed: unset hides `/admin` from everyone.
-- Lint and format are oxlint and oxfmt. Hooks format each file you edit and, when a turn ends, run `type-check`, oxlint and the unit tests related to changed files (`vitest related`, stopped after ~95 s). Run `npm run lint` and `npm test` yourself before pushing.
+- Lint and format are oxlint and oxfmt, plus `lint/templates.mjs` for the `<template>` blocks oxlint doesn't read. Hooks format each file you edit and, when a turn ends, run `type-check`, oxlint and the unit tests related to changed files (`vitest related`, stopped after ~95 s). Run `npm run lint` and `npm test` yourself before pushing.
 - `npm test` needs Docker running (the integration project starts CockroachDB). `npm run test:unit` skips it.
 
 ## Database
@@ -32,7 +32,7 @@ These account for most review comments. Each has come back after being written d
 5. **Leftovers.** Fields nothing reads, unreachable branches and stale comments from the PR's own first design; stray endpoints, lockfile churn, drive-by reformatting.
 6. **Hand-written checks and helpers** where `lib/checks/checks.ts` or an existing helper already does the job.
 
-Where a correction can be checked mechanically, `npm run lint` checks it: the `review/*` rules in `lint/review-plugin.mjs`, and `lint/migrations.mjs` for a branch missing `main`'s migrations. There is no baseline: a new rule lands in the same PR as the fixes that bring the whole codebase under it.
+Where a correction can be checked mechanically, `npm run lint` checks it: the `review/*` rules in `lint/review-plugin.mjs`, `lint/templates.mjs` for Vue templates, and `lint/migrations.mjs` for a branch missing `main`'s migrations. There is no baseline: a new rule lands in the same PR as the fixes that bring the whole codebase under it.
 
 ## Definition of done
 
