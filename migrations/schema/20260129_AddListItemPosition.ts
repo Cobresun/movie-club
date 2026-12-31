@@ -1,17 +1,32 @@
-import { type Kysely, sql } from "kysely";
+import { type Kysely } from "kysely";
+
+type MigrationTables = {
+  work_list_item: { list_id: string; work_id: string; time_added: Date; position: number | null };
+};
 
 async function up(db: Kysely<unknown>) {
   await db.schema.alterTable("work_list_item").addColumn("position", "integer").execute();
 
-  await sql`
-    UPDATE work_list_item
-    SET position = sub.rn
-    FROM (
-      SELECT list_id, work_id, ROW_NUMBER() OVER (PARTITION BY list_id ORDER BY time_added ASC) AS rn
-      FROM work_list_item
-    ) sub
-    WHERE work_list_item.list_id = sub.list_id AND work_list_item.work_id = sub.work_id
-  `.execute(db);
+  await db
+    .$extendTables<MigrationTables>()
+    .updateTable("work_list_item")
+    .from((eb) =>
+      eb
+        .selectFrom("work_list_item")
+        .select((select) => [
+          "list_id",
+          "work_id",
+          select.fn
+            .agg<number>("row_number")
+            .over((over) => over.partitionBy("list_id").orderBy("time_added", "asc"))
+            .as("rn"),
+        ])
+        .as("ranked"),
+    )
+    .set((eb) => ({ position: eb.ref("ranked.rn") }))
+    .whereRef("work_list_item.list_id", "=", "ranked.list_id")
+    .whereRef("work_list_item.work_id", "=", "ranked.work_id")
+    .execute();
 
   await db.schema
     .alterTable("work_list_item")

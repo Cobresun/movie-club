@@ -1,9 +1,9 @@
 import * as fs from "fs";
-import { sql } from "kysely";
 import path from "path";
 import { fileURLToPath } from "url";
 import { z } from "zod";
 
+import { isDefined } from "../../lib/checks/checks.js";
 import { db } from "../../netlify/functions/utils/database";
 
 const currentFilename = fileURLToPath(import.meta.url);
@@ -28,7 +28,6 @@ function parseBackup(raw: string): ClubAwardsBackup {
 async function migrateAwardsData() {
   console.log("🚀 Starting Awards Data Migration\n");
 
-  // Read clubAwardsBackup.json file
   const backupPath = path.join(currentDirname, "..", "clubAwardsBackup.json");
 
   if (!fs.existsSync(backupPath)) {
@@ -40,7 +39,6 @@ async function migrateAwardsData() {
 
   console.log(`📊 Found ${backupData.clubAwards.length} award years to migrate\n`);
 
-  // Look up Cobresun club by name
   const club = await db
     .selectFrom("club")
     .select("id")
@@ -65,23 +63,23 @@ async function migrateAwardsData() {
     const { year, ...data } = awardYear;
 
     try {
-      // Check if this year already exists (using raw SQL since table may not be in types yet)
-      const existing = await sql<{ year: number }>`
-        SELECT year FROM awards_temp 
-        WHERE club_id = ${clubId} AND year = ${year}
-      `.execute(db);
+      const existing = await db
+        .selectFrom("awards_temp")
+        .select("year")
+        .where("club_id", "=", clubId)
+        .where("year", "=", String(year))
+        .executeTakeFirst();
 
-      if (existing.rows.length > 0) {
+      if (isDefined(existing)) {
         console.log(`⏭️  Skipped year ${year} (already exists)`);
         skipped++;
         continue;
       }
 
-      // Insert using raw SQL since table may not be in types yet
-      await sql`
-        INSERT INTO awards_temp (club_id, year, data)
-        VALUES (${clubId}, ${year}, ${JSON.stringify(data)}::jsonb)
-      `.execute(db);
+      await db
+        .insertInto("awards_temp")
+        .values({ club_id: clubId, year, data: JSON.stringify(data) })
+        .execute();
 
       console.log(`✨ Migrated year ${year} (${data.awards.length} categories)`);
       migrated++;
@@ -91,7 +89,6 @@ async function migrateAwardsData() {
     }
   }
 
-  // Print summary
   console.log(`\n${"=".repeat(50)}`);
   console.log("📈 MIGRATION SUMMARY");
   console.log("=".repeat(50));
@@ -109,7 +106,6 @@ async function migrateAwardsData() {
   }
 }
 
-// Run the migration
 migrateAwardsData()
   .then(() => {
     console.log("\n🎉 All done!");

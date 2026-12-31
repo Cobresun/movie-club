@@ -1,4 +1,4 @@
-import { type Kysely, sql } from "kysely";
+import { type Kysely } from "kysely";
 
 /**
  * Adds the `video_game` value to the existing `work_type` enum so a `work` row can
@@ -9,7 +9,7 @@ import { type Kysely, sql } from "kysely";
  * changes in the same transaction (and Kysely wraps each migration in one).
  */
 async function up(db: Kysely<unknown>) {
-  await sql`ALTER TYPE "work_type" ADD VALUE IF NOT EXISTS 'video_game'`.execute(db);
+  await db.schema.alterType("work_type").addValue("video_game").ifNotExists().execute();
 }
 
 async function down() {

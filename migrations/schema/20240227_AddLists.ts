@@ -1,10 +1,8 @@
 import { type Kysely, sql } from "kysely";
 
 async function up(db: Kysely<unknown>) {
-  // Work type enum
   await db.schema.createType("work_type").asEnum(["movie"]).execute();
 
-  // Work
   await db.schema
     .createTable("work")
     .addColumn("id", "serial", (col) => col.primaryKey())
@@ -18,13 +16,11 @@ async function up(db: Kysely<unknown>) {
     .addColumn("image_url", "varchar(255)")
     .execute();
 
-  // Work list type enum
   await db.schema
     .createType("work_list_type")
     .asEnum(["backlog", "watchlist", "reviews", "award_nominations"])
     .execute();
 
-  // List
   await db.schema
     .createTable("work_list")
     .addColumn("id", "serial", (col) => col.primaryKey())
@@ -37,7 +33,6 @@ async function up(db: Kysely<unknown>) {
     .addUniqueConstraint("uq_work_list_club_id_type", ["club_id", "type"])
     .execute();
 
-  // List items
   await db.schema
     .createTable("work_list_item")
     .addColumn("list_id", "int8")
@@ -52,7 +47,6 @@ async function up(db: Kysely<unknown>) {
     )
     .execute();
 
-  // Add index for work_list type
   await db.schema.createIndex("idx_work_list_type").on("work_list").column("type").execute();
 }
 

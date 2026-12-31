@@ -26,7 +26,6 @@ async function fetchDirectors(externalId: string): Promise<string[]> {
 }
 
 const backfillMovieDirectors = async () => {
-  // Get all movie_details entries that don't have corresponding movie_directors rows
   const movies = await db
     .selectFrom("movie_details")
     .leftJoin("movie_directors", "movie_directors.external_id", "movie_details.external_id")
@@ -69,7 +68,7 @@ const backfillMovieDirectors = async () => {
       }
     }
 
-    // Delay between batches to respect TMDB rate limits
+    // TMDB allows 40 requests per 10 seconds.
     if (i + BATCH_SIZE < movies.length) {
       await new Promise((resolve) => {
         setTimeout(resolve, BATCH_DELAY_MS);

@@ -54,7 +54,7 @@ import RekeyCredentialAccountIds from "./schema/RekeyCredentialAccountIds.js";
 import ReviewReferencesWork from "./schema/ReviewReferencesWork.js";
 
 /** What each file in `migrations/schema/` default-exports. */
-export interface NamedMigration extends Migration {
+interface NamedMigration extends Migration {
   /** The file's name, without `.ts`. */
   name: string;
 }

@@ -1,4 +1,4 @@
-import { type Kysely, sql } from "kysely";
+import { type Kysely } from "kysely";
 
 /**
  * Adds the `video_game` value to the existing `club_type` enum so a club can be a
@@ -11,7 +11,7 @@ import { type Kysely, sql } from "kysely";
  * tables in `AddVideoGameDetails`.
  */
 async function up(db: Kysely<unknown>) {
-  await sql`ALTER TYPE "club_type" ADD VALUE IF NOT EXISTS 'video_game'`.execute(db);
+  await db.schema.alterType("club_type").addValue("video_game").ifNotExists().execute();
 }
 
 async function down() {

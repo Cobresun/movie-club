@@ -11,7 +11,6 @@ import { type Kysely, sql } from "kysely";
  * `20260526_AddBookWorkType` (CockroachDB enum-value restriction).
  */
 async function up(db: Kysely<unknown>) {
-  // Club type enum + column. Existing clubs backfill to 'movie' via the default.
   await db.schema.createType("club_type").asEnum(["movie", "book"]).execute();
 
   await db.schema
@@ -19,7 +18,6 @@ async function up(db: Kysely<unknown>) {
     .addColumn("type", sql`club_type`, (col) => col.notNull().defaultTo("movie"))
     .execute();
 
-  // Book metadata cache (OpenLibrary), keyed by external_id (Work key).
   await db.schema
     .createTable("book_details")
     .addColumn("id", "serial", (col) => col.primaryKey())

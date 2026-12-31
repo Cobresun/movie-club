@@ -1,12 +1,5 @@
 import { type Kysely, sql } from "kysely";
 
-/**
- * Snapshot of just the columns the backfill reads/writes, so its queries are
- * type-checked against the schema rather than stringly-typed SQL. The migration
- * handle is `Kysely<unknown>`, so `$extendTables` is how we teach it about these
- * tables (including the `created_at` columns added moments earlier). int8 keys
- * come back from CockroachDB as strings.
- */
 type MigrationTables = {
   club: { id: string; created_at: Date | null };
   club_member: { club_id: string; created_at: Date | null };
@@ -16,38 +9,19 @@ type MigrationTables = {
 };
 
 /**
- * Groundwork for the site-wide observability dashboard (/admin).
+ * Groundwork for the site-wide dashboard (/admin).
  *
- * Two things this adds that cannot be reconstructed later:
+ * `created_at` on `club` and `club_member` is nullable on purpose. Existing
+ * rows take their club's earliest review or list item, a floor rather than the
+ * true date, and a club with neither keeps NULL, meaning unknown. NULL never
+ * satisfies `>= cutoff`, so those rows drop out of every window count; now()
+ * would read as a spike of new clubs on the day this ran. For the same reason
+ * the column gets its `now()` default only after the backfill.
  *
- * 1. `created_at` on `club` and `club_member`. Neither table has ever carried a
- *    timestamp, so "clubs created per week" was simply not answerable.
- *
- *    The column is **nullable on purpose**. Existing rows are backfilled to the
- *    club's earliest observable activity — the min of `work_list_item.time_added`
- *    and `review.created_date`, reached through `work_list.club_id` — and clubs
- *    with no activity at all keep NULL, meaning *unknown*. Defaulting those to
- *    now() would have been a lie that reads as a spike of brand-new clubs on the
- *    day this migration ran. NULL never satisfies a `>= cutoff` comparison, so
- *    unknown rows drop out of every window count instead of inflating it.
- *
- *    Note the ordering below: the column is added with no default (Postgres
- *    would otherwise fill every existing row), backfilled, and only then given
- *    `DEFAULT now()` so that rows created from here on are dated accurately.
- *
- *    Backfilled dates are a *floor*, not the true creation instant — a club is
- *    at least as old as its first review. Anything charted from historical
- *    buckets is labelled as approximate.
- *
- * 2. `metric_snapshot`, a daily roll-up written by
- *    `netlify/functions/scheduled-metrics-snapshot.ts`. Some metrics decay: Better
- *    Auth prunes expired `session` rows, so historical monthly-active-user counts
- *    disappear from the live tables. Snapshotting is the only way to retain them,
- *    and every day without it is lost permanently.
- *
- *    `metrics` is a single jsonb blob rather than a column per metric so that
- *    adding a metric is a code change, not a migration. Precedent:
- *    `awards_temp.data` and `club_settings.value`.
+ * `metric_snapshot` is a daily roll-up written by
+ * `scheduled-metrics-snapshot.ts`. Better Auth deletes expired `session` rows,
+ * so past monthly-active counts survive nowhere else. `metrics` is one jsonb
+ * value so that adding a metric needs no migration.
  */
 async function up(db: Kysely<unknown>) {
   await db.schema.alterTable("club").addColumn("created_at", "timestamptz").execute();

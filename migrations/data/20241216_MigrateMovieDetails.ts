@@ -3,7 +3,8 @@ import { WorkType } from "../../lib/types/generated/db.js";
 import { db } from "../../netlify/functions/utils/database";
 import { getDetailedWorks } from "../../netlify/functions/utils/tmdb";
 
-const BATCH_SIZE = 50; // Using the same batch size as getDetailedWorks
+/** `getDetailedWorks`' own batch size. */
+const BATCH_SIZE = 50;
 
 type Work = {
   id: string;
@@ -23,7 +24,6 @@ function isMovieWork(item: Work): item is MovieWork {
 }
 
 const populateMovieDetails = async () => {
-  // Get all unique movies from the work table
   const movies = await db
     .selectFrom("work")
     .select(["external_id", "title", "type", "id"])
@@ -32,7 +32,6 @@ const populateMovieDetails = async () => {
     .distinct()
     .execute();
 
-  // Convert to Work format
   const workItems = movies
     .map((movie) => ({
       id: movie.id,
@@ -48,11 +47,9 @@ const populateMovieDetails = async () => {
   let skipped = 0;
   let errors = 0;
 
-  // Process movies in batches
   for (let i = 0; i < workItems.length; i += BATCH_SIZE) {
     const batch = workItems.slice(i, i + BATCH_SIZE);
 
-    // Filter out movies that already have details
     const existingDetails = await db
       .selectFrom("movie_details")
       .select("external_id")
@@ -72,15 +69,12 @@ const populateMovieDetails = async () => {
     }
 
     try {
-      // Fetch movie details using existing function
       const moviesWithDetails = await getDetailedWorks(moviesToProcess);
 
-      // Process each movie in the batch
       for (const movie of moviesWithDetails) {
         if (!movie.externalData) continue;
 
         try {
-          // Insert into movie_details table and get the inserted ID
           await db
             .insertInto("movie_details")
             .values({
@@ -108,7 +102,6 @@ const populateMovieDetails = async () => {
             .returning("id")
             .execute();
 
-          // Process genres
           if (movie.externalData?.genres.length > 0) {
             await db
               .insertInto("movie_genres")
@@ -122,7 +115,6 @@ const populateMovieDetails = async () => {
               .execute();
           }
 
-          // Process production companies
           if (movie.externalData?.production_companies.length > 0) {
             await db
               .insertInto("movie_production_companies")
@@ -138,7 +130,6 @@ const populateMovieDetails = async () => {
               .execute();
           }
 
-          // Process production countries
           if (movie.externalData?.production_countries.length === 0) return;
           await db
             .insertInto("movie_production_countries")
@@ -160,7 +151,6 @@ const populateMovieDetails = async () => {
         }
       }
 
-      // Add a small delay between batches to avoid rate limiting
       await new Promise((resolve) => {
         setTimeout(resolve, 250);
       });

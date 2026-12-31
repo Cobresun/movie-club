@@ -58,10 +58,10 @@ async function migrationsMissingHere(db: Kysely<MigrationLog>): Promise<string[]
 
 /**
  * Lists migration files that exist locally but not on origin/main.
- * Returns null if the comparison fails (e.g. git unavailable or
+ * Returns undefined if the comparison fails (e.g. git unavailable or
  * origin/main not fetched), in which case the guard fails open.
  */
-function listMigrationsNotOnMain(): string[] | null {
+function listMigrationsNotOnMain(): string[] | undefined {
   try {
     const onMain = new Set(
       execSync("git ls-tree -r --name-only origin/main -- migrations/schema", {
@@ -75,7 +75,7 @@ function listMigrationsNotOnMain(): string[] | null {
 
     return readdirSync(migrationFolder).filter((file) => file.endsWith(".ts") && !onMain.has(file));
   } catch {
-    return null;
+    return undefined;
   }
 }
 
@@ -110,7 +110,7 @@ function assertSafeToMigrate() {
 
   const newMigrations = listMigrationsNotOnMain();
 
-  if (newMigrations === null) {
+  if (!isDefined(newMigrations)) {
     console.warn(
       "Warning: could not compare migrations against origin/main; " +
         "skipping shared dev database guard",

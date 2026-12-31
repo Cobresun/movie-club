@@ -1,6 +1,8 @@
 import { type Kysely } from "kysely";
 import { z } from "zod";
 
+import { isDefined } from "../../lib/checks/checks";
+
 /**
  * Rekeys awards_temp `ranking` maps and `nominatedBy` arrays from display
  * name (name-at-submit-time) to stable user ID.
@@ -116,7 +118,7 @@ async function rekeyAllRows(
       .forUpdate()
       .executeTakeFirst();
 
-    if (current === undefined) {
+    if (!isDefined(current)) {
       continue;
     }
 
@@ -186,7 +188,7 @@ async function loadMembersByClub(db: Kysely<MigrationTables>) {
   for (const m of memberRows) {
     const clubId = m.club_id;
     let entry = perClub.get(clubId);
-    if (entry === undefined) {
+    if (!isDefined(entry)) {
       entry = { nameToId: new Map(), idToName: new Map() };
       perClub.set(clubId, entry);
     }
@@ -220,7 +222,7 @@ async function up(db: Kysely<unknown>) {
     return (key, ctx) => {
       if (entry?.idToName.has(key) === true) return key; // already an ID
       const mapped = entry?.nameToId.get(key) ?? overrides[key];
-      if (mapped !== undefined) return mapped;
+      if (isDefined(mapped)) return mapped;
       unresolved.push(context(`${ctx}: "${key}"`));
       return key; // leave untouched, never drop
     };
@@ -239,7 +241,7 @@ async function down(db: Kysely<unknown>) {
     const entry = perClub.get(clubId);
     return (key, ctx) => {
       const mapped = entry?.idToName.get(key);
-      if (mapped !== undefined) return mapped;
+      if (isDefined(mapped)) return mapped;
       if (entry?.nameToId.has(key) === true) return key; // already a name
       unresolved.push(context(`${ctx}: "${key}"`));
       return key;

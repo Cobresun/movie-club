@@ -1,4 +1,4 @@
-import { type Kysely, sql } from "kysely";
+import { type Kysely } from "kysely";
 
 /**
  * Adds the `album` value to the `work_type` enum so a `work` row can be a
@@ -6,7 +6,7 @@ import { type Kysely, sql } from "kysely";
  * `AddAlbumClubType`.
  */
 async function up(db: Kysely<unknown>) {
-  await sql`ALTER TYPE "work_type" ADD VALUE IF NOT EXISTS 'album'`.execute(db);
+  await db.schema.alterType("work_type").addValue("album").ifNotExists().execute();
 }
 
 async function down() {

@@ -1,4 +1,4 @@
-import { type Kysely, sql } from "kysely";
+import { type Kysely } from "kysely";
 
 /**
  * Adds the `album` value to the `club_type` enum so a club can review music
@@ -9,7 +9,7 @@ import { type Kysely, sql } from "kysely";
  * value lands in `AddAlbumWorkType`, the metadata tables in `AddAlbumDetails`.
  */
 async function up(db: Kysely<unknown>) {
-  await sql`ALTER TYPE "club_type" ADD VALUE IF NOT EXISTS 'album'`.execute(db);
+  await db.schema.alterType("club_type").addValue("album").ifNotExists().execute();
 }
 
 async function down() {

@@ -1,13 +1,10 @@
 import { type Kysely } from "kysely";
 
 async function up(db: Kysely<unknown>) {
-  // Rename username column to name
   await db.schema.alterTable("user").renameColumn("username", "name").execute();
 
-  // Drop unique constraint on name
   await db.schema.dropIndex("user_username_key").cascade().execute();
 
-  // Add new columns to user table
   await db.schema
     .alterTable("user")
     .addColumn("emailVerified", "boolean", (col) => col.notNull().defaultTo(false))
@@ -16,7 +13,6 @@ async function up(db: Kysely<unknown>) {
     .addColumn("updatedAt", "timestamptz", (col) => col.notNull().defaultTo("now()"))
     .execute();
 
-  // Create session table
   await db.schema
     .createTable("session")
     .addColumn("id", "text", (col) => col.primaryKey())
@@ -32,10 +28,8 @@ async function up(db: Kysely<unknown>) {
     )
     .execute();
 
-  // Create session index
   await db.schema.createIndex("session_userId_idx").on("session").column("userId").execute();
 
-  // Create account table
   await db.schema
     .createTable("account")
     .addColumn("id", "text", (col) => col.primaryKey())
@@ -56,10 +50,8 @@ async function up(db: Kysely<unknown>) {
     )
     .execute();
 
-  // Create account index
   await db.schema.createIndex("account_userId_idx").on("account").column("userId").execute();
 
-  // Create verification table
   await db.schema
     .createTable("verification")
     .addColumn("id", "text", (col) => col.primaryKey())
@@ -70,7 +62,6 @@ async function up(db: Kysely<unknown>) {
     .addColumn("updatedAt", "timestamptz", (col) => col.notNull().defaultTo("now()"))
     .execute();
 
-  // Create verification index
   await db.schema
     .createIndex("verification_identifier_idx")
     .on("verification")
@@ -79,12 +70,10 @@ async function up(db: Kysely<unknown>) {
 }
 
 async function down(db: Kysely<unknown>) {
-  // Drop tables in reverse order
   await db.schema.dropTable("verification").execute();
   await db.schema.dropTable("account").execute();
   await db.schema.dropTable("session").execute();
 
-  // Remove columns from user table
   await db.schema
     .alterTable("user")
     .dropColumn("updatedAt")
@@ -93,10 +82,8 @@ async function down(db: Kysely<unknown>) {
     .dropColumn("emailVerified")
     .execute();
 
-  // Rename name column back to username
   await db.schema.alterTable("user").renameColumn("name", "username").execute();
 
-  // Recreate unique constraint on username
   await db.schema
     .alterTable("user")
     .addUniqueConstraint("user_username_key", ["username"])
