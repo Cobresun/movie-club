@@ -10,9 +10,9 @@ import {
 /** One mode of the daily game, named from its club type's registry entry. */
 export interface DailyGameMode {
   clubType: ClubType;
-  /** "Reelated TV". */
+  /** "Reelated". */
   name: string;
-  /** "TV", as the switch between modes labels it. */
+  /** "Movies", as the switch between modes labels it. */
   mode: string;
   stats: DailyGameStats;
 }

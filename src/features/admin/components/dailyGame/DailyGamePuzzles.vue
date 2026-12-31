@@ -106,7 +106,7 @@ const ORDER_OPTIONS = [
 ] as const;
 
 const props = defineProps<{
-  /** The mode's full name, "Reelated TV". */
+  /** The mode's full name, "Reelated". */
   name: string;
   /** Newest first. */
   puzzles: DailyGamePuzzleStats[];
