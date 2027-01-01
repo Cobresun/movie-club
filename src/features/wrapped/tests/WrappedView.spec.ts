@@ -5,6 +5,7 @@ import { http, HttpResponse } from "msw";
 import { useRouter } from "vue-router";
 
 import { type ClubPreview } from "../../../../lib/types/club";
+import { type CastMember } from "../../../../lib/types/tmdb";
 import WrappedView from "../views/WrappedView.vue";
 import { mockCanvas } from "@/mocks/canvas";
 import members from "@/mocks/data/members.json";
@@ -25,7 +26,11 @@ function movieReview(
   title: string,
   date: string,
   scores: Record<string, number>,
-  { director = "Someone Else", runtime = 100 } = {},
+  {
+    director = "Someone Else",
+    runtime = 100,
+    leads = [],
+  }: { director?: string; runtime?: number; leads?: string[] } = {},
 ) {
   const values = Object.values(scores);
   const created = `${date}T20:00:00.000Z`;
@@ -52,7 +57,7 @@ function movieReview(
     externalData: {
       kind: "movie",
       castNames: [],
-      majorCastNames: [],
+      majorCastNames: leads,
       directors: [{ name: director, profilePath: null }],
       genres: [],
       production_companies: [],
@@ -180,6 +185,44 @@ describe("WrappedView", () => {
     const card = await screen.findByRole("group", { name: "3 of 11: Most-watched director" });
     expect(within(card).getByText("Denis Villeneuve")).toBeInTheDocument();
     expect(within(card).getByText("2 movies · 8.7 avg")).toBeInTheDocument();
+  });
+
+  it("bills the most-watched actor, and who else kept turning up", async () => {
+    const cast = (...names: string[]): CastMember[] =>
+      names.map((name) => ({ name, character: null, profilePath: null }));
+    const starring = (id: string, title: string, leads: string[]) =>
+      movieReview(id, title, `2025-0${id}-10`, { 1: 8 }, { leads });
+    server.use(
+      reviews([
+        starring("1", "Heat", ["Al Pacino", "Val Kilmer"]),
+        starring("2", "The Insider", ["Al Pacino"]),
+        starring("3", "Serpico", ["Al Pacino"]),
+        starring("4", "Top Gun", ["Val Kilmer"]),
+      ]),
+      http.get("/api/club/:id/reviews/cast", () =>
+        HttpResponse.json<Record<string, CastMember[]>>({
+          1: cast("Al Pacino", "Val Kilmer", "A Waiter"),
+          2: cast("Al Pacino", "A Waiter"),
+          3: cast("Al Pacino", "A Waiter"),
+          4: cast("Val Kilmer", "A Waiter"),
+        }),
+      ),
+    );
+    const { user } = renderWrapped();
+
+    await user.click(await screen.findByRole("button", { name: /Most-watched actor/ }));
+
+    const card = await screen.findByRole("group", { name: /Most-watched actor/ });
+    expect(within(card).getByText("3 movies · 8.0 avg")).toBeInTheDocument();
+    const films = within(card).getByRole("list", { name: "With Al Pacino" });
+    expect(
+      within(films)
+        .getAllByRole<HTMLImageElement>("img")
+        .map(({ alt }) => alt),
+    ).toStrictEqual(["Heat", "The Insider", "Serpico"]);
+    const costars = within(card).getByRole("region", { name: "Also starring" });
+    expect(within(costars).getAllByRole("listitem")).toHaveLength(1);
+    expect(costars).toHaveTextContent(/Val Kilmer\s*2 movies/);
   });
 
   it("gives each member their biggest gap from the club", async () => {

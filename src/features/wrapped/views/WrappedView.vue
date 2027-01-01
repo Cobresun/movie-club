@@ -89,6 +89,7 @@ import { clubTypeConfig } from "@/common/clubType";
 import EmptyState from "@/common/components/EmptyState.vue";
 import SkeletonBlock from "@/common/components/SkeletonBlock.vue";
 import { useClub, useClubSlug } from "@/service/useClub";
+import { useReviewsCast } from "@/service/useReviews";
 
 const props = defineProps<{ year?: string }>();
 
@@ -96,7 +97,10 @@ const clubSlug = useClubSlug();
 const { data: club } = useClub(clubSlug);
 const { loading, workData, members } = useStatisticsData();
 
-const isLoading = computed(() => loading.value || !isDefined(club.value));
+// Waited for, so a card doesn't appear in the middle of a story already playing.
+const { data: casts, isLoading: isLoadingCasts } = useReviewsCast(clubSlug);
+
+const isLoading = computed(() => loading.value || isLoadingCasts.value || !isDefined(club.value));
 
 const noun = computed(() => (isDefined(club.value) ? clubTypeConfig(club.value.type).noun : ""));
 
@@ -135,6 +139,7 @@ const deck = computed(() => {
     clubType: club.value.type,
     workData: works,
     members: members.value,
+    casts: casts.value ?? {},
   });
 });
 
