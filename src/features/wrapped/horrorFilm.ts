@@ -172,7 +172,7 @@ const wentBackForAFriend: RoleTest = (member, { workData, members, cast }) => {
   return { strength: likeness, act: `Went back for ${friend}.`, also: `${likeness}% alike` };
 };
 
-const criticisedTheMask: RoleTest = (member, story) => {
+const mockedTheMask: RoleTest = (member, story) => {
   const harshest = furthestGap(member, story, -1);
   if (!isDefined(harshest) || gapFrom(harshest) > -MIN_GAP) return undefined;
   return {
@@ -183,7 +183,7 @@ const criticisedTheMask: RoleTest = (member, story) => {
   };
 };
 
-const ranBackForTheDog: RoleTest = (member, { workData }) => {
+const savedTheDog: RoleTest = (member, { workData }) => {
   const tens = scoredBy(member.id, workData).filter(({ score }) => score === 10).length;
   if (tens < MIN_TENS) return undefined;
   return {
@@ -211,7 +211,7 @@ const froze: RoleTest = (member, { workData, countNoun }) => {
   };
 };
 
-const splitUp: RoleTest = (member, { workData }) => {
+const saidSplitUp: RoleTest = (member, { workData }) => {
   const gaps = scoredBy(member.id, workData)
     .filter(({ others }) => hasElements(others))
     .map((scored) => Math.abs(gapFrom(scored)));
@@ -233,7 +233,7 @@ const knewAShortcut: RoleTest = (member, { workData, cast, countNoun }) => {
   };
 };
 
-const ranTheWrongWay: RoleTest = (member, { workData }) => {
+const ranUpstairs: RoleTest = (member, { workData }) => {
   const scores = scoredBy(member.id, workData).map(({ score }) => score);
   const lowest = Math.min(...scores);
   const highest = Math.max(...scores);
@@ -245,7 +245,7 @@ const ranTheWrongWay: RoleTest = (member, { workData }) => {
   };
 };
 
-const workedOutTheOdds: RoleTest = (member, { workData }) => {
+const didTheMath: RoleTest = (member, { workData }) => {
   const fussy = scoredBy(member.id, workData).filter(({ score }) => !Number.isInteger(score * 2));
   if (fussy.length < MIN_DECIMALS) return undefined;
   return {
@@ -261,13 +261,13 @@ const ROLES: RoleTest[] = [
   befriendedTheMonster,
   wasInTheBathroom,
   wentBackForAFriend,
-  criticisedTheMask,
-  ranBackForTheDog,
+  mockedTheMask,
+  savedTheDog,
   froze,
-  splitUp,
+  saidSplitUp,
   knewAShortcut,
-  ranTheWrongWay,
-  workedOutTheOdds,
+  ranUpstairs,
+  didTheMath,
 ];
 
 /** For members no role fits; at least as many as the card can list. */

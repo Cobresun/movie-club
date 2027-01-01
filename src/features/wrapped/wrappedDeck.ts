@@ -87,7 +87,7 @@ interface WrappedCardDef {
   /** Names the card for screen readers and its place in the progress bar. */
   label: string;
   /** The line the card opens on, which the rest of it answers. */
-  headline: (ctx: WrappedContext) => string;
+  headline: string;
   tone: WrappedTone;
   component: Component;
   cards: (ctx: WrappedContext) => Record<string, unknown>[];
@@ -147,7 +147,7 @@ const total = (ctx: WrappedContext, amount: Amount): number =>
 const intro: WrappedCardDef = {
   key: "intro",
   label: "Club Wrapped",
-  headline: () => "Order, order.",
+  headline: "Order, order.",
   tone: "house",
   component: IntroCard,
   cards: (ctx) => [
@@ -164,7 +164,7 @@ const intro: WrappedCardDef = {
 const busiestMonth: WrappedCardDef = {
   key: "busiest-month",
   label: "Busiest month",
-  headline: () => "Peak attendance:",
+  headline: "Peak attendance:",
   tone: "violet",
   component: MonthCard,
   cards: (ctx) => {
@@ -183,7 +183,7 @@ const busiestMonth: WrappedCardDef = {
 const wall: WrappedCardDef = {
   key: "wall",
   label: "The whole year",
-  headline: () => "The agenda.",
+  headline: "The agenda.",
   tone: "mint",
   component: WallCard,
   cards: (ctx) =>
@@ -195,7 +195,7 @@ const wall: WrappedCardDef = {
 const scoreSpread: WrappedCardDef = {
   key: "scores",
   label: "How you scored",
-  headline: () => "The votes are in.",
+  headline: "The votes are in.",
   tone: "rose",
   component: ScoresCard,
   cards: (ctx) => {
@@ -208,7 +208,7 @@ const scoreSpread: WrappedCardDef = {
 const bestPicker: WrappedCardDef = {
   key: "best-picker",
   label: "Best picker",
-  headline: () => "Should pick more often:",
+  headline: "Should pick more often:",
   tone: "violet",
   component: PickersCard,
   cards: (ctx) => {
@@ -240,7 +240,7 @@ const dailyGame: WrappedCardDef = {
 const topPicks: WrappedCardDef = {
   key: "top-picks",
   label: "Top picks",
-  headline: () => "Approved.",
+  headline: "Approved.",
   tone: "house",
   component: RankedWorksCard,
   cards: (ctx) => {
@@ -252,7 +252,7 @@ const topPicks: WrappedCardDef = {
 const horrorFilm: WrappedCardDef = {
   key: "horror-film",
   label: "In order of disappearance",
-  headline: () => "In order of",
+  headline: "In order of",
   tone: "exit",
   component: HorrorFilmCard,
   cards: (ctx) => {
@@ -264,7 +264,7 @@ const horrorFilm: WrappedCardDef = {
 const bottomPicks: WrappedCardDef = {
   key: "bottom-picks",
   label: "Bottom picks",
-  headline: () => "Never again.",
+  headline: "Never again.",
   tone: "rose",
   component: RankedWorksCard,
   cards: (ctx) => {
@@ -276,7 +276,7 @@ const bottomPicks: WrappedCardDef = {
 const mostDivisive: WrappedCardDef = {
   key: "most-divisive",
   label: "Most divisive",
-  headline: () => "Split the room.",
+  headline: "Split the room.",
   tone: "amber",
   component: DivisiveCard,
   cards: (ctx) => {
@@ -298,7 +298,7 @@ const mostDivisive: WrappedCardDef = {
 const hotTakes: WrappedCardDef = {
   key: "hot-takes",
   label: "Hot takes",
-  headline: () => "Objections.",
+  headline: "Objections.",
   tone: "rose",
   component: HotTakesCard,
   cards: (ctx) =>
@@ -310,7 +310,7 @@ const hotTakes: WrappedCardDef = {
 const tasteTwins: WrappedCardDef = {
   key: "taste-twins",
   label: "Who agreed with whom",
-  headline: () => "Inseparable.",
+  headline: "Inseparable.",
   tone: "duet",
   component: TasteTwinsCard,
   cards: (ctx) => {
@@ -334,7 +334,7 @@ const tasteTwins: WrappedCardDef = {
 const closestMatches: WrappedCardDef = {
   key: "closest-matches",
   label: "Closest matches",
-  headline: () => "Allies.",
+  headline: "Allies.",
   tone: "mint",
   component: ClosestMatchesCard,
   // Leave out the pair the taste-twins card just showed; in a two-member club
@@ -379,7 +379,7 @@ function longestWork(ctx: WrappedContext, amount: Amount, format: (value: number
 const hoursWatched: WrappedCardDef = {
   key: "hours-watched",
   label: "Time together",
-  headline: () => "Time served.",
+  headline: "Time served.",
   tone: "amber",
   component: VolumeCard,
   cards: (ctx) => {
@@ -402,7 +402,7 @@ const hoursWatched: WrappedCardDef = {
 const pagesRead: WrappedCardDef = {
   key: "pages-read",
   label: "Time together",
-  headline: () => "Time served.",
+  headline: "Time served.",
   tone: "amber",
   component: VolumeCard,
   cards: (ctx) => {
@@ -425,7 +425,7 @@ function decadesCard(releaseYear: (work: WorkStatsData) => number | undefined): 
   return {
     key: "decades",
     label: "Decades",
-    headline: () => "Time travel.",
+    headline: "Time travel.",
     tone: "mint",
     component: DecadesCard,
     cards: (ctx) => {
@@ -453,7 +453,7 @@ const movieDirectors = (work: WorkStatsData): readonly string[] =>
 const topDirector: WrappedCardDef = {
   key: "top-director",
   label: "Most-watched director",
-  headline: () => "Honorary member:",
+  headline: "Honorary member:",
   tone: "violet",
   component: PersonCard,
   cards: (ctx) =>
@@ -463,7 +463,7 @@ const topDirector: WrappedCardDef = {
 const topAuthor: WrappedCardDef = {
   key: "top-author",
   label: "Most-read author",
-  headline: () => "Honorary member:",
+  headline: "Honorary member:",
   tone: "violet",
   component: PersonCard,
   cards: (ctx) => personCard(ctx, computeTopNames(ctx.workData, bookAuthors).at(0), bookAuthors),
@@ -472,7 +472,7 @@ const topAuthor: WrappedCardDef = {
 const topDeveloper: WrappedCardDef = {
   key: "top-developer",
   label: "Most-played developer",
-  headline: () => "Honorary member:",
+  headline: "Honorary member:",
   tone: "violet",
   component: PersonCard,
   cards: (ctx) =>
@@ -489,7 +489,7 @@ function recapCard(volume: (ctx: WrappedContext) => RecapStat | undefined): Wrap
   return {
     key: "recap",
     label: "The recap",
-    headline: () => "Meeting adjourned.",
+    headline: "Meeting adjourned.",
     tone: "finale",
     component: RecapCard,
     cards: (ctx) => {
@@ -582,7 +582,7 @@ function buildCards(def: WrappedCardDef, ctx: WrappedContext): WrappedCard[] {
   return cards.map((props, index) => ({
     id: cards.length > 1 ? `${def.key}-${index + 1}` : def.key,
     label: cards.length > 1 ? `${def.label} (${index + 1} of ${cards.length})` : def.label,
-    headline: def.headline(ctx),
+    headline: def.headline,
     tone: def.tone,
     component: def.component,
     props,
