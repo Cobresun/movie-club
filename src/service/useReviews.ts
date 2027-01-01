@@ -27,9 +27,11 @@ import { useAuthStore } from "@/stores/auth";
  */
 export function useReviewsCast(
   clubSlug: MaybeRefOrGetter<string>,
+  enabled: MaybeRefOrGetter<boolean> = true,
 ): UseQueryReturnType<Record<string, CastMember[]>, HttpError> {
   return useQuery({
     queryKey: computed(() => ["reviewsCast", toValue(clubSlug)]),
+    enabled: computed(() => toValue(enabled)),
     queryFn: async () =>
       (await http.get<Record<string, CastMember[]>>(`/api/club/${toValue(clubSlug)}/reviews/cast`))
         .data,

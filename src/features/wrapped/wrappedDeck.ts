@@ -630,6 +630,10 @@ const WRAPPED_DECKS: Record<ClubType, WrappedCardDef[]> = {
   [ClubType.ALBUM]: [intro, busiestMonth, wall, albumDecades, ...verdicts, scoresRecap],
 };
 
+/** Whether a club type's Wrapped shows anyone from the casts, which are fetched apart. */
+export const usesCasts = (clubType: ClubType): boolean =>
+  WRAPPED_DECKS[clubType].includes(topActor);
+
 function buildCards(def: WrappedCardDef, ctx: WrappedContext): WrappedCard[] {
   const cards = def.cards(ctx);
   return cards.map((props, index) => ({

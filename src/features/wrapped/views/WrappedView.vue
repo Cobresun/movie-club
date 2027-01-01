@@ -84,7 +84,7 @@ import { isDefined } from "../../../../lib/checks/checks.js";
 import { useStatisticsData } from "../../statistics/composables/useStatisticsData";
 import WrappedStory from "../components/WrappedStory.vue";
 import { isYearReleased, worksInYear, wrappedYears } from "../wrapped";
-import { buildWrappedDeck } from "../wrappedDeck";
+import { buildWrappedDeck, usesCasts } from "../wrappedDeck";
 import { clubTypeConfig } from "@/common/clubType";
 import EmptyState from "@/common/components/EmptyState.vue";
 import SkeletonBlock from "@/common/components/SkeletonBlock.vue";
@@ -98,7 +98,10 @@ const { data: club } = useClub(clubSlug);
 const { loading, workData, members } = useStatisticsData();
 
 // Waited for, so a card doesn't appear in the middle of a story already playing.
-const { data: casts, isLoading: isLoadingCasts } = useReviewsCast(clubSlug);
+const { data: casts, isLoading: isLoadingCasts } = useReviewsCast(
+  clubSlug,
+  () => isDefined(club.value) && usesCasts(club.value.type),
+);
 
 const isLoading = computed(() => loading.value || isLoadingCasts.value || !isDefined(club.value));
 
