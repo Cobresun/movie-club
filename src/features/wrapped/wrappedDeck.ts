@@ -223,7 +223,7 @@ const bestPicker: WrappedCardDef = {
 const dailyGame: WrappedCardDef = {
   key: "daily-game",
   label: DAILY_GAME_NAME,
-  headline: () => `${DAILY_GAME_NAME} champion:`,
+  headline: `${DAILY_GAME_NAME} champion:`,
   tone: "amber",
   component: DailyGameCard,
   cards: (ctx) => {
