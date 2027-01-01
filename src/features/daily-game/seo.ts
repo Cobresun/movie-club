@@ -1,12 +1,13 @@
 import { isDefined } from "@/../lib/checks/checks";
 import { clubTypeDailyGame, dailyGameClubTypes, type DailyGameConfig } from "@/common/clubType";
 import { type PageHead } from "@/common/seo";
-import { archivePath } from "@/features/daily-game/archive";
+import { archivePath, puzzlePath } from "@/features/daily-game/archive";
 import { formatPuzzleDate } from "@/features/daily-game/game";
 
 export function gamePageHead(game: DailyGameConfig): PageHead {
   return {
     path: game.path,
+    variantsPath: puzzlePath(game, ":date"),
     title: `${game.name}: ${game.headline}`,
     description: game.description,
     structuredData: (url) => ({
@@ -38,8 +39,9 @@ export function pastPuzzleTitle(game: DailyGameConfig, date: string): string {
 
 /**
  * The daily game pages worth a search result, each served by the build with
- * its own head (`scripts/sitePages.ts`). A past day's puzzle is left out:
- * there is one per day, and the archive links to them all.
+ * its own head (`scripts/sitePages.ts`). A past day's puzzle is not
+ * one of them: it is the same board as the game's own page, so it is served as
+ * a variant of that.
  */
 export function indexedDailyGamePages(): PageHead[] {
   return dailyGameClubTypes().flatMap((clubType) => {

@@ -22,6 +22,7 @@ const ORIGIN = "https://club.example";
 
 const GAME = {
   path: "/guessit",
+  variantsPath: "/guessit/:date",
   title: "Guessit: The daily <test> game",
   description: `One "mystery" a day & no account.`,
   structuredData: (url: string) => ({ "@type": "WebApplication", name: "</script>", url }),
@@ -85,9 +86,9 @@ describe("sitePageFiles", () => {
     expect(files["pages/guessit.html"]).toContain("Please enable JavaScript.");
   });
 
-  it("serves each page at its own path, the home page included", () => {
+  it("serves each page at its own path, the home page included, and variants after them all", () => {
     expect(files._redirects).toBe(
-      "/ /pages/home.html 200!\n/guessit /pages/guessit.html 200!\n/guessit/archive /pages/guessit/archive.html 200!\n",
+      "/ /pages/home.html 200!\n/guessit /pages/guessit.html 200!\n/guessit/archive /pages/guessit/archive.html 200!\n/guessit/:date /pages/guessit.html 200\n",
     );
     expect(files["pages/home.html"]).toContain("<title>Club: Rate things with friends</title>");
     expect(files["pages/home.html"]).toContain(

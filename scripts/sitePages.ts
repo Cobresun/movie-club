@@ -102,16 +102,21 @@ export function sitePageFiles(
 ): Record<string, string> {
   const files: Record<string, string> = {};
   const rewrites: string[] = [];
+  const variantRewrites: string[] = [];
   for (const page of pages) {
     const fileName = pageFileName(page.head);
     files[fileName] = pageHtml(indexHtml, page, origin);
     rewrites.push(`${page.head.path} /${fileName} 200!`);
+    if (isDefined(page.head.variantsPath)) {
+      variantRewrites.push(`${page.head.variantsPath} /${fileName} 200`);
+    }
   }
   // Netlify reads `_redirects` before netlify.toml, so these win over its
   // catch-all `/* /index.html`. Forced (`!`) because `/` is otherwise served
   // straight from `index.html`, which keeps the site-wide head every other
-  // route falls back to.
-  files._redirects = `${rewrites.join("\n")}\n`;
+  // route falls back to. The first match wins, so the patterns come after every
+  // page: `/game/:date` also matches `/game/archive`.
+  files._redirects = `${[...rewrites, ...variantRewrites].join("\n")}\n`;
 
   const urls = pages
     .map((page) => `  <url><loc>${escapeAttribute(`${origin}${page.head.path}`)}</loc></url>`)
