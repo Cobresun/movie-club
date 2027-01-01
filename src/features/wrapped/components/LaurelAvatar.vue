@@ -1,5 +1,12 @@
 <template>
-  <div class="relative flex items-center justify-center" :class="LAURELS[place]">
+  <div
+    class="relative flex items-center justify-center"
+    :class="{
+      'text-scene-accent size-28': place === 1,
+      'size-22 text-slate-300': place === 2,
+      'size-22 text-orange-400': place === 3,
+    }"
+  >
     <svg viewBox="0 0 100 100" class="absolute inset-0 h-full w-full" aria-hidden="true">
       <g v-for="side in [1, -1]" :key="side" :transform="`translate(50 50) scale(${side} 1)`">
         <path d="M0 40A40 40 0 0 0 34.6 -20" fill="none" stroke="currentColor" stroke-width="1.5" />
@@ -42,10 +49,4 @@ defineProps<{ member: Member; place: PodiumPlace }>();
 
 /** Degrees clockwise from the top of the wreath, for its right-hand branch. */
 const LEAF_ANGLES = [34, 54, 74, 94, 114, 134, 154];
-
-const LAURELS: Record<PodiumPlace, string> = {
-  1: "text-scene-accent size-28",
-  2: "size-22 text-slate-300",
-  3: "size-22 text-orange-400",
-};
 </script>

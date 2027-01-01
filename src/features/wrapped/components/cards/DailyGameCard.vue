@@ -3,12 +3,17 @@
     <p class="text-scene-accent">
       <FitText :content="players.length === 1 ? 'Champion' : 'Champions'" :max="68" />
     </p>
+    <!-- Listed best first, but the winner stands in the middle. -->
     <ol class="flex min-h-0 flex-1 items-end gap-2" aria-label="Podium">
       <li
         v-for="{ player, place } in podium"
         :key="player.memberId"
         class="flex min-w-0 flex-col items-center"
-        :class="STANDS[place]"
+        :class="{
+          'order-2 flex-5': place === 1,
+          'order-1 flex-4': place === 2,
+          'order-3 flex-4': place === 3,
+        }"
         :style="{ '--at': `${(podium.length - place) * 600}ms` }"
       >
         <div class="reveal-pop relative" :style="{ '--i': 5 }">
@@ -17,7 +22,14 @@
         <p class="reveal-fade mt-1 w-full truncate text-center font-bold" :style="{ '--i': 6 }">
           {{ firstName(player.member.name) }}
         </p>
-        <div class="relative mt-1 w-full" :class="riserHeight(place)">
+        <div
+          class="relative mt-1 w-full"
+          :class="
+            hasElements(others)
+              ? { 'h-40': place === 1, 'h-32': place === 2, 'h-28': place === 3 }
+              : { 'h-56': place === 1, 'h-44': place === 2, 'h-36': place === 3 }
+          "
+        >
           <div class="reveal-grow-y absolute inset-0 flex flex-col">
             <svg viewBox="0 0 100 10" preserveAspectRatio="none" class="h-3" aria-hidden="true">
               <path d="M7 0H93L100 10H0Z" class="fill-scene-ink/35" />
@@ -63,7 +75,7 @@ import { computed } from "vue";
 import { hasElements, isDefined } from "../../../../../lib/checks/checks.js";
 import { type Member } from "../../../../../lib/types/club";
 import { type DailyGameStanding } from "../../../../../lib/types/dailyGame";
-import { PODIUM_PLACES, type PodiumPlace } from "../../podium";
+import { PODIUM_PLACES } from "../../podium";
 import FitText from "../FitText.vue";
 import LaurelAvatar from "../LaurelAvatar.vue";
 import { firstName } from "@/common/memberName";
@@ -78,17 +90,4 @@ const podium = computed(() =>
   }),
 );
 const others = computed(() => players.slice(PODIUM_PLACES.length));
-
-/** Listed best first, but the winner stands in the middle. */
-const STANDS: Record<PodiumPlace, string> = {
-  1: "order-2 flex-5",
-  2: "order-1 flex-4",
-  3: "order-3 flex-4",
-};
-const RISERS: Record<PodiumPlace, string> = { 1: "h-56", 2: "h-44", 3: "h-36" };
-/** Lower, to leave room for the members listed under them. */
-const SHORT_RISERS: Record<PodiumPlace, string> = { 1: "h-40", 2: "h-32", 3: "h-28" };
-
-const riserHeight = (place: PodiumPlace) =>
-  (hasElements(others.value) ? SHORT_RISERS : RISERS)[place];
 </script>
