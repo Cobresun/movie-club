@@ -44,7 +44,6 @@ import {
 import { chunk } from "@/common/chunk";
 import { clubTypeConfig, clubTypeStats } from "@/common/clubType";
 import { asAlbum } from "@/common/clubType/album/data";
-import { DAILY_GAME_NAME } from "@/common/clubType/dailyGame";
 import { movieReleaseYear } from "@/common/clubType/movie/data";
 import { asVideoGame, videoGameReleaseYear } from "@/common/clubType/videoGame/data";
 import { countLabel } from "@/common/countLabel";
@@ -220,10 +219,11 @@ const bestPicker: WrappedCardDef = {
   },
 };
 
-const dailyGame: WrappedCardDef = {
+/** `name`: what the club type's daily game is called. */
+const dailyGameCard = (name: string): WrappedCardDef => ({
   key: "daily-game",
-  label: DAILY_GAME_NAME,
-  headline: `${DAILY_GAME_NAME} champion:`,
+  label: name,
+  headline: `${name} podium.`,
   tone: "amber",
   component: DailyGameCard,
   cards: (ctx) => {
@@ -235,7 +235,7 @@ const dailyGame: WrappedCardDef = {
       });
     return hasElements(players) ? [{ players: players.slice(0, MAX_PLAYERS) }] : [];
   },
-};
+});
 
 const topPicks: WrappedCardDef = {
   key: "top-picks",
@@ -528,19 +528,22 @@ const bookRecap = recapCard((ctx) => ({
 }));
 const scoresRecap = recapCard(scoresGiven);
 
-/** What the members made of it, and of each other: the same for every club type. */
-const verdicts: WrappedCardDef[] = [
-  scoreSpread,
-  mostDivisive,
-  hotTakes,
-  tasteTwins,
-  closestMatches,
-  dailyGame,
-  bottomPicks,
-  bestPicker,
-  topPicks,
-  horrorFilm,
-];
+/** What the members made of it, and of each other: the same cards for every club type. */
+function verdicts(clubType: ClubType): WrappedCardDef[] {
+  const game = clubTypeConfig(clubType).dailyGame;
+  return [
+    scoreSpread,
+    mostDivisive,
+    hotTakes,
+    tasteTwins,
+    closestMatches,
+    ...(isDefined(game) ? [dailyGameCard(game.name)] : []),
+    bottomPicks,
+    bestPicker,
+    topPicks,
+    horrorFilm,
+  ];
+}
 
 /** The card order per club type: what the club got through, then the verdicts on it. */
 const WRAPPED_DECKS: Record<ClubType, WrappedCardDef[]> = {
@@ -551,7 +554,7 @@ const WRAPPED_DECKS: Record<ClubType, WrappedCardDef[]> = {
     wall,
     movieDecades,
     topDirector,
-    ...verdicts,
+    ...verdicts(ClubType.MOVIE),
     movieRecap,
   ],
   [ClubType.BOOK]: [
@@ -561,20 +564,27 @@ const WRAPPED_DECKS: Record<ClubType, WrappedCardDef[]> = {
     wall,
     bookDecades,
     topAuthor,
-    ...verdicts,
+    ...verdicts(ClubType.BOOK),
     bookRecap,
   ],
-  [ClubType.TV]: [intro, busiestMonth, wall, ...verdicts, scoresRecap],
+  [ClubType.TV]: [intro, busiestMonth, wall, ...verdicts(ClubType.TV), scoresRecap],
   [ClubType.VIDEO_GAME]: [
     intro,
     busiestMonth,
     wall,
     gameDecades,
     topDeveloper,
-    ...verdicts,
+    ...verdicts(ClubType.VIDEO_GAME),
     scoresRecap,
   ],
-  [ClubType.ALBUM]: [intro, busiestMonth, wall, albumDecades, ...verdicts, scoresRecap],
+  [ClubType.ALBUM]: [
+    intro,
+    busiestMonth,
+    wall,
+    albumDecades,
+    ...verdicts(ClubType.ALBUM),
+    scoresRecap,
+  ],
 };
 
 function buildCards(def: WrappedCardDef, ctx: WrappedContext): WrappedCard[] {

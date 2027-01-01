@@ -1,52 +1,90 @@
 <template>
-  <div class="flex flex-1 flex-col">
-    <p class="text-scene-accent">
-      <FitText :content="firstName(players[0].member.name)" :max="96" />
-    </p>
-    <ol class="flex flex-1 flex-col justify-evenly">
+  <div class="flex min-h-0 flex-1 flex-col">
+    <ol class="flex min-h-0 flex-1 items-end gap-2" aria-label="Podium">
       <li
-        v-for="(player, index) in players"
+        v-for="{ player, place } in podium"
         :key="player.memberId"
-        class="reveal-fade flex items-center gap-3"
-        :style="{ '--at': '400ms', '--i': index, '--step': '250ms' }"
+        class="flex min-w-0 flex-col items-center"
+        :class="STANDS[place]"
+        :style="{ '--at': `${(podium.length - place) * 600}ms` }"
       >
-        <v-avatar
-          :src="player.member.image"
-          :name="player.member.name"
-          :size="40"
-          class="shrink-0"
-        />
-        <div class="min-w-0 flex-1">
-          <p class="truncate text-sm font-bold">{{ firstName(player.member.name) }}</p>
-          <div class="bg-scene-ink/15 mt-1 h-3 overflow-hidden rounded-sm">
-            <div
-              class="reveal-grow-x h-full rounded-sm"
-              :class="index === 0 ? 'bg-scene-accent' : 'bg-scene-ink/60'"
-              :style="{ width: `${(player.solved / player.played) * 100}%`, '--at': '700ms' }"
-            />
-          </div>
-          <p class="mt-1 text-xs">
-            {{ player.solved }} of {{ player.played }}
-            <template v-if="isDefined(player.averageGuesses)">
-              · {{ player.averageGuesses.toFixed(1) }} guesses
-            </template>
-          </p>
+        <div class="reveal-pop relative" :style="{ '--i': 5 }">
+          <LaurelAvatar :member="player.member" :place="place" />
         </div>
-        <span class="font-display w-14 shrink-0 text-right text-4xl font-extrabold">{{
-          player.solved
+        <p class="reveal-fade mt-1 w-full truncate text-center font-bold" :style="{ '--i': 6 }">
+          {{ firstName(player.member.name) }}
+        </p>
+        <div class="relative mt-1 w-full" :class="riserHeight(place)">
+          <div class="reveal-grow-y absolute inset-0 flex flex-col">
+            <svg viewBox="0 0 100 10" preserveAspectRatio="none" class="h-3" aria-hidden="true">
+              <path d="M7 0H93L100 10H0Z" class="fill-scene-ink/35" />
+            </svg>
+            <div class="from-scene-ink/25 to-scene-ink/0 flex-1 bg-linear-to-b" />
+          </div>
+          <div class="reveal-fade relative pt-4 text-center text-xs" :style="{ '--i': 6 }">
+            <p class="font-display text-5xl leading-none font-extrabold">{{ player.solved }}</p>
+            <p class="mt-1">of {{ player.played }} solved</p>
+            <p v-if="isDefined(player.averageGuesses)">
+              {{ player.averageGuesses.toFixed(1) }} guesses
+            </p>
+          </div>
+        </div>
+      </li>
+    </ol>
+    <ol
+      v-if="hasElements(others)"
+      class="flex shrink-0 flex-col gap-2 pt-3"
+      :start="PODIUM_PLACES.length + 1"
+      aria-label="Everyone else"
+    >
+      <li
+        v-for="(player, index) in others"
+        :key="player.memberId"
+        class="reveal-fade flex items-center gap-3 text-sm"
+        :style="{ '--at': '2200ms', '--i': index }"
+      >
+        <span class="w-4 text-center">{{ PODIUM_PLACES.length + index + 1 }}</span>
+        <v-avatar :src="player.member.image" :name="player.member.name" :size="28" />
+        <span class="min-w-0 flex-1 truncate font-semibold">{{
+          firstName(player.member.name)
         }}</span>
+        <span>{{ player.solved }} of {{ player.played }}</span>
       </li>
     </ol>
   </div>
 </template>
 
 <script setup lang="ts">
-import { isDefined } from "../../../../../lib/checks/checks.js";
+import { computed } from "vue";
+
+import { hasElements, isDefined } from "../../../../../lib/checks/checks.js";
 import { type Member } from "../../../../../lib/types/club";
 import { type DailyGameStanding } from "../../../../../lib/types/dailyGame";
-import FitText from "../FitText.vue";
+import { PODIUM_PLACES, type PodiumPlace } from "../../podium";
+import LaurelAvatar from "../LaurelAvatar.vue";
 import { firstName } from "@/common/memberName";
 
 /** Members who solved at least one puzzle, best first. */
-defineProps<{ players: (DailyGameStanding & { member: Member })[] }>();
+const { players } = defineProps<{ players: (DailyGameStanding & { member: Member })[] }>();
+
+const podium = computed(() =>
+  PODIUM_PLACES.flatMap((place) => {
+    const player = players[place - 1];
+    return isDefined(player) ? [{ player, place }] : [];
+  }),
+);
+const others = computed(() => players.slice(PODIUM_PLACES.length));
+
+/** Listed best first, but the winner stands in the middle. */
+const STANDS: Record<PodiumPlace, string> = {
+  1: "order-2 flex-5",
+  2: "order-1 flex-4",
+  3: "order-3 flex-4",
+};
+const RISERS: Record<PodiumPlace, string> = { 1: "h-56", 2: "h-44", 3: "h-36" };
+/** Lower, to leave room for the members listed under them. */
+const SHORT_RISERS: Record<PodiumPlace, string> = { 1: "h-40", 2: "h-32", 3: "h-28" };
+
+const riserHeight = (place: PodiumPlace) =>
+  (hasElements(others.value) ? SHORT_RISERS : RISERS)[place];
 </script>
