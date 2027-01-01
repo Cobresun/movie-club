@@ -172,8 +172,8 @@ describe("WrappedView", () => {
     server.use(reviews(MOVIE_REVIEWS));
     const { user } = renderWrapped();
 
-    await user.click(await screen.findByRole("button", { name: "Card 9: Top picks" }));
-    const top = await screen.findByRole("group", { name: "9 of 11: Top picks" });
+    await user.click(await screen.findByRole("button", { name: "Card 10: Top picks" }));
+    const top = await screen.findByRole("group", { name: "10 of 11: Top picks" });
     expect(
       within(top)
         .getAllByRole("listitem")
@@ -181,7 +181,7 @@ describe("WrappedView", () => {
     ).toStrictEqual([expect.stringContaining("Arrival"), expect.stringContaining("Dune")]);
 
     await user.click(screen.getByRole("button", { name: "Previous card" }));
-    const bottom = await screen.findByRole("group", { name: "8 of 11: Bottom picks" });
+    const bottom = await screen.findByRole("group", { name: "9 of 11: Bottom picks" });
     expect(
       within(bottom)
         .getAllByRole("listitem")
@@ -193,9 +193,9 @@ describe("WrappedView", () => {
     server.use(reviews(MOVIE_REVIEWS));
     const { user } = renderWrapped();
 
-    await user.click(await screen.findByRole("button", { name: "Card 4: Most divisive" }));
+    await user.click(await screen.findByRole("button", { name: "Card 5: Most divisive" }));
 
-    const card = await screen.findByRole("group", { name: "4 of 11: Most divisive" });
+    const card = await screen.findByRole("group", { name: "5 of 11: Most divisive" });
     expect(within(card).getByRole("img", { name: "Morbius" })).toBeInTheDocument();
     expect(
       within(card)
@@ -219,9 +219,9 @@ describe("WrappedView", () => {
     server.use(reviews(MOVIE_REVIEWS));
     const { user } = renderWrapped();
 
-    await user.click(await screen.findByRole("button", { name: "Card 5: Hot takes" }));
+    await user.click(await screen.findByRole("button", { name: "Card 6: Hot takes" }));
 
-    const card = await screen.findByRole("group", { name: "5 of 11: Hot takes" });
+    const card = await screen.findByRole("group", { name: "6 of 11: Hot takes" });
     const takes = within(card).getAllByRole("listitem");
     expect(takes).toHaveLength(3);
     expect(takes[0]).toHaveTextContent(/cole loved\s*Morbius/);
@@ -235,8 +235,8 @@ describe("WrappedView", () => {
     server.use(reviews(MOVIE_REVIEWS));
     const { user } = renderWrapped();
 
-    await user.click(await screen.findByRole("button", { name: "Card 6: Who agreed with whom" }));
-    const pairs = await screen.findByRole("group", { name: "6 of 11: Who agreed with whom" });
+    await user.click(await screen.findByRole("button", { name: "Card 7: Who agreed with whom" }));
+    const pairs = await screen.findByRole("group", { name: "7 of 11: Who agreed with whom" });
     expect(within(pairs).getByRole("region", { name: "Voting bloc" })).toHaveTextContent(
       "dev & user",
     );
@@ -245,7 +245,7 @@ describe("WrappedView", () => {
     );
 
     await user.click(screen.getByRole("button", { name: "Next card" }));
-    const matches = await screen.findByRole("group", { name: "7 of 11: Closest matches" });
+    const matches = await screen.findByRole("group", { name: "8 of 11: Closest matches" });
     expect(
       within(matches)
         .getAllByRole("listitem")
@@ -332,14 +332,13 @@ describe("WrappedView", () => {
       expect(within(card).getByRole("listitem", { name: "10: 0 scores" })).toBeInTheDocument();
     });
 
-    it("sends the softest scorer out first and lets the toughest escape", async () => {
-      const card = await openCard(/order of disappearance/);
-      const order = within(card).getByRole("list", { name: "Order of exit" });
-      const [first, second] = within(order).getAllByRole("listitem");
-      expect(first).toHaveTextContent(/dev heard a noise\.\s*Softest scorer, 7\.8/);
-      expect(second).toHaveTextContent(/user chose the cabin\.\s*Also chose Cats/);
-      expect(within(card).getByRole("region", { name: "Exit" })).toHaveTextContent(
-        /cole\s*Stayed in the car\.\s*Toughest scorer, 5\.0/,
+    it("sets the softest scorer against the toughest", async () => {
+      const card = await openCard(/toughest scorers/);
+      expect(within(card).getByRole("region", { name: "Softest scorer" })).toHaveTextContent(
+        /dev\s*7\.8/,
+      );
+      expect(within(card).getByRole("region", { name: "Toughest scorer" })).toHaveTextContent(
+        /cole\s*5\.0/,
       );
     });
 
@@ -561,7 +560,7 @@ describe("WrappedView", () => {
     await user.click(await screen.findByRole("button", { name: /Reelated TV/ }));
 
     const card = await screen.findByRole("group", { name: /Reelated TV/ });
-    expect(within(card).getByText("Reelated TV podium.")).toBeInTheDocument();
+    expect(within(card).getByRole("heading", { name: "Reelated TV" })).toBeInTheDocument();
   });
 
   it("says so when the requested year has nothing in it", async () => {

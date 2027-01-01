@@ -1,4 +1,4 @@
-import { domToCanvas } from "modern-screenshot";
+import { createContext, domToCanvas } from "modern-screenshot";
 
 import { hasValue, isDefined } from "../../../lib/checks/checks.js";
 
@@ -42,17 +42,7 @@ export async function renderCardImage(element: HTMLElement): Promise<Blob> {
   );
 
   const [canvas, bitmaps] = await Promise.all([
-    domToCanvas(element, {
-      width: CARD_WIDTH,
-      height: CARD_HEIGHT,
-      scale: EXPORT_SCALE,
-      // The on-screen fit-to-viewport scaling is not part of the image.
-      style: { transform: "none" },
-      fetchFn: () => Promise.resolve(BLANK_IMAGE),
-      onCloneEachNode: (cloned) => {
-        if (cloned instanceof HTMLImageElement) cloned.style.visibility = "hidden";
-      },
-    }),
+    captureCard(element),
     Promise.all(placements.map((placement) => loadBitmap(placement.src))),
   ]);
 
@@ -69,6 +59,42 @@ export async function renderCardImage(element: HTMLElement): Promise<Blob> {
       if (blob === null) reject(new Error("The card could not be encoded as an image"));
       else resolve(blob);
     }, "image/png");
+  });
+}
+
+async function captureCard(element: HTMLElement): Promise<HTMLCanvasElement> {
+  const context = await createContext(element, {
+    width: CARD_WIDTH,
+    height: CARD_HEIGHT,
+    scale: EXPORT_SCALE,
+    // The on-screen fit-to-viewport scaling is not part of the image.
+    style: { transform: "none" },
+    fetchFn: () => Promise.resolve(BLANK_IMAGE),
+    onCloneEachNode: (cloned) => {
+      if (cloned instanceof HTMLImageElement) cloned.style.visibility = "hidden";
+    },
+    autoDestruct: true,
+  });
+  context.sandbox = await loadSandbox();
+  return domToCanvas(context);
+}
+
+/**
+ * The blank page the capture reads each tag's default styles from, so it can
+ * leave them out. Its own is read before Firefox has loaded it, when a heading
+ * has no margin yet; the card's zero margin then counts as a default, and the
+ * heading gets the browser's margin back in the image. The capture removes it.
+ */
+function loadSandbox(): Promise<HTMLIFrameElement> {
+  return new Promise((resolve) => {
+    const sandbox = document.createElement("iframe");
+    sandbox.width = "0";
+    sandbox.height = "0";
+    sandbox.style.visibility = "hidden";
+    sandbox.style.position = "fixed";
+    sandbox.srcdoc = "<!DOCTYPE html><title></title><body>";
+    sandbox.addEventListener("load", () => resolve(sandbox), { once: true });
+    document.body.append(sandbox);
   });
 }
 

@@ -13,3 +13,4 @@
  * and make a capture fail with `vi.mocked(domToCanvas).mockRejectedValueOnce(…)`.
  */
 export const domToCanvas = vi.fn(() => Promise.resolve(document.createElement("canvas")));
+export const createContext = vi.fn(() => Promise.resolve({}));

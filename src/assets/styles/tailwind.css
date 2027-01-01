@@ -266,19 +266,6 @@
       transparent 46deg
     );
 }
-.scene-exit {
-  --scene: #08140f;
-  --scene-accent: #ff6b5e;
-  --scene-lights:
-    radial-gradient(90% 40% at 50% 92%, rgb(53 224 138 / 0.38), transparent),
-    linear-gradient(transparent 5%, var(--scene) 60%),
-    conic-gradient(
-      from 148deg at 50% -12%,
-      transparent,
-      rgb(255 70 70 / 0.5) 19deg 45deg,
-      transparent 64deg
-    );
-}
 .scene-finale {
   --scene: #0c1626;
   --scene-accent: #ffbe4d;
@@ -305,13 +292,6 @@
 }
 .scene-lights {
   background-image: var(--scene-lights);
-}
-
-/* The one lit sign on the horror-film card. */
-.exit-sign {
-  background: #35e08a;
-  color: #04160d;
-  box-shadow: 0 0 36px rgb(53 224 138 / 0.5);
 }
 
 /* A Wrapped card is a ticket: a bite out of each side where the stub tears off. */

@@ -1,5 +1,8 @@
 <template>
-  <div class="flex min-h-0 flex-1 flex-col">
+  <div class="-mt-3 flex min-h-0 flex-1 flex-col">
+    <p class="text-scene-accent">
+      <FitText :content="players.length === 1 ? 'Champion' : 'Champions'" :max="68" />
+    </p>
     <ol class="flex min-h-0 flex-1 items-end gap-2" aria-label="Podium">
       <li
         v-for="{ player, place } in podium"
@@ -61,6 +64,7 @@ import { hasElements, isDefined } from "../../../../../lib/checks/checks.js";
 import { type Member } from "../../../../../lib/types/club";
 import { type DailyGameStanding } from "../../../../../lib/types/dailyGame";
 import { PODIUM_PLACES, type PodiumPlace } from "../../podium";
+import FitText from "../FitText.vue";
 import LaurelAvatar from "../LaurelAvatar.vue";
 import { firstName } from "@/common/memberName";
 

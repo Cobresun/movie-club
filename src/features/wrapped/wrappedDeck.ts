@@ -7,6 +7,7 @@ import { ClubType } from "../../../lib/types/generated/db";
 import {
   bookAuthors,
   computeClubConsensus,
+  computeMemberLeaderboard,
   computePickerLeaderboard,
   computeTasteSimilarity,
   computeTopDirectors,
@@ -16,10 +17,10 @@ import {
 } from "../statistics/statsComputers";
 import { isMovieStats, type WorkStatsData } from "../statistics/types";
 import ClosestMatchesCard from "./components/cards/ClosestMatchesCard.vue";
+import CriticsCard from "./components/cards/CriticsCard.vue";
 import DailyGameCard from "./components/cards/DailyGameCard.vue";
 import DecadesCard from "./components/cards/DecadesCard.vue";
 import DivisiveCard from "./components/cards/DivisiveCard.vue";
-import HorrorFilmCard from "./components/cards/HorrorFilmCard.vue";
 import HotTakesCard from "./components/cards/HotTakesCard.vue";
 import IntroCard from "./components/cards/IntroCard.vue";
 import MonthCard from "./components/cards/MonthCard.vue";
@@ -31,7 +32,6 @@ import ScoresCard from "./components/cards/ScoresCard.vue";
 import TasteTwinsCard from "./components/cards/TasteTwinsCard.vue";
 import VolumeCard from "./components/cards/VolumeCard.vue";
 import WallCard from "./components/cards/WallCard.vue";
-import { computeHorrorFilm } from "./horrorFilm";
 import {
   activeMembers,
   computeBusiestMonth,
@@ -49,15 +49,7 @@ import { asVideoGame, videoGameReleaseYear } from "@/common/clubType/videoGame/d
 import { countLabel } from "@/common/countLabel";
 import { asBook, asMovie, formatRuntime } from "@/common/workDisplay";
 
-export type WrappedTone =
-  | "house"
-  | "amber"
-  | "rose"
-  | "mint"
-  | "violet"
-  | "duet"
-  | "exit"
-  | "finale";
+export type WrappedTone = "house" | "amber" | "rose" | "mint" | "violet" | "duet" | "finale";
 
 /** What a card needs of a work to show its poster. */
 export type PosterWork = Pick<WorkStatsData, "id" | "title" | "imageUrl">;
@@ -115,6 +107,7 @@ const MIN_PICKS = 2;
 const MIN_WORKS_FOR_WALL = 6;
 /** Below this, a spread of scores is only a handful of numbers. */
 const MIN_WORKS_FOR_SPREAD = 5;
+const MIN_SCORES_FOR_CRITIC = 3;
 /** With one work, the recap would repeat the intro. */
 const MIN_WORKS_FOR_RECAP = 2;
 const INTRO_POSTERS = 5;
@@ -223,7 +216,7 @@ const bestPicker: WrappedCardDef = {
 const dailyGameCard = (name: string): WrappedCardDef => ({
   key: "daily-game",
   label: name,
-  headline: `${name} podium.`,
+  headline: name,
   tone: "amber",
   component: DailyGameCard,
   cards: (ctx) => {
@@ -249,15 +242,34 @@ const topPicks: WrappedCardDef = {
   },
 };
 
-const horrorFilm: WrappedCardDef = {
-  key: "horror-film",
-  label: "In order of disappearance",
-  headline: "In order of",
-  tone: "exit",
-  component: HorrorFilmCard,
+const critics: WrappedCardDef = {
+  key: "critics",
+  label: "Softest and toughest scorers",
+  headline: "Good cop, bad cop.",
+  tone: "duet",
+  component: CriticsCard,
   cards: (ctx) => {
-    const film = computeHorrorFilm(ctx.workData, ctx.members, countNoun(ctx));
-    return isDefined(film) ? [{ film }] : [];
+    const ranked = computeMemberLeaderboard(ctx.workData, ctx.members).filter(
+      (entry) => entry.reviewCount >= MIN_SCORES_FOR_CRITIC,
+    );
+    const softest = ranked.at(0);
+    const toughest = ranked.at(-1);
+    if (!isDefined(softest) || !isDefined(toughest)) return [];
+    if (softest.averageScore === toughest.averageScore) return [];
+    return [
+      {
+        softest: {
+          title: "Softest scorer",
+          member: softest.member,
+          average: softest.averageScore,
+        },
+        toughest: {
+          title: "Toughest scorer",
+          member: toughest.member,
+          average: toughest.averageScore,
+        },
+      },
+    ];
   },
 };
 
@@ -533,6 +545,7 @@ function verdicts(clubType: ClubType): WrappedCardDef[] {
   const game = clubTypeConfig(clubType).dailyGame;
   return [
     scoreSpread,
+    critics,
     mostDivisive,
     hotTakes,
     tasteTwins,
@@ -541,7 +554,6 @@ function verdicts(clubType: ClubType): WrappedCardDef[] {
     bottomPicks,
     bestPicker,
     topPicks,
-    horrorFilm,
   ];
 }
 
