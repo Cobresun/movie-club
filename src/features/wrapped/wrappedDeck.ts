@@ -128,11 +128,17 @@ const countNoun = (ctx: WrappedContext): string =>
 const workCount = (ctx: WrappedContext, count: number): string =>
   countLabel(count, clubTypeConfig(ctx.clubType).noun, countNoun(ctx));
 
+/** The noun for a figure set apart from its count: "hour" under a 1. */
+const nounFor = (count: number, singular: string): string =>
+  count === 1 ? singular : `${singular}s`;
+
 /** How much of something (minutes, pages) each work took, where that is known. */
 type Amount = (work: WorkStatsData) => number | undefined;
 
 const runtimeMinutes: Amount = (work) => asMovie(work.externalData)?.runtime;
 const pageCount: Amount = (work) => asBook(work.externalData)?.numberOfPages;
+
+const hours = (ctx: WrappedContext): number => Math.round(total(ctx, runtimeMinutes) / 60);
 
 const total = (ctx: WrappedContext, amount: Amount): number =>
   ctx.workData.reduce((sum, work) => sum + (amount(work) ?? 0), 0);
@@ -143,15 +149,21 @@ const intro: WrappedCardDef = {
   headline: "Order, order.",
   tone: "house",
   component: IntroCard,
-  cards: (ctx) => [
-    {
-      year: ctx.year,
-      posters: ctx.workData.slice(0, INTRO_POSTERS),
-      workCount: ctx.workData.length,
-      countLabel: clubTypeStats(ctx.clubType).countLabel,
-      memberCount: activeMembers(ctx.workData, ctx.members).length,
-    },
-  ],
+  cards: (ctx) => {
+    const { countLabel: label } = clubTypeStats(ctx.clubType);
+    return [
+      {
+        year: ctx.year,
+        posters: ctx.workData.slice(0, INTRO_POSTERS),
+        workCount: ctx.workData.length,
+        countLabel:
+          ctx.workData.length === 1
+            ? label.replace(countNoun(ctx), clubTypeConfig(ctx.clubType).noun)
+            : label,
+        memberCount: activeMembers(ctx.workData, ctx.members).length,
+      },
+    ];
+  },
 };
 
 const busiestMonth: WrappedCardDef = {
@@ -320,7 +332,7 @@ const tasteTwins: WrappedCardDef = {
       {
         twins: mostSimilar,
         opposites: samePair ? undefined : (leastSimilar ?? undefined),
-        countNoun: countNoun(ctx),
+        shared: workCount(ctx, mostSimilar.sharedCount),
       },
     ];
   },
@@ -378,14 +390,14 @@ const hoursWatched: WrappedCardDef = {
   tone: "amber",
   component: VolumeCard,
   cards: (ctx) => {
-    const minutes = total(ctx, runtimeMinutes);
-    if (minutes === 0) return [];
-    const days = minutes / (60 * 24);
+    const watched = hours(ctx);
+    if (watched === 0) return [];
+    const days = watched / 24;
     const movies = workCount(ctx, ctx.workData.length);
     return [
       {
-        value: Math.round(minutes / 60),
-        unit: "hours watched",
+        value: watched,
+        unit: `${nounFor(watched, "hour")} watched`,
         detail: days >= 1 ? `That's ${days.toFixed(1)} days straight.` : `Across ${movies}.`,
         amounts: ctx.workData.map((work) => runtimeMinutes(work) ?? 0),
         longest: longestWork(ctx, runtimeMinutes, formatRuntime),
@@ -406,7 +418,7 @@ const pagesRead: WrappedCardDef = {
     return [
       {
         value: pages,
-        unit: "pages read",
+        unit: `${nounFor(pages, "page")} read`,
         detail: `Across ${workCount(ctx, ctx.workData.length)}.`,
         amounts: ctx.workData.map((work) => pageCount(work) ?? 0),
         longest: longestWork(ctx, pageCount, (count) => countLabel(count, "page")),
@@ -554,17 +566,19 @@ function recapCard(volume: (ctx: WrappedContext) => RecapStat | undefined): Wrap
 
 const scoresGiven = (ctx: WrappedContext): RecapStat | undefined => {
   const spread = computeScoreSpread(ctx.workData);
-  return isDefined(spread) ? { value: String(spread.count), label: "scores given" } : undefined;
+  return isDefined(spread)
+    ? { value: String(spread.count), label: `${nounFor(spread.count, "score")} given` }
+    : undefined;
 };
 
-const movieRecap = recapCard((ctx) => ({
-  value: String(Math.round(total(ctx, runtimeMinutes) / 60)),
-  label: "hours",
-}));
-const bookRecap = recapCard((ctx) => ({
-  value: total(ctx, pageCount).toLocaleString("en-US"),
-  label: "pages",
-}));
+/** Left off the recap when the year adds up to none. */
+const volumeStat = (amount: number, singular: string): RecapStat | undefined =>
+  amount === 0
+    ? undefined
+    : { value: amount.toLocaleString("en-US"), label: nounFor(amount, singular) };
+
+const movieRecap = recapCard((ctx) => volumeStat(hours(ctx), "hour"));
+const bookRecap = recapCard((ctx) => volumeStat(total(ctx, pageCount), "page"));
 const scoresRecap = recapCard(scoresGiven);
 
 /** What the members made of it, and of each other: the same for every club type. */

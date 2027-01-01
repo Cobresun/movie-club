@@ -140,6 +140,17 @@ describe("WrappedView", () => {
     expect(within(card).getByText("Across 4 movies.")).toBeInTheDocument();
   });
 
+  it("counts a year of one movie in the singular", async () => {
+    server.use(reviews([movieReview("1", "Dune", "2025-01-10", { 1: 9 }, { runtime: 75 })]));
+    const { user } = renderWrapped();
+
+    expect(within(await slide()).getByText("movie watched")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: /Time together/ }));
+    const card = await screen.findByRole("group", { name: /Time together/ });
+    expect(within(card).getByText("hour watched")).toBeInTheDocument();
+    expect(within(card).getByText("Across 1 movie.")).toBeInTheDocument();
+  });
+
   it("ranks the year's top and bottom picks", async () => {
     server.use(reviews(MOVIE_REVIEWS));
     const { user } = renderWrapped();
