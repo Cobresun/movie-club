@@ -1,7 +1,7 @@
 import { isDefined } from "../../../lib/checks/checks.js";
 import { type Member } from "../../../lib/types/club";
-import { computeTasteSimilarity } from "../statistics/statsComputers";
-import { type WorkStatsData } from "../statistics/types";
+import { computeMonthlyActivity, computeTasteSimilarity } from "../statistics/statsComputers";
+import { type MonthlyActivityPoint, type WorkStatsData } from "../statistics/types";
 
 /**
  * The calendar year a work belongs to in Wrapped: the UTC year it was added to
@@ -58,9 +58,8 @@ function scoredValues(work: WorkStatsData): [string, number][] {
 }
 
 /** Members who scored at least one of these works. */
-export function activeMemberCount(workData: WorkStatsData[], members: Member[]): number {
-  return members.filter((member) => workData.some((work) => isDefined(work.userScores[member.id])))
-    .length;
+export function activeMembers(workData: WorkStatsData[], members: Member[]): Member[] {
+  return members.filter((member) => workData.some((work) => isDefined(work.userScores[member.id])));
 }
 
 const MAX_PICKS = 3;
@@ -169,4 +168,70 @@ export function computeClosestMatches(
       ];
     })
     .sort((a, b) => b.similarityPercent - a.similarityPercent);
+}
+
+export interface BusiestMonth {
+  /** First day of the month (UTC). */
+  month: Date;
+  count: number;
+  /** One entry per day of the month, holding the works reviewed on it. */
+  days: WorkStatsData[][];
+}
+
+/** The month (UTC) with the most works; the earliest one when months tie. */
+export function computeBusiestMonth(workData: WorkStatsData[]): BusiestMonth | undefined {
+  const busiest = computeMonthlyActivity(workData).reduce<MonthlyActivityPoint | undefined>(
+    (best, point) => (!isDefined(best) || point.count > best.count ? point : best),
+    undefined,
+  );
+  if (!isDefined(busiest)) return undefined;
+  const { month, count } = busiest;
+  const year = month.getUTCFullYear();
+  const dayCount = new Date(Date.UTC(year, month.getUTCMonth() + 1, 0)).getUTCDate();
+  const days: WorkStatsData[][] = Array.from({ length: dayCount }, () => []);
+  for (const work of workData) {
+    const date = new Date(work.createdDate);
+    if (date.getUTCFullYear() === year && date.getUTCMonth() === month.getUTCMonth()) {
+      days[date.getUTCDate() - 1].push(work);
+    }
+  }
+  return { month, count, days };
+}
+
+export interface ScoreSpread {
+  average: number;
+  /** How many scores were given. */
+  count: number;
+  /** Scores rounded to each whole number, 0 to 10. */
+  buckets: number[];
+  /** The whole number given most often; the higher one when two tie. */
+  mostOften: number;
+}
+
+/** How every score given to these works is spread over the scale. */
+export function computeScoreSpread(workData: WorkStatsData[]): ScoreSpread | undefined {
+  const scores = workData.flatMap((work) => scoredValues(work).map(([, score]) => score));
+  if (scores.length === 0) return undefined;
+  const buckets = Array.from({ length: 11 }, () => 0);
+  for (const score of scores) buckets[Math.round(score)] += 1;
+  return {
+    average: scores.reduce((sum, score) => sum + score, 0) / scores.length,
+    count: scores.length,
+    buckets,
+    mostOften: buckets.lastIndexOf(Math.max(...buckets)),
+  };
+}
+
+/** Works by the decade they came out in, newest decade first. */
+export function computeDecades<T extends { year: number }>(
+  works: T[],
+): { decade: number; works: T[] }[] {
+  const byDecade = new Map<number, T[]>();
+  for (const work of works) {
+    const decade = Math.floor(work.year / 10) * 10;
+    byDecade.set(decade, [...(byDecade.get(decade) ?? []), work]);
+  }
+  return [...byDecade]
+    .map(([decade, decadeWorks]) => ({ decade, works: decadeWorks }))
+    .sort((a, b) => b.decade - a.decade);
 }

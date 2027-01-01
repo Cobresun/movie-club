@@ -1,27 +1,41 @@
 <template>
-  <ol class="flex flex-1 flex-col justify-center gap-4">
-    <li v-for="(work, index) in works" :key="work.id" class="flex items-center gap-3">
-      <span class="w-5 shrink-0 text-2xl font-bold text-white/60">{{ index + 1 }}</span>
-      <img
-        v-if="hasValue(work.imageUrl)"
-        :src="work.imageUrl"
-        :alt="work.title"
-        class="h-24 w-16 shrink-0 rounded-md object-cover shadow-lg"
+  <ol class="grid flex-1 grid-cols-2 content-evenly gap-x-4">
+    <li
+      v-for="(work, index) in works"
+      :key="work.id"
+      class="reveal-fade flex min-w-0 gap-3"
+      :class="index === 0 ? 'col-span-2 items-end' : 'flex-col'"
+      :style="{ '--at': '300ms', '--i': works.length - 1 - index, '--step': '700ms' }"
+    >
+      <WrappedPoster
+        :title="work.title"
+        :image-url="work.imageUrl"
+        decorative
+        class="shrink-0 shadow-lg"
+        :class="index === 0 ? 'h-57 w-38' : 'h-30 w-20'"
       />
-      <div v-else class="h-24 w-16 shrink-0 rounded-md bg-white/10" />
-      <p class="line-clamp-3 min-w-0 flex-1 text-lg leading-tight font-semibold">
-        {{ work.title }}
-      </p>
-      <p class="flex shrink-0 flex-col items-end">
-        <span class="text-3xl font-bold tabular-nums">{{ work.average.toFixed(1) }}</span>
-        <span class="text-[10px] font-semibold tracking-widest text-white/60 uppercase">avg</span>
-      </p>
+      <div class="min-w-0">
+        <p class="text-scene-accent flex items-baseline gap-2">
+          <span
+            class="font-display leading-none font-extrabold"
+            :class="index === 0 ? 'text-7xl' : 'text-3xl'"
+            >{{ index + 1 }}</span
+          >
+        </p>
+        <p
+          class="mt-1 leading-tight font-bold"
+          :class="index === 0 ? 'line-clamp-4 text-xl' : 'line-clamp-1 text-sm'"
+        >
+          {{ work.title }}
+        </p>
+        <p :class="index === 0 ? 'text-base' : 'text-sm'">{{ work.average.toFixed(1) }} avg</p>
+      </div>
     </li>
   </ol>
 </template>
 
 <script setup lang="ts">
-import { hasValue } from "../../../../../lib/checks/checks.js";
+import WrappedPoster from "../WrappedPoster.vue";
 
 defineProps<{
   works: { id: string; title: string; imageUrl: string | undefined; average: number }[];

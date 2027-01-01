@@ -1,36 +1,44 @@
 <template>
   <div
-    class="flex h-full w-full flex-col overflow-hidden bg-linear-to-br p-6 text-left text-white"
-    :class="{
-      'from-violet-600 via-fuchsia-800 to-slate-900': tone === 'violet',
-      'from-primary via-blue-800 to-slate-900': tone === 'blue',
-      'from-emerald-500 via-teal-800 to-slate-900': tone === 'emerald',
-      'from-rose-500 via-rose-800 to-slate-900': tone === 'rose',
-      'from-amber-500 via-orange-700 to-slate-900': tone === 'amber',
-      'from-sky-500 via-indigo-800 to-slate-900': tone === 'sky',
-    }"
+    class="ticket bg-scene text-scene-ink relative flex h-full w-full flex-col overflow-hidden text-left"
+    :class="`scene-${tone}`"
+    :style="{ '--stub': `${STUB_HEIGHT}px` }"
   >
+    <div class="scene-lights reveal-lights absolute inset-0" />
+    <div class="relative flex min-h-0 flex-1 flex-col px-6 pt-6 pb-4">
+      <h2 class="text-2xl leading-tight font-bold text-balance">{{ headline }}</h2>
+      <div class="mt-4 flex min-h-0 flex-1 flex-col">
+        <slot />
+      </div>
+    </div>
     <div
-      class="flex items-center justify-between gap-3 text-[11px] font-semibold tracking-widest text-white/70 uppercase"
+      class="border-scene-ink/30 relative mx-4 flex shrink-0 items-center justify-between gap-3 border-t-2 border-dashed px-2 text-xs"
+      :style="{ height: `${STUB_HEIGHT}px` }"
     >
-      <span class="truncate">{{ clubName }}</span>
-      <span class="shrink-0">Wrapped {{ year }}</span>
+      <div class="min-w-0">
+        <p class="truncate text-sm font-semibold">{{ clubName }}</p>
+        <p class="text-scene-ink/80">
+          <span>Wrapped {{ year }}</span> · movie-club.app
+        </p>
+      </div>
+      <p class="font-display text-scene-accent shrink-0 text-2xl font-extrabold" aria-hidden="true">
+        No. {{ String(number).padStart(2, "0") }}
+      </p>
     </div>
-    <h2 class="mt-5 text-sm font-bold tracking-widest text-white/90 uppercase">{{ title }}</h2>
-    <div class="mt-4 flex min-h-0 flex-1 flex-col">
-      <slot />
-    </div>
-    <p class="mt-4 text-[11px] font-semibold tracking-widest text-white/50 uppercase">Movie Club</p>
   </div>
 </template>
 
 <script setup lang="ts">
 import { type WrappedTone } from "../wrappedDeck";
 
+const STUB_HEIGHT = 60;
+
 defineProps<{
   tone: WrappedTone;
-  title: string;
+  headline: string;
   clubName: string;
   year: number;
+  /** The card's place in the story, printed on its stub. */
+  number: number;
 }>();
 </script>

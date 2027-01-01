@@ -3,6 +3,7 @@ import {
   computeClosestMatches,
   computeHotTakes,
   computePicks,
+  computeBusiestMonth,
   isWrappedSeason,
   newWrappedYear,
   isYearReleased,
@@ -145,5 +146,19 @@ describe("computeClosestMatches", () => {
       ["Alice Smith", "Bob Jones", true],
       ["Cara Lee", "Bob Jones", false],
     ]);
+  });
+});
+
+describe("computeBusiestMonth", () => {
+  it("files works under their UTC day, and takes the earlier of two tied months", () => {
+    const works = ["2025-02-28", "2025-02-28", "2025-07-01", "2025-07-02"].map((date, index) =>
+      makeMovie({ id: String(index), createdDate: `${date}T23:30:00.000Z` }),
+    );
+
+    const busiest = computeBusiestMonth(works);
+
+    expect(busiest?.month).toStrictEqual(new Date("2025-02-01T00:00:00.000Z"));
+    expect(busiest?.days).toHaveLength(28);
+    expect(busiest?.days.at(-1)).toStrictEqual(works.slice(0, 2));
   });
 });

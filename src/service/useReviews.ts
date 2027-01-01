@@ -22,14 +22,16 @@ import { useAuthStore } from "@/stores/auth";
 
 /**
  * Cast lists for every reviewed work, keyed by external id. The bulk reviews
- * payload deliberately omits casts; the statistics leaderboards join against
- * this map instead, and only fetch it while the statistics page is open.
+ * payload deliberately omits casts; the statistics leaderboards and Wrapped join
+ * against this map instead, and only fetch it while one of them is open.
  */
 export function useReviewsCast(
   clubSlug: MaybeRefOrGetter<string>,
+  enabled: MaybeRefOrGetter<boolean> = true,
 ): UseQueryReturnType<Record<string, CastMember[]>, HttpError> {
   return useQuery({
     queryKey: computed(() => ["reviewsCast", toValue(clubSlug)]),
+    enabled: computed(() => toValue(enabled)),
     queryFn: async () =>
       (await http.get<Record<string, CastMember[]>>(`/api/club/${toValue(clubSlug)}/reviews/cast`))
         .data,
