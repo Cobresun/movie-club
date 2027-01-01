@@ -132,7 +132,6 @@
                 :headline="face.card.headline"
                 :club-name="clubName"
                 :year="year"
-                :number="currentIndex + face.offset + 1"
               >
                 <component :is="face.card.component" v-bind="face.card.props" />
               </WrappedCardFrame>
