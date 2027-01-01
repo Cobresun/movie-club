@@ -28,9 +28,7 @@
           :style="{ '--at': '900ms' }"
         />
       </p>
-      <p class="reveal-fade text-sm" :style="{ '--at': '1200ms' }">
-        across {{ twins.sharedCount }} {{ countNoun }}
-      </p>
+      <p class="reveal-fade text-sm" :style="{ '--at': '1200ms' }">across {{ shared }}</p>
     </section>
 
     <section
@@ -65,6 +63,7 @@ import { firstName } from "@/common/memberName";
 defineProps<{
   twins: MemberPairSimilarity;
   opposites: MemberPairSimilarity | undefined;
-  countNoun: string;
+  /** How many works both twins scored, with their noun. */
+  shared: string;
 }>();
 </script>
