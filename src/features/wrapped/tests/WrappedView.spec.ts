@@ -157,8 +157,8 @@ describe("WrappedView", () => {
     renderWrapped("2024");
 
     const card = await slide();
-    expect(within(card).getByText("2024")).toBeInTheDocument();
-    expect(within(card).getByText("Wrapped 2024")).toBeInTheDocument();
+    expect(card).toHaveTextContent(/2024\s*Wrapped/i);
+    expect(card).toHaveTextContent(/Wrapped · movie-club\.app\s*2024/);
   });
 
   it("adds up the year's watch time", async () => {

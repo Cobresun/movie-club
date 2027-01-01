@@ -17,12 +17,10 @@
     >
       <div class="min-w-0">
         <p class="truncate text-sm font-semibold">{{ clubName }}</p>
-        <p class="text-scene-ink/80">
-          <span>Wrapped {{ year }}</span> · movie-club.app
-        </p>
+        <p class="text-scene-ink/80">Wrapped · movie-club.app</p>
       </div>
-      <p class="font-display text-scene-accent shrink-0 text-2xl font-extrabold" aria-hidden="true">
-        No. {{ String(number).padStart(2, "0") }}
+      <p class="font-display text-scene-accent shrink-0 text-3xl font-extrabold">
+        {{ year }}
       </p>
     </div>
   </div>
@@ -38,7 +36,5 @@ defineProps<{
   headline: string;
   clubName: string;
   year: number;
-  /** The card's place in the story, printed on its stub. */
-  number: number;
 }>();
 </script>
