@@ -5,9 +5,7 @@
         <FitText :content="average.toFixed(1)" :max="110" />
       </p>
       <p class="reveal-fade text-sm leading-snug" :style="{ '--at': '300ms' }">
-        average across {{ countLabel(count, "score") }}.<br />Most often around
-        <strong>{{ mostOften }}</strong
-        >.
+        average of {{ countLabel(count, "score") }}
       </p>
     </div>
     <ul

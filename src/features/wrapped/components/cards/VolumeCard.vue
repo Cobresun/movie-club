@@ -22,10 +22,10 @@
       <FitText :content="value.toLocaleString('en-US')" :max="120" :style="{ '--at': '900ms' }" />
       <FitText :content="unit" :max="64" :style="{ '--at': '1050ms' }" />
     </p>
-    <div class="reveal-fade mt-2 text-sm leading-snug" :style="{ '--at': '1600ms' }">
+    <div class="reveal-fade mt-2 text-base leading-snug" :style="{ '--at': '1600ms' }">
       <p>{{ detail }}</p>
       <p v-if="isDefined(longest)">
-        Tallest bar: <strong>{{ longest.title }}</strong
+        Longest: <strong>{{ longest.title }}</strong
         >, {{ longest.amount }}.
       </p>
     </div>

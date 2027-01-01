@@ -8,9 +8,9 @@
         class="h-30 w-20 shrink-0 shadow-lg"
       />
       <div class="min-w-0">
-        <p class="text-sm">Oldest of the year</p>
+        <p class="text-sm">Oldest</p>
         <p class="line-clamp-3 text-xl leading-tight font-bold">{{ oldest.title }}</p>
-        <p class="text-sm">from {{ oldest.year }}</p>
+        <p class="text-sm">{{ oldest.year }}</p>
       </div>
     </div>
     <ul class="mt-4 flex min-h-0 flex-1 flex-col justify-end gap-1.5">

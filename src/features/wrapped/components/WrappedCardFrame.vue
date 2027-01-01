@@ -17,7 +17,9 @@
     >
       <div class="min-w-0">
         <p class="truncate text-sm font-semibold">{{ clubName }}</p>
-        <p class="text-scene-ink/80">Wrapped {{ year }}</p>
+        <p class="text-scene-ink/80">
+          <span>Wrapped {{ year }}</span> · movie-club.app
+        </p>
       </div>
       <p class="font-display text-scene-accent shrink-0 text-2xl font-extrabold" aria-hidden="true">
         No. {{ String(number).padStart(2, "0") }}

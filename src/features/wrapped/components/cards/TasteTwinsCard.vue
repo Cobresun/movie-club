@@ -29,7 +29,7 @@
         />
       </p>
       <p class="reveal-fade text-sm" :style="{ '--at': '1200ms' }">
-        in agreement across {{ twins.sharedCount }} {{ countNoun }}
+        across {{ twins.sharedCount }} {{ countNoun }}
       </p>
     </section>
 
@@ -39,7 +39,7 @@
       class="reveal-fade"
       :style="{ '--at': '2000ms' }"
     >
-      <h3 id="wrapped-most-at-odds" class="text-sm">Opposite sides of the aisle</h3>
+      <h3 id="wrapped-most-at-odds" class="text-sm">Across the aisle</h3>
       <div class="mt-2 flex items-center gap-3">
         <div class="flex shrink-0 gap-1">
           <v-avatar :src="opposites.memberA.image" :name="opposites.memberA.name" :size="44" />

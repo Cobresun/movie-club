@@ -96,6 +96,8 @@ const clubSlug = useClubSlug();
 const { data: club } = useClub(clubSlug);
 const { loading, workData, members } = useStatisticsData();
 
+const isLoading = computed(() => loading.value || !isDefined(club.value));
+
 const noun = computed(() => (isDefined(club.value) ? clubTypeConfig(club.value.type).noun : ""));
 
 const years = computed(() => wrappedYears(workData.value));
@@ -104,8 +106,6 @@ const selectedYear = computed(() => {
   const requested = Number.parseInt(props.year ?? "", 10);
   return Number.isNaN(requested) ? years.value[0] : requested;
 });
-
-const isLoading = computed(() => loading.value || !isDefined(club.value));
 
 // The year a not-yet-released Wrapped would be for: the one asked for, or this
 // year when a club's only reviews are from it.

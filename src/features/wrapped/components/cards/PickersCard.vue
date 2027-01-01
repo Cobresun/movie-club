@@ -21,7 +21,7 @@
           decorative
           class="h-36 w-24 shadow-lg"
         />
-        <p class="mt-2 text-xs">Star witness</p>
+        <p class="mt-2 text-xs">Best pick</p>
         <p class="line-clamp-2 text-sm leading-tight font-bold">{{ winner.best.title }}</p>
       </div>
     </div>

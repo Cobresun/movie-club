@@ -139,8 +139,8 @@ describe("WrappedView", () => {
     server.use(reviews(MOVIE_REVIEWS));
     const { user } = renderWrapped();
 
-    await user.click(await screen.findByRole("button", { name: "Card 10: Top picks" }));
-    const top = await screen.findByRole("group", { name: "10 of 11: Top picks" });
+    await user.click(await screen.findByRole("button", { name: "Card 9: Top picks" }));
+    const top = await screen.findByRole("group", { name: "9 of 11: Top picks" });
     expect(
       within(top)
         .getAllByRole("listitem")
@@ -148,7 +148,7 @@ describe("WrappedView", () => {
     ).toStrictEqual([expect.stringContaining("Arrival"), expect.stringContaining("Dune")]);
 
     await user.click(screen.getByRole("button", { name: "Previous card" }));
-    const bottom = await screen.findByRole("group", { name: "9 of 11: Bottom picks" });
+    const bottom = await screen.findByRole("group", { name: "8 of 11: Bottom picks" });
     expect(
       within(bottom)
         .getAllByRole("listitem")
@@ -160,9 +160,9 @@ describe("WrappedView", () => {
     server.use(reviews(MOVIE_REVIEWS));
     const { user } = renderWrapped();
 
-    await user.click(await screen.findByRole("button", { name: "Card 5: Most divisive" }));
+    await user.click(await screen.findByRole("button", { name: "Card 4: Most divisive" }));
 
-    const card = await screen.findByRole("group", { name: "5 of 11: Most divisive" });
+    const card = await screen.findByRole("group", { name: "4 of 11: Most divisive" });
     expect(within(card).getByRole("img", { name: "Morbius" })).toBeInTheDocument();
     expect(
       within(card)
@@ -186,9 +186,9 @@ describe("WrappedView", () => {
     server.use(reviews(MOVIE_REVIEWS));
     const { user } = renderWrapped();
 
-    await user.click(await screen.findByRole("button", { name: "Card 6: Hot takes" }));
+    await user.click(await screen.findByRole("button", { name: "Card 5: Hot takes" }));
 
-    const card = await screen.findByRole("group", { name: "6 of 11: Hot takes" });
+    const card = await screen.findByRole("group", { name: "5 of 11: Hot takes" });
     const takes = within(card).getAllByRole("listitem");
     expect(takes).toHaveLength(3);
     expect(takes[0]).toHaveTextContent(/cole loved\s*Morbius/);
@@ -202,17 +202,17 @@ describe("WrappedView", () => {
     server.use(reviews(MOVIE_REVIEWS));
     const { user } = renderWrapped();
 
-    await user.click(await screen.findByRole("button", { name: "Card 7: Who agreed with whom" }));
-    const pairs = await screen.findByRole("group", { name: "7 of 11: Who agreed with whom" });
+    await user.click(await screen.findByRole("button", { name: "Card 6: Who agreed with whom" }));
+    const pairs = await screen.findByRole("group", { name: "6 of 11: Who agreed with whom" });
     expect(within(pairs).getByRole("region", { name: "Voting bloc" })).toHaveTextContent(
       "dev & user",
     );
-    expect(
-      within(pairs).getByRole("region", { name: "Opposite sides of the aisle" }),
-    ).toHaveTextContent("user & cole");
+    expect(within(pairs).getByRole("region", { name: "Across the aisle" })).toHaveTextContent(
+      "user & cole",
+    );
 
     await user.click(screen.getByRole("button", { name: "Next card" }));
-    const matches = await screen.findByRole("group", { name: "8 of 11: Closest matches" });
+    const matches = await screen.findByRole("group", { name: "7 of 11: Closest matches" });
     expect(
       within(matches)
         .getAllByRole("listitem")
@@ -274,7 +274,7 @@ describe("WrappedView", () => {
     it("names the busiest month", async () => {
       const card = await openCard(/Busiest month/);
       expect(within(card).getByText("October")).toBeInTheDocument();
-      expect(within(card).getByText("4 of the year's 6 movies.")).toBeInTheDocument();
+      expect(within(card).getByText("4 of 6 movies")).toBeInTheDocument();
     });
 
     it("puts every work on one wall", async () => {
@@ -284,7 +284,7 @@ describe("WrappedView", () => {
 
     it("finds the oldest work and counts the decades", async () => {
       const card = await openCard(/Decades/);
-      expect(card).toHaveTextContent(/Oldest of the year\s*Alien\s*from 1979/);
+      expect(card).toHaveTextContent(/Oldest\s*Alien\s*1979/);
       expect(
         within(card)
           .getAllByRole("listitem")
@@ -299,13 +299,14 @@ describe("WrappedView", () => {
       expect(within(card).getByRole("listitem", { name: "10: 0 scores" })).toBeInTheDocument();
     });
 
-    it("sets the softest critic against the toughest", async () => {
-      const card = await openCard(/critics/);
-      expect(within(card).getByRole("region", { name: "The softie" })).toHaveTextContent(
-        /dev\s*7\.8/,
-      );
-      expect(within(card).getByRole("region", { name: "The skeptic" })).toHaveTextContent(
-        /cole\s*5\.0/,
+    it("sends the softest scorer out first and lets the toughest escape", async () => {
+      const card = await openCard(/order of disappearance/);
+      const order = within(card).getByRole("list", { name: "Order of exit" });
+      const [first, second] = within(order).getAllByRole("listitem");
+      expect(first).toHaveTextContent(/dev heard a noise\.\s*Softest scorer, 7\.8/);
+      expect(second).toHaveTextContent(/user chose the cabin\.\s*Also chose Cats/);
+      expect(within(card).getByRole("region", { name: "Exit" })).toHaveTextContent(
+        /cole\s*Stayed in the car\.\s*Toughest scorer, 5\.0/,
       );
     });
 
@@ -543,29 +544,56 @@ describe("WrappedView", () => {
     expect(vi.mocked(useRouter()).push.mock.calls).toContainEqual([{ name: "Reviews" }]);
   });
 
-  it("saves the current card as an image", async () => {
-    mockCanvas();
-    mockDownloads();
-    server.use(reviews(MOVIE_REVIEWS));
-    const { user } = renderWrapped();
-    await slide();
+  describe("sharing a card", () => {
+    beforeEach(() => {
+      mockCanvas();
+      mockDownloads();
+      server.use(reviews(MOVIE_REVIEWS));
+    });
 
-    // jsdom's desktop user agent keeps useShare off the native share sheet.
-    await user.click(screen.getByRole("button", { name: /Save card/ }));
+    it("previews the image before saving it, and holds the story meanwhile", async () => {
+      const { user } = renderWrapped();
+      await slide();
+      await user.click(screen.getByRole("button", { name: "Share card" }));
 
-    expect(await screen.findAllByText("Image saved to your downloads")).not.toHaveLength(0);
-  });
+      const preview = await screen.findByRole("dialog", { name: "Share this card" });
+      expect(await within(preview).findByRole("img", { name: /Wrapped 2025/ })).toBeInTheDocument();
+      // jsdom's desktop user agent has no share sheet to offer.
+      expect(within(preview).queryByRole("button", { name: "Share" })).not.toBeInTheDocument();
+      expect(within(preview).getByRole("link", { name: "Save image" })).toHaveAttribute(
+        "download",
+        "test-club-wrapped-2025-intro.png",
+      );
 
-  it("tells the member when a card can't be turned into an image", async () => {
-    vi.spyOn(console, "error").mockReturnValue(undefined);
-    vi.mocked(domToCanvas).mockRejectedValueOnce(new Error("Tainted canvas"));
-    server.use(reviews(MOVIE_REVIEWS));
-    const { user } = renderWrapped();
-    await slide();
+      await user.keyboard("{ArrowRight}");
+      await user.click(within(preview).getByRole("button", { name: "Close" }));
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+      expect(await slide()).toHaveAccessibleName("1 of 11: Club Wrapped");
+    });
 
-    await user.click(screen.getByRole("button", { name: /Save card/ }));
+    it("offers the whole year on the last card", async () => {
+      const { user } = renderWrapped();
+      await user.click(await screen.findByRole("button", { name: /The recap/ }));
+      await user.click(await screen.findByRole("button", { name: "Share your year" }));
 
-    expect(await screen.findAllByText("Couldn't turn this card into an image")).not.toHaveLength(0);
-    expect(screen.getByRole("button", { name: /Save card/ })).toBeEnabled();
+      const preview = await screen.findByRole("dialog", { name: "Share this card" });
+      expect(await within(preview).findByRole("link", { name: "Save image" })).toHaveAttribute(
+        "download",
+        "test-club-wrapped-2025-recap.png",
+      );
+    });
+
+    it("tells the member when a card can't be turned into an image", async () => {
+      vi.spyOn(console, "error").mockReturnValue(undefined);
+      vi.mocked(domToCanvas).mockRejectedValueOnce(new Error("Tainted canvas"));
+      const { user } = renderWrapped();
+      await slide();
+      await user.click(screen.getByRole("button", { name: "Share card" }));
+
+      expect(await screen.findAllByText("Couldn't turn this card into an image")).not.toHaveLength(
+        0,
+      );
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    });
   });
 });
