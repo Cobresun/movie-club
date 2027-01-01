@@ -13,7 +13,7 @@
       <div
         v-for="(works, index) in days"
         :key="index"
-        class="bg-scene-ink/10 flex h-[54px] flex-col gap-0.5 overflow-hidden rounded-md"
+        class="bg-scene-ink/10 flex h-13.5 flex-col gap-0.5 overflow-hidden rounded-md"
       >
         <WrappedPoster
           v-for="work in works.slice(0, MAX_PER_DAY)"
