@@ -5,6 +5,9 @@ import { http, HttpResponse } from "msw";
 import { useRouter } from "vue-router";
 
 import { type ClubPreview } from "../../../../lib/types/club";
+import { type ClubDailyGameStandings } from "../../../../lib/types/dailyGame";
+import { ClubType, WorkType } from "../../../../lib/types/generated/db";
+import { type DetailedReviewListItem } from "../../../../lib/types/lists";
 import { type CastMember } from "../../../../lib/types/tmdb";
 import WrappedView from "../views/WrappedView.vue";
 import { mockCanvas } from "@/mocks/canvas";
@@ -12,13 +15,43 @@ import members from "@/mocks/data/members.json";
 import { gameClub, gameReviews } from "@/mocks/data/videoGames";
 import { mockDownloads } from "@/mocks/downloads";
 import { server } from "@/mocks/server";
-import { render } from "@/tests/utils";
+import { logIn, render } from "@/tests/utils";
 
 vi.mock("modern-screenshot", async () => import("@/mocks/modernScreenshot"));
 
 // vue-toastification renders inside a <transition-group>, whose default VTU
 // stub drops the toast text; un-stub it so the save toasts can be read.
 config.global.stubs = { transition: false, "transition-group": false };
+
+function tvEpisodeReview(episodeNumber: number): DetailedReviewListItem {
+  const date = `2025-03-0${episodeNumber}T00:00:00.000Z`;
+  const title = `Episode ${episodeNumber}`;
+  return {
+    id: `e${episodeNumber}`,
+    parentId: "show-1",
+    title,
+    type: WorkType.TV,
+    createdDate: date,
+    externalId: `95396:1:${episodeNumber}`,
+    scores: {
+      "1": { id: `e${episodeNumber}-1`, created_date: date, score: 7 },
+      average: { id: "average", created_date: date, score: 7 },
+    },
+    externalData: {
+      kind: "tv",
+      level: "episode",
+      showId: "95396",
+      showTitle: "Severance",
+      seasonNumber: 1,
+      episodeNumber,
+      title,
+      genres: ["Drama"],
+      creators: [],
+      networks: [],
+      castNames: [],
+    },
+  };
+}
 
 // Members from `src/mocks/data/members.json`: 1 "dev", 2 "user", 3 "cole".
 function movieReview(
@@ -372,6 +405,31 @@ describe("WrappedView", () => {
       ).toHaveTextContent(/user\s*4\.89/);
     });
 
+    it("puts the club's daily game players on a podium for a signed-in member", async () => {
+      server.use(
+        reviews(FULL_YEAR),
+        http.get("/api/club/:id/daily-game/2025", () =>
+          HttpResponse.json<ClubDailyGameStandings>({
+            standings: [
+              { memberId: "2", played: 40, solved: 31, averageGuesses: 8.25 },
+              { memberId: "1", played: 12, solved: 9, averageGuesses: 11 },
+              { memberId: "3", played: 2, solved: 0 },
+            ],
+          }),
+        ),
+      );
+      const { user, pinia } = renderWrapped();
+      logIn(pinia);
+
+      await user.click(await screen.findByRole("button", { name: /Reelated/ }));
+
+      const card = await screen.findByRole("group", { name: /Reelated/ });
+      const players = within(card).getAllByRole("listitem");
+      expect(players).toHaveLength(2);
+      expect(players[0]).toHaveTextContent(/user\s*31\s*of 40 solved\s*8\.3 guesses/);
+      expect(players[1]).toHaveTextContent(/dev\s*9\s*of 12 solved/);
+    });
+
     it("ends on a recap of the year and the people in it", async () => {
       const card = await openCard(/The recap/);
       expect(card).toHaveTextContent(/movies\s*6/);
@@ -536,6 +594,27 @@ describe("WrappedView", () => {
     const developer = await screen.findByRole("group", { name: /Most-played developer/ });
     expect(within(developer).getByText("FromSoftware")).toBeInTheDocument();
     expect(within(developer).getByText("2 games · 8.5 avg")).toBeInTheDocument();
+  });
+
+  it("names a TV club's own daily game on its podium card", async () => {
+    server.use(
+      http.get("/api/club/:id", () =>
+        HttpResponse.json<ClubPreview>({ ...gameClub, type: ClubType.TV }),
+      ),
+      reviews([1, 2].map(tvEpisodeReview)),
+      http.get("/api/club/:id/daily-game/2025", () =>
+        HttpResponse.json<ClubDailyGameStandings>({
+          standings: [{ memberId: "2", played: 3, solved: 2, averageGuesses: 5 }],
+        }),
+      ),
+    );
+    const { user, pinia } = renderWrapped("2025");
+    logIn(pinia);
+
+    await user.click(await screen.findByRole("button", { name: /Reelated TV/ }));
+
+    const card = await screen.findByRole("group", { name: /Reelated TV/ });
+    expect(within(card).getByRole("heading", { name: "Reelated TV" })).toBeInTheDocument();
   });
 
   it("says so when the requested year has nothing in it", async () => {

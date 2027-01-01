@@ -11,6 +11,7 @@ import { http, HttpResponse } from "msw";
 
 import { SIGNUP_CAMPAIGN_COOKIE, SIGNUP_SOURCE_COOKIE } from "../../../lib/signupSource";
 import {
+  type ClubDailyGameStandings,
   type DailyGameArchive,
   type DailyGameHistory,
   type DailyGamePuzzle,
@@ -19,6 +20,7 @@ import {
 import { SignupSource, WorkType } from "../../../lib/types/generated/db";
 import { type AdminDashboard } from "../../../lib/types/metrics";
 import { handler as adminHandler } from "../admin";
+import { handler as clubHandler } from "../club";
 import { handler } from "../daily-game";
 import topUpCatalog from "../scheduled-daily-game-catalog";
 import { tmdbMovie, tmdbPage, tmdbTvPage, tmdbTvShow } from "./fixtures/external";
@@ -777,6 +779,66 @@ describe("/api/daily-game/:clubType/history", () => {
 
     expect(read.statusCode).toBe(401);
     expect(write.statusCode).toBe(401);
+  });
+});
+
+describe("GET /api/club/:clubSlug/daily-game/:year", () => {
+  const clubs = requester(clubHandler);
+  const DAYS = ["2026-10-20", "2026-10-21", TODAY];
+
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    tmdbPairs();
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  /** Plays each of `DAYS` as `session`: a number solves it in that many guesses, `undefined` doesn't. */
+  async function play(session: TestSession, results: (number | undefined)[]) {
+    const finishes = [];
+    for (const [index, guesses] of results.entries()) {
+      const date = DAYS[index];
+      vi.setSystemTime(new Date(`${date}T12:00:00Z`));
+      const { works } = (await api.get<DailyGamePuzzle>(`/api/daily-game/movie/${date}`)).body;
+      const misses = works.filter((work) => work.rank > 1).map((work) => work.id);
+      const answer = answerOf(works)?.id ?? "";
+      finishes.push({
+        date,
+        guesses:
+          guesses === undefined ? misses.slice(0, 4) : [...misses.slice(0, guesses - 1), answer],
+        hints: 0,
+        onTheDay: true,
+      });
+    }
+    await api.put("/api/daily-game/movie/history", { body: { finishes }, as: session });
+  }
+
+  it("ranks the club's members by puzzles solved that year, then by fewest guesses", async () => {
+    vi.setSystemTime(new Date(`${DAYS[0]}T12:00:00Z`));
+    await seedCatalog(12);
+    const alice = await signIn("alice");
+    const bob = await signIn("bob");
+    const carol = await signIn("carol");
+    const club = await createClub(alice, { members: [alice, bob] });
+    await play(alice, [3, 1, undefined]);
+    await play(bob, [1, 2]);
+    await play(carol, [1, 1, 1]);
+
+    const res = await clubs.get<ClubDailyGameStandings>(`/api/club/${club.slug}/daily-game/2026`, {
+      as: alice,
+    });
+
+    expect(res.body.standings).toStrictEqual([
+      { memberId: bob.userId, played: 2, solved: 2, averageGuesses: 1.5 },
+      { memberId: alice.userId, played: 3, solved: 2, averageGuesses: 2 },
+    ]);
+    const before = await clubs.get<ClubDailyGameStandings>(
+      `/api/club/${club.slug}/daily-game/2025`,
+      { as: alice },
+    );
+    expect(before.body.standings).toStrictEqual([]);
   });
 });
 

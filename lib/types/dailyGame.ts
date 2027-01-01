@@ -80,3 +80,21 @@ export interface DailyGameHistory {
   clubType: ClubType;
   finishes: DailyGameFinish[];
 }
+
+/** How one member did at their club type's daily game over a year. */
+export interface DailyGameStanding {
+  memberId: string;
+  /** Puzzles finished, solved or not. */
+  played: number;
+  solved: number;
+  /** Guesses per solved puzzle, hints left out. Absent until one is solved. */
+  averageGuesses?: number;
+}
+
+/**
+ * `GET /api/club/:clubSlug/daily-game/:year` — every member who finished one
+ * of the year's puzzles, most solved first and fewest guesses breaking a tie.
+ */
+export interface ClubDailyGameStandings {
+  standings: DailyGameStanding[];
+}

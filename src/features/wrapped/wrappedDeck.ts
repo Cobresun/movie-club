@@ -1,9 +1,9 @@
 import { type Component } from "vue";
 
-import { hasElements, hasValue, isDefined } from "../../../lib/checks/checks.js";
+import { hasElements, isDefined } from "../../../lib/checks/checks.js";
 import { type Member } from "../../../lib/types/club";
+import { type DailyGameStanding } from "../../../lib/types/dailyGame";
 import { ClubType } from "../../../lib/types/generated/db";
-import { type MovieDataSummary } from "../../../lib/types/movie";
 import { type CastMember } from "../../../lib/types/tmdb";
 import {
   bookAuthors,
@@ -20,6 +20,7 @@ import {
 import { isMovieStats, type WorkStatsData } from "../statistics/types";
 import ClosestMatchesCard from "./components/cards/ClosestMatchesCard.vue";
 import CriticsCard from "./components/cards/CriticsCard.vue";
+import DailyGameCard from "./components/cards/DailyGameCard.vue";
 import DecadesCard from "./components/cards/DecadesCard.vue";
 import DivisiveCard from "./components/cards/DivisiveCard.vue";
 import HotTakesCard from "./components/cards/HotTakesCard.vue";
@@ -46,6 +47,7 @@ import {
 import { chunk } from "@/common/chunk";
 import { clubTypeConfig, clubTypeStats } from "@/common/clubType";
 import { asAlbum } from "@/common/clubType/album/data";
+import { movieReleaseYear } from "@/common/clubType/movie/data";
 import { asVideoGame, videoGameReleaseYear } from "@/common/clubType/videoGame/data";
 import { countLabel } from "@/common/countLabel";
 import { asBook, asMovie, formatRuntime } from "@/common/workDisplay";
@@ -65,6 +67,8 @@ export interface WrappedContext {
   /** Oldest review first. */
   workData: WorkStatsData[];
   members: Member[];
+  /** How members did at the daily game, best first; empty where there is none to show. */
+  dailyGameStandings: DailyGameStanding[];
   /** Full casts by external id, for the club types whose works have one. */
   casts: Record<string, CastMember[]>;
 }
@@ -114,6 +118,7 @@ const MIN_SCORES_FOR_CRITIC = 3;
 const MIN_WORKS_FOR_RECAP = 2;
 const INTRO_POSTERS = 5;
 const RUNNERS_UP = 2;
+const MAX_PLAYERS = 6;
 
 /** Splits a list into cards as evenly as it goes, so the last one is never nearly empty. */
 function paginate<T>(items: T[], perCard: number): T[][] {
@@ -224,6 +229,24 @@ const bestPicker: WrappedCardDef = {
     return [{ winner, runnersUp: others.slice(0, RUNNERS_UP) }];
   },
 };
+
+/** `name`: what the club type's daily game is called. */
+const dailyGameCard = (name: string): WrappedCardDef => ({
+  key: "daily-game",
+  label: name,
+  headline: name,
+  tone: "amber",
+  component: DailyGameCard,
+  cards: (ctx) => {
+    const players = ctx.dailyGameStandings
+      .filter((standing) => standing.solved > 0)
+      .flatMap((standing) => {
+        const member = ctx.members.find(({ id }) => id === standing.memberId);
+        return isDefined(member) ? [{ ...standing, member }] : [];
+      });
+    return hasElements(players) ? [{ players: players.slice(0, MAX_PLAYERS) }] : [];
+  },
+});
 
 const topPicks: WrappedCardDef = {
   key: "top-picks",
@@ -449,12 +472,6 @@ function decadesCard(releaseYear: (work: WorkStatsData) => number | undefined): 
   };
 }
 
-function movieReleaseYear(movie: MovieDataSummary | undefined): number | undefined {
-  if (!hasValue(movie?.release_date)) return undefined;
-  const year = Number.parseInt(movie.release_date.slice(0, 4), 10);
-  return Number.isFinite(year) ? year : undefined;
-}
-
 const movieDecades = decadesCard((work) => movieReleaseYear(asMovie(work.externalData)));
 const bookDecades = decadesCard((work) => asBook(work.externalData)?.firstPublishYear);
 const gameDecades = decadesCard((work) => videoGameReleaseYear(asVideoGame(work.externalData)));
@@ -581,18 +598,22 @@ const movieRecap = recapCard((ctx) => volumeStat(hours(ctx), "hour"));
 const bookRecap = recapCard((ctx) => volumeStat(total(ctx, pageCount), "page"));
 const scoresRecap = recapCard(scoresGiven);
 
-/** What the members made of it, and of each other: the same for every club type. */
-const verdicts: WrappedCardDef[] = [
-  scoreSpread,
-  critics,
-  mostDivisive,
-  hotTakes,
-  tasteTwins,
-  closestMatches,
-  bottomPicks,
-  bestPicker,
-  topPicks,
-];
+/** What the members made of it, and of each other: the same cards for every club type. */
+function verdicts(clubType: ClubType): WrappedCardDef[] {
+  const game = clubTypeConfig(clubType).dailyGame;
+  return [
+    scoreSpread,
+    critics,
+    mostDivisive,
+    hotTakes,
+    tasteTwins,
+    closestMatches,
+    ...(isDefined(game) ? [dailyGameCard(game.name)] : []),
+    bottomPicks,
+    bestPicker,
+    topPicks,
+  ];
+}
 
 /** The card order per club type: what the club got through, then the verdicts on it. */
 const WRAPPED_DECKS: Record<ClubType, WrappedCardDef[]> = {
@@ -604,7 +625,7 @@ const WRAPPED_DECKS: Record<ClubType, WrappedCardDef[]> = {
     movieDecades,
     topDirector,
     topActor,
-    ...verdicts,
+    ...verdicts(ClubType.MOVIE),
     movieRecap,
   ],
   [ClubType.BOOK]: [
@@ -614,20 +635,27 @@ const WRAPPED_DECKS: Record<ClubType, WrappedCardDef[]> = {
     wall,
     bookDecades,
     topAuthor,
-    ...verdicts,
+    ...verdicts(ClubType.BOOK),
     bookRecap,
   ],
-  [ClubType.TV]: [intro, busiestMonth, wall, ...verdicts, scoresRecap],
+  [ClubType.TV]: [intro, busiestMonth, wall, ...verdicts(ClubType.TV), scoresRecap],
   [ClubType.VIDEO_GAME]: [
     intro,
     busiestMonth,
     wall,
     gameDecades,
     topDeveloper,
-    ...verdicts,
+    ...verdicts(ClubType.VIDEO_GAME),
     scoresRecap,
   ],
-  [ClubType.ALBUM]: [intro, busiestMonth, wall, albumDecades, ...verdicts, scoresRecap],
+  [ClubType.ALBUM]: [
+    intro,
+    busiestMonth,
+    wall,
+    albumDecades,
+    ...verdicts(ClubType.ALBUM),
+    scoresRecap,
+  ],
 };
 
 /** Whether a club type's Wrapped shows anyone from the casts, which are fetched apart. */

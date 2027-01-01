@@ -14,11 +14,13 @@ import {
   MAX_HISTORY_DAYS,
 } from "../../lib/dailyGame";
 import {
+  type ClubDailyGameStandings,
   type DailyGameArchive,
   type DailyGameHistory,
   type DailyGamePuzzle,
 } from "../../lib/types/dailyGame";
 import { type ClubType } from "../../lib/types/generated/db";
+import { clubTypeConfig } from "@/common/clubType";
 import { http, type HttpError } from "@/common/http";
 import { useAuthStore } from "@/stores/auth";
 
@@ -98,6 +100,38 @@ export function useDailyGameHistory(
     retry: (failureCount) => auth.isLoggedIn && failureCount < 3,
     queryFn: async () =>
       (await http.get<DailyGameHistory>(`/api/daily-game/${toValue(clubType)}/history`)).data,
+  });
+}
+
+/**
+ * How a club's members did at their club type's daily game in `year`. Only
+ * members may see it, and only some club types have a game, so it is asked
+ * for only where there is an answer.
+ */
+export function useClubDailyGameStandings(
+  clubSlug: MaybeRefOrGetter<string>,
+  clubType: MaybeRefOrGetter<ClubType | undefined>,
+  year: MaybeRefOrGetter<number | undefined>,
+): UseQueryReturnType<ClubDailyGameStandings, HttpError> {
+  const auth = useAuthStore();
+  return useQuery({
+    queryKey: computed(() => ["user", "dailyGameStandings", toValue(clubSlug), toValue(year)]),
+    enabled: () => {
+      const type = toValue(clubType);
+      return (
+        auth.isLoggedIn &&
+        isDefined(toValue(year)) &&
+        isDefined(type) &&
+        isDefined(clubTypeConfig(type).dailyGame)
+      );
+    },
+    retry: false,
+    queryFn: async () =>
+      (
+        await http.get<ClubDailyGameStandings>(
+          `/api/club/${toValue(clubSlug)}/daily-game/${toValue(year)}`,
+        )
+      ).data,
   });
 }
 

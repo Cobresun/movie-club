@@ -1,14 +1,10 @@
 import { type WorkDisplay } from "../types";
+import { movieReleaseYear } from "./data";
 import { isDefined } from "@/../lib/checks/checks";
 import { asMovie, formatRuntime } from "@/common/workDisplay";
 
 export const movieDisplay: WorkDisplay = {
-  subtitle: (data) => {
-    const movie = asMovie(data);
-    return movie?.release_date !== undefined && movie.release_date.length >= 4
-      ? movie.release_date.slice(0, 4)
-      : undefined;
-  },
+  subtitle: (data) => movieReleaseYear(asMovie(data))?.toString(),
   metaLine: (data) => {
     const movie = asMovie(data);
     if (movie === undefined) return undefined;
