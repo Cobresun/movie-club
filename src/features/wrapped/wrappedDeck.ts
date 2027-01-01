@@ -4,12 +4,14 @@ import { hasElements, isDefined } from "../../../lib/checks/checks.js";
 import { type Member } from "../../../lib/types/club";
 import { type DailyGameStanding } from "../../../lib/types/dailyGame";
 import { ClubType } from "../../../lib/types/generated/db";
+import { type CastMember } from "../../../lib/types/tmdb";
 import {
   bookAuthors,
   computeClubConsensus,
   computeMemberLeaderboard,
   computePickerLeaderboard,
   computeTasteSimilarity,
+  computeTopActors,
   computeTopDirectors,
   computeTopNames,
   gameDevelopers,
@@ -29,6 +31,7 @@ import PickersCard from "./components/cards/PickersCard.vue";
 import RankedWorksCard from "./components/cards/RankedWorksCard.vue";
 import RecapCard from "./components/cards/RecapCard.vue";
 import ScoresCard from "./components/cards/ScoresCard.vue";
+import StarringCard from "./components/cards/StarringCard.vue";
 import TasteTwinsCard from "./components/cards/TasteTwinsCard.vue";
 import VolumeCard from "./components/cards/VolumeCard.vue";
 import WallCard from "./components/cards/WallCard.vue";
@@ -66,6 +69,8 @@ export interface WrappedContext {
   members: Member[];
   /** How members did at the daily game, best first; empty where there is none to show. */
   dailyGameStandings: DailyGameStanding[];
+  /** Full casts by external id, for the club types whose works have one. */
+  casts: Record<string, CastMember[]>;
 }
 
 /**
@@ -100,6 +105,7 @@ const MATCHES_PER_CARD = 5;
 const MIN_WORKS_FOR_DIVISIVE = 2;
 /** A "most-watched" director needs to have been watched more than once. */
 const MIN_PERSON_WORKS = 2;
+const MAX_COSTARS = 3;
 /** One work is not a busy month, nor one pick a track record. */
 const MIN_WORKS_FOR_MONTH = 2;
 const MIN_PICKS = 2;
@@ -472,6 +478,44 @@ const topDirector: WrappedCardDef = {
     personCard(ctx, computeTopDirectors(ctx.workData.filter(isMovieStats)).at(0), movieDirectors),
 };
 
+const topActor: WrappedCardDef = {
+  key: "top-actor",
+  label: "Most-watched actor",
+  headline: "Starring:",
+  tone: "amber",
+  component: StarringCard,
+  cards: (ctx) => {
+    const movies = ctx.workData.filter(isMovieStats);
+    // Leads only: a run of uncredited cameos isn't who the club watched.
+    const leads = Object.fromEntries(
+      movies.flatMap(({ externalId, externalData }) =>
+        isDefined(externalId)
+          ? [
+              [
+                externalId,
+                (ctx.casts[externalId] ?? []).filter(({ name }) =>
+                  externalData.majorCastNames.includes(name),
+                ),
+              ],
+            ]
+          : [],
+      ),
+    );
+    const [star, ...others] = computeTopActors(movies, leads).filter(
+      (actor) => actor.workCount >= MIN_PERSON_WORKS,
+    );
+    if (!isDefined(star)) return [];
+    return [
+      {
+        star,
+        works: movies.filter(({ externalData }) => externalData.majorCastNames.includes(star.name)),
+        costars: others.slice(0, MAX_COSTARS),
+        countNoun: countNoun(ctx),
+      },
+    ];
+  },
+};
+
 const topAuthor: WrappedCardDef = {
   key: "top-author",
   label: "Most-read author",
@@ -566,6 +610,7 @@ const WRAPPED_DECKS: Record<ClubType, WrappedCardDef[]> = {
     wall,
     movieDecades,
     topDirector,
+    topActor,
     ...verdicts(ClubType.MOVIE),
     movieRecap,
   ],

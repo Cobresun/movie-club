@@ -34,7 +34,7 @@ const router = new Router<ClubRequest>("/api/club/:clubSlug/reviews");
 
 // Cast lists for every reviewed work, keyed by external id. The bulk reviews
 // payload deliberately omits casts (they dominated its size); the statistics
-// leaderboards fetch this endpoint instead, only when that page is open.
+// leaderboards and Wrapped fetch this endpoint instead, only when opened.
 router.get("/cast", async ({ clubId }, res) => {
   const rows = await ReviewRepository.getReviewList(clubId);
   const items = [...new Map(rows.map((row) => [row.id, row])).values()];
