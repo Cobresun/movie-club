@@ -168,6 +168,36 @@ class DailyGameRepository {
     return rows.map(toFinish);
   }
 
+  /** What each current member of the club finished of `type` in `year`; members who finished nothing are left out. */
+  async getClubYear(
+    type: WorkType,
+    clubId: string,
+    /** Four digits. */
+    year: string,
+  ): Promise<{ userId: string; played: number; solved: number; solvedGuesses: number }[]> {
+    const rows = await db
+      .selectFrom("daily_game_history")
+      .innerJoin("club_member", "club_member.user_id", "daily_game_history.user_id")
+      .select((eb) => [
+        "daily_game_history.user_id",
+        eb.fn.countAll().as("played"),
+        eb.fn.countAll().filterWhere("solved", "=", true).as("solved"),
+        eb.fn.sum("guesses").filterWhere("solved", "=", true).as("solved_guesses"),
+      ])
+      .where("club_member.club_id", "=", clubId)
+      .where("work_type", "=", type)
+      .where("puzzle_date", ">=", asDay(`${year}-01-01`))
+      .where("puzzle_date", "<=", asDay(`${year}-12-31`))
+      .groupBy("daily_game_history.user_id")
+      .execute();
+    return rows.map((row) => ({
+      userId: row.user_id,
+      played: Number(row.played),
+      solved: Number(row.solved),
+      solvedGuesses: Number(row.solved_guesses ?? 0),
+    }));
+  }
+
   /**
    * Adds days of `type` to the account's history. A day played more than once
    * keeps the better game (`mergeFinishes`).

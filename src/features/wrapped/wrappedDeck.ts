@@ -2,6 +2,7 @@ import { type Component } from "vue";
 
 import { hasElements, isDefined } from "../../../lib/checks/checks.js";
 import { type Member } from "../../../lib/types/club";
+import { type DailyGameStanding } from "../../../lib/types/dailyGame";
 import { ClubType } from "../../../lib/types/generated/db";
 import {
   bookAuthors,
@@ -17,6 +18,7 @@ import {
 import { isMovieStats, type WorkStatsData } from "../statistics/types";
 import ClosestMatchesCard from "./components/cards/ClosestMatchesCard.vue";
 import CriticsCard from "./components/cards/CriticsCard.vue";
+import DailyGameCard from "./components/cards/DailyGameCard.vue";
 import DecadesCard from "./components/cards/DecadesCard.vue";
 import DivisiveCard from "./components/cards/DivisiveCard.vue";
 import HotTakesCard from "./components/cards/HotTakesCard.vue";
@@ -42,6 +44,7 @@ import {
 import { chunk } from "@/common/chunk";
 import { clubTypeConfig, clubTypeStats } from "@/common/clubType";
 import { asAlbum } from "@/common/clubType/album/data";
+import { DAILY_GAME_NAME } from "@/common/clubType/dailyGame";
 import { asVideoGame } from "@/common/clubType/videoGame/data";
 import { countLabel } from "@/common/countLabel";
 import { asBook, asMovie, formatRuntime } from "@/common/workDisplay";
@@ -58,6 +61,8 @@ export interface WrappedContext {
   /** Oldest review first. */
   workData: WorkStatsData[];
   members: Member[];
+  /** How members did at the daily game, best first; empty where there is none to show. */
+  dailyGameStandings: DailyGameStanding[];
 }
 
 /**
@@ -104,6 +109,7 @@ const MIN_SCORES_FOR_CRITIC = 3;
 const MIN_WORKS_FOR_RECAP = 2;
 const INTRO_POSTERS = 5;
 const RUNNERS_UP = 2;
+const MAX_PLAYERS = 6;
 
 /** Splits a list into cards as evenly as it goes, so the last one is never nearly empty. */
 function paginate<T>(items: T[], perCard: number): T[][] {
@@ -231,6 +237,23 @@ const bestPicker: WrappedCardDef = {
     );
     if (!hasElements(others)) return [];
     return [{ winner, runnersUp: others.slice(0, RUNNERS_UP) }];
+  },
+};
+
+const dailyGame: WrappedCardDef = {
+  key: "daily-game",
+  label: DAILY_GAME_NAME,
+  headline: () => `Your ${DAILY_GAME_NAME} champion is`,
+  tone: "sky",
+  component: DailyGameCard,
+  cards: (ctx) => {
+    const players = ctx.dailyGameStandings
+      .filter((standing) => standing.solved > 0)
+      .flatMap((standing) => {
+        const member = ctx.members.find(({ id }) => id === standing.memberId);
+        return isDefined(member) ? [{ ...standing, member }] : [];
+      });
+    return hasElements(players) ? [{ players: players.slice(0, MAX_PLAYERS) }] : [];
   },
 };
 
@@ -529,6 +552,7 @@ const verdicts: WrappedCardDef[] = [
   hotTakes,
   tasteTwins,
   closestMatches,
+  dailyGame,
   bottomPicks,
   bestPicker,
   topPicks,

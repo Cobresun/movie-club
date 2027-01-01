@@ -89,6 +89,7 @@ import { clubTypeConfig } from "@/common/clubType";
 import EmptyState from "@/common/components/EmptyState.vue";
 import SkeletonBlock from "@/common/components/SkeletonBlock.vue";
 import { useClub, useClubSlug } from "@/service/useClub";
+import { useClubDailyGameStandings } from "@/service/useDailyGame";
 
 const props = defineProps<{ year?: string }>();
 
@@ -105,7 +106,16 @@ const selectedYear = computed(() => {
   return Number.isNaN(requested) ? years.value[0] : requested;
 });
 
-const isLoading = computed(() => loading.value || !isDefined(club.value));
+// Waited for, so a card doesn't appear in the middle of a story already playing.
+const { data: dailyGame, isLoading: isLoadingDailyGame } = useClubDailyGameStandings(
+  clubSlug,
+  () => club.value?.type,
+  selectedYear,
+);
+
+const isLoading = computed(
+  () => loading.value || !isDefined(club.value) || isLoadingDailyGame.value,
+);
 
 // The year a not-yet-released Wrapped would be for: the one asked for, or this
 // year when a club's only reviews are from it.
@@ -135,6 +145,7 @@ const deck = computed(() => {
     clubType: club.value.type,
     workData: works,
     members: members.value,
+    dailyGameStandings: dailyGame.value?.standings ?? [],
   });
 });
 

@@ -5,13 +5,14 @@ import { http, HttpResponse } from "msw";
 import { useRouter } from "vue-router";
 
 import { type ClubPreview } from "../../../../lib/types/club";
+import { type ClubDailyGameStandings } from "../../../../lib/types/dailyGame";
 import WrappedView from "../views/WrappedView.vue";
 import { mockCanvas } from "@/mocks/canvas";
 import members from "@/mocks/data/members.json";
 import { gameClub, gameReviews } from "@/mocks/data/videoGames";
 import { mockDownloads } from "@/mocks/downloads";
 import { server } from "@/mocks/server";
-import { render } from "@/tests/utils";
+import { logIn, render } from "@/tests/utils";
 
 vi.mock("modern-screenshot", async () => import("@/mocks/modernScreenshot"));
 
@@ -316,6 +317,31 @@ describe("WrappedView", () => {
       expect(
         within(within(card).getByRole("list", { name: "Runners-up" })).getByRole("listitem"),
       ).toHaveTextContent(/user\s*4\.89/);
+    });
+
+    it("crowns the club's daily game champion for a signed-in member", async () => {
+      server.use(
+        reviews(FULL_YEAR),
+        http.get("/api/club/:id/daily-game/2025", () =>
+          HttpResponse.json<ClubDailyGameStandings>({
+            standings: [
+              { memberId: "2", played: 40, solved: 31, averageGuesses: 8.25 },
+              { memberId: "1", played: 12, solved: 9, averageGuesses: 11 },
+              { memberId: "3", played: 2, solved: 0 },
+            ],
+          }),
+        ),
+      );
+      const { user, pinia } = renderWrapped();
+      logIn(pinia);
+
+      await user.click(await screen.findByRole("button", { name: /Reelated/ }));
+
+      const card = await screen.findByRole("group", { name: /Reelated/ });
+      const players = within(card).getAllByRole("listitem");
+      expect(players).toHaveLength(2);
+      expect(players[0]).toHaveTextContent(/user\s*31 of 40\s*· 8\.3 guesses avg/);
+      expect(players[1]).toHaveTextContent(/dev\s*9 of 12/);
     });
 
     it("ends on a recap of the year and the people in it", async () => {
