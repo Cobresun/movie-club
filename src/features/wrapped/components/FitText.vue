@@ -2,7 +2,7 @@
   <span class="block overflow-hidden pb-[0.1em]" :style="{ fontSize: `${size}px` }">
     <span
       ref="text"
-      class="font-display reveal-rise block w-max leading-none font-extrabold tracking-tight"
+      class="font-display reveal-rise block w-max leading-none font-extrabold uppercase"
       >{{ content }}</span
     >
   </span>
@@ -27,8 +27,8 @@ const fit = () => {
 
 onMounted(() => {
   fit();
-  // The display font is fetched on first use and is much wider than its fallback.
+  // The display font is fetched on first use and is much narrower than its fallback.
   if (!("fonts" in document)) return;
-  document.fonts.load("800 40px Unbounded", content).then(fit).catch(console.error);
+  document.fonts.load('800 40px "Big Shoulders Display"', content).then(fit).catch(console.error);
 });
 </script>

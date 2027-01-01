@@ -1,7 +1,7 @@
 <template>
   <div class="flex flex-1 flex-col">
     <p class="text-scene-accent">
-      <FitText :content="firstName(players[0].member.name)" :max="64" />
+      <FitText :content="firstName(players[0].member.name)" :max="96" />
     </p>
     <ol class="flex flex-1 flex-col justify-evenly">
       <li
@@ -28,11 +28,11 @@
           <p class="mt-1 text-xs">
             {{ player.solved }} of {{ player.played }}
             <template v-if="isDefined(player.averageGuesses)">
-              · {{ player.averageGuesses.toFixed(1) }} guesses avg
+              · {{ player.averageGuesses.toFixed(1) }} guesses
             </template>
           </p>
         </div>
-        <span class="font-display w-14 shrink-0 text-right text-2xl font-extrabold">{{
+        <span class="font-display w-14 shrink-0 text-right text-4xl font-extrabold">{{
           player.solved
         }}</span>
       </li>

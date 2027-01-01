@@ -18,7 +18,7 @@
         <p class="text-scene-accent flex items-baseline gap-2">
           <span
             class="font-display leading-none font-extrabold"
-            :class="index === 0 ? 'text-5xl' : 'text-2xl'"
+            :class="index === 0 ? 'text-7xl' : 'text-3xl'"
             >{{ index + 1 }}</span
           >
         </p>

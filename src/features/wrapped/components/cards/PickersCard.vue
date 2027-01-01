@@ -1,7 +1,7 @@
 <template>
   <div class="flex flex-1 flex-col">
     <p class="text-scene-accent">
-      <FitText :content="firstName(winner.member.name)" :max="64" />
+      <FitText :content="firstName(winner.member.name)" :max="96" />
     </p>
     <p class="reveal-fade mt-1 text-base" :style="{ '--at': '300ms' }">
       {{ countLabel(winner.pickCount, "pick") }}, averaging {{ winner.averageScore.toFixed(2) }}
@@ -21,7 +21,7 @@
           decorative
           class="h-36 w-24 shadow-lg"
         />
-        <p class="mt-2 text-xs">Best find</p>
+        <p class="mt-2 text-xs">Best pick</p>
         <p class="line-clamp-2 text-sm leading-tight font-bold">{{ winner.best.title }}</p>
       </div>
     </div>
@@ -32,12 +32,12 @@
         class="reveal-fade flex items-center gap-3"
         :style="{ '--at': '1300ms', '--i': index, '--step': '200ms' }"
       >
-        <span class="font-display w-5 text-lg font-extrabold">{{ index + 2 }}</span>
+        <span class="font-display w-5 text-2xl font-extrabold">{{ index + 2 }}</span>
         <v-avatar :src="picker.member.image" :name="picker.member.name" :size="36" />
         <span class="min-w-0 flex-1 truncate font-semibold">{{
           firstName(picker.member.name)
         }}</span>
-        <span class="font-display text-lg font-extrabold">{{
+        <span class="font-display text-2xl font-extrabold">{{
           picker.averageScore.toFixed(2)
         }}</span>
       </li>

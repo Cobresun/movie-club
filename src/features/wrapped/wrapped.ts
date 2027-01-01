@@ -222,43 +222,16 @@ export function computeScoreSpread(workData: WorkStatsData[]): ScoreSpread | und
   };
 }
 
-/** Works per decade, newest first, leaving out decades with none. */
-export function computeDecades(years: number[]): { decade: number; count: number }[] {
-  const counts = new Map<number, number>();
-  for (const year of years) {
-    const decade = Math.floor(year / 10) * 10;
-    counts.set(decade, (counts.get(decade) ?? 0) + 1);
+/** Works by the decade they came out in, newest decade first. */
+export function computeDecades<T extends { year: number }>(
+  works: T[],
+): { decade: number; works: T[] }[] {
+  const byDecade = new Map<number, T[]>();
+  for (const work of works) {
+    const decade = Math.floor(work.year / 10) * 10;
+    byDecade.set(decade, [...(byDecade.get(decade) ?? []), work]);
   }
-  return [...counts]
-    .map(([decade, count]) => ({ decade, count }))
+  return [...byDecade]
+    .map(([decade, decadeWorks]) => ({ decade, works: decadeWorks }))
     .sort((a, b) => b.decade - a.decade);
-}
-
-export interface StripPiece {
-  /** Which amount this is a piece of. */
-  index: number;
-  /** Its share of the row, 0 to 100. */
-  percent: number;
-}
-
-/**
- * Lays amounts end to end over rows of equal length. An amount that runs past
- * the end of a row carries on at the start of the next.
- */
-export function layoutStrip(amounts: number[], rowCount: number): StripPiece[][] {
-  const rowLength = amounts.reduce((sum, amount) => sum + amount, 0) / rowCount;
-  const rows: StripPiece[][] = Array.from({ length: rowCount }, () => []);
-  let start = 0;
-  amounts.forEach((amount, index) => {
-    const end = start + amount;
-    rows.forEach((row, rowIndex) => {
-      const from = Math.max(start, rowIndex * rowLength);
-      const to = Math.min(end, (rowIndex + 1) * rowLength);
-      const percent = ((to - from) / rowLength) * 100;
-      // Slivers this thin are rounding at a row's end.
-      if (percent > 0.01) row.push({ index, percent });
-    });
-    start = end;
-  });
-  return rows;
 }

@@ -2,7 +2,7 @@
   <section
     aria-labelledby="wrapped-entry-heading"
     class="mx-auto mt-4 flex w-11/12 flex-col gap-3 rounded-xl p-4 text-left sm:flex-row sm:items-center sm:justify-between"
-    :class="isDefined(newYear) ? 'scene-plum bg-scene text-scene-ink' : 'bg-lowBackground'"
+    :class="isDefined(newYear) ? 'scene-house bg-scene text-scene-ink' : 'bg-lowBackground'"
   >
     <div class="flex items-center gap-3">
       <mdicon name="creation" :size="isDefined(newYear) ? 28 : 22" class="shrink-0" />

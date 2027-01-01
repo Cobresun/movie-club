@@ -1,8 +1,8 @@
 <template>
   <div class="flex flex-1 flex-col">
-    <PosterWall :works="works" :height="380" :laying-ms="1800" />
+    <PosterWall :works="works" :height="360" :laying-ms="1800" />
     <p class="text-scene-accent mt-auto pt-3">
-      <FitText :content="count" :max="60" :style="{ '--at': '1700ms' }" />
+      <FitText :content="count" :max="84" :style="{ '--at': '1700ms' }" />
     </p>
   </div>
 </template>

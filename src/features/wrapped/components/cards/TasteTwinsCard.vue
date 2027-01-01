@@ -1,19 +1,19 @@
 <template>
   <div class="flex flex-1 flex-col justify-between">
     <section aria-labelledby="wrapped-taste-twins">
-      <h3 id="wrapped-taste-twins" class="text-sm">Taste twins</h3>
+      <h3 id="wrapped-taste-twins" class="text-sm">Voting bloc</h3>
       <div class="mt-3 flex">
         <v-avatar
           :src="twins.memberA.image"
           :name="twins.memberA.name"
-          :size="112"
+          :size="104"
           class="reveal-from-left"
           :style="{ '--at': '300ms' }"
         />
         <v-avatar
           :src="twins.memberB.image"
           :name="twins.memberB.name"
-          :size="112"
+          :size="104"
           class="reveal-from-right -ml-4"
           :style="{ '--at': '300ms' }"
         />
@@ -24,12 +24,12 @@
       <p class="text-scene-accent mt-1">
         <FitText
           :content="`${Math.round(twins.similarityPercent)}%`"
-          :max="84"
+          :max="104"
           :style="{ '--at': '900ms' }"
         />
       </p>
       <p class="reveal-fade text-sm" :style="{ '--at': '1200ms' }">
-        in sync across {{ twins.sharedCount }} {{ countNoun }}
+        across {{ twins.sharedCount }} {{ countNoun }}
       </p>
     </section>
 
@@ -39,7 +39,7 @@
       class="reveal-fade"
       :style="{ '--at': '2000ms' }"
     >
-      <h3 id="wrapped-most-at-odds" class="text-sm">Most at odds</h3>
+      <h3 id="wrapped-most-at-odds" class="text-sm">Across the aisle</h3>
       <div class="mt-2 flex items-center gap-3">
         <div class="flex shrink-0 gap-1">
           <v-avatar :src="opposites.memberA.image" :name="opposites.memberA.name" :size="44" />
@@ -48,7 +48,7 @@
         <p class="min-w-0 flex-1 text-base leading-tight font-semibold">
           {{ firstName(opposites.memberA.name) }} & {{ firstName(opposites.memberB.name) }}
         </p>
-        <p class="font-display shrink-0 text-2xl font-extrabold">
+        <p class="font-display shrink-0 text-3xl font-extrabold">
           {{ Math.round(opposites.similarityPercent) }}%
         </p>
       </div>

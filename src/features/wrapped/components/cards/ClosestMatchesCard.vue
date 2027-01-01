@@ -23,7 +23,7 @@
           }}<span class="font-semibold">{{ firstName(match.match.name) }}</span>
         </template>
       </p>
-      <span class="font-display text-scene-accent shrink-0 text-xl font-extrabold">
+      <span class="font-display text-scene-accent shrink-0 text-3xl font-extrabold">
         {{ Math.round(match.similarityPercent) }}%
       </span>
     </li>

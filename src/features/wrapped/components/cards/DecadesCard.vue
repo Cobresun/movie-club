@@ -1,52 +1,51 @@
 <template>
-  <div class="flex flex-1 flex-col">
+  <div class="flex min-h-0 flex-1 flex-col">
     <div class="reveal-fade flex items-center gap-4" :style="{ '--at': '200ms' }">
       <WrappedPoster
         :title="oldest.title"
         :image-url="oldest.imageUrl"
         decorative
-        class="h-36 w-24 shrink-0 shadow-lg"
+        class="h-30 w-20 shrink-0 shadow-lg"
       />
       <div class="min-w-0">
-        <p class="text-sm">Oldest of the year</p>
+        <p class="text-sm">Oldest</p>
         <p class="line-clamp-3 text-xl leading-tight font-bold">{{ oldest.title }}</p>
-        <p class="text-sm">from {{ oldest.year }}</p>
+        <p class="text-sm">{{ oldest.year }}</p>
       </div>
     </div>
-    <ul class="mt-auto flex flex-col gap-1">
+    <ul class="mt-4 flex min-h-0 flex-1 flex-col justify-end gap-1.5">
       <li
         v-for="(entry, index) in decades"
         :key="entry.decade"
-        class="reveal-fade flex items-baseline gap-3"
+        class="reveal-fade flex max-h-12 min-h-0 flex-1 items-center gap-3"
         :style="{ '--at': '700ms', '--i': index, '--step': '130ms' }"
       >
-        <span
-          class="font-display leading-none font-extrabold"
-          :style="{ fontSize: `${typeSize(entry.count)}px` }"
+        <span class="font-display w-16 shrink-0 text-3xl leading-none font-extrabold"
           >{{ entry.decade }}s</span
         >
-        <span class="text-sm font-semibold">{{ entry.count }}</span>
+        <div class="flex h-full min-w-0 flex-1 gap-1" aria-hidden="true">
+          <WrappedPoster
+            v-for="work in entry.works.slice(0, MAX_POSTERS)"
+            :key="work.id"
+            :title="work.title"
+            :image-url="work.imageUrl"
+            decorative
+            class="aspect-2/3 h-full"
+          />
+        </div>
+        <span class="font-display text-scene-accent text-3xl leading-none font-extrabold">{{
+          entry.works.length
+        }}</span>
       </li>
     </ul>
   </div>
 </template>
 
 <script setup lang="ts">
-import { computed } from "vue";
-
+import { type DatedWork } from "../../wrappedDeck";
 import WrappedPoster from "../WrappedPoster.vue";
 
-const MIN_TYPE = 20;
-const MAX_TYPE = 56;
+const MAX_POSTERS = 5;
 
-const { decades } = defineProps<{
-  oldest: { title: string; imageUrl: string | undefined; year: number };
-  decades: { decade: number; count: number }[];
-}>();
-
-const biggest = computed(() => Math.max(...decades.map((entry) => entry.count)));
-
-/** The more works a decade has, the bigger it is written. */
-const typeSize = (count: number): number =>
-  MIN_TYPE + (MAX_TYPE - MIN_TYPE) * (count / biggest.value);
+defineProps<{ oldest: DatedWork; decades: { decade: number; works: DatedWork[] }[] }>();
 </script>

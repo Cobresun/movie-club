@@ -56,7 +56,7 @@
 
     <LandingShowcase eyebrow="Wrapped" title="Your club’s year, told in stories.">
       <p>
-        Sit back and watch your year: the busiest month, the hottest takes, who shares a brain and
+        Sit back and watch your year: the busiest month, the hottest takes, who votes as a bloc and
         whose picks landed best, ending on one card to send the group.
       </p>
       <template #preview>

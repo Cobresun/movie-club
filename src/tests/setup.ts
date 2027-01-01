@@ -48,6 +48,17 @@ window.HTMLElement.prototype.setPointerCapture = () => {};
 // mobile and opt into desktop with `setViewport(true)`.
 Object.defineProperty(window, "matchMedia", { writable: true, value: vi.fn() });
 
+// Nor ResizeObserver, which Headless UI's Dialog watches its panel with. Nothing
+// is laid out in jsdom, so it never has a size to report.
+vi.stubGlobal(
+  "ResizeObserver",
+  class {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  },
+);
+
 // Nor scrolling: a show the reader has just added scrolls itself into view.
 Element.prototype.scrollIntoView = () => {};
 

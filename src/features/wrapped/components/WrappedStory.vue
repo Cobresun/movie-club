@@ -4,20 +4,12 @@
     aria-roledescription="carousel"
     :aria-label="`${clubName} Wrapped ${year}`"
   >
-    <!-- The room takes on the scene's colour, with the lights down. -->
+    <!-- The room takes on the scene's colour, darker than the lit card. -->
     <div
       class="bg-scene fixed inset-0 -z-10 transition-colors duration-700"
-      :class="{
-        'scene-plum': currentCard.tone === 'plum',
-        'scene-navy': currentCard.tone === 'navy',
-        'scene-butter': currentCard.tone === 'butter',
-        'scene-forest': currentCard.tone === 'forest',
-        'scene-blush': currentCard.tone === 'blush',
-        'scene-sky': currentCard.tone === 'sky',
-        'scene-tomato': currentCard.tone === 'tomato',
-      }"
+      :class="`scene-${currentCard.tone}`"
     />
-    <div class="fixed inset-0 -z-10 bg-black/75" />
+    <div class="fixed inset-0 -z-10 bg-black/45" />
 
     <div class="mx-auto flex max-w-full gap-1" :style="{ width: `${displayWidth}px` }">
       <button
@@ -44,10 +36,54 @@
       </button>
     </div>
 
-    <div ref="stage" class="flex min-h-0 flex-1 items-center justify-center">
+    <div
+      class="mx-auto flex max-w-full items-center gap-2 text-white"
+      :style="{ width: `${displayWidth}px` }"
+    >
+      <span class="mr-auto text-sm font-semibold">Wrapped</span>
+      <button
+        type="button"
+        class="flex min-h-10 shrink-0 items-center gap-2 rounded-full p-2 text-sm font-semibold transition hover:bg-white/10"
+        :class="{ 'bg-primary px-4': isLastCard }"
+        :aria-label="isLastCard ? undefined : 'Share card'"
+        @click="openShare"
+      >
+        <mdicon name="export-variant" :size="22" />
+        <template v-if="isLastCard">Share your year</template>
+      </button>
+      <button
+        v-if="isLastCard"
+        type="button"
+        class="shrink-0 rounded-full p-2 transition hover:bg-white/10"
+        aria-label="Watch again"
+        @click="replay"
+      >
+        <mdicon name="replay" :size="24" />
+      </button>
+      <button
+        v-else
+        type="button"
+        class="shrink-0 rounded-full p-2 transition hover:bg-white/10"
+        :aria-label="isPaused ? 'Play' : 'Pause'"
+        @click="isPaused = !isPaused"
+      >
+        <mdicon :name="isPaused ? 'play' : 'pause'" :size="24" />
+      </button>
+    </div>
+
+    <div ref="stage" class="flex min-h-0 flex-1 items-center justify-center gap-4">
+      <button
+        type="button"
+        class="hidden shrink-0 rounded-full p-1.5 text-white transition hover:bg-white/10 disabled:opacity-30 md:block"
+        aria-label="Previous card"
+        :disabled="currentIndex === 0"
+        @click="previous"
+      >
+        <mdicon name="chevron-left" :size="32" />
+      </button>
       <div
         ref="cardViewport"
-        class="relative isolate shrink-0 cursor-pointer touch-pan-y overflow-hidden rounded-2xl bg-black shadow-2xl select-none"
+        class="relative isolate shrink-0 cursor-pointer touch-pan-y overflow-hidden rounded-2xl select-none"
         :style="{ width: `${displayWidth}px`, height: `${displayHeight}px` }"
         @pointerdown="onPointerDown"
         @pointermove="onPointerMove"
@@ -96,6 +132,7 @@
                 :headline="face.card.headline"
                 :club-name="clubName"
                 :year="year"
+                :number="currentIndex + face.offset + 1"
               >
                 <component :is="face.card.component" v-bind="face.card.props" />
               </WrappedCardFrame>
@@ -107,51 +144,9 @@
           </div>
         </div>
       </div>
-    </div>
-
-    <div class="mx-auto flex max-w-full items-center" :style="{ width: `${displayWidth}px` }">
       <button
         type="button"
-        class="rounded-full p-1.5 text-white transition hover:bg-white/10 disabled:opacity-30"
-        aria-label="Previous card"
-        :disabled="currentIndex === 0"
-        @click="previous"
-      >
-        <mdicon name="chevron-left" :size="32" />
-      </button>
-      <button
-        v-if="isLastCard"
-        type="button"
-        class="ml-auto rounded-full p-2 text-white transition hover:bg-white/10"
-        aria-label="Watch again"
-        @click="replay"
-      >
-        <mdicon name="replay" :size="28" />
-      </button>
-      <button
-        v-else
-        type="button"
-        class="ml-auto rounded-full p-2 text-white transition hover:bg-white/10"
-        :aria-label="isPaused ? 'Play' : 'Pause'"
-        @click="isPaused = !isPaused"
-      >
-        <mdicon :name="isPaused ? 'play' : 'pause'" :size="28" />
-      </button>
-      <v-btn class="mr-auto ml-2 min-h-[44px] px-3" :disabled="isSaving" @click="shareCard">
-        <mdicon
-          :name="canUseNativeShare() ? 'share-variant' : 'download'"
-          :size="20"
-          class="mr-2"
-        />
-        {{
-          isSaving
-            ? "Preparing image…"
-            : `${canUseNativeShare() ? "Share" : "Save"} ${isLastCard ? "your year" : "card"}`
-        }}
-      </v-btn>
-      <button
-        type="button"
-        class="rounded-full p-1.5 text-white transition hover:bg-white/10 disabled:opacity-30"
+        class="hidden shrink-0 rounded-full p-1.5 text-white transition hover:bg-white/10 disabled:opacity-30 md:block"
         aria-label="Next card"
         :disabled="isLastCard"
         @click="next"
@@ -159,6 +154,14 @@
         <mdicon name="chevron-right" :size="32" />
       </button>
     </div>
+
+    <SharePreview
+      v-if="isSharing"
+      :image="image"
+      :file-name="`${fileName}-${currentCard.id}.png`"
+      :title="`${clubName} Wrapped ${year}`"
+      @close="closeShare"
+    />
   </section>
 </template>
 
@@ -169,8 +172,8 @@ import { useToast } from "vue-toastification";
 import { isDefined } from "../../../../lib/checks/checks.js";
 import { CARD_HEIGHT, CARD_WIDTH, renderCardImage } from "../cardImage";
 import { type WrappedCard } from "../wrappedDeck";
+import SharePreview from "./SharePreview.vue";
 import WrappedCardFrame from "./WrappedCardFrame.vue";
-import { useShare } from "@/common/composables/useShare";
 
 const props = defineProps<{
   cards: WrappedCard[];
@@ -312,14 +315,15 @@ const land = (index: number) => {
 /** How long a card is shown before the story moves on by itself. */
 const SCENE_MS = 8000;
 
-const isSaving = ref(false);
+/** The share preview is open over the story. */
+const isSharing = ref(false);
 /** A finger resting on the card holds the story there. */
 const isHolding = ref(false);
 const isHidden = ref(document.hidden);
 const isPaused = ref(prefersReducedMotion());
 const isPlaying = computed(
   () =>
-    !isPaused.value && !isHolding.value && !isSaving.value && !isHidden.value && !isLastCard.value,
+    !isPaused.value && !isHolding.value && !isSharing.value && !isHidden.value && !isLastCard.value,
 );
 
 let clock: ReturnType<typeof setTimeout> | undefined;
@@ -417,7 +421,7 @@ const onPointerCancel = () => {
 };
 
 const onKeydown = (event: KeyboardEvent) => {
-  if (event.altKey || event.ctrlKey || event.metaKey) return;
+  if (isSharing.value || event.altKey || event.ctrlKey || event.metaKey) return;
   if (event.key === "ArrowRight") next();
   else if (event.key === "ArrowLeft") previous();
 };
@@ -429,7 +433,7 @@ onBeforeUnmount(() => {
   clearTimeout(settleTimer);
 });
 
-// --- Saving -----------------------------------------------------------------
+// --- Sharing ----------------------------------------------------------------
 
 const currentFace = ref<HTMLElement>();
 const setFaceElement = (offset: number, element: unknown) => {
@@ -437,29 +441,32 @@ const setFaceElement = (offset: number, element: unknown) => {
 };
 
 const toast = useToast();
-const { shareImage, canUseNativeShare } = useShare();
-const shareCard = async () => {
+const image = ref<Blob>();
+
+const closeShare = () => {
+  isSharing.value = false;
+  image.value = undefined;
+};
+
+const openShare = async () => {
   finishSettling();
   // The image is of the finished card, however much of it has played.
-  revealed.value.add(currentCard.value.id);
-  isSaving.value = true;
+  const { id } = currentCard.value;
+  revealed.value.add(id);
+  isSharing.value = true;
   await nextTick();
   if (!isDefined(currentFace.value)) {
-    isSaving.value = false;
+    closeShare();
     return;
   }
   try {
-    const blob = await renderCardImage(currentFace.value);
-    await shareImage({
-      blob,
-      fileName: `${props.fileName}-${currentCard.value.id}.png`,
-      title: `${props.clubName} Wrapped ${props.year}`,
-    });
+    const rendered = await renderCardImage(currentFace.value);
+    // The preview may have been closed, and the story moved on, while this drew.
+    if (isSharing.value && currentCard.value.id === id) image.value = rendered;
   } catch (error) {
     console.error(error);
+    closeShare();
     toast.error("Couldn't turn this card into an image");
-  } finally {
-    isSaving.value = false;
   }
 };
 </script>

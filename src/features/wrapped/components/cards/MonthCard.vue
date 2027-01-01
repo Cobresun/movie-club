@@ -1,6 +1,6 @@
 <template>
   <div class="flex flex-1 flex-col">
-    <p class="text-scene-accent"><FitText :content="name" :max="64" /></p>
+    <p class="text-scene-accent"><FitText :content="name" :max="88" /></p>
     <div class="mt-3 grid grid-cols-7 gap-1" aria-hidden="true">
       <span
         v-for="(weekday, index) in WEEKDAYS"
@@ -13,7 +13,7 @@
       <div
         v-for="(works, index) in days"
         :key="index"
-        class="bg-scene-ink/10 flex h-[58px] flex-col gap-0.5 overflow-hidden rounded-md"
+        class="bg-scene-ink/10 flex h-[54px] flex-col gap-0.5 overflow-hidden rounded-md"
       >
         <WrappedPoster
           v-for="work in works.slice(0, MAX_PER_DAY)"

@@ -7,7 +7,6 @@ import { ClubType } from "../../../lib/types/generated/db";
 import {
   bookAuthors,
   computeClubConsensus,
-  computeMemberLeaderboard,
   computePickerLeaderboard,
   computeTasteSimilarity,
   computeTopDirectors,
@@ -17,10 +16,10 @@ import {
 } from "../statistics/statsComputers";
 import { isMovieStats, type WorkStatsData } from "../statistics/types";
 import ClosestMatchesCard from "./components/cards/ClosestMatchesCard.vue";
-import CriticsCard from "./components/cards/CriticsCard.vue";
 import DailyGameCard from "./components/cards/DailyGameCard.vue";
 import DecadesCard from "./components/cards/DecadesCard.vue";
 import DivisiveCard from "./components/cards/DivisiveCard.vue";
+import HorrorFilmCard from "./components/cards/HorrorFilmCard.vue";
 import HotTakesCard from "./components/cards/HotTakesCard.vue";
 import IntroCard from "./components/cards/IntroCard.vue";
 import MonthCard from "./components/cards/MonthCard.vue";
@@ -32,6 +31,7 @@ import ScoresCard from "./components/cards/ScoresCard.vue";
 import TasteTwinsCard from "./components/cards/TasteTwinsCard.vue";
 import VolumeCard from "./components/cards/VolumeCard.vue";
 import WallCard from "./components/cards/WallCard.vue";
+import { computeHorrorFilm } from "./horrorFilm";
 import {
   activeMembers,
   computeBusiestMonth,
@@ -45,14 +45,26 @@ import { chunk } from "@/common/chunk";
 import { clubTypeConfig, clubTypeStats } from "@/common/clubType";
 import { asAlbum } from "@/common/clubType/album/data";
 import { DAILY_GAME_NAME } from "@/common/clubType/dailyGame";
-import { asVideoGame } from "@/common/clubType/videoGame/data";
+import { movieReleaseYear } from "@/common/clubType/movie/data";
+import { asVideoGame, videoGameReleaseYear } from "@/common/clubType/videoGame/data";
 import { countLabel } from "@/common/countLabel";
 import { asBook, asMovie, formatRuntime } from "@/common/workDisplay";
 
-export type WrappedTone = "plum" | "navy" | "butter" | "forest" | "blush" | "sky" | "tomato";
+export type WrappedTone =
+  | "house"
+  | "amber"
+  | "rose"
+  | "mint"
+  | "violet"
+  | "duet"
+  | "exit"
+  | "finale";
 
 /** What a card needs of a work to show its poster. */
 export type PosterWork = Pick<WorkStatsData, "id" | "title" | "imageUrl">;
+
+/** A work on the decades card. */
+export type DatedWork = PosterWork & { year: number };
 
 /** One year of one club, assembled once by WrappedView for every card builder. */
 export interface WrappedContext {
@@ -102,9 +114,8 @@ const MIN_WORKS_FOR_MONTH = 2;
 const MIN_PICKS = 2;
 /** Fewer posters than this is the intro's fan again, not a wall. */
 const MIN_WORKS_FOR_WALL = 6;
-/** Below these, a spread of scores or an average is only a handful of numbers. */
+/** Below this, a spread of scores is only a handful of numbers. */
 const MIN_WORKS_FOR_SPREAD = 5;
-const MIN_SCORES_FOR_CRITIC = 3;
 /** With one work, the recap would repeat the intro. */
 const MIN_WORKS_FOR_RECAP = 2;
 const INTRO_POSTERS = 5;
@@ -136,8 +147,8 @@ const total = (ctx: WrappedContext, amount: Amount): number =>
 const intro: WrappedCardDef = {
   key: "intro",
   label: "Club Wrapped",
-  headline: (ctx) => `Your year in ${countNoun(ctx)} is ready.`,
-  tone: "plum",
+  headline: () => "Order, order.",
+  tone: "house",
   component: IntroCard,
   cards: (ctx) => [
     {
@@ -153,8 +164,8 @@ const intro: WrappedCardDef = {
 const busiestMonth: WrappedCardDef = {
   key: "busiest-month",
   label: "Busiest month",
-  headline: () => "Your biggest month was",
-  tone: "navy",
+  headline: () => "Peak attendance:",
+  tone: "violet",
   component: MonthCard,
   cards: (ctx) => {
     const busiest = computeBusiestMonth(ctx.workData);
@@ -163,7 +174,7 @@ const busiestMonth: WrappedCardDef = {
       {
         month: busiest.month,
         days: busiest.days,
-        detail: `${busiest.count} of the year's ${workCount(ctx, ctx.workData.length)}.`,
+        detail: `${busiest.count} of ${workCount(ctx, ctx.workData.length)}`,
       },
     ];
   },
@@ -172,8 +183,8 @@ const busiestMonth: WrappedCardDef = {
 const wall: WrappedCardDef = {
   key: "wall",
   label: "The whole year",
-  headline: (ctx) => `Everything you ${clubTypeConfig(ctx.clubType).finishedVerb}.`,
-  tone: "forest",
+  headline: () => "The agenda.",
+  tone: "mint",
   component: WallCard,
   cards: (ctx) =>
     ctx.workData.length < MIN_WORKS_FOR_WALL
@@ -184,8 +195,8 @@ const wall: WrappedCardDef = {
 const scoreSpread: WrappedCardDef = {
   key: "scores",
   label: "How you scored",
-  headline: () => "How you scored the year.",
-  tone: "blush",
+  headline: () => "The votes are in.",
+  tone: "rose",
   component: ScoresCard,
   cards: (ctx) => {
     const spread = computeScoreSpread(ctx.workData);
@@ -194,42 +205,11 @@ const scoreSpread: WrappedCardDef = {
   },
 };
 
-const critics: WrappedCardDef = {
-  key: "critics",
-  label: "Softest and toughest critics",
-  headline: () => "Same club, very different scorecards.",
-  tone: "plum",
-  component: CriticsCard,
-  cards: (ctx) => {
-    const ranked = computeMemberLeaderboard(ctx.workData, ctx.members).filter(
-      (entry) => entry.reviewCount >= MIN_SCORES_FOR_CRITIC,
-    );
-    const softest = ranked.at(0);
-    const toughest = ranked.at(-1);
-    if (!isDefined(softest) || !isDefined(toughest)) return [];
-    if (softest.averageScore === toughest.averageScore) return [];
-    return [
-      {
-        softest: {
-          title: "Biggest softie",
-          member: softest.member,
-          average: softest.averageScore,
-        },
-        toughest: {
-          title: "Toughest crowd",
-          member: toughest.member,
-          average: toughest.averageScore,
-        },
-      },
-    ];
-  },
-};
-
 const bestPicker: WrappedCardDef = {
   key: "best-picker",
   label: "Best picker",
-  headline: () => "Whose picks landed best? Take a bow,",
-  tone: "navy",
+  headline: () => "Should pick more often:",
+  tone: "violet",
   component: PickersCard,
   cards: (ctx) => {
     const [winner, ...others] = computePickerLeaderboard(ctx.workData, ctx.members).filter(
@@ -243,8 +223,8 @@ const bestPicker: WrappedCardDef = {
 const dailyGame: WrappedCardDef = {
   key: "daily-game",
   label: DAILY_GAME_NAME,
-  headline: () => `Your ${DAILY_GAME_NAME} champion is`,
-  tone: "sky",
+  headline: () => `${DAILY_GAME_NAME} champion:`,
+  tone: "amber",
   component: DailyGameCard,
   cards: (ctx) => {
     const players = ctx.dailyGameStandings
@@ -260,8 +240,8 @@ const dailyGame: WrappedCardDef = {
 const topPicks: WrappedCardDef = {
   key: "top-picks",
   label: "Top picks",
-  headline: () => "And the top billing goes to",
-  tone: "plum",
+  headline: () => "Approved.",
+  tone: "house",
   component: RankedWorksCard,
   cards: (ctx) => {
     const { top } = computePicks(ctx.workData);
@@ -269,11 +249,23 @@ const topPicks: WrappedCardDef = {
   },
 };
 
+const horrorFilm: WrappedCardDef = {
+  key: "horror-film",
+  label: "In order of disappearance",
+  headline: () => "In order of",
+  tone: "exit",
+  component: HorrorFilmCard,
+  cards: (ctx) => {
+    const film = computeHorrorFilm(ctx.workData, ctx.members, countNoun(ctx));
+    return isDefined(film) ? [{ film }] : [];
+  },
+};
+
 const bottomPicks: WrappedCardDef = {
   key: "bottom-picks",
   label: "Bottom picks",
-  headline: () => "We don't talk about these.",
-  tone: "blush",
+  headline: () => "Never again.",
+  tone: "rose",
   component: RankedWorksCard,
   cards: (ctx) => {
     const { bottom } = computePicks(ctx.workData);
@@ -284,8 +276,8 @@ const bottomPicks: WrappedCardDef = {
 const mostDivisive: WrappedCardDef = {
   key: "most-divisive",
   label: "Most divisive",
-  headline: () => "Nobody could agree on this one.",
-  tone: "butter",
+  headline: () => "Split the room.",
+  tone: "amber",
   component: DivisiveCard,
   cards: (ctx) => {
     if (ctx.workData.length < MIN_WORKS_FOR_DIVISIVE) return [];
@@ -306,8 +298,8 @@ const mostDivisive: WrappedCardDef = {
 const hotTakes: WrappedCardDef = {
   key: "hot-takes",
   label: "Hot takes",
-  headline: () => "Hot takes, still warm.",
-  tone: "tomato",
+  headline: () => "Objections.",
+  tone: "rose",
   component: HotTakesCard,
   cards: (ctx) =>
     paginate(computeHotTakes(ctx.workData, ctx.members), HOT_TAKES_PER_CARD).map((takes) => ({
@@ -318,8 +310,8 @@ const hotTakes: WrappedCardDef = {
 const tasteTwins: WrappedCardDef = {
   key: "taste-twins",
   label: "Who agreed with whom",
-  headline: () => "Some of you share a brain.",
-  tone: "sky",
+  headline: () => "Inseparable.",
+  tone: "duet",
   component: TasteTwinsCard,
   cards: (ctx) => {
     const { mostSimilar, leastSimilar } = computeTasteSimilarity(ctx.workData, ctx.members);
@@ -342,8 +334,8 @@ const tasteTwins: WrappedCardDef = {
 const closestMatches: WrappedCardDef = {
   key: "closest-matches",
   label: "Closest matches",
-  headline: () => "Who to call when you want to be agreed with.",
-  tone: "forest",
+  headline: () => "Allies.",
+  tone: "mint",
   component: ClosestMatchesCard,
   // Leave out the pair the taste-twins card just showed; in a two-member club
   // that is the only pair, so the card disappears.
@@ -387,8 +379,8 @@ function longestWork(ctx: WrappedContext, amount: Amount, format: (value: number
 const hoursWatched: WrappedCardDef = {
   key: "hours-watched",
   label: "Time together",
-  headline: () => "That's a lot of time in the dark.",
-  tone: "butter",
+  headline: () => "Time served.",
+  tone: "amber",
   component: VolumeCard,
   cards: (ctx) => {
     const minutes = total(ctx, runtimeMinutes);
@@ -399,11 +391,8 @@ const hoursWatched: WrappedCardDef = {
       {
         value: Math.round(minutes / 60),
         unit: "hours watched",
-        detail:
-          days >= 1
-            ? `${movies}, or ${days.toFixed(1)} days of non-stop viewing.`
-            : `Across ${movies}.`,
-        blocks: ctx.workData.map((work) => runtimeMinutes(work) ?? 0),
+        detail: days >= 1 ? `That's ${days.toFixed(1)} days straight.` : `Across ${movies}.`,
+        amounts: ctx.workData.map((work) => runtimeMinutes(work) ?? 0),
         longest: longestWork(ctx, runtimeMinutes, formatRuntime),
       },
     ];
@@ -413,8 +402,8 @@ const hoursWatched: WrappedCardDef = {
 const pagesRead: WrappedCardDef = {
   key: "pages-read",
   label: "Time together",
-  headline: () => "That's a lot of pages turned.",
-  tone: "butter",
+  headline: () => "Time served.",
+  tone: "amber",
   component: VolumeCard,
   cards: (ctx) => {
     const pages = total(ctx, pageCount);
@@ -424,7 +413,7 @@ const pagesRead: WrappedCardDef = {
         value: pages,
         unit: "pages read",
         detail: `Across ${workCount(ctx, ctx.workData.length)}.`,
-        blocks: ctx.workData.map((work) => pageCount(work) ?? 0),
+        amounts: ctx.workData.map((work) => pageCount(work) ?? 0),
         longest: longestWork(ctx, pageCount, (count) => countLabel(count, "page")),
       },
     ];
@@ -436,18 +425,16 @@ function decadesCard(releaseYear: (work: WorkStatsData) => number | undefined): 
   return {
     key: "decades",
     label: "Decades",
-    headline: () => "You didn't stay in one decade.",
-    tone: "sky",
+    headline: () => "Time travel.",
+    tone: "mint",
     component: DecadesCard,
     cards: (ctx) => {
-      const dated = ctx.workData
-        .map((work) => ({
-          title: work.title,
-          imageUrl: work.imageUrl,
-          year: releaseYear(work) ?? Number.NaN,
-        }))
-        .filter((work) => !Number.isNaN(work.year));
-      const decades = computeDecades(dated.map((work) => work.year));
+      const dated = ctx.workData.flatMap((work) => {
+        const year = releaseYear(work);
+        if (!isDefined(year)) return [];
+        return [{ id: work.id, title: work.title, imageUrl: work.imageUrl, year }];
+      });
+      const decades = computeDecades(dated);
       if (decades.length < 2) return [];
       const oldest = dated.reduce((first, work) => (work.year < first.year ? work : first));
       return [{ oldest, decades }];
@@ -455,12 +442,9 @@ function decadesCard(releaseYear: (work: WorkStatsData) => number | undefined): 
   };
 }
 
-/** The year of an ISO date; NaN when there is none. */
-const isoYear = (date: string | undefined): number => Number.parseInt(date ?? "", 10);
-
-const movieDecades = decadesCard((work) => isoYear(asMovie(work.externalData)?.release_date));
+const movieDecades = decadesCard((work) => movieReleaseYear(asMovie(work.externalData)));
 const bookDecades = decadesCard((work) => asBook(work.externalData)?.firstPublishYear);
-const gameDecades = decadesCard((work) => isoYear(asVideoGame(work.externalData)?.releaseDate));
+const gameDecades = decadesCard((work) => videoGameReleaseYear(asVideoGame(work.externalData)));
 const albumDecades = decadesCard((work) => asAlbum(work.externalData)?.releaseYear);
 
 const movieDirectors = (work: WorkStatsData): readonly string[] =>
@@ -469,8 +453,8 @@ const movieDirectors = (work: WorkStatsData): readonly string[] =>
 const topDirector: WrappedCardDef = {
   key: "top-director",
   label: "Most-watched director",
-  headline: () => "You kept coming back to",
-  tone: "navy",
+  headline: () => "Honorary member:",
+  tone: "violet",
   component: PersonCard,
   cards: (ctx) =>
     personCard(ctx, computeTopDirectors(ctx.workData.filter(isMovieStats)).at(0), movieDirectors),
@@ -479,8 +463,8 @@ const topDirector: WrappedCardDef = {
 const topAuthor: WrappedCardDef = {
   key: "top-author",
   label: "Most-read author",
-  headline: () => "You kept coming back to",
-  tone: "navy",
+  headline: () => "Honorary member:",
+  tone: "violet",
   component: PersonCard,
   cards: (ctx) => personCard(ctx, computeTopNames(ctx.workData, bookAuthors).at(0), bookAuthors),
 };
@@ -488,8 +472,8 @@ const topAuthor: WrappedCardDef = {
 const topDeveloper: WrappedCardDef = {
   key: "top-developer",
   label: "Most-played developer",
-  headline: () => "You kept coming back to",
-  tone: "navy",
+  headline: () => "Honorary member:",
+  tone: "violet",
   component: PersonCard,
   cards: (ctx) =>
     personCard(ctx, computeTopNames(ctx.workData, gameDevelopers).at(0), gameDevelopers),
@@ -505,8 +489,8 @@ function recapCard(volume: (ctx: WrappedContext) => RecapStat | undefined): Wrap
   return {
     key: "recap",
     label: "The recap",
-    headline: (ctx) => `${ctx.year} in ${countNoun(ctx)}, wrapped.`,
-    tone: "tomato",
+    headline: () => "Meeting adjourned.",
+    tone: "finale",
     component: RecapCard,
     cards: (ctx) => {
       if (ctx.workData.length < MIN_WORKS_FOR_RECAP) return [];
@@ -547,7 +531,6 @@ const scoresRecap = recapCard(scoresGiven);
 /** What the members made of it, and of each other: the same for every club type. */
 const verdicts: WrappedCardDef[] = [
   scoreSpread,
-  critics,
   mostDivisive,
   hotTakes,
   tasteTwins,
@@ -556,6 +539,7 @@ const verdicts: WrappedCardDef[] = [
   bottomPicks,
   bestPicker,
   topPicks,
+  horrorFilm,
 ];
 
 /** The card order per club type: what the club got through, then the verdicts on it. */
