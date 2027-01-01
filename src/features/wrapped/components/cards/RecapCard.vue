@@ -9,7 +9,9 @@
         :style="{ '--at': '700ms', '--i': index, '--step': '150ms' }"
       >
         <dt class="text-xs">{{ stat.label }}</dt>
-        <dd class="font-display text-scene-accent text-3xl font-extrabold">{{ stat.value }}</dd>
+        <dd class="font-display text-scene-accent text-5xl leading-none font-extrabold">
+          {{ stat.value }}
+        </dd>
       </div>
     </dl>
     <section v-if="hasElements(top)" aria-label="Top picks">

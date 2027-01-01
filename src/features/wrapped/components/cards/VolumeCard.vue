@@ -1,33 +1,31 @@
 <template>
   <div class="flex flex-1 flex-col">
-    <div class="flex flex-col gap-1" aria-hidden="true">
-      <div v-for="(row, rowIndex) in rows" :key="rowIndex" class="flex h-5">
+    <div class="border-scene-ink/40 flex h-40 items-end border-b-2" aria-hidden="true">
+      <div
+        v-for="(amount, index) in amounts"
+        :key="index"
+        class="reveal-grow-y flex-1 px-px"
+        :style="{
+          height: `${(amount / tallest) * 100}%`,
+          '--at': '300ms',
+          '--i': index,
+          '--step': `${step}ms`,
+        }"
+      >
         <div
-          v-for="piece in row"
-          :key="piece.index"
-          class="reveal-grow-x px-px"
-          :style="{
-            width: `${piece.percent}%`,
-            '--at': '300ms',
-            '--i': piece.index,
-            '--step': `${step}ms`,
-          }"
-        >
-          <div
-            class="h-full rounded-xs"
-            :class="piece.index === longestIndex ? 'bg-scene-accent' : 'bg-scene-ink/25'"
-          />
-        </div>
+          class="h-full rounded-t-xs"
+          :class="index === longest?.index ? 'bg-scene-accent' : 'bg-scene-ink/30'"
+        />
       </div>
     </div>
     <p class="mt-auto pt-4">
-      <FitText :content="value.toLocaleString('en-US')" :max="130" :style="{ '--at': '900ms' }" />
-      <FitText :content="unit" :max="44" :style="{ '--at': '1050ms' }" />
+      <FitText :content="value.toLocaleString('en-US')" :max="120" :style="{ '--at': '900ms' }" />
+      <FitText :content="unit" :max="64" :style="{ '--at': '1050ms' }" />
     </p>
-    <div class="reveal-fade mt-3 text-base leading-snug" :style="{ '--at': '1600ms' }">
+    <div class="reveal-fade mt-2 text-sm leading-snug" :style="{ '--at': '1600ms' }">
       <p>{{ detail }}</p>
       <p v-if="isDefined(longest)">
-        The red block is the longest: <strong>{{ longest.title }}</strong
+        Tallest bar: <strong>{{ longest.title }}</strong
         >, {{ longest.amount }}.
       </p>
     </div>
@@ -38,27 +36,21 @@
 import { computed } from "vue";
 
 import { isDefined } from "../../../../../lib/checks/checks.js";
-import { layoutStrip } from "../../wrapped";
 import FitText from "../FitText.vue";
 
-const BLOCKS_PER_ROW = 6;
-const MAX_ROWS = 9;
-/** How long the blocks take to lay down, however many there are. */
-const LAYING_MS = 1200;
+/** How long the skyline takes to go up, however many works built it. */
+const BUILDING_MS = 1200;
 
-const { blocks, longest } = defineProps<{
+const { amounts, longest } = defineProps<{
   value: number;
   unit: string;
   detail: string;
-  /** Each work's share of the total, in the order the club got to them. */
-  blocks: number[];
+  /** What each work added to the total, in the order the club got to them. */
+  amounts: number[];
   /** Left out when there is nothing to be longer than. */
   longest: { index: number; title: string; amount: string } | undefined;
 }>();
 
-const rows = computed(() =>
-  layoutStrip(blocks, Math.min(MAX_ROWS, Math.ceil(blocks.length / BLOCKS_PER_ROW))),
-);
-const step = computed(() => LAYING_MS / blocks.length);
-const longestIndex = computed(() => longest?.index);
+const tallest = computed(() => Math.max(...amounts));
+const step = computed(() => BUILDING_MS / amounts.length);
 </script>

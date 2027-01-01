@@ -24,7 +24,7 @@
             }"
           />
         </div>
-        <span class="font-display w-9 shrink-0 text-right text-sm font-extrabold">{{
+        <span class="font-display w-9 shrink-0 text-right text-xl font-extrabold">{{
           entry.score
         }}</span>
       </li>

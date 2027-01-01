@@ -1,6 +1,6 @@
 <template>
   <div class="flex flex-1 flex-col">
-    <p class="text-scene-accent"><FitText :content="name" :max="48" /></p>
+    <p class="text-scene-accent"><FitText :content="name" :max="72" /></p>
     <p class="reveal-fade mt-1 text-base" :style="{ '--at': '300ms' }">
       {{ workCount }} {{ countNoun }} · {{ averageScore.toFixed(1) }} avg
     </p>
@@ -9,13 +9,13 @@
       :title="name"
       :image-url="imageUrl"
       decorative
-      class="reveal-pop my-auto h-54 w-36 self-center shadow-lg"
+      class="reveal-pop my-auto h-42 w-28 self-center shadow-lg"
       :style="{ '--at': '450ms' }"
     />
     <v-avatar
       v-else
       :name="name"
-      :size="150"
+      :size="130"
       class="reveal-pop my-auto self-center"
       :style="{ '--at': '450ms' }"
     />

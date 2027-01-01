@@ -2,7 +2,7 @@
   <section
     v-if="isDefined(newYear)"
     aria-labelledby="wrapped-season-heading"
-    class="scene-plum bg-scene text-scene-ink mb-4 flex items-center gap-3 rounded-lg p-3 text-left md:mx-6"
+    class="scene-house bg-scene text-scene-ink mb-4 flex items-center gap-3 rounded-lg p-3 text-left md:mx-6"
   >
     <mdicon name="creation" :size="28" class="text-scene-accent shrink-0" />
     <div class="min-w-0 grow">

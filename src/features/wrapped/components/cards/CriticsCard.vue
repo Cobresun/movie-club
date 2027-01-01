@@ -16,12 +16,12 @@
       <div class="min-w-0 flex-1" :style="{ '--at': `${500 + index * 900}ms` }">
         <p class="reveal-fade text-sm">{{ critic.title }}</p>
         <p class="reveal-fade truncate text-xl font-bold">{{ firstName(critic.member.name) }}</p>
-        <p class="text-scene-accent"><FitText :content="critic.average.toFixed(1)" :max="56" /></p>
+        <p class="text-scene-accent"><FitText :content="critic.average.toFixed(1)" :max="72" /></p>
         <p class="reveal-fade text-xs">average score</p>
       </div>
     </section>
-    <p class="reveal-fade text-base" :style="{ '--at': '2200ms' }">
-      That's {{ gap.toFixed(1) }} points between them, on average.
+    <p class="reveal-fade text-sm" :style="{ '--at': '2200ms' }">
+      {{ gap.toFixed(1) }} points apart, still on speaking terms.
     </p>
   </div>
 </template>

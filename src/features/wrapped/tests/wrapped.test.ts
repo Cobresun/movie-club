@@ -5,7 +5,6 @@ import {
   computePicks,
   computeBusiestMonth,
   isWrappedSeason,
-  layoutStrip,
   newWrappedYear,
   isYearReleased,
   worksInYear,
@@ -161,20 +160,5 @@ describe("computeBusiestMonth", () => {
     expect(busiest?.month).toStrictEqual(new Date("2025-02-01T00:00:00.000Z"));
     expect(busiest?.days).toHaveLength(28);
     expect(busiest?.days.at(-1)).toStrictEqual(works.slice(0, 2));
-  });
-});
-
-describe("layoutStrip", () => {
-  it("carries an amount past the end of a row on to the next", () => {
-    expect(layoutStrip([30, 40, 30], 2)).toStrictEqual([
-      [
-        { index: 0, percent: 60 },
-        { index: 1, percent: 40 },
-      ],
-      [
-        { index: 1, percent: 40 },
-        { index: 2, percent: 60 },
-      ],
-    ]);
   });
 });

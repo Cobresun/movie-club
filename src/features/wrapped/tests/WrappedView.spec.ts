@@ -204,12 +204,12 @@ describe("WrappedView", () => {
 
     await user.click(await screen.findByRole("button", { name: "Card 7: Who agreed with whom" }));
     const pairs = await screen.findByRole("group", { name: "7 of 11: Who agreed with whom" });
-    expect(within(pairs).getByRole("region", { name: "Taste twins" })).toHaveTextContent(
+    expect(within(pairs).getByRole("region", { name: "Voting bloc" })).toHaveTextContent(
       "dev & user",
     );
-    expect(within(pairs).getByRole("region", { name: "Most at odds" })).toHaveTextContent(
-      "user & cole",
-    );
+    expect(
+      within(pairs).getByRole("region", { name: "Opposite sides of the aisle" }),
+    ).toHaveTextContent("user & cole");
 
     await user.click(screen.getByRole("button", { name: "Next card" }));
     const matches = await screen.findByRole("group", { name: "8 of 11: Closest matches" });
@@ -301,10 +301,10 @@ describe("WrappedView", () => {
 
     it("sets the softest critic against the toughest", async () => {
       const card = await openCard(/critics/);
-      expect(within(card).getByRole("region", { name: "Biggest softie" })).toHaveTextContent(
+      expect(within(card).getByRole("region", { name: "The softie" })).toHaveTextContent(
         /dev\s*7\.8/,
       );
-      expect(within(card).getByRole("region", { name: "Toughest crowd" })).toHaveTextContent(
+      expect(within(card).getByRole("region", { name: "The skeptic" })).toHaveTextContent(
         /cole\s*5\.0/,
       );
     });

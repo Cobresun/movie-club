@@ -1,8 +1,8 @@
 <template>
   <div class="flex flex-1 flex-col">
     <div class="flex items-center gap-4">
-      <p class="text-scene-accent w-36 shrink-0">
-        <FitText :content="average.toFixed(1)" :max="84" />
+      <p class="text-scene-accent w-32 shrink-0">
+        <FitText :content="average.toFixed(1)" :max="110" />
       </p>
       <p class="reveal-fade text-sm leading-snug" :style="{ '--at': '300ms' }">
         average across {{ countLabel(count, "score") }}.<br />Most often around
@@ -11,7 +11,7 @@
       </p>
     </div>
     <ul
-      class="border-scene-ink mt-auto flex h-80 items-end gap-1 border-b-2"
+      class="border-scene-ink mt-auto flex h-72 items-end gap-1 border-b-2"
       aria-label="Scores given"
     >
       <li

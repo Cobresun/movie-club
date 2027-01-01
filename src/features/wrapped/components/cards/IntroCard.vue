@@ -1,10 +1,12 @@
 <template>
   <div class="flex flex-1 flex-col">
-    <p class="text-scene-accent">
-      <FitText :content="String(year)" :max="120" />
-      <FitText content="wrapped" :max="120" :style="{ '--at': '150ms' }" />
-    </p>
-    <div class="relative mt-auto h-56" aria-hidden="true">
+    <MarqueeSign>
+      <p class="text-scene-accent">
+        <FitText :content="String(year)" :max="140" />
+        <FitText content="wrapped" :max="76" :style="{ '--at': '150ms' }" />
+      </p>
+    </MarqueeSign>
+    <div class="relative mt-auto h-34" aria-hidden="true">
       <WrappedPoster
         v-for="(work, index) in fan"
         :key="work.id"
@@ -21,13 +23,21 @@
         }"
       />
     </div>
-    <dl class="mt-5 flex gap-8">
-      <div class="reveal-fade flex flex-col-reverse justify-end" :style="{ '--at': '1100ms' }">
-        <dt class="text-sm">{{ countLabel }}</dt>
+    <dl class="mt-3 flex justify-between gap-3">
+      <div
+        class="reveal-fade flex flex-row-reverse items-baseline justify-end gap-2"
+        :style="{ '--at': '1100ms' }"
+      >
+        <dt class="text-sm whitespace-nowrap">{{ countLabel }}</dt>
         <dd class="font-display text-3xl font-extrabold">{{ workCount }}</dd>
       </div>
-      <div class="reveal-fade flex flex-col-reverse justify-end" :style="{ '--at': '1250ms' }">
-        <dt class="text-sm">{{ memberCount === 1 ? "member" : "members" }} scoring</dt>
+      <div
+        class="reveal-fade flex flex-row-reverse items-baseline justify-end gap-2"
+        :style="{ '--at': '1250ms' }"
+      >
+        <dt class="text-sm whitespace-nowrap">
+          {{ memberCount === 1 ? "member" : "members" }} scoring
+        </dt>
         <dd class="font-display text-3xl font-extrabold">{{ memberCount }}</dd>
       </div>
     </dl>
@@ -39,11 +49,12 @@ import { computed } from "vue";
 
 import { type PosterWork } from "../../wrappedDeck";
 import FitText from "../FitText.vue";
+import MarqueeSign from "../MarqueeSign.vue";
 import WrappedPoster from "../WrappedPoster.vue";
 
 const LINE_WIDTH = 312;
 /** Poster widths by distance from the middle of the fan. */
-const WIDTHS = [136, 108, 84];
+const WIDTHS = [90, 76, 62];
 
 const { posters } = defineProps<{
   year: number;

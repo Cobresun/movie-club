@@ -4,20 +4,12 @@
     aria-roledescription="carousel"
     :aria-label="`${clubName} Wrapped ${year}`"
   >
-    <!-- The room takes on the scene's colour, with the lights down. -->
+    <!-- The room takes on the scene's colour, darker than the lit card. -->
     <div
       class="bg-scene fixed inset-0 -z-10 transition-colors duration-700"
-      :class="{
-        'scene-plum': currentCard.tone === 'plum',
-        'scene-navy': currentCard.tone === 'navy',
-        'scene-butter': currentCard.tone === 'butter',
-        'scene-forest': currentCard.tone === 'forest',
-        'scene-blush': currentCard.tone === 'blush',
-        'scene-sky': currentCard.tone === 'sky',
-        'scene-tomato': currentCard.tone === 'tomato',
-      }"
+      :class="`scene-${currentCard.tone}`"
     />
-    <div class="fixed inset-0 -z-10 bg-black/75" />
+    <div class="fixed inset-0 -z-10 bg-black/45" />
 
     <div class="mx-auto flex max-w-full gap-1" :style="{ width: `${displayWidth}px` }">
       <button
@@ -47,7 +39,7 @@
     <div ref="stage" class="flex min-h-0 flex-1 items-center justify-center">
       <div
         ref="cardViewport"
-        class="relative isolate shrink-0 cursor-pointer touch-pan-y overflow-hidden rounded-2xl bg-black shadow-2xl select-none"
+        class="relative isolate shrink-0 cursor-pointer touch-pan-y overflow-hidden rounded-2xl select-none"
         :style="{ width: `${displayWidth}px`, height: `${displayHeight}px` }"
         @pointerdown="onPointerDown"
         @pointermove="onPointerMove"
@@ -96,6 +88,7 @@
                 :headline="face.card.headline"
                 :club-name="clubName"
                 :year="year"
+                :number="currentIndex + face.offset + 1"
               >
                 <component :is="face.card.component" v-bind="face.card.props" />
               </WrappedCardFrame>

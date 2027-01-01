@@ -26,7 +26,7 @@
         </p>
       </div>
       <span
-        class="font-display text-scene-accent reveal-pop shrink-0 text-xl font-extrabold"
+        class="font-display text-scene-accent reveal-pop shrink-0 text-3xl font-extrabold"
         :style="{ '--at': '600ms' }"
       >
         {{ signedGap(take.gap) }}
