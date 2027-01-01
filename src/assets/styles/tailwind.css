@@ -17,6 +17,8 @@
   --grid-template-columns-leftHeader: auto 1fr;
 
   --font-default: "Poppins", sans-serif;
+  /* Wrapped's numbers and names; only its 800 weight is loaded. */
+  --font-display: "Unbounded", "Poppins", sans-serif;
 
   /* Motion tokens — the single source of truth for animation timing.
      Utilities (duration-fast, ...) reference them; SFC <style> blocks use
@@ -171,6 +173,147 @@
 }
 .reveal-init:not(.reveal-visible) .animate-bar-grow {
   animation-play-state: paused;
+}
+
+/* Wrapped scenes: each is one flat colour with an ink and an accent. The
+   accent is for display-size type and shapes; on some scenes it is too close
+   to the background for small text. */
+@theme inline {
+  --color-scene: var(--scene);
+  --color-scene-ink: var(--scene-ink);
+  --color-scene-accent: var(--scene-accent);
+}
+.scene-plum {
+  --scene: #3b1139;
+  --scene-ink: #fff1e0;
+  --scene-accent: #ff9466;
+}
+.scene-navy {
+  --scene: #16205a;
+  --scene-ink: #fff1e0;
+  --scene-accent: #ffc24b;
+}
+.scene-butter {
+  --scene: #ffcb47;
+  --scene-ink: #3b1139;
+  --scene-accent: #b92a18;
+}
+.scene-forest {
+  --scene: #0d4b3e;
+  --scene-ink: #fff1e0;
+  --scene-accent: #ffcb47;
+}
+.scene-blush {
+  --scene: #ffb9c6;
+  --scene-ink: #4a0f2b;
+  --scene-accent: #b8184a;
+}
+.scene-sky {
+  --scene: #afd6f5;
+  --scene-ink: #16205a;
+  --scene-accent: #2c3fc7;
+}
+.scene-tomato {
+  --scene: #c22f1c;
+  --scene-ink: #fff1e0;
+  --scene-accent: #ffd56b;
+}
+
+/* Wrapped reveals. A scene's pieces arrive one after another: --at is when the
+   group starts, --step the gap between its items and --i an item's place. The
+   card's data-reveal holds them at their first frame until it faces the
+   viewer, and drops the animation once it has been seen or is being saved. */
+@keyframes reveal-rise {
+  from {
+    transform: translateY(110%);
+  }
+}
+@keyframes reveal-pop {
+  from {
+    transform: scale(0);
+  }
+}
+@keyframes reveal-fade {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+}
+@keyframes reveal-from-left {
+  from {
+    opacity: 0;
+    transform: translateX(-160px) rotate(-60deg);
+  }
+}
+@keyframes reveal-from-right {
+  from {
+    opacity: 0;
+    transform: translateX(160px) rotate(60deg);
+  }
+}
+@keyframes reveal-grow-x {
+  from {
+    transform: scaleX(0);
+  }
+}
+@keyframes reveal-grow-y {
+  from {
+    transform: scaleY(0);
+  }
+}
+.reveal-rise,
+.reveal-pop,
+.reveal-fade,
+.reveal-from-left,
+.reveal-from-right,
+.reveal-grow-x,
+.reveal-grow-y {
+  animation: reveal-fade 500ms var(--ease-emphasized) both;
+  animation-delay: calc(var(--at, 0ms) + var(--i, 0) * var(--step, 80ms));
+}
+.reveal-rise {
+  animation-name: reveal-rise;
+  animation-duration: 760ms;
+}
+.reveal-pop {
+  animation-name: reveal-pop;
+  animation-timing-function: var(--ease-spring);
+}
+.reveal-from-left,
+.reveal-from-right {
+  animation-duration: 900ms;
+  animation-timing-function: var(--ease-spring);
+}
+.reveal-from-left {
+  animation-name: reveal-from-left;
+}
+.reveal-from-right {
+  animation-name: reveal-from-right;
+}
+.reveal-grow-x {
+  animation-name: reveal-grow-x;
+  transform-origin: left;
+}
+.reveal-grow-y {
+  animation-name: reveal-grow-y;
+  transform-origin: bottom;
+}
+[data-reveal="waiting"] [class*="reveal-"] {
+  animation-play-state: paused;
+}
+[data-reveal="done"] [class*="reveal-"] {
+  animation: none;
+}
+
+/* The story's progress bar, filling over the time a scene is shown. */
+@keyframes scene-progress {
+  from {
+    transform: scaleX(0);
+  }
+}
+.animate-scene-progress {
+  transform-origin: left;
+  animation: scene-progress var(--scene-time) linear both;
 }
 
 html {

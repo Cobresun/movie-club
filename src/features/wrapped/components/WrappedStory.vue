@@ -4,6 +4,21 @@
     aria-roledescription="carousel"
     :aria-label="`${clubName} Wrapped ${year}`"
   >
+    <!-- The room takes on the scene's colour, with the lights down. -->
+    <div
+      class="bg-scene fixed inset-0 -z-10 transition-colors duration-700"
+      :class="{
+        'scene-plum': currentCard.tone === 'plum',
+        'scene-navy': currentCard.tone === 'navy',
+        'scene-butter': currentCard.tone === 'butter',
+        'scene-forest': currentCard.tone === 'forest',
+        'scene-blush': currentCard.tone === 'blush',
+        'scene-sky': currentCard.tone === 'sky',
+        'scene-tomato': currentCard.tone === 'tomato',
+      }"
+    />
+    <div class="fixed inset-0 -z-10 bg-black/75" />
+
     <div class="mx-auto flex max-w-full gap-1" :style="{ width: `${displayWidth}px` }">
       <button
         v-for="(card, index) in cards"
@@ -14,10 +29,18 @@
         :aria-current="index === currentIndex ? 'step' : undefined"
         @click="jumpTo(index)"
       >
-        <span
-          class="duration-base ease-standard block h-1 rounded-full transition-colors"
-          :class="index <= currentIndex ? 'bg-white' : 'bg-white/25'"
-        />
+        <span class="block h-1 overflow-hidden rounded-full bg-white/25">
+          <span
+            v-if="index <= currentIndex"
+            :key="`${playthrough}-${index === currentIndex}`"
+            class="block h-full bg-white"
+            :class="{ 'animate-scene-progress': index === currentIndex && !isLastCard }"
+            :style="{
+              '--scene-time': `${SCENE_MS}ms`,
+              animationPlayState: isPlaying ? 'running' : 'paused',
+            }"
+          />
+        </span>
       </button>
     </div>
 
@@ -57,6 +80,7 @@
                 backfaceVisibility: 'hidden',
                 transform: `rotateY(${face.offset * 90}deg) translateZ(${CARD_WIDTH / 2}px)`,
               }"
+              :data-reveal="revealState(face)"
               :aria-hidden="face.offset === 0 ? undefined : 'true'"
               :inert="face.offset !== 0"
             >
@@ -69,23 +93,11 @@
                     : undefined
                 "
                 :tone="face.card.tone"
-                :title="face.card.label"
+                :headline="face.card.headline"
                 :club-name="clubName"
                 :year="year"
               >
-                <TriviaCard
-                  v-if="face.card.kind === 'trivia'"
-                  :trivia="face.card.trivia"
-                  :chosen-id="answers[face.card.id]"
-                  @choose="(optionId) => (answers[face.card.id] = optionId)"
-                />
-                <TriviaScoreCard
-                  v-else-if="face.card.kind === 'score'"
-                  :correct-count="correctCount"
-                  :answered-count="Object.keys(answers).length"
-                  :question-count="face.card.questionCount"
-                />
-                <component :is="face.card.component" v-else v-bind="face.card.props" />
+                <component :is="face.card.component" v-bind="face.card.props" />
               </WrappedCardFrame>
               <div
                 class="pointer-events-none absolute inset-0 bg-black"
@@ -107,19 +119,41 @@
       >
         <mdicon name="chevron-left" :size="32" />
       </button>
-      <v-btn class="mx-auto min-h-[44px] px-3" :disabled="isSaving" @click="shareCard">
+      <button
+        v-if="isLastCard"
+        type="button"
+        class="ml-auto rounded-full p-2 text-white transition hover:bg-white/10"
+        aria-label="Watch again"
+        @click="replay"
+      >
+        <mdicon name="replay" :size="28" />
+      </button>
+      <button
+        v-else
+        type="button"
+        class="ml-auto rounded-full p-2 text-white transition hover:bg-white/10"
+        :aria-label="isPaused ? 'Play' : 'Pause'"
+        @click="isPaused = !isPaused"
+      >
+        <mdicon :name="isPaused ? 'play' : 'pause'" :size="28" />
+      </button>
+      <v-btn class="mr-auto ml-2 min-h-[44px] px-3" :disabled="isSaving" @click="shareCard">
         <mdicon
           :name="canUseNativeShare() ? 'share-variant' : 'download'"
           :size="20"
           class="mr-2"
         />
-        {{ isSaving ? "Preparing image…" : canUseNativeShare() ? "Share card" : "Save card" }}
+        {{
+          isSaving
+            ? "Preparing image…"
+            : `${canUseNativeShare() ? "Share" : "Save"} ${isLastCard ? "your year" : "card"}`
+        }}
       </v-btn>
       <button
         type="button"
         class="rounded-full p-1.5 text-white transition hover:bg-white/10 disabled:opacity-30"
         aria-label="Next card"
-        :disabled="currentIndex === cards.length - 1"
+        :disabled="isLastCard"
         @click="next"
       >
         <mdicon name="chevron-right" :size="32" />
@@ -129,14 +163,12 @@
 </template>
 
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, ref } from "vue";
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { useToast } from "vue-toastification";
 
 import { isDefined } from "../../../../lib/checks/checks.js";
 import { CARD_HEIGHT, CARD_WIDTH, renderCardImage } from "../cardImage";
 import { type WrappedCard } from "../wrappedDeck";
-import TriviaCard from "./cards/TriviaCard.vue";
-import TriviaScoreCard from "./cards/TriviaScoreCard.vue";
 import WrappedCardFrame from "./WrappedCardFrame.vue";
 import { useShare } from "@/common/composables/useShare";
 
@@ -184,24 +216,29 @@ const FLICK_VELOCITY = 0.5;
 const EDGE_RESISTANCE = 0.2;
 // Pixels a pointer may drift and still count as a tap.
 const TAP_SLOP = 10;
+/** A press this long was to hold the story still, so letting go doesn't turn the card. */
+const HOLD_MS = 400;
 
 type Direction = -1 | 0 | 1;
 
 const currentIndex = ref(0);
 const currentCard = computed(() => props.cards[currentIndex.value]);
+const isLastCard = computed(() => currentIndex.value === props.cards.length - 1);
 /** The cube's turn in degrees; -90 shows the next card, 90 the previous. */
 const angle = ref(0);
 const isSettling = ref(false);
 let settleTimer: ReturnType<typeof setTimeout> | undefined;
 let settleDirection: Direction = 0;
 
+interface Face {
+  offset: Direction;
+  card: WrappedCard;
+}
+
 const faces = computed(() =>
   ([-1, 0, 1] as const)
     .map((offset) => ({ offset, card: props.cards.at(currentIndex.value + offset) }))
-    .filter(
-      (face): face is { offset: -1 | 0 | 1; card: WrappedCard } =>
-        isDefined(face.card) && currentIndex.value + face.offset >= 0,
-    ),
+    .filter((face): face is Face => isDefined(face.card) && currentIndex.value + face.offset >= 0),
 );
 
 const settleTransition = computed(() =>
@@ -224,9 +261,9 @@ const prefersReducedMotion = (): boolean =>
 const finishSettling = () => {
   if (!isSettling.value) return;
   clearTimeout(settleTimer);
-  currentIndex.value += settleDirection;
   angle.value = 0;
   isSettling.value = false;
+  if (settleDirection !== 0) land(currentIndex.value + settleDirection);
 };
 
 /** Turns the cube to a neighbour (or back to rest for 0) and lands on it. */
@@ -234,8 +271,8 @@ const settle = (direction: Direction) => {
   finishSettling();
   if (!hasNeighbour(direction)) direction = 0;
   if (prefersReducedMotion()) {
-    currentIndex.value += direction;
     angle.value = 0;
+    if (direction !== 0) land(currentIndex.value + direction);
     return;
   }
   settleDirection = direction;
@@ -249,20 +286,79 @@ const next = () => settle(1);
 
 const jumpTo = (index: number) => {
   finishSettling();
-  currentIndex.value = index;
+  land(index);
 };
 
-// --- Trivia -----------------------------------------------------------------
+// --- Reveals ----------------------------------------------------------------
 
-/** The option each trivia card was answered with, by card id. */
-const answers = ref<Record<string, string>>({});
+/** Cards already watched, which come back complete instead of playing again. */
+const revealed = ref(new Set<string>());
 
-const correctCount = computed(
+const revealState = (face: Face): "waiting" | "playing" | "done" => {
+  if (revealed.value.has(face.card.id)) return "done";
+  return face.offset === 0 ? "playing" : "waiting";
+};
+
+const land = (index: number) => {
+  stopClock();
+  timeLeft = SCENE_MS;
+  revealed.value.add(currentCard.value.id);
+  currentIndex.value = index;
+  if (isPlaying.value) startClock();
+};
+
+// --- Playing ----------------------------------------------------------------
+
+/** How long a card is shown before the story moves on by itself. */
+const SCENE_MS = 8000;
+
+const isSaving = ref(false);
+/** A finger resting on the card holds the story there. */
+const isHolding = ref(false);
+const isHidden = ref(document.hidden);
+const isPaused = ref(prefersReducedMotion());
+const isPlaying = computed(
   () =>
-    props.cards.filter(
-      (card) => card.kind === "trivia" && answers.value[card.id] === card.trivia.answerId,
-    ).length,
+    !isPaused.value && !isHolding.value && !isSaving.value && !isHidden.value && !isLastCard.value,
 );
+
+let clock: ReturnType<typeof setTimeout> | undefined;
+let clockStartedAt = 0;
+let timeLeft = SCENE_MS;
+
+const stopClock = () => {
+  if (!isDefined(clock)) return;
+  clearTimeout(clock);
+  clock = undefined;
+  timeLeft -= Date.now() - clockStartedAt;
+};
+
+const startClock = () => {
+  stopClock();
+  clockStartedAt = Date.now();
+  clock = setTimeout(next, Math.max(0, timeLeft));
+};
+
+watch(isPlaying, (playing) => (playing ? startClock() : stopClock()), { immediate: true });
+
+const onVisibilityChange = () => {
+  isHidden.value = document.hidden;
+};
+onMounted(() => document.addEventListener("visibilitychange", onVisibilityChange));
+onBeforeUnmount(() => {
+  document.removeEventListener("visibilitychange", onVisibilityChange);
+  stopClock();
+});
+
+/** Counts replays, so the progress bar starts over when the story does. */
+const playthrough = ref(0);
+
+const replay = () => {
+  jumpTo(0);
+  revealed.value.clear();
+  playthrough.value += 1;
+  isPaused.value = false;
+};
 
 // --- Gestures ---------------------------------------------------------------
 
@@ -271,14 +367,9 @@ let gesture: { x: number; y: number; time: number; dragging: boolean } | undefin
 
 const onPointerDown = (event: PointerEvent) => {
   if (event.button !== 0) return;
-  // A press on a live control (a trivia option) is that control's, not a turn.
-  if (
-    event.target instanceof Element &&
-    isDefined(event.target.closest("button:not([aria-disabled='true'])"))
-  ) {
-    return;
-  }
   finishSettling();
+  isHolding.value = true;
+  cardViewport.value?.setPointerCapture(event.pointerId);
   gesture = { x: event.clientX, y: event.clientY, time: event.timeStamp, dragging: false };
 };
 
@@ -289,7 +380,6 @@ const onPointerMove = (event: PointerEvent) => {
   if (!gesture.dragging) {
     if (Math.abs(dx) < TAP_SLOP || Math.abs(dx) < Math.abs(dy)) return;
     gesture.dragging = true;
-    cardViewport.value?.setPointerCapture(event.pointerId);
   }
   const progress = Math.max(-1, Math.min(1, dx / displayWidth.value));
   const towards: Direction = progress < 0 ? 1 : -1;
@@ -299,6 +389,7 @@ const onPointerMove = (event: PointerEvent) => {
 const onPointerUp = (event: PointerEvent) => {
   const start = gesture;
   gesture = undefined;
+  isHolding.value = false;
   if (!isDefined(start) || !isDefined(cardViewport.value)) return;
   const dx = event.clientX - start.x;
   const dy = event.clientY - start.y;
@@ -308,7 +399,11 @@ const onPointerUp = (event: PointerEvent) => {
     const committed =
       Math.abs(dx) / displayWidth.value > COMMIT_PROGRESS || Math.abs(velocity) > FLICK_VELOCITY;
     settle(committed ? (dx < 0 ? 1 : -1) : 0);
-  } else if (Math.abs(dx) < TAP_SLOP && Math.abs(dy) < TAP_SLOP) {
+  } else if (
+    event.timeStamp - start.time < HOLD_MS &&
+    Math.abs(dx) < TAP_SLOP &&
+    Math.abs(dy) < TAP_SLOP
+  ) {
     // Tap the left third to go back, anywhere else to go on.
     const bounds = cardViewport.value.getBoundingClientRect();
     settle(event.clientX - bounds.left < bounds.width / 3 ? -1 : 1);
@@ -318,6 +413,7 @@ const onPointerUp = (event: PointerEvent) => {
 const onPointerCancel = () => {
   if (gesture?.dragging === true) settle(0);
   gesture = undefined;
+  isHolding.value = false;
 };
 
 const onKeydown = (event: KeyboardEvent) => {
@@ -342,13 +438,16 @@ const setFaceElement = (offset: number, element: unknown) => {
 
 const toast = useToast();
 const { shareImage, canUseNativeShare } = useShare();
-const isSaving = ref(false);
-
 const shareCard = async () => {
   finishSettling();
-  await nextTick();
-  if (!isDefined(currentFace.value)) return;
+  // The image is of the finished card, however much of it has played.
+  revealed.value.add(currentCard.value.id);
   isSaving.value = true;
+  await nextTick();
+  if (!isDefined(currentFace.value)) {
+    isSaving.value = false;
+    return;
+  }
   try {
     const blob = await renderCardImage(currentFace.value);
     await shareImage({

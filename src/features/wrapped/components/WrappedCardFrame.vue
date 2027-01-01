@@ -1,26 +1,24 @@
 <template>
   <div
-    class="flex h-full w-full flex-col overflow-hidden bg-linear-to-br p-6 text-left text-white"
+    class="bg-scene text-scene-ink flex h-full w-full flex-col overflow-hidden p-6 text-left"
     :class="{
-      'from-violet-600 via-fuchsia-800 to-slate-900': tone === 'violet',
-      'from-primary via-blue-800 to-slate-900': tone === 'blue',
-      'from-emerald-500 via-teal-800 to-slate-900': tone === 'emerald',
-      'from-rose-500 via-rose-800 to-slate-900': tone === 'rose',
-      'from-amber-500 via-orange-700 to-slate-900': tone === 'amber',
-      'from-sky-500 via-indigo-800 to-slate-900': tone === 'sky',
+      'scene-plum': tone === 'plum',
+      'scene-navy': tone === 'navy',
+      'scene-butter': tone === 'butter',
+      'scene-forest': tone === 'forest',
+      'scene-blush': tone === 'blush',
+      'scene-sky': tone === 'sky',
+      'scene-tomato': tone === 'tomato',
     }"
   >
-    <div
-      class="flex items-center justify-between gap-3 text-[11px] font-semibold tracking-widest text-white/70 uppercase"
-    >
+    <div class="flex items-center justify-between gap-3 text-xs font-semibold">
       <span class="truncate">{{ clubName }}</span>
       <span class="shrink-0">Wrapped {{ year }}</span>
     </div>
-    <h2 class="mt-5 text-sm font-bold tracking-widest text-white/90 uppercase">{{ title }}</h2>
+    <h2 class="mt-6 text-2xl leading-tight font-bold text-balance">{{ headline }}</h2>
     <div class="mt-4 flex min-h-0 flex-1 flex-col">
       <slot />
     </div>
-    <p class="mt-4 text-[11px] font-semibold tracking-widest text-white/50 uppercase">Movie Club</p>
   </div>
 </template>
 
@@ -29,7 +27,7 @@ import { type WrappedTone } from "../wrappedDeck";
 
 defineProps<{
   tone: WrappedTone;
-  title: string;
+  headline: string;
   clubName: string;
   year: number;
 }>();

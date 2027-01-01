@@ -1,51 +1,55 @@
 <template>
-  <div class="flex flex-1 flex-col justify-center gap-10">
+  <div class="flex flex-1 flex-col justify-between">
     <section aria-labelledby="wrapped-taste-twins">
-      <h3
-        id="wrapped-taste-twins"
-        class="text-xs font-semibold tracking-widest text-white/70 uppercase"
-      >
-        Taste twins
-      </h3>
-      <div class="mt-3 flex items-center gap-3">
-        <div class="flex shrink-0 gap-1">
-          <v-avatar :src="twins.memberA.image" :name="twins.memberA.name" :size="56" />
-          <v-avatar :src="twins.memberB.image" :name="twins.memberB.name" :size="56" />
-        </div>
-        <p class="min-w-0 text-lg leading-tight font-semibold">
-          {{ firstName(twins.memberA.name) }} & {{ firstName(twins.memberB.name) }}
-        </p>
+      <h3 id="wrapped-taste-twins" class="text-sm">Taste twins</h3>
+      <div class="mt-3 flex">
+        <v-avatar
+          :src="twins.memberA.image"
+          :name="twins.memberA.name"
+          :size="112"
+          class="reveal-from-left"
+          :style="{ '--at': '300ms' }"
+        />
+        <v-avatar
+          :src="twins.memberB.image"
+          :name="twins.memberB.name"
+          :size="112"
+          class="reveal-from-right -ml-4"
+          :style="{ '--at': '300ms' }"
+        />
       </div>
-      <p class="mt-3 text-6xl leading-none font-bold tabular-nums">
-        {{ Math.round(twins.similarityPercent) }}%
+      <p class="mt-3 text-xl leading-tight font-bold">
+        {{ firstName(twins.memberA.name) }} & {{ firstName(twins.memberB.name) }}
       </p>
-      <p class="mt-1 text-sm text-white/80">
+      <p class="text-scene-accent mt-1">
+        <FitText
+          :content="`${Math.round(twins.similarityPercent)}%`"
+          :max="84"
+          :style="{ '--at': '900ms' }"
+        />
+      </p>
+      <p class="reveal-fade text-sm" :style="{ '--at': '1200ms' }">
         in sync across {{ twins.sharedCount }} {{ countNoun }}
       </p>
     </section>
 
-    <section v-if="isDefined(opposites)" aria-labelledby="wrapped-most-at-odds">
-      <h3
-        id="wrapped-most-at-odds"
-        class="text-xs font-semibold tracking-widest text-white/70 uppercase"
-      >
-        Most at odds
-      </h3>
-      <div class="mt-3 flex items-center gap-3">
+    <section
+      v-if="isDefined(opposites)"
+      aria-labelledby="wrapped-most-at-odds"
+      class="reveal-fade"
+      :style="{ '--at': '2000ms' }"
+    >
+      <h3 id="wrapped-most-at-odds" class="text-sm">Most at odds</h3>
+      <div class="mt-2 flex items-center gap-3">
         <div class="flex shrink-0 gap-1">
-          <v-avatar :src="opposites.memberA.image" :name="opposites.memberA.name" :size="40" />
-          <v-avatar :src="opposites.memberB.image" :name="opposites.memberB.name" :size="40" />
+          <v-avatar :src="opposites.memberA.image" :name="opposites.memberA.name" :size="44" />
+          <v-avatar :src="opposites.memberB.image" :name="opposites.memberB.name" :size="44" />
         </div>
         <p class="min-w-0 flex-1 text-base leading-tight font-semibold">
           {{ firstName(opposites.memberA.name) }} & {{ firstName(opposites.memberB.name) }}
         </p>
-        <p class="flex shrink-0 flex-col items-end">
-          <span class="text-2xl font-bold tabular-nums">
-            {{ Math.round(opposites.similarityPercent) }}%
-          </span>
-          <span class="text-[10px] font-semibold tracking-widest text-white/60 uppercase">
-            in sync
-          </span>
+        <p class="font-display shrink-0 text-2xl font-extrabold">
+          {{ Math.round(opposites.similarityPercent) }}%
         </p>
       </div>
     </section>
@@ -55,6 +59,7 @@
 <script setup lang="ts">
 import { isDefined } from "../../../../../lib/checks/checks.js";
 import { type MemberPairSimilarity } from "../../../statistics/types";
+import FitText from "../FitText.vue";
 import { firstName } from "@/common/memberName";
 
 defineProps<{

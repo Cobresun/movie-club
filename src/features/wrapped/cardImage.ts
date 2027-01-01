@@ -25,10 +25,12 @@ interface ImagePlacement {
   height: number;
   radius: number;
   hasShadow: boolean;
+  /** The text colour around the image, which tints the tile when it can't load. */
+  ink: string;
 }
 
 /**
- * Renders a card to a PNG in two passes. Text, gradients and layout come from a
+ * Renders a card to a PNG in two passes. Text, shapes and layout come from a
  * DOM capture with every image hidden; posters and avatars are then painted
  * straight onto the canvas. The capture draws through an SVG `foreignObject`,
  * and iOS Safari routinely leaves images out of those, so images never go
@@ -85,6 +87,7 @@ function placeImage(image: HTMLImageElement, card: HTMLElement): ImagePlacement 
     height: box.height / screenScale,
     radius: Number.isNaN(radius) ? 0 : radius,
     hasShadow: style.boxShadow !== "none",
+    ink: style.color,
   };
 }
 
@@ -151,7 +154,8 @@ function paintImage(
 
   context.save();
   if (!isDefined(bitmap)) {
-    context.fillStyle = "rgba(255, 255, 255, 0.1)";
+    context.globalAlpha = 0.15;
+    context.fillStyle = placement.ink;
     context.beginPath();
     context.roundRect(x, y, width, height, radius);
     context.fill();

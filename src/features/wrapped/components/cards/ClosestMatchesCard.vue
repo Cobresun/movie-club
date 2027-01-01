@@ -1,24 +1,29 @@
 <template>
-  <ul class="flex flex-1 flex-col justify-center gap-5">
-    <li v-for="match in matches" :key="match.member.id" class="flex items-center gap-3">
+  <ul class="flex flex-1 flex-col justify-evenly">
+    <li
+      v-for="(match, index) in matches"
+      :key="match.member.id"
+      class="reveal-fade flex items-center gap-3"
+      :style="{ '--at': '300ms', '--i': index, '--step': '400ms' }"
+    >
       <div class="flex shrink-0 gap-1">
-        <v-avatar :src="match.member.image" :name="match.member.name" :size="40" />
-        <v-avatar :src="match.match.image" :name="match.match.name" :size="40" />
+        <v-avatar :src="match.member.image" :name="match.member.name" :size="44" />
+        <v-avatar :src="match.match.image" :name="match.match.name" :size="44" />
       </div>
       <p class="min-w-0 flex-1 text-sm leading-snug">
         <template v-if="match.mutual">
           <span class="font-semibold">{{ firstName(match.member.name) }}</span
-          >{{ " " }}<span class="text-white/75">and</span>{{ " "
+          >{{ " " }}<span>and</span>{{ " "
           }}<span class="font-semibold">{{ firstName(match.match.name) }}</span
-          >{{ " " }}<span class="text-white/75">are each other's closest</span>
+          >{{ " " }}<span>are each other's closest</span>
         </template>
         <template v-else>
           <span class="font-semibold">{{ firstName(match.member.name) }}</span
-          >{{ " " }}<span class="text-white/75">is closest to</span>{{ " "
+          >{{ " " }}<span>is closest to</span>{{ " "
           }}<span class="font-semibold">{{ firstName(match.match.name) }}</span>
         </template>
       </p>
-      <span class="shrink-0 text-xl font-bold tabular-nums">
+      <span class="font-display text-scene-accent shrink-0 text-xl font-extrabold">
         {{ Math.round(match.similarityPercent) }}%
       </span>
     </li>

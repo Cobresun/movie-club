@@ -1,7 +1,7 @@
 import { isDefined } from "../../../lib/checks/checks.js";
 import { type Member } from "../../../lib/types/club";
-import { computeTasteSimilarity } from "../statistics/statsComputers";
-import { type WorkStatsData } from "../statistics/types";
+import { computeMonthlyActivity, computeTasteSimilarity } from "../statistics/statsComputers";
+import { type MonthlyActivityPoint, type WorkStatsData } from "../statistics/types";
 
 /**
  * The calendar year a work belongs to in Wrapped: the UTC year it was added to
@@ -58,9 +58,8 @@ function scoredValues(work: WorkStatsData): [string, number][] {
 }
 
 /** Members who scored at least one of these works. */
-export function activeMemberCount(workData: WorkStatsData[], members: Member[]): number {
-  return members.filter((member) => workData.some((work) => isDefined(work.userScores[member.id])))
-    .length;
+export function activeMembers(workData: WorkStatsData[], members: Member[]): Member[] {
+  return members.filter((member) => workData.some((work) => isDefined(work.userScores[member.id])));
 }
 
 const MAX_PICKS = 3;
@@ -169,4 +168,97 @@ export function computeClosestMatches(
       ];
     })
     .sort((a, b) => b.similarityPercent - a.similarityPercent);
+}
+
+export interface BusiestMonth {
+  /** First day of the month (UTC). */
+  month: Date;
+  count: number;
+  /** One entry per day of the month, holding the works reviewed on it. */
+  days: WorkStatsData[][];
+}
+
+/** The month (UTC) with the most works; the earliest one when months tie. */
+export function computeBusiestMonth(workData: WorkStatsData[]): BusiestMonth | undefined {
+  const busiest = computeMonthlyActivity(workData).reduce<MonthlyActivityPoint | undefined>(
+    (best, point) => (!isDefined(best) || point.count > best.count ? point : best),
+    undefined,
+  );
+  if (!isDefined(busiest)) return undefined;
+  const { month, count } = busiest;
+  const year = month.getUTCFullYear();
+  const dayCount = new Date(Date.UTC(year, month.getUTCMonth() + 1, 0)).getUTCDate();
+  const days: WorkStatsData[][] = Array.from({ length: dayCount }, () => []);
+  for (const work of workData) {
+    const date = new Date(work.createdDate);
+    if (date.getUTCFullYear() === year && date.getUTCMonth() === month.getUTCMonth()) {
+      days[date.getUTCDate() - 1].push(work);
+    }
+  }
+  return { month, count, days };
+}
+
+export interface ScoreSpread {
+  average: number;
+  /** How many scores were given. */
+  count: number;
+  /** Scores rounded to each whole number, 0 to 10. */
+  buckets: number[];
+  /** The whole number given most often; the higher one when two tie. */
+  mostOften: number;
+}
+
+/** How every score given to these works is spread over the scale. */
+export function computeScoreSpread(workData: WorkStatsData[]): ScoreSpread | undefined {
+  const scores = workData.flatMap((work) => scoredValues(work).map(([, score]) => score));
+  if (scores.length === 0) return undefined;
+  const buckets = Array.from({ length: 11 }, () => 0);
+  for (const score of scores) buckets[Math.round(score)] += 1;
+  return {
+    average: scores.reduce((sum, score) => sum + score, 0) / scores.length,
+    count: scores.length,
+    buckets,
+    mostOften: buckets.lastIndexOf(Math.max(...buckets)),
+  };
+}
+
+/** Works per decade, newest first, leaving out decades with none. */
+export function computeDecades(years: number[]): { decade: number; count: number }[] {
+  const counts = new Map<number, number>();
+  for (const year of years) {
+    const decade = Math.floor(year / 10) * 10;
+    counts.set(decade, (counts.get(decade) ?? 0) + 1);
+  }
+  return [...counts]
+    .map(([decade, count]) => ({ decade, count }))
+    .sort((a, b) => b.decade - a.decade);
+}
+
+export interface StripPiece {
+  /** Which amount this is a piece of. */
+  index: number;
+  /** Its share of the row, 0 to 100. */
+  percent: number;
+}
+
+/**
+ * Lays amounts end to end over rows of equal length. An amount that runs past
+ * the end of a row carries on at the start of the next.
+ */
+export function layoutStrip(amounts: number[], rowCount: number): StripPiece[][] {
+  const rowLength = amounts.reduce((sum, amount) => sum + amount, 0) / rowCount;
+  const rows: StripPiece[][] = Array.from({ length: rowCount }, () => []);
+  let start = 0;
+  amounts.forEach((amount, index) => {
+    const end = start + amount;
+    rows.forEach((row, rowIndex) => {
+      const from = Math.max(start, rowIndex * rowLength);
+      const to = Math.min(end, (rowIndex + 1) * rowLength);
+      const percent = ((to - from) / rowLength) * 100;
+      // Slivers this thin are rounding at a row's end.
+      if (percent > 0.01) row.push({ index, percent });
+    });
+    start = end;
+  });
+  return rows;
 }
