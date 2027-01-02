@@ -2,35 +2,54 @@
   <div class="flex justify-center p-2">
     <div class="w-full max-w-4xl text-center">
       <page-header :has-back="false" page-name="Awards" />
-      <div
-        v-if="isPending"
-        class="flex flex-col items-center"
-        role="status"
-        aria-label="Loading awards"
-      >
-        <SkeletonBlock class="h-10 w-full max-w-lg rounded-xl" />
-        <RowListSkeleton class="mt-4 w-11/12 max-w-lg" :count="5" />
-      </div>
-      <empty-state
-        v-else-if="!hasYears"
-        title="No awards yet"
-        description="Run your own awards season for the movies your club reviewed in a year."
-        action-label="Start your first awards"
-        action-icon="trophy-outline"
-        @action="creating = true"
-      >
-        <AwardsGuide class="mb-8 w-full max-w-md" />
-      </empty-state>
+      <template v-if="!isPending && !hasYears">
+        <empty-state
+          class="py-8! md:py-12!"
+          title="No awards yet"
+          description="Hand out your own awards to the movies your club reviewed this year, or any year."
+          action-label="Start your first awards"
+          @action="creating = true"
+        />
+        <section class="mx-auto mb-8 max-w-md px-4 text-left">
+          <h2 class="mb-4 text-xl font-bold">How awards work</h2>
+          <AwardsGuide />
+        </section>
+      </template>
       <div v-else>
-        <div class="flex items-center justify-center gap-2">
+        <div v-if="isPending" class="mb-2 flex h-10 items-center justify-center">
+          <SkeletonBlock class="h-9 w-64 rounded-lg" />
+        </div>
+        <div v-else class="flex items-center justify-center gap-2">
           <label class="sr-only" for="awards-year">Awards year</label>
           <v-select id="awards-year" v-model="selectValue" :items="selectYears" />
-          <v-btn class="mb-2" @click="creating = true">
-            <mdicon name="plus" :size="20" />New awards
+          <v-btn variant="text" class="mb-2 min-h-10" @click="creating = true">
+            <mdicon name="plus" :size="20" class="mr-1" aria-hidden="true" />New awards
           </v-btn>
+          <v-btn
+            variant="text"
+            class="mb-2 min-h-10"
+            aria-label="How awards work"
+            @click="explaining = true"
+          >
+            <mdicon name="help-circle-outline" :size="22" />
+          </v-btn>
+          <AwardsYearMenu
+            v-if="hasValue(routeYear)"
+            :key="routeYear"
+            class="mb-2"
+            :club-slug="clubId"
+            :year="routeYear"
+          />
         </div>
-        <RouterView :key="routeYear" />
+        <!-- Next to the list of years rather than after it, so a year that is
+             already in the address loads at the same time. -->
+        <RouterView v-if="hasValue(routeYear)" :key="routeYear" />
+        <AwardsSkeleton v-else />
       </div>
+      <v-modal v-if="explaining" size="sm" @close="explaining = false">
+        <h2 class="mb-4 text-left text-xl font-bold">How awards work</h2>
+        <AwardsGuide />
+      </v-modal>
       <NewAwardsModal
         v-if="creating"
         :club-slug="clubId"
@@ -47,8 +66,9 @@ import { useRoute, useRouter } from "vue-router";
 
 import { hasElements, hasValue } from "../../../../lib/checks/checks.js";
 import AwardsGuide from "../components/AwardsGuide.vue";
+import AwardsSkeleton from "../components/AwardsSkeleton.vue";
+import AwardsYearMenu from "../components/AwardsYearMenu.vue";
 import NewAwardsModal from "../components/NewAwardsModal.vue";
-import RowListSkeleton from "@/common/components/RowListSkeleton.vue";
 import SkeletonBlock from "@/common/components/SkeletonBlock.vue";
 import { useAwardYears } from "@/service/useAwards";
 import { useClubSlug } from "@/service/useClub";
@@ -91,6 +111,7 @@ const selectValue = computed({
   },
 });
 
+const explaining = ref(false);
 const creating = ref(false);
 const openYear = (year: number) => {
   creating.value = false;

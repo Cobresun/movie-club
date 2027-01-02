@@ -74,6 +74,7 @@ export function toMovieDataSummary(row: MovieSummaryRow): MovieDataSummary {
     revenue: numOrUndefined(row.revenue),
     runtime: numOrUndefined(row.runtime),
     status: row.status ?? undefined,
+    title: row.title ?? undefined,
     vote_average: numOrUndefined(row.tmdb_score),
   };
 }

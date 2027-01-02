@@ -1,7 +1,12 @@
 <template>
   <div class="text-left">
     <ol aria-label="How awards work" class="flex flex-col gap-3">
-      <li v-for="(phaseStep, index) in PHASE_STEPS" :key="phaseStep" class="flex gap-3">
+      <li
+        v-for="(phaseStep, index) in PHASE_STEPS"
+        :key="phaseStep"
+        class="animate-pop-in flex gap-3"
+        :style="{ '--i': index }"
+      >
         <span
           class="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-sm font-bold ring-1 ring-white/25 ring-inset"
           aria-hidden="true"
@@ -14,6 +19,10 @@
         </span>
       </li>
     </ol>
+    <p class="mt-5 rounded-xl bg-white/5 p-3 text-sm text-gray-300">
+      Everyone nominates in their own time, then the club meets up to vote. Once everyone's done,
+      anyone can move the club on.
+    </p>
   </div>
 </template>
 <script setup lang="ts">

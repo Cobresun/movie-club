@@ -1,8 +1,8 @@
 import { z } from "zod";
 
-import { stepChangeError } from "../../../../lib/awards";
+import { reject, stepChangeError } from "../../../../lib/awards";
 import { AwardsStep } from "../../../../lib/types/awards";
-import AwardsRepository, { reject } from "../../repositories/AwardsRepository";
+import AwardsRepository from "../../repositories/AwardsRepository";
 import UserRepository from "../../repositories/UserRepository";
 import { parseBody } from "../../utils/parseBody";
 import { badRequest, ok } from "../../utils/responses";

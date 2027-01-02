@@ -1,15 +1,5 @@
 import { type CastMember, type TMDBWatchProviderResults } from "./tmdb";
 
-export interface BaseMovie {
-  movieId: number;
-}
-
-export interface DetailedMovie extends BaseMovie {
-  movieTitle: string;
-  posterUrl: string;
-  movieData: DetailedMovieData;
-}
-
 export interface TMDBGenre {
   id: number;
   name: string;
@@ -100,10 +90,8 @@ export interface MovieDataSummary {
    * (`GET /api/club/:clubSlug/list/streaming-services`); no endpoint serves them here. */
   streamingServices?: string[];
   // Everything below comes from nullable `movie_details` columns, which the
-  // mapper coerces null -> undefined, so each is optional. A few (id, title,
-  // vote_count, video, spoken_languages, original_title) aren't read by the
-  // list/review provider mapper at all and are only populated by the richer
-  // full-TMDB fetch used by awards.
+  // mapper coerces null -> undefined, so each is optional. A few (id,
+  // vote_count, video, spoken_languages) aren't read by the provider mapper.
   adult?: boolean;
   backdrop_path?: string;
   budget?: number;

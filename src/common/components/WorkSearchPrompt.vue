@@ -36,7 +36,7 @@
           </v-btn>
         </div>
       </div>
-      <div v-if="includeSearch && searchResults.length > 0">
+      <div v-if="searchResults.length > 0">
         <h5 class="text-left font-bold">Search</h5>
         <TransitionGroup
           tag="div"
@@ -87,7 +87,6 @@ const {
   clubType,
   defaultList,
   defaultListTitle,
-  includeSearch = true,
   onLoadMore = undefined,
   loadingMore = false,
   hasMore = false,
@@ -97,7 +96,6 @@ const {
   clubType: ClubType;
   defaultList: WorkSearchResult[];
   defaultListTitle: string;
-  includeSearch?: boolean;
   onLoadMore?: () => void;
   loadingMore?: boolean;
   hasMore?: boolean;
@@ -139,37 +137,25 @@ watch(trimmedText, (text) => {
 });
 onUnmounted(() => clearTimeout(debounceTimer));
 
-const { data: searchData, isFetching: fetchingSearch } = useMediaSearch(
-  clubType,
-  searchQuery,
-  includeSearch,
-);
+const { data: searchData, isFetching: fetchingSearch } = useMediaSearch(clubType, searchQuery);
 
 const searchResults = computed(() => (hasValue(trimmedText.value) ? (searchData.value ?? []) : []));
 
 // Typed but not searched yet, or a search in flight. The last results stay on
 // screen meanwhile, so the skeleton only shows when there are none.
-const searching = computed(
-  () => includeSearch && (trimmedText.value !== searchQuery.value || fetchingSearch.value),
-);
+const searching = computed(() => trimmedText.value !== searchQuery.value || fetchingSearch.value);
 
 const showLoadMore = computed(
   () => isDefined(onLoadMore) && hasMore && !hasValue(trimmedText.value),
 );
 
-const noResults = computed(() => {
-  const hasSearched = hasValue(trimmedText.value);
-
-  if (includeSearch) {
-    return (
-      hasSearched &&
-      !searching.value &&
-      filteredDefaultList.value.length === 0 &&
-      searchResults.value.length === 0
-    );
-  }
-  return hasSearched && filteredDefaultList.value.length === 0;
-});
+const noResults = computed(
+  () =>
+    hasValue(trimmedText.value) &&
+    !searching.value &&
+    filteredDefaultList.value.length === 0 &&
+    searchResults.value.length === 0,
+);
 
 // Hint shown when nothing is on screen yet (no default items, nothing typed).
 const showHint = computed(

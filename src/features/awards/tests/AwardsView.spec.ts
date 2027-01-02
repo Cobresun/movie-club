@@ -1,4 +1,5 @@
 import { screen, waitFor, within } from "@testing-library/vue";
+import { http, HttpResponse } from "msw";
 import { useRoute, useRouter } from "vue-router";
 
 import AwardsView from "../views/AwardsView.vue";
@@ -52,6 +53,29 @@ describe("AwardsView", () => {
     expect(screen.getByRole("list", { name: "How awards work" })).toBeInTheDocument();
     expect(screen.queryByRole("combobox")).not.toBeInTheDocument();
     expect(vi.mocked(useRouter()).replace).toHaveBeenCalledTimes(0);
+  });
+
+  it("explains how awards work whenever a member asks", async () => {
+    withYears(2024);
+    useRoute().params.year = "2024";
+
+    const { user } = render(AwardsView);
+
+    await user.click(await screen.findByRole("button", { name: "How awards work" }));
+
+    const guide = within(await screen.findByRole("dialog")).getByRole("list", {
+      name: "How awards work",
+    });
+    expect(
+      within(guide)
+        .getAllByRole("listitem")
+        .map((step) => step.textContent),
+    ).toStrictEqual([
+      expect.stringContaining("Categories"),
+      expect.stringContaining("Nominations"),
+      expect.stringContaining("Voting"),
+      expect.stringContaining("Ceremony"),
+    ]);
   });
 
   it("opens a year the club reviewed movies in and takes the club to it", async () => {
@@ -145,5 +169,57 @@ describe("AwardsView", () => {
     expect(
       await screen.findByRole("radio", { name: "The same categories as 2024" }),
     ).toHaveAccessibleDescription("Best Picture, Funniest Movie");
+  });
+
+  it("deletes the year on show after confirming", async () => {
+    withYears(2024, 2023);
+    useRoute().params.year = "2024";
+
+    const { user } = render(AwardsView);
+
+    await user.click(await screen.findByRole("button", { name: "More for the 2024 awards" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Delete 2024 awards" }));
+    expect(screen.getByRole("heading", { name: "Delete 2024 awards?" })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Delete" }));
+
+    await waitFor(() => {
+      expect(vi.mocked(useRouter()).push.mock.calls).toContainEqual([{ name: "Awards" }]);
+    });
+    expect(screen.queryByRole("option", { name: "2024" })).not.toBeInTheDocument();
+    expect(screen.getByRole("option", { name: "2023" })).toBeInTheDocument();
+  });
+
+  it("puts the club's only year back when it can't be deleted", async () => {
+    withYears(2024);
+    useRoute().params.year = "2024";
+    const { user } = render(AwardsView);
+    await user.click(await screen.findByRole("button", { name: "More for the 2024 awards" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Delete 2024 awards" }));
+    // The refetch that follows fails too, so only the rollback can restore it.
+    server.use(
+      http.delete("/api/club/:id/awards/:year", () => new HttpResponse(null, { status: 500 })),
+      http.get("/api/club/:id/awards/years", () => new HttpResponse(null, { status: 500 })),
+    );
+
+    await user.click(screen.getByRole("button", { name: "Delete" }));
+
+    expect(await screen.findByRole("option", { name: "2024" })).toBeInTheDocument();
+    expect(screen.queryByText("No awards yet")).not.toBeInTheDocument();
+  });
+
+  it("starts the club over when it deletes its only year", async () => {
+    withYears(2024);
+    useRoute().params.year = "2024";
+
+    const { user } = render(AwardsView);
+
+    await user.click(await screen.findByRole("button", { name: "More for the 2024 awards" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Delete 2024 awards" }));
+    await user.click(screen.getByRole("button", { name: "Delete" }));
+
+    expect(await screen.findByText("No awards yet")).toBeInTheDocument();
+    await waitFor(() => {
+      expect(vi.mocked(useRouter()).push.mock.calls).toContainEqual([{ name: "Awards" }]);
+    });
   });
 });

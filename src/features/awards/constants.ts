@@ -19,60 +19,56 @@ export const SUGGESTED_CATEGORIES = [
 /** What a new year starts with when the club takes the suggestions. */
 export const STARTER_CATEGORIES = SUGGESTED_CATEGORIES.slice(0, 6);
 
-const CategoriesView = defineAsyncComponent(() => import("./views/CategoriesView.vue"));
-const NominationsView = defineAsyncComponent(() => import("./views/NominationsView.vue"));
-const RankingsView = defineAsyncComponent(() => import("./views/RankingsView.vue"));
-const ResultView = defineAsyncComponent(() => import("./views/ResultView.vue"));
+/** A phase's page, kept out of the first load, and a way to fetch it early. */
+const lazyView = (preload: () => Promise<{ default: Component }>) => ({
+  view: defineAsyncComponent(preload),
+  preload,
+});
 
-/** A move to a neighbouring phase: where it goes, its button, and what it means for the club. */
+/** A move to a neighbouring phase: where it goes and its button. */
 export interface PhaseTransition {
   step: AwardsStep;
   label: string;
-  confirm: string;
+  /** What it means for the club, asked first when it interrupts others, shows their picks or can't be undone. */
+  confirm?: string;
 }
 
 export interface AwardsPhase {
   label: string;
   /** The page members work on during the phase. */
   view: Component;
-  /** What members do during the phase, shown under the progress bar. */
-  description: string;
-  /** One line on the phase for the "How awards work" overview. */
+  preload: () => Promise<unknown>;
+  /** What members do, under the progress bar and in "How awards work". */
   summary: string;
+  /** Said next to the button that moves on, once nothing holds the club back. */
+  ready?: string;
   next?: PhaseTransition;
   /** Reopening the phase before this one. Only phases `canStepBack` allows have one. */
   previous?: PhaseTransition;
 }
 
 /**
- * The phases a year moves through, in order. `Completed` is the ceremony after
- * every category has been revealed, so it shares the ceremony's page; revealing
- * the last category is what moves the year there, so no button does.
+ * The phases a year moves through, in order. `Completed` is a finished year:
+ * the ceremony itself moves there once every winner is out, so no `next` does.
  */
 export const AWARDS_PHASES: Record<AwardsStep, AwardsPhase> = {
   [AwardsStep.CategorySelect]: {
     label: "Categories",
-    view: CategoriesView,
-    description:
-      "Decide which awards you're handing out. Add your own or pick from the suggestions, then drag them into the order you'll present them. You can come back and change them after nominations open.",
+    ...lazyView(() => import("./views/CategoriesView.vue")),
     summary: "Choose the awards you're handing out, like Best Picture or Funniest Movie.",
-    next: {
-      step: AwardsStep.Nominations,
-      label: "Open nominations",
-      confirm:
-        "Everyone can start nominating. If you think of another category later, you can come back to this step without losing anyone's nominations.",
-    },
+    ready: "Happy with the list? You can still come back and change it later.",
+    next: { step: AwardsStep.Nominations, label: "Open nominations" },
   },
   [AwardsStep.Nominations]: {
     label: "Nominations",
-    view: NominationsView,
-    description: `Everyone nominates at least one (and up to ${NOMINATIONS_PER_AWARD}) of the movies the club reviewed this year in every category. Your picks stay private until voting opens, which happens once everyone is done.`,
-    summary: `Everyone picks up to ${NOMINATIONS_PER_AWARD} of the year's reviewed movies in each category. Picks stay private until voting.`,
+    ...lazyView(() => import("./views/NominationsView.vue")),
+    summary: `Pick up to ${NOMINATIONS_PER_AWARD} of the year's movies in each category. Picks stay private until voting.`,
+    ready: "Everyone's picks are in. Get the club together to talk them over and vote.",
     next: {
       step: AwardsStep.Ratings,
       label: "Start voting",
       confirm:
-        "Nominations close and everyone sees the nominees. If someone wants to change a pick, you can reopen nominations.",
+        "Everyone sees the nominees and who picked them, so wait until the club is together if you want to talk them over.",
     },
     previous: {
       step: AwardsStep.CategorySelect,
@@ -83,10 +79,10 @@ export const AWARDS_PHASES: Record<AwardsStep, AwardsPhase> = {
   },
   [AwardsStep.Ratings]: {
     label: "Voting",
-    view: RankingsView,
-    description:
-      "Put each category's nominees in order, most deserving first, and save. Once everyone has voted, the ceremony can start; the nominee with the best total rank across everyone's ballots wins.",
-    summary: "Everyone ranks each category's nominees. The best total rank wins.",
+    ...lazyView(() => import("./views/RankingsView.vue")),
+    summary:
+      "Talk over the nominees, then rank them, favorite first. The highest ranked overall wins.",
+    ready: "Every ballot is in. Time for the ceremony!",
     next: {
       step: AwardsStep.Presentation,
       label: "Start the ceremony",
@@ -102,23 +98,24 @@ export const AWARDS_PHASES: Record<AwardsStep, AwardsPhase> = {
   },
   [AwardsStep.Presentation]: {
     label: "Ceremony",
-    view: ResultView,
-    description:
-      "Get the club together and reveal the winners one category at a time. Once every category is revealed, the awards are complete.",
-    summary: "Get together and reveal the winners one category at a time.",
+    ...lazyView(() => import("./views/CeremonyView.vue")),
+    summary:
+      "Reveal the winners one category at a time. Each one plays on everyone's screen at once.",
   },
   [AwardsStep.Completed]: {
-    label: "Ceremony",
-    view: ResultView,
-    description: "The winners are in.",
-    summary: "The winners are in.",
+    label: "Winners",
+    ...lazyView(() => import("./views/WinnersView.vue")),
+    summary: "The winners are in. Tap one to see how everyone voted.",
   },
 };
 
-/** The phases shown in the progress bar; `Completed` is the ceremony finished. */
+/** The phases shown in the progress bar, which a finished year no longer has. */
 export const PHASE_STEPS = [
   AwardsStep.CategorySelect,
   AwardsStep.Nominations,
   AwardsStep.Ratings,
   AwardsStep.Presentation,
 ] as const;
+
+/** How long a reveal counts up through the nominees before the winner lands. */
+export const countdownMs = (nominees: number) => Math.min(nominees * 450, 3000);

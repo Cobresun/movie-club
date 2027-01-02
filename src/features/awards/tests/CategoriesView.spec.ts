@@ -13,6 +13,7 @@ const clubAward: ClubAwards = {
     { title: "Best Picture", nominations: [] },
     { title: "Best Director", nominations: [] },
   ],
+  revealed: [],
 };
 
 const props = { clubAward, clubSlug: "test-club", year: "2024" };
@@ -65,5 +66,30 @@ describe("CategoriesView", () => {
 
     expect(await screen.findByText(message)).toBeInTheDocument();
     expect(field).toHaveValue(typed);
+  });
+
+  it("keeps the rename open and explains why it refuses another category's name", async () => {
+    const { user } = render(CategoriesView, { props });
+
+    await user.click(screen.getByRole("button", { name: "Rename Best Director" }));
+    const field = screen.getByRole("textbox", { name: "New name for Best Director" });
+    await user.clear(field);
+    await user.type(field, "best picture{Enter}");
+
+    expect(await screen.findByText('"best picture" is already a category')).toBeInTheDocument();
+    expect(field).toHaveValue("best picture");
+  });
+
+  it("leaves the name alone when a rename is cancelled", async () => {
+    const { user } = render(CategoriesView, { props });
+
+    await user.click(screen.getByRole("button", { name: "Rename Best Picture" }));
+    await user.keyboard(" of the Year{Escape}");
+
+    expect(screen.getByText("Best Picture")).toBeInTheDocument();
+    expect(
+      screen.queryByRole("textbox", { name: "New name for Best Picture" }),
+    ).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Rename Best Picture" })).toHaveFocus();
   });
 });

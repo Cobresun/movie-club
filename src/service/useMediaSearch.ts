@@ -32,11 +32,9 @@ export function useBrowse(
 export function useMediaSearch(
   clubType: MaybeRefOrGetter<ClubType>,
   query: MaybeRefOrGetter<string>,
-  enabled: boolean,
 ) {
   return useQuery<WorkSearchResult[]>({
     queryKey: computed(() => ["media-search", toValue(clubType), toValue(query)]),
-    enabled,
     // Each new query is a new key; hold the last results until it answers
     // rather than emptying the grid between them.
     placeholderData: keepPreviousData,

@@ -1,12 +1,8 @@
 import axios, { type AxiosResponse } from "axios";
 
 import { hasValue } from "../../../lib/checks/checks.js";
-import { selectMajorCastNames } from "../../../lib/movie/majorCast.js";
 import { type ExternalWorkData, type WorkListItem } from "../../../lib/types/lists";
 import {
-  type BaseMovie,
-  type DetailedMovie,
-  type DetailedMovieData,
   type TMDBConfig,
   type TMDBMovieData,
   type TMDBPageResponse,
@@ -28,9 +24,8 @@ async function makeTMDBApiCall<T>(path: string, params?: Record<string, string>)
 
 // The TMDB /configuration response (image base URLs, available sizes) is
 // effectively static, so we memoize it at module scope. Netlify keeps function
-// containers warm between invocations, which means the awards endpoint — which
-// calls getDetailedMovie() once per award category — fetches /configuration at
-// most once per container instead of once per category. We cache the promise
+// containers warm between invocations, so /configuration is fetched at most once
+// per container however many posters need a URL. We cache the promise
 // (not just the value) to also dedupe concurrent calls, and reset it on failure
 // so a transient error doesn't poison the cache.
 let tmdbConfigPromise: Promise<AxiosResponse<TMDBConfig>> | undefined;
@@ -110,72 +105,6 @@ export async function getTMDBPosterUrlBuilder(
 ): Promise<(posterPath: string) => string> {
   const configuration = await getTMDBConfig();
   return (posterPath) => `${configuration.data.images.secure_base_url}${size}${posterPath}`;
-}
-
-export async function getDetailedMovie<T extends BaseMovie>(
-  movies: T[],
-): Promise<(T & DetailedMovie)[]> {
-  const posterUrl = await getTMDBPosterUrlBuilder();
-  return Promise.all(
-    movies.map(async (movie) => {
-      const response = await getTMDBMovieData(movie.movieId);
-      const tmdbData = response.data;
-
-      // Transform TMDBMovieData into DetailedMovieData
-      const cast = (tmdbData.credits?.cast ?? []).sort((a, b) => a.order - b.order);
-      const actors = cast.map((c) => ({
-        name: c.name,
-        character: c.character,
-        profilePath: c.profile_path ?? null,
-      }));
-
-      const movieData: DetailedMovieData = {
-        kind: "movie",
-        actors,
-        majorCastNames: selectMajorCastNames(
-          cast.map((c) => ({
-            name: c.name,
-            castOrder: c.order,
-            popularity: c.popularity,
-          })),
-        ),
-        adult: tmdbData.adult,
-        backdrop_path: tmdbData.backdrop_path,
-        budget: tmdbData.budget,
-        directors: (tmdbData.credits?.crew ?? [])
-          .filter((c) => c.job === "Director")
-          .map((c) => ({ name: c.name, profilePath: c.profile_path ?? null })),
-        genres: tmdbData.genres.map((g) => g.name),
-        homepage: tmdbData.homepage,
-        id: tmdbData.id,
-        imdb_id: tmdbData.imdb_id,
-        original_language: tmdbData.original_language,
-        original_title: tmdbData.original_title,
-        overview: tmdbData.overview,
-        popularity: tmdbData.popularity,
-        poster_path: tmdbData.poster_path,
-        production_companies: tmdbData.production_companies.map((c) => c.name),
-        production_countries: tmdbData.production_countries.map((c) => c.name),
-        release_date: tmdbData.release_date,
-        revenue: tmdbData.revenue,
-        runtime: tmdbData.runtime,
-        spoken_languages: tmdbData.spoken_languages.map((l) => l.name),
-        status: tmdbData.status,
-        tagline: tmdbData.tagline,
-        title: tmdbData.title,
-        video: tmdbData.video,
-        vote_average: parseFloat(tmdbData.vote_average),
-        vote_count: tmdbData.vote_count,
-      };
-
-      return {
-        ...movie,
-        movieTitle: tmdbData.title,
-        movieData,
-        posterUrl: posterUrl(tmdbData.poster_path),
-      };
-    }),
-  );
 }
 
 export async function getDetailedWorks<T extends WorkListItem>(

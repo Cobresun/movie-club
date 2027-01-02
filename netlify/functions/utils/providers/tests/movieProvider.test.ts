@@ -27,6 +27,7 @@ function makeMovieRow(overrides: Partial<MovieRowLike> = {}): MovieRowLike {
     popularity: "87.3",
     poster_path: "/oYuLEt3zVCKq57qu2F8dT7NIa6f.jpg",
     status: "Released",
+    title: "Inception",
     collection: undefined,
     genres: ["Action", "Science Fiction", "Adventure"],
     production_companies: ["Warner Bros.", "Legendary Entertainment"],
