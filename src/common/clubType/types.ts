@@ -230,12 +230,11 @@ export interface LandingPreviewWork {
  * type's media, with its own puzzle each day.
  */
 export interface DailyGameConfig {
-  /** The mode's full name, shown as its title and in shared results ("Reelated TV"). */
+  /** The mode's full name, shown as its title and in shared results ("Reelated"). */
   readonly name: string;
-  /** The mode on its own, as the switch between modes labels it ("TV"). */
+  /** The mode on its own, as the switch between modes labels it ("Movies"). */
   readonly mode: string;
-  /** One work the game is played with ("movie", "show"), which for TV is
-   * not what the club scores. */
+  /** One work the game is played with ("movie"). */
   readonly noun: string;
   /** Where the game is played, e.g. `/reelated`. */
   readonly path: string;

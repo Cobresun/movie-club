@@ -280,6 +280,8 @@ const routes: RouteRecordRaw[] = [
     redirect: (to) =>
       dailyGameRoutes.find((route) => route.props.clubType === to.params.clubType)?.path ?? "/play",
   },
+  // Reelated TV is retired; its shared links lead to the game that remains.
+  { path: "/reelated/tv/:rest(.*)*", redirect: "/play" },
   ...dailyGameRoutes,
   ...dailyGameArchiveRoutes,
   {

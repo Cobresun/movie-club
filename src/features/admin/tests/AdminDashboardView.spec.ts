@@ -213,17 +213,13 @@ describe("AdminDashboardView", () => {
     expect(screen.getByText(/clubs have no members left at all/)).toBeInTheDocument();
   });
 
-  it("compares the daily game's modes side by side", async () => {
+  it("shows only the mode still played, though a retired one has results", async () => {
     render(AdminDashboardView);
 
     expect(await screen.findByRole("heading", { name: "Reelated", level: 2 })).toBeInTheDocument();
-    const modes = screen.getByRole("table", { name: "Reelated modes" });
-    const cells = (mode: string) =>
-      within(within(modes).getByRole("row", { name: new RegExp(`^${mode} `) }))
-        .getAllByRole("cell")
-        .map((cell) => cell.textContent?.trim());
-    expect(cells("Movies")).toStrictEqual(["48", "130", "80%", "6", "24%", "56%", "Fair"]);
-    expect(cells("TV")).toStrictEqual(["12", "20", "45%", "15", "70%", "42%", "Hard"]);
+    expect(screen.getByRole("table", { name: "Reelated puzzles" })).toBeInTheDocument();
+    expect(screen.queryByRole("table", { name: "Reelated modes" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("tab", { name: "TV" })).not.toBeInTheDocument();
   });
 
   it("shows how many play the daily game, and how hard it plays", async () => {
@@ -300,20 +296,6 @@ describe("AdminDashboardView", () => {
       expect.stringMatching(/Active in a club\s*3\s*75% of signups/),
     ]);
     expect(screen.getByText("Plus 2 signups from shared results.")).toBeInTheDocument();
-  });
-
-  it("switches the detail to another mode", async () => {
-    const { user } = render(AdminDashboardView);
-    await screen.findByRole("table", { name: "Reelated puzzles" });
-
-    await user.click(screen.getByRole("tab", { name: "TV" }));
-
-    const puzzles = screen.getByRole("table", { name: "Reelated TV puzzles" });
-    expect(within(puzzles).getAllByRole("rowheader").at(0)).toHaveTextContent("#3 Sep 26");
-    expect((await pulseTile("Players")).getByText("12")).toBeInTheDocument();
-    // More signups than clicks: they came from other links, so no share is given.
-    const steps = within(screen.getByRole("list", { name: "From player to club" }));
-    expect(steps.getAllByRole("listitem").at(2)).toHaveTextContent(/^Signed up\s*2\s*$/);
   });
 
   it("keeps each puzzle's answer hidden until it is asked for", async () => {

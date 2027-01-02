@@ -142,8 +142,8 @@ export function shareText({
 }
 
 /**
- * `/reelated/tv` → `reelated-tv`: the tag that names a game mode in signup
- * tracking, which only keeps word characters, dots and hyphens.
+ * `/reelated` → `reelated`: the tag that names a game mode in signup tracking,
+ * which only keeps word characters, dots and hyphens.
  */
 export const gameTag = (path: string) => path.replace(/^\/+/, "").replaceAll("/", "-");
 
