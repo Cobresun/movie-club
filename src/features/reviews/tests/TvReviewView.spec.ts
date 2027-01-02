@@ -600,6 +600,9 @@ describe("TV reviews", () => {
 
   it("shows a show being added at the top, then opens it there once it lands", async () => {
     const { user } = await renderSeverance();
+    // By name, because in January the Wrapped banner's heading comes before the shows.
+    const firstShow = () =>
+      screen.getAllByRole("heading", { level: 2, name: /The Bear|Severance/ })[0];
     let release: () => void = () => undefined;
     const held = new Promise<void>((resolve) => {
       release = resolve;
@@ -616,7 +619,7 @@ describe("TV reviews", () => {
     await user.click(await screen.findByText("The Bear"));
 
     expect(await screen.findByText("Adding to the club…")).toBeInTheDocument();
-    expect(screen.getAllByRole("heading", { level: 2 })[0]).toHaveTextContent("The Bear");
+    expect(firstShow()).toHaveTextContent("The Bear");
 
     release();
 
@@ -625,7 +628,7 @@ describe("TV reviews", () => {
     const bear = await screen.findByRole("button", { name: "The Bear, no scores yet" });
     expect(bear).toHaveAttribute("aria-expanded", "true");
     expect(screen.queryByText("Adding to the club…")).not.toBeInTheDocument();
-    expect(screen.getAllByRole("heading", { level: 2 })[0]).toHaveTextContent("The Bear");
+    expect(firstShow()).toHaveTextContent("The Bear");
   });
 
   it("holds a show's place while its seasons are still being fetched", async () => {

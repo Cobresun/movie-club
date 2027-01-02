@@ -2,12 +2,12 @@
   <section
     v-if="isDefined(newYear)"
     aria-labelledby="wrapped-season-heading"
-    class="mb-4 flex items-center gap-3 rounded-lg bg-linear-to-br from-violet-600 via-fuchsia-800 to-slate-900 p-3 text-left md:mx-6"
+    class="scene-house bg-scene text-scene-ink mb-4 flex items-center gap-3 rounded-lg p-3 text-left md:mx-6"
   >
-    <mdicon name="creation" :size="28" class="shrink-0" />
+    <mdicon name="creation" :size="28" class="text-scene-accent shrink-0" />
     <div class="min-w-0 grow">
       <h2 id="wrapped-season-heading" class="font-semibold">Your {{ newYear }} Wrapped is here</h2>
-      <p class="text-sm text-white/80">Relive the club's year as shareable story cards.</p>
+      <p class="text-sm">Relive the club's year as shareable story cards.</p>
     </div>
     <router-link
       :to="{ name: 'Wrapped', params: { clubSlug, year: newYear } }"

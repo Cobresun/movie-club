@@ -1,21 +1,47 @@
 <template>
-  <div class="flex flex-1 flex-col items-center justify-center text-center">
-    <v-avatar :src="imageUrl" :name="name" :size="128" />
-    <p class="mt-5 text-3xl leading-tight font-bold">{{ name }}</p>
-    <p class="mt-1 text-base text-white/80">
+  <div class="flex flex-1 flex-col">
+    <p class="text-scene-accent"><FitText :content="name" :max="72" /></p>
+    <p class="reveal-fade mt-1 text-base" :style="{ '--at': '300ms' }">
       {{ workCount }} {{ countNoun }} · {{ averageScore.toFixed(1) }} avg
     </p>
-    <ul class="mt-6 space-y-1 text-sm text-white/80">
-      <li v-for="title in shownWorks" :key="title" class="line-clamp-1">{{ title }}</li>
-      <li v-if="hiddenCount > 0" class="text-white/60">+{{ hiddenCount }} more</li>
+    <WrappedPoster
+      v-if="hasValue(imageUrl)"
+      :title="name"
+      :image-url="imageUrl"
+      decorative
+      class="reveal-pop my-auto h-42 w-28 self-center shadow-lg"
+      :style="{ '--at': '450ms' }"
+    />
+    <v-avatar
+      v-else
+      :name="name"
+      :size="130"
+      class="reveal-pop my-auto self-center"
+      :style="{ '--at': '450ms' }"
+    />
+    <ul class="flex justify-center gap-3" :aria-label="`By ${name}`">
+      <li v-for="(work, index) in shownWorks" :key="work.id" class="max-w-24 flex-1">
+        <WrappedPoster
+          :title="work.title"
+          :image-url="work.imageUrl"
+          class="reveal-pop aspect-2/3 w-full shadow-lg"
+          :style="{ '--at': '900ms', '--i': index, '--step': '150ms' }"
+        />
+      </li>
     </ul>
+    <p v-if="hiddenCount > 0" class="mt-2 text-sm">+{{ hiddenCount }} more</p>
   </div>
 </template>
 
 <script setup lang="ts">
 import { computed } from "vue";
 
-const MAX_WORKS = 5;
+import { hasValue } from "../../../../../lib/checks/checks.js";
+import { type PosterWork } from "../../wrappedDeck";
+import FitText from "../FitText.vue";
+import WrappedPoster from "../WrappedPoster.vue";
+
+const MAX_WORKS = 4;
 
 const props = defineProps<{
   name: string;
@@ -23,7 +49,7 @@ const props = defineProps<{
   workCount: number;
   countNoun: string;
   averageScore: number;
-  works: string[];
+  works: PosterWork[];
 }>();
 
 const shownWorks = computed(() => props.works.slice(0, MAX_WORKS));

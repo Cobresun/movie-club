@@ -5,6 +5,7 @@ import { http, HttpResponse } from "msw";
 import { useRouter } from "vue-router";
 
 import { type ClubPreview } from "../../../../lib/types/club";
+import { type CastMember } from "../../../../lib/types/tmdb";
 import WrappedView from "../views/WrappedView.vue";
 import { mockCanvas } from "@/mocks/canvas";
 import members from "@/mocks/data/members.json";
@@ -25,7 +26,11 @@ function movieReview(
   title: string,
   date: string,
   scores: Record<string, number>,
-  { director = "Someone Else", runtime = 100 } = {},
+  {
+    director = "Someone Else",
+    runtime = 100,
+    leads = [],
+  }: { director?: string; runtime?: number; leads?: string[] } = {},
 ) {
   const values = Object.values(scores);
   const created = `${date}T20:00:00.000Z`;
@@ -52,7 +57,7 @@ function movieReview(
     externalData: {
       kind: "movie",
       castNames: [],
-      majorCastNames: [],
+      majorCastNames: leads,
       directors: [{ name: director, profilePath: null }],
       genres: [],
       production_companies: [],
@@ -96,7 +101,7 @@ describe("WrappedView", () => {
     server.use(reviews(MOVIE_REVIEWS));
     renderWrapped();
 
-    expect(await slide()).toHaveAccessibleName("1 of 14: Club Wrapped");
+    expect(await slide()).toHaveAccessibleName("1 of 11: Club Wrapped");
     const years = screen.getByRole("navigation", { name: "Wrapped years" });
     expect(within(years).getByRole("link", { name: "2025" })).toHaveAttribute(
       "aria-current",
@@ -119,36 +124,47 @@ describe("WrappedView", () => {
     renderWrapped("2024");
 
     const card = await slide();
-    expect(within(card).getByText("2024")).toBeInTheDocument();
-    expect(within(card).getByText("Wrapped 2024")).toBeInTheDocument();
+    expect(card).toHaveTextContent(/2024\s*Wrapped/i);
+    expect(card).toHaveTextContent(/Wrapped · movie-club\.app\s*2024/);
   });
 
   it("adds up the year's watch time", async () => {
     server.use(reviews(MOVIE_REVIEWS));
     const { user } = renderWrapped();
 
-    await user.click(await screen.findByRole("button", { name: "Card 3: Time together" }));
+    await user.click(await screen.findByRole("button", { name: "Card 2: Time together" }));
 
-    const card = await screen.findByRole("group", { name: "3 of 14: Time together" });
+    const card = await screen.findByRole("group", { name: "2 of 11: Time together" });
     expect(within(card).getByText("8")).toBeInTheDocument();
     expect(within(card).getByText("hours watched")).toBeInTheDocument();
     expect(within(card).getByText("Across 4 movies.")).toBeInTheDocument();
+  });
+
+  it("counts a year of one movie in the singular", async () => {
+    server.use(reviews([movieReview("1", "Dune", "2025-01-10", { 1: 9 }, { runtime: 75 })]));
+    const { user } = renderWrapped();
+
+    expect(within(await slide()).getByText("movie watched")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: /Time together/ }));
+    const card = await screen.findByRole("group", { name: /Time together/ });
+    expect(within(card).getByText("hour watched")).toBeInTheDocument();
+    expect(within(card).getByText("Across 1 movie.")).toBeInTheDocument();
   });
 
   it("ranks the year's top and bottom picks", async () => {
     server.use(reviews(MOVIE_REVIEWS));
     const { user } = renderWrapped();
 
-    await user.click(await screen.findByRole("button", { name: "Card 5: Top picks" }));
-    const top = await screen.findByRole("group", { name: "5 of 14: Top picks" });
+    await user.click(await screen.findByRole("button", { name: "Card 10: Top picks" }));
+    const top = await screen.findByRole("group", { name: "10 of 11: Top picks" });
     expect(
       within(top)
         .getAllByRole("listitem")
         .map((item) => item.textContent),
     ).toStrictEqual([expect.stringContaining("Arrival"), expect.stringContaining("Dune")]);
 
-    await user.click(screen.getByRole("button", { name: "Next card" }));
-    const bottom = await screen.findByRole("group", { name: "6 of 14: Bottom picks" });
+    await user.click(screen.getByRole("button", { name: "Previous card" }));
+    const bottom = await screen.findByRole("group", { name: "9 of 11: Bottom picks" });
     expect(
       within(bottom)
         .getAllByRole("listitem")
@@ -160,9 +176,9 @@ describe("WrappedView", () => {
     server.use(reviews(MOVIE_REVIEWS));
     const { user } = renderWrapped();
 
-    await user.click(await screen.findByRole("button", { name: "Card 7: Most divisive" }));
+    await user.click(await screen.findByRole("button", { name: "Card 5: Most divisive" }));
 
-    const card = await screen.findByRole("group", { name: "7 of 14: Most divisive" });
+    const card = await screen.findByRole("group", { name: "5 of 11: Most divisive" });
     expect(within(card).getByRole("img", { name: "Morbius" })).toBeInTheDocument();
     expect(
       within(card)
@@ -175,20 +191,58 @@ describe("WrappedView", () => {
     server.use(reviews(MOVIE_REVIEWS));
     const { user } = renderWrapped();
 
-    await user.click(await screen.findByRole("button", { name: "Card 8: Most-watched director" }));
+    await user.click(await screen.findByRole("button", { name: "Card 3: Most-watched director" }));
 
-    const card = await screen.findByRole("group", { name: "8 of 14: Most-watched director" });
+    const card = await screen.findByRole("group", { name: "3 of 11: Most-watched director" });
     expect(within(card).getByText("Denis Villeneuve")).toBeInTheDocument();
     expect(within(card).getByText("2 movies · 8.7 avg")).toBeInTheDocument();
+  });
+
+  it("bills the most-watched actor, and who else kept turning up", async () => {
+    const cast = (...names: string[]): CastMember[] =>
+      names.map((name) => ({ name, character: null, profilePath: null }));
+    const starring = (id: string, title: string, leads: string[]) =>
+      movieReview(id, title, `2025-0${id}-10`, { 1: 8 }, { leads });
+    server.use(
+      reviews([
+        starring("1", "Heat", ["Al Pacino", "Val Kilmer"]),
+        starring("2", "The Insider", ["Al Pacino"]),
+        starring("3", "Serpico", ["Al Pacino"]),
+        starring("4", "Top Gun", ["Val Kilmer"]),
+      ]),
+      http.get("/api/club/:id/reviews/cast", () =>
+        HttpResponse.json<Record<string, CastMember[]>>({
+          1: cast("Al Pacino", "Val Kilmer", "A Waiter"),
+          2: cast("Al Pacino", "A Waiter"),
+          3: cast("Al Pacino", "A Waiter"),
+          4: cast("Val Kilmer", "A Waiter"),
+        }),
+      ),
+    );
+    const { user } = renderWrapped();
+
+    await user.click(await screen.findByRole("button", { name: /Most-watched actor/ }));
+
+    const card = await screen.findByRole("group", { name: /Most-watched actor/ });
+    expect(within(card).getByText("3 movies · 8.0 avg")).toBeInTheDocument();
+    const films = within(card).getByRole("list", { name: "With Al Pacino" });
+    expect(
+      within(films)
+        .getAllByRole<HTMLImageElement>("img")
+        .map(({ alt }) => alt),
+    ).toStrictEqual(["Heat", "The Insider", "Serpico"]);
+    const costars = within(card).getByRole("region", { name: "Also starring" });
+    expect(within(costars).getAllByRole("listitem")).toHaveLength(1);
+    expect(costars).toHaveTextContent(/Val Kilmer\s*2 movies/);
   });
 
   it("gives each member their biggest gap from the club", async () => {
     server.use(reviews(MOVIE_REVIEWS));
     const { user } = renderWrapped();
 
-    await user.click(await screen.findByRole("button", { name: "Card 10: Hot takes" }));
+    await user.click(await screen.findByRole("button", { name: "Card 6: Hot takes" }));
 
-    const card = await screen.findByRole("group", { name: "10 of 14: Hot takes" });
+    const card = await screen.findByRole("group", { name: "6 of 11: Hot takes" });
     const takes = within(card).getAllByRole("listitem");
     expect(takes).toHaveLength(3);
     expect(takes[0]).toHaveTextContent(/cole loved\s*Morbius/);
@@ -202,17 +256,17 @@ describe("WrappedView", () => {
     server.use(reviews(MOVIE_REVIEWS));
     const { user } = renderWrapped();
 
-    await user.click(await screen.findByRole("button", { name: "Card 12: Who agreed with whom" }));
-    const pairs = await screen.findByRole("group", { name: "12 of 14: Who agreed with whom" });
-    expect(within(pairs).getByRole("region", { name: "Taste twins" })).toHaveTextContent(
+    await user.click(await screen.findByRole("button", { name: "Card 7: Who agreed with whom" }));
+    const pairs = await screen.findByRole("group", { name: "7 of 11: Who agreed with whom" });
+    expect(within(pairs).getByRole("region", { name: "Voting bloc" })).toHaveTextContent(
       "dev & user",
     );
-    expect(within(pairs).getByRole("region", { name: "Most at odds" })).toHaveTextContent(
+    expect(within(pairs).getByRole("region", { name: "Across the aisle" })).toHaveTextContent(
       "user & cole",
     );
 
     await user.click(screen.getByRole("button", { name: "Next card" }));
-    const matches = await screen.findByRole("group", { name: "13 of 14: Closest matches" });
+    const matches = await screen.findByRole("group", { name: "8 of 11: Closest matches" });
     expect(
       within(matches)
         .getAllByRole("listitem")
@@ -246,80 +300,133 @@ describe("WrappedView", () => {
     ).toStrictEqual([expect.stringContaining("cole and wes are each other's closest")]);
   });
 
-  describe("trivia", () => {
-    const option = (card: HTMLElement, name: RegExp) => within(card).getByRole("button", { name });
+  describe("a full year", () => {
+    const picked = (by: string, ...args: Parameters<typeof movieReview>) => ({
+      ...movieReview(...args),
+      addedBy: by,
+    });
+    const released = (review: ReturnType<typeof movieReview>, date: string) => ({
+      ...review,
+      externalData: { ...review.externalData, release_date: date },
+    });
+    const FULL_YEAR = [
+      released(picked("1", "1", "Alien", "2025-01-10", { 1: 9, 2: 8, 3: 7 }), "1979-05-25"),
+      picked("1", "2", "Heat", "2025-03-02", { 1: 9, 2: 8, 3: 7 }),
+      picked("2", "3", "Cats", "2025-10-03", { 1: 4, 2: 3, 3: 1 }),
+      picked("2", "4", "Morbius", "2025-10-10", { 1: 8, 2: 4, 3: 2 }),
+      picked("1", "5", "Arrival", "2025-10-17", { 1: 9, 2: 8, 3: 7 }),
+      picked("2", "6", "Dune", "2025-10-31", { 1: 8, 2: 8, 3: 6 }),
+    ];
 
-    it("asks before it tells, and says whether the guess was right", async () => {
-      server.use(reviews(MOVIE_REVIEWS));
+    const openCard = async (label: RegExp) => {
+      server.use(reviews(FULL_YEAR));
       const { user } = renderWrapped();
+      await user.click(await screen.findByRole("button", { name: label }));
+      return screen.findByRole("group", { name: label });
+    };
 
-      await user.click(await screen.findByRole("button", { name: "Card 4: Guess the top pick" }));
-      const card = await screen.findByRole("group", { name: "4 of 14: Guess the top pick" });
-      expect(within(card).getByText("Which movie did the club rate highest?")).toBeInTheDocument();
-      // Dune ties Arrival's average, so it can't be offered as a wrong answer.
+    it("names the busiest month", async () => {
+      const card = await openCard(/Busiest month/);
+      expect(within(card).getByText("October")).toBeInTheDocument();
+      expect(within(card).getByText("4 of 6 movies")).toBeInTheDocument();
+    });
+
+    it("puts every work on one wall", async () => {
+      const card = await openCard(/The whole year/);
+      expect(within(card).getByText("6 movies")).toBeInTheDocument();
+    });
+
+    it("finds the oldest work and counts the decades", async () => {
+      const card = await openCard(/Decades/);
+      expect(card).toHaveTextContent(/Oldest\s*Alien\s*1979/);
       expect(
         within(card)
-          .getAllByRole("button")
-          .map((button) => button.textContent?.trim())
-          .sort(),
-      ).toStrictEqual(["Arrival", "Cats", "Morbius"]);
-
-      await user.click(option(card, /Arrival/));
-
-      expect(within(card).getByRole("status")).toHaveTextContent(
-        "Correct! Arrival, averaging 8.7.",
-      );
-      expect(option(card, /Arrival/)).toHaveAccessibleName(/Answer/);
-      expect(screen.getByRole("group", { name: /^4 of 14/ })).toBeInTheDocument();
+          .getAllByRole("listitem")
+          .map((item) => item.textContent),
+      ).toStrictEqual(["2020s5", "1970s1"]);
     });
 
-    it("shows the real answer next to a wrong guess, and keeps the first guess", async () => {
-      server.use(reviews(MOVIE_REVIEWS));
-      const { user } = renderWrapped();
-
-      await user.click(await screen.findByRole("button", { name: "Card 9: Guess the hot take" }));
-      const card = await screen.findByRole("group", { name: "9 of 14: Guess the hot take" });
-      await user.click(option(card, /^dev/));
-      await user.click(option(card, /^cole/));
-
-      expect(within(card).getByRole("status")).toHaveTextContent(
-        "Not quite. cole loved Morbius, giving it 8 against everyone else's 1.5.",
-      );
-      expect(option(card, /^dev/)).toHaveAccessibleName(/Your guess/);
-      expect(option(card, /^cole/)).toHaveAccessibleName(/Answer/);
+    it("spreads out every score given", async () => {
+      const card = await openCard(/How you scored/);
+      expect(within(card).getByText("6.4")).toBeInTheDocument();
+      expect(within(card).getByRole("listitem", { name: "8: 6 scores" })).toBeInTheDocument();
+      expect(within(card).getByRole("listitem", { name: "10: 0 scores" })).toBeInTheDocument();
     });
 
-    it("remembers answers while stepping through the story", async () => {
-      server.use(reviews(MOVIE_REVIEWS));
-      const { user } = renderWrapped();
-
-      await user.click(await screen.findByRole("button", { name: "Card 2: Guess the hours" }));
-      await user.click(
-        option(await screen.findByRole("group", { name: /Guess the hours/ }), /^8 hours/),
+    it("sets the softest scorer against the toughest", async () => {
+      const card = await openCard(/toughest scorers/);
+      expect(within(card).getByRole("region", { name: "Softest scorer" })).toHaveTextContent(
+        /dev\s*7\.8/,
       );
-      await user.keyboard("{ArrowRight}{ArrowLeft}");
-
-      const card = await screen.findByRole("group", { name: "2 of 14: Guess the hours" });
-      expect(within(card).getByRole("status")).toHaveTextContent(
-        "Correct! 8 hours across 4 movies.",
+      expect(within(card).getByRole("region", { name: "Toughest scorer" })).toHaveTextContent(
+        /cole\s*5\.0/,
       );
     });
 
-    it("tallies the guesses on the last card", async () => {
+    it("crowns the member whose picks scored best", async () => {
+      const card = await openCard(/Best picker/);
+      expect(within(card).getByText("dev")).toBeInTheDocument();
+      expect(within(card).getByText("3 picks, averaging 8.00")).toBeInTheDocument();
+      expect(
+        within(within(card).getByRole("list", { name: "Runners-up" })).getByRole("listitem"),
+      ).toHaveTextContent(/user\s*4\.89/);
+    });
+
+    it("ends on a recap of the year and the people in it", async () => {
+      const card = await openCard(/The recap/);
+      expect(card).toHaveTextContent(/movies\s*6/);
+      expect(card).toHaveTextContent(/hours\s*10/);
+      expect(card).toHaveTextContent(/average score\s*6\.4/);
+      const starring = within(card).getByRole("list", { name: "Starring" });
+      expect(within(starring).getAllByRole("listitem")).toHaveLength(3);
+    });
+  });
+
+  describe("playing by itself", () => {
+    beforeEach(() => {
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+    });
+
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    it("moves on to the next card after a while", async () => {
+      server.use(reviews(MOVIE_REVIEWS));
+      renderWrapped();
+      await slide();
+
+      await vi.advanceTimersByTimeAsync(9000);
+
+      expect(screen.getByRole("group", { name: /^2 of 11/ })).toBeInTheDocument();
+    });
+
+    it("waits while paused, and carries on when played", async () => {
       server.use(reviews(MOVIE_REVIEWS));
       const { user } = renderWrapped();
+      await slide();
 
-      await user.click(await screen.findByRole("button", { name: "Card 4: Guess the top pick" }));
-      await user.click(option(await screen.findByRole("group", { name: /top pick/ }), /Arrival/));
-      await user.click(screen.getByRole("button", { name: "Card 11: Guess the taste twins" }));
-      await user.click(
-        option(await screen.findByRole("group", { name: /taste twins/ }), /user & cole/),
-      );
-      await user.click(screen.getByRole("button", { name: "Card 14: Trivia score" }));
+      await user.click(screen.getByRole("button", { name: "Pause" }));
+      await vi.advanceTimersByTimeAsync(30_000);
+      expect(screen.getByRole("group", { name: /^1 of 11/ })).toBeInTheDocument();
 
-      const score = await screen.findByRole("group", { name: "14 of 14: Trivia score" });
-      expect(within(score).getByText("1/4")).toBeInTheDocument();
-      expect(within(score).getByText("2 questions skipped")).toBeInTheDocument();
+      await user.click(screen.getByRole("button", { name: "Play" }));
+      await vi.advanceTimersByTimeAsync(9000);
+      expect(screen.getByRole("group", { name: /^2 of 11/ })).toBeInTheDocument();
+    });
+
+    it("stops on the last card, which can start the story over", async () => {
+      server.use(reviews(MOVIE_REVIEWS));
+      const { user } = renderWrapped();
+      await user.click(await screen.findByRole("button", { name: /The recap/ }));
+
+      await vi.advanceTimersByTimeAsync(30_000);
+      expect(screen.getByRole("group", { name: /^11 of 11/ })).toBeInTheDocument();
+
+      await user.click(screen.getByRole("button", { name: "Watch again" }));
+      expect(screen.getByRole("group", { name: /^1 of 11/ })).toBeInTheDocument();
+      await vi.advanceTimersByTimeAsync(9000);
+      expect(screen.getByRole("group", { name: /^2 of 11/ })).toBeInTheDocument();
     });
   });
 
@@ -330,12 +437,12 @@ describe("WrappedView", () => {
 
     await user.keyboard("{ArrowRight}{ArrowRight}");
     expect(
-      await screen.findByRole("group", { name: "3 of 14: Time together" }),
+      await screen.findByRole("group", { name: "3 of 11: Most-watched director" }),
     ).toBeInTheDocument();
 
     await user.keyboard("{ArrowLeft}");
     expect(
-      await screen.findByRole("group", { name: "2 of 14: Guess the hours" }),
+      await screen.findByRole("group", { name: "2 of 11: Time together" }),
     ).toBeInTheDocument();
   });
 
@@ -352,7 +459,7 @@ describe("WrappedView", () => {
     ]);
 
     expect(
-      await screen.findByRole("group", { name: "2 of 14: Guess the hours" }),
+      await screen.findByRole("group", { name: "2 of 11: Time together" }),
     ).toBeInTheDocument();
   });
 
@@ -362,8 +469,8 @@ describe("WrappedView", () => {
     await slide();
 
     expect(screen.getByRole("button", { name: "Previous card" })).toBeDisabled();
-    await user.click(screen.getByRole("button", { name: "Card 14: Trivia score" }));
-    await screen.findByRole("group", { name: "14 of 14: Trivia score" });
+    await user.click(screen.getByRole("button", { name: "Card 11: The recap" }));
+    await screen.findByRole("group", { name: "11 of 11: The recap" });
     expect(screen.getByRole("button", { name: "Next card" })).toBeDisabled();
   });
 
@@ -490,29 +597,56 @@ describe("WrappedView", () => {
     expect(vi.mocked(useRouter()).push.mock.calls).toContainEqual([{ name: "Reviews" }]);
   });
 
-  it("saves the current card as an image", async () => {
-    mockCanvas();
-    mockDownloads();
-    server.use(reviews(MOVIE_REVIEWS));
-    const { user } = renderWrapped();
-    await slide();
+  describe("sharing a card", () => {
+    beforeEach(() => {
+      mockCanvas();
+      mockDownloads();
+      server.use(reviews(MOVIE_REVIEWS));
+    });
 
-    // jsdom's desktop user agent keeps useShare off the native share sheet.
-    await user.click(screen.getByRole("button", { name: /Save card/ }));
+    it("previews the image before saving it, and holds the story meanwhile", async () => {
+      const { user } = renderWrapped();
+      await slide();
+      await user.click(screen.getByRole("button", { name: "Share card" }));
 
-    expect(await screen.findAllByText("Image saved to your downloads")).not.toHaveLength(0);
-  });
+      const preview = await screen.findByRole("dialog", { name: "Share this card" });
+      expect(await within(preview).findByRole("img", { name: /Wrapped 2025/ })).toBeInTheDocument();
+      // jsdom's desktop user agent has no share sheet to offer.
+      expect(within(preview).queryByRole("button", { name: "Share" })).not.toBeInTheDocument();
+      expect(within(preview).getByRole("link", { name: "Save image" })).toHaveAttribute(
+        "download",
+        "test-club-wrapped-2025-intro.png",
+      );
 
-  it("tells the member when a card can't be turned into an image", async () => {
-    vi.spyOn(console, "error").mockReturnValue(undefined);
-    vi.mocked(domToCanvas).mockRejectedValueOnce(new Error("Tainted canvas"));
-    server.use(reviews(MOVIE_REVIEWS));
-    const { user } = renderWrapped();
-    await slide();
+      await user.keyboard("{ArrowRight}");
+      await user.click(within(preview).getByRole("button", { name: "Close" }));
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+      expect(await slide()).toHaveAccessibleName("1 of 11: Club Wrapped");
+    });
 
-    await user.click(screen.getByRole("button", { name: /Save card/ }));
+    it("offers the whole year on the last card", async () => {
+      const { user } = renderWrapped();
+      await user.click(await screen.findByRole("button", { name: /The recap/ }));
+      await user.click(await screen.findByRole("button", { name: "Share your year" }));
 
-    expect(await screen.findAllByText("Couldn't turn this card into an image")).not.toHaveLength(0);
-    expect(screen.getByRole("button", { name: /Save card/ })).toBeEnabled();
+      const preview = await screen.findByRole("dialog", { name: "Share this card" });
+      expect(await within(preview).findByRole("link", { name: "Save image" })).toHaveAttribute(
+        "download",
+        "test-club-wrapped-2025-recap.png",
+      );
+    });
+
+    it("tells the member when a card can't be turned into an image", async () => {
+      vi.spyOn(console, "error").mockReturnValue(undefined);
+      vi.mocked(domToCanvas).mockRejectedValueOnce(new Error("Tainted canvas"));
+      const { user } = renderWrapped();
+      await slide();
+      await user.click(screen.getByRole("button", { name: "Share card" }));
+
+      expect(await screen.findAllByText("Couldn't turn this card into an image")).not.toHaveLength(
+        0,
+      );
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    });
   });
 });

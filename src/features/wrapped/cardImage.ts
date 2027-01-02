@@ -1,4 +1,4 @@
-import { domToCanvas } from "modern-screenshot";
+import { createContext, domToCanvas } from "modern-screenshot";
 
 import { hasValue, isDefined } from "../../../lib/checks/checks.js";
 
@@ -25,10 +25,12 @@ interface ImagePlacement {
   height: number;
   radius: number;
   hasShadow: boolean;
+  /** The text colour around the image, which tints the tile when it can't load. */
+  ink: string;
 }
 
 /**
- * Renders a card to a PNG in two passes. Text, gradients and layout come from a
+ * Renders a card to a PNG in two passes. Text, shapes and layout come from a
  * DOM capture with every image hidden; posters and avatars are then painted
  * straight onto the canvas. The capture draws through an SVG `foreignObject`,
  * and iOS Safari routinely leaves images out of those, so images never go
@@ -40,17 +42,7 @@ export async function renderCardImage(element: HTMLElement): Promise<Blob> {
   );
 
   const [canvas, bitmaps] = await Promise.all([
-    domToCanvas(element, {
-      width: CARD_WIDTH,
-      height: CARD_HEIGHT,
-      scale: EXPORT_SCALE,
-      // The on-screen fit-to-viewport scaling is not part of the image.
-      style: { transform: "none" },
-      fetchFn: () => Promise.resolve(BLANK_IMAGE),
-      onCloneEachNode: (cloned) => {
-        if (cloned instanceof HTMLImageElement) cloned.style.visibility = "hidden";
-      },
-    }),
+    captureCard(element),
     Promise.all(placements.map((placement) => loadBitmap(placement.src))),
   ]);
 
@@ -70,6 +62,42 @@ export async function renderCardImage(element: HTMLElement): Promise<Blob> {
   });
 }
 
+async function captureCard(element: HTMLElement): Promise<HTMLCanvasElement> {
+  const context = await createContext(element, {
+    width: CARD_WIDTH,
+    height: CARD_HEIGHT,
+    scale: EXPORT_SCALE,
+    // The on-screen fit-to-viewport scaling is not part of the image.
+    style: { transform: "none" },
+    fetchFn: () => Promise.resolve(BLANK_IMAGE),
+    onCloneEachNode: (cloned) => {
+      if (cloned instanceof HTMLImageElement) cloned.style.visibility = "hidden";
+    },
+    autoDestruct: true,
+  });
+  context.sandbox = await loadSandbox();
+  return domToCanvas(context);
+}
+
+/**
+ * The blank page the capture reads each tag's default styles from, so it can
+ * leave them out. Its own is read before Firefox has loaded it, when a heading
+ * has no margin yet; the card's zero margin then counts as a default, and the
+ * heading gets the browser's margin back in the image. The capture removes it.
+ */
+function loadSandbox(): Promise<HTMLIFrameElement> {
+  return new Promise((resolve) => {
+    const sandbox = document.createElement("iframe");
+    sandbox.width = "0";
+    sandbox.height = "0";
+    sandbox.style.visibility = "hidden";
+    sandbox.style.position = "fixed";
+    sandbox.srcdoc = "<!DOCTYPE html><title></title><body>";
+    sandbox.addEventListener("load", () => resolve(sandbox), { once: true });
+    document.body.append(sandbox);
+  });
+}
+
 function placeImage(image: HTMLImageElement, card: HTMLElement): ImagePlacement {
   const cardBox = card.getBoundingClientRect();
   const box = image.getBoundingClientRect();
@@ -85,6 +113,7 @@ function placeImage(image: HTMLImageElement, card: HTMLElement): ImagePlacement 
     height: box.height / screenScale,
     radius: Number.isNaN(radius) ? 0 : radius,
     hasShadow: style.boxShadow !== "none",
+    ink: style.color,
   };
 }
 
@@ -151,7 +180,8 @@ function paintImage(
 
   context.save();
   if (!isDefined(bitmap)) {
-    context.fillStyle = "rgba(255, 255, 255, 0.1)";
+    context.globalAlpha = 0.15;
+    context.fillStyle = placement.ink;
     context.beginPath();
     context.roundRect(x, y, width, height, radius);
     context.fill();

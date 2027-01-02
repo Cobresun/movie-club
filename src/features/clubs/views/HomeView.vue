@@ -56,8 +56,8 @@
 
     <LandingShowcase eyebrow="Wrapped" title="Your club’s year, told in stories.">
       <p>
-        Each year gets a tap-through recap: what you watched, who agreed, the hottest takes, the
-        most divisive pick and a trivia round to close it out.
+        Sit back and watch your year: the busiest month, the hottest takes, who votes as a bloc and
+        whose picks landed best, ending on one card to send the group.
       </p>
       <template #preview>
         <LandingWrappedPreview />
