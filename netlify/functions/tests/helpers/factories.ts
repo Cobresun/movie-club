@@ -349,13 +349,13 @@ export async function nominate(
   session: TestSession,
   year: number,
   awardTitle: string,
-  movieId: number,
+  nomineeId: number,
 ) {
   const nominated = await api.post(`/api/club/${club.slug}/awards/${year}/nomination`, {
-    body: { awardTitle, movieId },
+    body: { awardTitle, nomineeId },
     as: session,
   });
-  assertOk(`${session.email} nominating ${movieId} for "${awardTitle}"`, nominated);
+  assertOk(`${session.email} nominating ${nomineeId} for "${awardTitle}"`, nominated);
 }
 
 export async function rankAward(
@@ -363,10 +363,10 @@ export async function rankAward(
   session: TestSession,
   year: number,
   awardTitle: string,
-  movies: number[],
+  nominees: number[],
 ) {
   const ranked = await api.post(`/api/club/${club.slug}/awards/${year}/ranking`, {
-    body: { awardTitle, movies },
+    body: { awardTitle, nominees },
     as: session,
   });
   assertOk(`${session.email} ranking "${awardTitle}"`, ranked);

@@ -1,8 +1,7 @@
 import { http, HttpResponse } from "msw";
 import { ref } from "vue";
 
-import { AwardsStep } from "../../../lib/types/awards";
-import { WorkType } from "../../../lib/types/generated/db";
+import { AwardNomineeType, AwardsStep } from "../../../lib/types/awards";
 import {
   useAddCategory,
   useAddNomination,
@@ -12,7 +11,7 @@ import {
   useSubmitRanking,
   useUpdateStep,
 } from "../useAwards";
-import { awardNominee, awardsApi, awardsYear } from "@/mocks/awards";
+import { awardCategory, awardNominee, awardsApi, awardsYear } from "@/mocks/awards";
 import memberData from "@/mocks/data/member.json";
 import { server } from "@/mocks/server";
 import { withSetup } from "@/tests/utils";
@@ -22,10 +21,10 @@ function withYear<T>(mutation: () => T) {
   return () => ({ year: useAwards(ref("test-club"), ref("2024")), mutation: mutation() });
 }
 
-/** The year's categories as `title:movieId+movieId`. */
+/** The year's categories as `title:nomineeId+nomineeId`. */
 function categories(year: ReturnType<typeof useAwards>) {
   return year.data.value?.awards.map(
-    (award) => `${award.title}:${award.nominations.map((n) => n.movieId).join("+")}`,
+    (award) => `${award.title}:${award.nominations.map((n) => n.nomineeId).join("+")}`,
   );
 }
 
@@ -83,7 +82,7 @@ describe("useUpdateStep", () => {
 // ---------------------------------------------------------------------------
 
 describe("useAddCategory", () => {
-  it("adds the category to the year", async () => {
+  it("adds the category to the year with its nominee type", async () => {
     server.use(...awardsApi([awardsYear(2024)]));
 
     const { result } = withSetup(withYear(() => useAddCategory("test-club", "2024")));
@@ -92,10 +91,11 @@ describe("useAddCategory", () => {
       expect(categories(result.year)).toStrictEqual([]);
     });
 
-    result.mutation.mutate("Best Picture");
+    result.mutation.mutate({ title: "Best Actor", nomineeType: AwardNomineeType.Actor });
 
     await vi.waitFor(() => {
-      expect(categories(result.year)).toStrictEqual(["Best Picture:"]);
+      expect(categories(result.year)).toStrictEqual(["Best Actor:"]);
+      expect(result.year.data.value?.awards[0]?.nomineeType).toBe(AwardNomineeType.Actor);
     });
   });
 });
@@ -106,9 +106,7 @@ describe("useAddCategory", () => {
 
 describe("useDeleteCategory", () => {
   it("removes a category whose title needs escaping in the url", async () => {
-    server.use(
-      ...awardsApi([awardsYear(2024, { awards: [{ title: "Best Picture", nominations: [] }] })]),
-    );
+    server.use(...awardsApi([awardsYear(2024, { awards: [awardCategory("Best Picture")] })]));
 
     const { result } = withSetup(withYear(() => useDeleteCategory("test-club", "2024")));
 
@@ -129,12 +127,12 @@ describe("useDeleteCategory", () => {
 // ---------------------------------------------------------------------------
 
 describe("useAddNomination", () => {
-  it("nominates the review's work for the category", async () => {
+  it("nominates the candidate for the category", async () => {
     server.use(
       ...awardsApi([
         awardsYear(2024, {
           step: AwardsStep.Nominations,
-          awards: [{ title: "Best Picture", nominations: [] }],
+          awards: [awardCategory("Best Picture")],
         }),
       ]),
     );
@@ -147,15 +145,10 @@ describe("useAddNomination", () => {
 
     result.mutation.mutate({
       awardTitle: "Best Picture",
-      movieId: 278,
-      review: {
-        id: "r-1",
+      candidate: {
+        nomineeId: 278,
         title: "The Shawshank Redemption",
-        type: WorkType.MOVIE,
-        createdDate: "2024-01-01T00:00:00.000Z",
-        externalId: "278",
-        imageUrl: "https://img.test/poster.jpg",
-        scores: {},
+        posterUrl: "https://img.test/poster.jpg",
       },
     });
 
@@ -176,13 +169,12 @@ describe("useDeleteNomination", () => {
         awardsYear(2024, {
           step: AwardsStep.Nominations,
           awards: [
-            {
-              title: "Best Picture",
+            awardCategory("Best Picture", {
               nominations: [
                 awardNominee(278, { nominatedBy: [memberData.id] }),
                 awardNominee(389, { nominatedBy: ["999"] }),
               ],
-            },
+            }),
           ],
         }),
       ]),
@@ -194,7 +186,7 @@ describe("useDeleteNomination", () => {
       expect(categories(result.year)).toStrictEqual(["Best Picture:278+389"]);
     });
 
-    result.mutation.mutate({ awardTitle: "Best Picture", movieId: 278 });
+    result.mutation.mutate({ awardTitle: "Best Picture", nomineeId: 278 });
 
     await vi.waitFor(() => {
       expect(categories(result.year)).toStrictEqual(["Best Picture:389"]);
@@ -213,13 +205,12 @@ describe("useSubmitRanking", () => {
         awardsYear(2024, {
           step: AwardsStep.Ratings,
           awards: [
-            {
-              title: "Best Picture",
+            awardCategory("Best Picture", {
               nominations: [
                 awardNominee(278, { nominatedBy: [memberData.id] }),
                 awardNominee(389, { nominatedBy: ["999"] }),
               ],
-            },
+            }),
           ],
         }),
       ]),
@@ -227,7 +218,7 @@ describe("useSubmitRanking", () => {
 
     const rankings = () =>
       result.year.data.value?.awards[0]?.nominations.map(
-        (n) => [n.movieId, Object.values(n.ranking)] as const,
+        (n) => [n.nomineeId, Object.values(n.ranking)] as const,
       );
 
     const { result } = withSetup(withYear(() => useSubmitRanking("test-club", "2024")));
@@ -239,7 +230,7 @@ describe("useSubmitRanking", () => {
       ]);
     });
 
-    result.mutation.mutate({ awardTitle: "Best Picture", movies: [389, 278] });
+    result.mutation.mutate({ awardTitle: "Best Picture", nominees: [389, 278] });
 
     await vi.waitFor(() => {
       expect(rankings()).toStrictEqual([

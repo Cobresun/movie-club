@@ -3,7 +3,7 @@
   <ul aria-label="Winners" class="grid-cols-auto mt-6 grid justify-items-center gap-x-4 gap-y-8">
     <li
       v-for="({ award, winner }, index) in winners"
-      :key="`${award.title}-${winner.movieId}`"
+      :key="`${award.title}-${winner.nomineeId}`"
       class="animate-pop-in row-span-2 grid w-40 grid-rows-subgrid gap-y-3"
       :style="{ '--i': index }"
     >
@@ -15,10 +15,11 @@
         <span class="min-w-0 wrap-break-word">{{ award.title }}</span>
       </h3>
       <PosterButton
-        :title="winner.movieTitle"
+        :title="winner.title"
+        :subtitle="winner.subtitle"
         :poster-url="winner.posterUrl"
         highlighted
-        :aria-label="`${winner.movieTitle}, see the ${award.title} votes`"
+        :aria-label="`${winner.title}, see the ${award.title} votes`"
         @click="opened = award"
       />
     </li>

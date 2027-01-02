@@ -9,7 +9,12 @@
 
 import { http, HttpResponse } from "msw";
 
-import { AwardsStep, type ClubAwards } from "../../../lib/types/awards";
+import {
+  AwardNomineeType,
+  AwardsStep,
+  type AwardYearPeople,
+  type ClubAwards,
+} from "../../../lib/types/awards";
 import { handler } from "../club/index";
 import { signIn, type TestSession } from "./helpers/auth";
 import {
@@ -40,12 +45,12 @@ async function categoryTitles(club: SeededClub) {
   return res.body.awards.map((award) => award.title);
 }
 
-/** Each nominee of the first category as `movieId → nominatedBy`. */
+/** Each nominee of the first category as `nomineeId → nominatedBy`. */
 async function nominees(club: SeededClub) {
   const res = await awardsOf(club);
   return Object.fromEntries(
     res.body.awards[0].nominations.map((nomination) => [
-      nomination.movieId,
+      nomination.nomineeId,
       nomination.nominatedBy,
     ]),
   );
@@ -145,8 +150,8 @@ describe("POST /api/club/:clubSlug/awards", () => {
     const awards = await awardsOf(club);
     expect(awards.body.step).toBe(AwardsStep.CategorySelect);
     expect(awards.body.awards).toStrictEqual([
-      { title: "Best Picture", nominations: [] },
-      { title: "Funniest Movie", nominations: [] },
+      { title: "Best Picture", nomineeType: AwardNomineeType.Movie, nominations: [] },
+      { title: "Funniest Movie", nomineeType: AwardNomineeType.Movie, nominations: [] },
     ]);
   });
 
@@ -268,10 +273,10 @@ describe("GET /api/club/:clubSlug/awards/:year", () => {
     expect(res.statusCode).toBe(200);
     expect(res.body.awards[0].nominations).toStrictEqual([
       {
-        movieId: 496243,
+        nomineeId: 496243,
         nominatedBy: [alice.userId],
         ranking: {},
-        movieTitle: "Parasite",
+        title: "Parasite",
         posterUrl: "https://img.test/parasite.jpg",
       },
     ]);
@@ -291,8 +296,8 @@ describe("GET /api/club/:clubSlug/awards/:year", () => {
     expect(res.body.step).toBe(AwardsStep.Nominations);
     expect(res.body.awards[0].title).toBe("Best Picture");
     expect(res.body.awards[0].nominations[0]).toMatchObject({
-      movieId: 27,
-      movieTitle: "Movie 27",
+      nomineeId: 27,
+      title: "Movie 27",
       posterUrl: "https://image.tmdb.org/t/p/w154/poster-27.jpg",
     });
   });
@@ -310,8 +315,8 @@ describe("GET /api/club/:clubSlug/awards/:year", () => {
 
     expect(res.statusCode).toBe(200);
     expect(res.body.awards[0].nominations).toMatchObject([
-      { movieId: 4041, movieTitle: "Unknown movie", posterUrl: "" },
-      { movieId: 4042, movieTitle: "Movie 4042" },
+      { nomineeId: 4041, title: "Unknown movie", posterUrl: "" },
+      { nomineeId: 4042, title: "Movie 4042" },
     ]);
   });
 
@@ -331,8 +336,8 @@ describe("GET /api/club/:clubSlug/awards/:year", () => {
     const res = await awardsOf(club);
 
     expect(res.body.awards[0].nominations).toMatchObject([
-      { movieId: 4043, movieTitle: "Unknown movie" },
-      { movieId: 4044, movieTitle: "Movie 4044" },
+      { nomineeId: 4043, title: "Unknown movie" },
+      { nomineeId: 4044, title: "Movie 4044" },
     ]);
   });
 
@@ -608,7 +613,7 @@ describe("POST /api/club/:clubSlug/awards/:year/nomination", () => {
     await setAwardsStep(club, alice, YEAR, AwardsStep.Nominations);
 
     const res = await api.post(`/api/club/${club.slug}/awards/${YEAR}/nomination`, {
-      body: { awardTitle: "Best Picture", movieId: 27 },
+      body: { awardTitle: "Best Picture", nomineeId: 27 },
       as: alice,
     });
 
@@ -616,7 +621,7 @@ describe("POST /api/club/:clubSlug/awards/:year/nomination", () => {
     const awards = await awardsOf(club);
     expect(awards.body.awards[0].nominations).toHaveLength(1);
     expect(awards.body.awards[0].nominations[0]).toMatchObject({
-      movieId: 27,
+      nomineeId: 27,
       nominatedBy: [alice.userId],
       ranking: {},
     });
@@ -653,7 +658,7 @@ describe("POST /api/club/:clubSlug/awards/:year/nomination", () => {
     await nominate(club, alice, YEAR, "Best Picture", 27);
 
     const res = await api.post(`/api/club/${club.slug}/awards/${YEAR}/nomination`, {
-      body: { awardTitle: "Best Picture", movieId: 27 },
+      body: { awardTitle: "Best Picture", nomineeId: 27 },
       as: alice,
     });
 
@@ -670,7 +675,7 @@ describe("POST /api/club/:clubSlug/awards/:year/nomination", () => {
     await nominate(club, alice, YEAR, "Best Picture", 2);
 
     const res = await api.post(`/api/club/${club.slug}/awards/${YEAR}/nomination`, {
-      body: { awardTitle: "Best Picture", movieId: 3 },
+      body: { awardTitle: "Best Picture", nomineeId: 3 },
       as: alice,
     });
 
@@ -684,7 +689,7 @@ describe("POST /api/club/:clubSlug/awards/:year/nomination", () => {
     await createAwardsYear(club, alice, YEAR, ["Best Picture"]);
 
     const res = await api.post(`/api/club/${club.slug}/awards/${YEAR}/nomination`, {
-      body: { awardTitle: "Best Picture", movieId: 27 },
+      body: { awardTitle: "Best Picture", nomineeId: 27 },
       as: alice,
     });
 
@@ -694,8 +699,8 @@ describe("POST /api/club/:clubSlug/awards/:year/nomination", () => {
 
   it.each([
     ["no body", undefined],
-    ["a movieId that is not a number", { awardTitle: "Best Picture", movieId: "27" }],
-    ["a category that does not exist", { awardTitle: "Best Sound", movieId: 27 }],
+    ["a nomineeId that is not a number", { awardTitle: "Best Picture", nomineeId: "27" }],
+    ["a category that does not exist", { awardTitle: "Best Sound", nomineeId: 27 }],
   ])("returns 400 with %s", async (_label, body) => {
     const alice = await signIn("alice");
     const club = await createClub(alice);
@@ -712,7 +717,7 @@ describe("POST /api/club/:clubSlug/awards/:year/nomination", () => {
   });
 });
 
-describe("DELETE /api/club/:clubSlug/awards/:year/nomination/:movieId", () => {
+describe("DELETE /api/club/:clubSlug/awards/:year/nomination/:nomineeId", () => {
   it("drops the signed-in member but keeps the nomination for the others", async () => {
     const { alice, bob, club } = await clubWithTwoMembers();
     await createAwardsYear(club, alice, YEAR, ["Best Picture"]);
@@ -861,7 +866,7 @@ describe("POST /api/club/:clubSlug/awards/:year/ranking", () => {
     const { alice, club } = await votingYear();
 
     const res = await api.post(`/api/club/${club.slug}/awards/${YEAR}/ranking`, {
-      body: { awardTitle: "Best Picture", movies: [3, 1, 2] },
+      body: { awardTitle: "Best Picture", nominees: [3, 1, 2] },
       as: alice,
     });
 
@@ -887,10 +892,10 @@ describe("POST /api/club/:clubSlug/awards/:year/ranking", () => {
 
   it.each([
     ["no body", undefined],
-    ["movies that are not numbers", { awardTitle: "Best Picture", movies: ["a"] }],
-    ["a ballot missing a nominee", { awardTitle: "Best Picture", movies: [3, 1] }],
-    ["a ballot naming a movie twice", { awardTitle: "Best Picture", movies: [1, 1, 2] }],
-    ["a category that does not exist", { awardTitle: "Best Sound", movies: [1, 2, 3] }],
+    ["nominees that are not numbers", { awardTitle: "Best Picture", nominees: ["a"] }],
+    ["a ballot missing a nominee", { awardTitle: "Best Picture", nominees: [3, 1] }],
+    ["a ballot naming a nominee twice", { awardTitle: "Best Picture", nominees: [1, 1, 2] }],
+    ["a category that does not exist", { awardTitle: "Best Sound", nominees: [1, 2, 3] }],
   ])("returns 400 with %s", async (_label, body) => {
     const { alice, club } = await votingYear();
 
@@ -914,7 +919,7 @@ describe("POST /api/club/:clubSlug/awards/:year/ranking", () => {
     await nominate(club, alice, YEAR, "Best Picture", 1);
 
     const res = await api.post(`/api/club/${club.slug}/awards/${YEAR}/ranking`, {
-      body: { awardTitle: "Best Picture", movies: [1] },
+      body: { awardTitle: "Best Picture", nominees: [1] },
       as: alice,
     });
 
@@ -1185,5 +1190,77 @@ describe("PUT /api/club/:clubSlug/awards/:year/step", () => {
 
     expect(res.statusCode).toBe(401);
     expect((await awardsOf(club)).body.step).toBe(AwardsStep.CategorySelect);
+  });
+});
+
+describe("actor and director awards", () => {
+  it("lists actors and directors from the year's reviewed movies", async () => {
+    const alice = await signIn("alice");
+    const club = await createClub(alice);
+    await addReviewedWork(club, alice, {
+      title: "Parasite",
+      externalId: "496243",
+      addedDate: new Date(Date.UTC(YEAR, 5, 15)),
+    });
+
+    const res = await api.get<AwardYearPeople>(`/api/club/${club.slug}/awards/${YEAR}/people`);
+
+    expect(res.statusCode).toBe(200);
+    expect(res.body.actors.length).toBeGreaterThan(0);
+    expect(res.body.directors.length).toBeGreaterThan(0);
+    expect(res.body.actors[0].credits[0].movieTitle).toBe("Parasite");
+    expect(res.body.directors[0].credits[0].movieTitle).toBe("Parasite");
+  });
+
+  it("supports creating, nominating, hydrating, and ranking an Actor category", async () => {
+    const alice = await signIn("alice");
+    const club = await createClub(alice);
+    await addReviewedWork(club, alice, {
+      title: "Parasite",
+      externalId: "496243",
+      addedDate: new Date(Date.UTC(YEAR, 5, 15)),
+    });
+    const opened = await api.post(`/api/club/${club.slug}/awards`, {
+      body: {
+        year: YEAR,
+        categories: [{ title: "Best Actor", nomineeType: AwardNomineeType.Actor }],
+      },
+      as: alice,
+    });
+    expect(opened.statusCode).toBe(200);
+
+    const people = await api.get<AwardYearPeople>(`/api/club/${club.slug}/awards/${YEAR}/people`);
+    const [firstActor] = people.body.actors;
+    expect(firstActor).toBeDefined();
+
+    await setAwardsStep(club, alice, YEAR, AwardsStep.Nominations);
+    await nominate(club, alice, YEAR, "Best Actor", firstActor.personId);
+
+    failOnRequest("get", `${TMDB}/person/:id`);
+    const loaded = await awardsOf(club);
+    expect(loaded.body.awards[0]).toMatchObject({
+      title: "Best Actor",
+      nomineeType: AwardNomineeType.Actor,
+      nominations: [
+        {
+          nomineeId: firstActor.personId,
+          title: firstActor.name,
+          subtitle: "Parasite",
+          nominatedBy: [alice.userId],
+        },
+      ],
+    });
+
+    // Stepping back to Categories locks the type once nominations exist.
+    await setAwardsStep(club, alice, YEAR, AwardsStep.CategorySelect);
+    const blocked = await api.put(`/api/club/${club.slug}/awards/${YEAR}/category/name`, {
+      body: {
+        awardTitle: "Best Actor",
+        title: "Best Actor",
+        nomineeType: AwardNomineeType.Director,
+      },
+      as: alice,
+    });
+    expect(blocked.statusCode).toBe(400);
   });
 });

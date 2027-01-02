@@ -12,17 +12,17 @@ const router = new Router<ClubAwardRequest>("/api/club/:clubSlug/awards/:year<\\
 
 const addRankingSchema = z.object({
   awardTitle: z.string(),
-  movies: z.array(z.number()),
+  nominees: z.array(z.number()),
 });
 
 router.post("/", secured<ClubAwardRequest>, async ({ event, clubId, year, userId }, res) => {
   const body = parseBody(event, addRankingSchema, res);
   if (isRouterResponse(body)) return body;
 
-  const { awardTitle, movies } = body;
+  const { awardTitle, nominees } = body;
 
   const rejection = await AwardsRepository.updateByYear(clubId, year, (data) =>
-    castBallot(data, { awardTitle, userId, movies }),
+    castBallot(data, { awardTitle, userId, nominees }),
   );
   if (rejection) return res(badRequest(rejection.rejected));
 

@@ -11,6 +11,7 @@ import { useToast } from "vue-toastification";
 import {
   addCategory,
   addNomination,
+  type AwardCategoryInput,
   type AwardsRejection,
   type AwardsState,
   castBallot,
@@ -21,8 +22,13 @@ import {
   revealCategory,
 } from "../../lib/awards";
 import { hasValue, isDefined } from "../../lib/checks/checks.js";
-import { type AwardNomination, AwardsStep, type ClubAwards } from "../../lib/types/awards";
-import { type DetailedReviewListItem } from "../../lib/types/lists";
+import {
+  type AwardNomination,
+  AwardNomineeType,
+  AwardsStep,
+  type AwardYearPeople,
+  type ClubAwards,
+} from "../../lib/types/awards";
 import { useIsInClub } from "./useClub";
 import { useUser } from "./useUser";
 import { http, type HttpClient, type HttpError, isHttpError } from "@/common/http";
@@ -32,6 +38,11 @@ const awardYearsKey = (clubSlug: string) => ["awards-years", clubSlug];
 const availableYearsKey = (clubSlug: string) => ["awards-available-years", clubSlug];
 const awardsKey = (clubSlug: MaybeRefOrGetter<string>, year: MaybeRefOrGetter<string>) => [
   "awards",
+  clubSlug,
+  year,
+];
+const awardPeopleKey = (clubSlug: MaybeRefOrGetter<string>, year: MaybeRefOrGetter<string>) => [
+  "awards-people",
   clubSlug,
   year,
 ];
@@ -65,6 +76,24 @@ export function useAvailableAwardYears(
     queryKey: computed(() => availableYearsKey(toValue(clubSlug))),
     queryFn: async () =>
       (await http.get<number[]>(`/api/club/${toValue(clubSlug)}/awards/available-years`)).data,
+  });
+}
+
+/** Actors and directors from movies the club reviewed in `year`. */
+export function useAwardYearPeople(
+  clubSlug: MaybeRefOrGetter<string>,
+  year: MaybeRefOrGetter<string>,
+  enabled: MaybeRefOrGetter<boolean> = true,
+): UseQueryReturnType<AwardYearPeople, HttpError> {
+  return useQuery({
+    queryKey: computed(() => awardPeopleKey(toValue(clubSlug), toValue(year))),
+    queryFn: async () =>
+      (
+        await http.get<AwardYearPeople>(
+          `/api/club/${toValue(clubSlug)}/awards/${toValue(year)}/people`,
+        )
+      ).data,
+    enabled: computed(() => hasValue(toValue(year)) && toValue(enabled)),
   });
 }
 
@@ -119,7 +148,7 @@ export function useCreateAwardsYear(clubSlug: MaybeRefOrGetter<string>) {
   const queryClient = useQueryClient();
   const onError = useAwardsErrorToast();
   return useMutation({
-    mutationFn: (input: { year: number; categories: string[] }) =>
+    mutationFn: (input: { year: number; categories: AwardCategoryInput[] }) =>
       auth.request.post(`/api/club/${toValue(clubSlug)}/awards`, input),
     onError,
     onSettled: () =>
@@ -233,9 +262,11 @@ export const useAddCategory = (
   clubSlug: MaybeRefOrGetter<string>,
   year: MaybeRefOrGetter<string>,
 ) =>
-  useYearMutation<string>(clubSlug, year, {
-    request: (api, url, title) => api.post(`${url}/category`, { title }),
-    change: addCategory,
+  useYearMutation<{ title: string; nomineeType?: AwardNomineeType }>(clubSlug, year, {
+    request: (api, url, { title, nomineeType = AwardNomineeType.Movie }) =>
+      api.post(`${url}/category`, { title, nomineeType }),
+    change: (awards, { title, nomineeType = AwardNomineeType.Movie }) =>
+      addCategory(awards, title, nomineeType),
   });
 
 export const useReorderCategories = (
@@ -251,10 +282,14 @@ export const useRenameCategory = (
   clubSlug: MaybeRefOrGetter<string>,
   year: MaybeRefOrGetter<string>,
 ) =>
-  useYearMutation<{ awardTitle: string; title: string }>(clubSlug, year, {
-    request: (api, url, input) => api.put(`${url}/category/name`, input),
-    change: renameCategory,
-  });
+  useYearMutation<{ awardTitle: string; title: string; nomineeType?: AwardNomineeType }>(
+    clubSlug,
+    year,
+    {
+      request: (api, url, input) => api.put(`${url}/category/name`, input),
+      change: renameCategory,
+    },
+  );
 
 export const useDeleteCategory = (
   clubSlug: MaybeRefOrGetter<string>,
@@ -265,26 +300,34 @@ export const useDeleteCategory = (
     change: removeCategory,
   });
 
+export interface NominationCandidateInput {
+  nomineeId: number;
+  title: string;
+  subtitle?: string;
+  posterUrl: string;
+}
+
 export function useAddNomination(
   clubSlug: MaybeRefOrGetter<string>,
   year: MaybeRefOrGetter<string>,
 ) {
   const user = useUser();
-  return useYearMutation<{ awardTitle: string; movieId: number; review: DetailedReviewListItem }>(
+  return useYearMutation<{ awardTitle: string; candidate: NominationCandidateInput }>(
     clubSlug,
     year,
     {
-      request: (api, url, { awardTitle, movieId }) =>
-        api.post(`${url}/nomination`, { awardTitle, movieId }),
-      change: (awards, { awardTitle, movieId, review }) => {
+      request: (api, url, { awardTitle, candidate }) =>
+        api.post(`${url}/nomination`, { awardTitle, nomineeId: candidate.nomineeId }),
+      change: (awards, { awardTitle, candidate }) => {
         if (!user.value) return awards;
         return addNomination(awards, {
           awardTitle,
           userId: user.value.id,
           nominee: {
-            movieId,
-            movieTitle: review.title,
-            posterUrl: review.imageUrl ?? "",
+            nomineeId: candidate.nomineeId,
+            title: candidate.title,
+            ...(hasValue(candidate.subtitle) ? { subtitle: candidate.subtitle } : {}),
+            posterUrl: candidate.posterUrl,
             nominatedBy: [],
             ranking: {},
           },
@@ -299,9 +342,9 @@ export function useDeleteNomination(
   year: MaybeRefOrGetter<string>,
 ) {
   const user = useUser();
-  return useYearMutation<{ awardTitle: string; movieId: number }>(clubSlug, year, {
-    request: (api, url, { awardTitle, movieId }) =>
-      api.delete(`${url}/nomination/${movieId}`, { params: { awardTitle } }),
+  return useYearMutation<{ awardTitle: string; nomineeId: number }>(clubSlug, year, {
+    request: (api, url, { awardTitle, nomineeId }) =>
+      api.delete(`${url}/nomination/${nomineeId}`, { params: { awardTitle } }),
     change: (awards, input) =>
       user.value ? removeNomination(awards, { ...input, userId: user.value.id }) : awards,
   });
@@ -312,7 +355,7 @@ export function useSubmitRanking(
   year: MaybeRefOrGetter<string>,
 ) {
   const user = useUser();
-  return useYearMutation<{ awardTitle: string; movies: number[] }>(clubSlug, year, {
+  return useYearMutation<{ awardTitle: string; nominees: number[] }>(clubSlug, year, {
     request: (api, url, ballot) => api.post(`${url}/ranking`, ballot),
     change: (awards, ballot) =>
       user.value ? castBallot(awards, { ...ballot, userId: user.value.id }) : awards,

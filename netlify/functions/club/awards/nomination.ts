@@ -1,6 +1,11 @@
 import { z } from "zod";
 
-import { addNomination, removeNomination } from "../../../../lib/awards";
+import {
+  addNomination,
+  makeBaseNomination,
+  reject,
+  removeNomination,
+} from "../../../../lib/awards";
 import { hasValue } from "../../../../lib/checks/checks.js";
 import AwardsRepository from "../../repositories/AwardsRepository";
 import { parseBody } from "../../utils/parseBody";
@@ -14,40 +19,42 @@ const router = new Router<ClubAwardRequest>("/api/club/:clubSlug/awards/:year<\\
 
 const addNominationSchema = z.object({
   awardTitle: z.string(),
-  movieId: z.number(),
+  nomineeId: z.number(),
 });
 
 router.post("/", secured<ClubAwardRequest>, async ({ event, clubId, year, userId }, res) => {
   const body = parseBody(event, addNominationSchema, res);
   if (isRouterResponse(body)) return body;
 
-  const { awardTitle, movieId } = body;
+  const { awardTitle, nomineeId } = body;
 
-  const rejection = await AwardsRepository.updateByYear(clubId, year, (data) =>
-    addNomination(data, {
+  const rejection = await AwardsRepository.updateByYear(clubId, year, (data) => {
+    const category = data.awards.find((award) => award.title === awardTitle);
+    if (!category) return reject(`"${awardTitle}" is not a category`);
+    return addNomination(data, {
       awardTitle,
       userId,
-      nominee: { movieId, nominatedBy: [], ranking: {} },
-    }),
-  );
+      nominee: makeBaseNomination(category.nomineeType, nomineeId),
+    });
+  });
   if (rejection) return res(badRequest(rejection.rejected));
 
   return res(ok());
 });
 
 router.delete(
-  "/:movieId",
+  "/:nomineeId",
   secured<ClubAwardRequest>,
   async ({ event, params, clubId, year, userId }, res) => {
     const awardTitle = event.queryStringParameters?.awardTitle;
-    const movieIdParam = requireParam(params, "movieId", res);
-    if (isRouterResponse(movieIdParam)) return movieIdParam;
-    const movieId = Number.parseInt(movieIdParam, 10);
+    const nomineeIdParam = requireParam(params, "nomineeId", res);
+    if (isRouterResponse(nomineeIdParam)) return nomineeIdParam;
+    const nomineeId = Number.parseInt(nomineeIdParam, 10);
 
     if (!hasValue(awardTitle)) return res(badRequest("Missing award title in query parameters"));
 
     const rejection = await AwardsRepository.updateByYear(clubId, year, (data) =>
-      removeNomination(data, { awardTitle, userId, movieId }),
+      removeNomination(data, { awardTitle, userId, nomineeId }),
     );
     if (rejection) return res(badRequest(rejection.rejected));
 

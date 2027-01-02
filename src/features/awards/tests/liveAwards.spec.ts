@@ -3,7 +3,7 @@ import { delay, http } from "msw";
 
 import { AwardsStep, type ClubAwards } from "../../../../lib/types/awards";
 import YearView from "../views/YearView.vue";
-import { awardNominee, awardsApi, awardsYear } from "@/mocks/awards";
+import { awardCategory, awardNominee, awardsApi, awardsYear } from "@/mocks/awards";
 import { mockIntersectionObserver } from "@/mocks/IntersectionObserver";
 import { server } from "@/mocks/server";
 import { logIn, render } from "@/tests/utils";
@@ -29,8 +29,8 @@ function twoDevices(year: Partial<ClubAwards>) {
 const ceremony = {
   step: AwardsStep.Presentation,
   awards: [
-    { title: "Best Picture", nominations: [awardNominee(1, { nominatedBy: ["1"] })] },
-    { title: "Best Score", nominations: [awardNominee(2, { nominatedBy: ["1"] })] },
+    awardCategory("Best Picture", { nominations: [awardNominee(1, { nominatedBy: ["1"] })] }),
+    awardCategory("Best Score", { nominations: [awardNominee(2, { nominatedBy: ["1"] })] }),
   ],
 };
 
@@ -50,7 +50,7 @@ describe("awards open on two devices", () => {
   });
 
   it("moves both to the next phase", async () => {
-    const { mine, theirs } = twoDevices({ awards: [{ title: "Best Picture", nominations: [] }] });
+    const { mine, theirs } = twoDevices({ awards: [awardCategory("Best Picture")] });
     await theirs.screen.findByRole("list", { name: "Categories" });
 
     await mine.user.click(await mine.screen.findByRole("button", { name: /Open nominations/ }));

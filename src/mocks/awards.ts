@@ -4,34 +4,46 @@ import { z } from "zod";
 import {
   addCategory,
   addNomination,
+  awardCategoryInputSchema,
+  awardNomineeTypeSchema,
   type AwardsRejection,
   type AwardsState,
   castBallot,
+  formatMovieCredits,
   removeCategory,
   removeNomination,
   renameCategory,
   reorderCategories,
   revealCategory,
 } from "../../lib/awards";
-import { type AwardNomination, AwardsStep, type ClubAwards } from "../../lib/types/awards";
+import {
+  type Award,
+  type AwardNomination,
+  AwardNomineeType,
+  AwardsStep,
+  type AwardYearPeople,
+  type ClubAwards,
+} from "../../lib/types/awards";
 import memberData from "@/mocks/data/member.json";
 
 const createYearPayloadSchema = z.object({
   year: z.number(),
-  categories: z.array(z.string()),
+  categories: z.array(awardCategoryInputSchema),
 });
 
 const stepPayloadSchema = z.object({
   step: z.enum(AwardsStep),
 });
 
-const titlePayloadSchema = z.object({
+const addCategoryPayloadSchema = z.object({
   title: z.string(),
+  nomineeType: awardNomineeTypeSchema.default(AwardNomineeType.Movie),
 });
 
 const renamePayloadSchema = z.object({
   awardTitle: z.string(),
   title: z.string(),
+  nomineeType: awardNomineeTypeSchema.optional(),
 });
 
 const categoriesPayloadSchema = z.object({
@@ -40,7 +52,7 @@ const categoriesPayloadSchema = z.object({
 
 const nominationPayloadSchema = z.object({
   awardTitle: z.string(),
-  movieId: z.number(),
+  nomineeId: z.number(),
 });
 
 const revealPayloadSchema = z.object({
@@ -49,16 +61,23 @@ const revealPayloadSchema = z.object({
 
 const rankingPayloadSchema = z.object({
   awardTitle: z.string(),
-  movies: z.array(z.number()),
+  nominees: z.array(z.number()),
+});
+
+export const awardCategory = (title: string, overrides: Partial<Award> = {}): Award => ({
+  title,
+  nomineeType: AwardNomineeType.Movie,
+  nominations: [],
+  ...overrides,
 });
 
 export const awardNominee = (
-  movieId: number,
+  nomineeId: number,
   overrides: Partial<AwardNomination> = {},
 ): AwardNomination => ({
-  movieId,
-  movieTitle: `Movie ${movieId}`,
-  posterUrl: `https://img.test/${movieId}.jpg`,
+  nomineeId,
+  title: `Movie ${nomineeId}`,
+  posterUrl: `https://img.test/${nomineeId}.jpg`,
   nominatedBy: [],
   ranking: {},
   ...overrides,
@@ -83,7 +102,11 @@ const ok = () => new HttpResponse(null, { status: 200 });
  * `reviewedYears` are the years the club reviewed movies in, which are the only
  * ones a year can be opened for.
  */
-export const awardsApi = (initial: ClubAwards[] = [], reviewedYears: number[] = []) => {
+export const awardsApi = (
+  initial: ClubAwards[] = [],
+  reviewedYears: number[] = [],
+  people: AwardYearPeople = { actors: [], directors: [] },
+) => {
   const years = new Map(initial.map((entry) => [entry.year, structuredClone(entry)]));
   const base = "/api/club/:id/awards";
   const yearOf = (params: { year?: unknown }) => years.get(Number(params.year));
@@ -103,15 +126,40 @@ export const awardsApi = (initial: ClubAwards[] = [], reviewedYears: number[] = 
     return ok();
   };
 
+  const nomineeFor = (award: Award | undefined, nomineeId: number): AwardNomination => {
+    if (award && award.nomineeType !== AwardNomineeType.Movie) {
+      const pool = award.nomineeType === AwardNomineeType.Actor ? people.actors : people.directors;
+      const person = pool.find((candidate) => candidate.personId === nomineeId);
+      if (person) {
+        return {
+          nomineeId,
+          title: person.name,
+          subtitle: formatMovieCredits(person.credits.map((credit) => credit.movieTitle)),
+          posterUrl: person.posterUrl,
+          nominatedBy: [],
+          ranking: {},
+        };
+      }
+    }
+    return awardNominee(nomineeId);
+  };
+
   return [
     http.get(`${base}/years`, () => HttpResponse.json([...years.keys()].sort((a, b) => b - a))),
     http.get(`${base}/available-years`, () => HttpResponse.json(available())),
+    http.get(`${base}/:year/people`, () => HttpResponse.json<AwardYearPeople>(people)),
     http.post(base, async ({ request }) => {
       const { year, categories } = createYearPayloadSchema.parse(await request.json());
       if (!available().includes(year)) return badRequest(`${year} isn't available`);
       years.set(
         year,
-        awardsYear(year, { awards: categories.map((title) => ({ title, nominations: [] })) }),
+        awardsYear(year, {
+          awards: categories.map(({ title, nomineeType }) => ({
+            title,
+            nomineeType,
+            nominations: [],
+          })),
+        }),
       );
       return ok();
     }),
@@ -128,8 +176,8 @@ export const awardsApi = (initial: ClubAwards[] = [], reviewedYears: number[] = 
       return update(params, (entry) => ({ ...entry, step }));
     }),
     http.post(`${base}/:year/category`, async ({ request, params }) => {
-      const { title } = titlePayloadSchema.parse(await request.json());
-      return update(params, (entry) => addCategory(entry, title));
+      const { title, nomineeType } = addCategoryPayloadSchema.parse(await request.json());
+      return update(params, (entry) => addCategory(entry, title, nomineeType));
     }),
     http.put(`${base}/:year/category`, async ({ request, params }) => {
       const { categories } = categoriesPayloadSchema.parse(await request.json());
@@ -143,17 +191,22 @@ export const awardsApi = (initial: ClubAwards[] = [], reviewedYears: number[] = 
       update(params, (entry) => removeCategory(entry, awardTitleOf(request))),
     ),
     http.post(`${base}/:year/nomination`, async ({ request, params }) => {
-      const { awardTitle, movieId } = nominationPayloadSchema.parse(await request.json());
-      return update(params, (entry) =>
-        addNomination(entry, { awardTitle, userId: memberData.id, nominee: awardNominee(movieId) }),
-      );
+      const { awardTitle, nomineeId } = nominationPayloadSchema.parse(await request.json());
+      return update(params, (entry) => {
+        const award = entry.awards.find((candidate) => candidate.title === awardTitle);
+        return addNomination(entry, {
+          awardTitle,
+          userId: memberData.id,
+          nominee: nomineeFor(award, nomineeId),
+        });
+      });
     }),
-    http.delete(`${base}/:year/nomination/:movieId`, ({ request, params }) =>
+    http.delete(`${base}/:year/nomination/:nomineeId`, ({ request, params }) =>
       update(params, (entry) =>
         removeNomination(entry, {
           awardTitle: awardTitleOf(request),
           userId: memberData.id,
-          movieId: Number(params.movieId),
+          nomineeId: Number(params.nomineeId),
         }),
       ),
     ),

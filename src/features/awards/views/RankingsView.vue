@@ -15,7 +15,7 @@
           :award="award"
           :members="members ?? []"
           :voter-id="voterId"
-          @vote="(movies) => submitRanking({ awardTitle: award.title, movies })"
+          @vote="(nominees) => submitRanking({ awardTitle: award.title, nominees })"
         />
       </template>
       <template #finished>

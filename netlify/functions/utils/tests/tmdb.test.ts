@@ -15,6 +15,7 @@ import { TMDB_IMAGE_BASE_URL, tmdbMovie } from "../../tests/fixtures/external";
 import { server } from "../../tests/mocks/server";
 
 const MOVIE_URL = "https://api.themoviedb.org/3/movie/:movieId";
+const PERSON_URL = "https://api.themoviedb.org/3/person/:personId";
 
 // tmdb.ts memoizes the /configuration response in a module-scoped promise, so
 // each test re-imports the module to get that cache cleared.
@@ -112,6 +113,57 @@ describe("getTMDBMovieCard", () => {
 
     await expect(getTMDBMovieCard(27205)).rejects.toThrow("Network error");
     await expect(getTMDBMovieCard(27205)).resolves.toMatchObject({ title: "Movie 27205" });
+  });
+});
+
+// ---------------------------------------------------------------------------
+// getTMDBPersonCard
+// ---------------------------------------------------------------------------
+
+describe("getTMDBPersonCard", () => {
+  it("gives the person's name and profile photo, or an empty string when absent", async () => {
+    const { getTMDBPersonCard } = await importTmdb();
+    server.use(
+      http.get(PERSON_URL, ({ params }) => {
+        const id = Number(params.personId);
+        return HttpResponse.json({
+          id,
+          name: `Person ${id}`,
+          profile_path: id === 1 ? "/portrait.jpg" : null,
+        });
+      }),
+    );
+
+    await expect(getTMDBPersonCard(1)).resolves.toStrictEqual({
+      title: "Person 1",
+      posterUrl: `${TMDB_IMAGE_BASE_URL}w185/portrait.jpg`,
+    });
+    await expect(getTMDBPersonCard(2)).resolves.toStrictEqual({
+      title: "Person 2",
+      posterUrl: "",
+    });
+  });
+
+  it("caches a person lookup and retries after a transient failure", async () => {
+    const { getTMDBPersonCard } = await importTmdb();
+    server.use(
+      http.get(PERSON_URL, () => HttpResponse.error(), { once: true }),
+      http.get(PERSON_URL, ({ params }) => {
+        const id = Number(params.personId);
+        return HttpResponse.json({
+          id,
+          name: `Person ${id}`,
+          profile_path: "/p.jpg",
+        });
+      }),
+    );
+
+    await expect(getTMDBPersonCard(9)).rejects.toThrow("Network error");
+    const loaded = await getTMDBPersonCard(9);
+    expect(loaded.title).toBe("Person 9");
+
+    server.use(http.get(PERSON_URL, () => HttpResponse.error()));
+    await expect(getTMDBPersonCard(9)).resolves.toStrictEqual(loaded);
   });
 });
 

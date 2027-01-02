@@ -3,7 +3,7 @@ import { delay, http, HttpResponse } from "msw";
 
 import { AwardsStep, type ClubAwards } from "../../../../lib/types/awards";
 import YearView from "../views/YearView.vue";
-import { awardNominee, awardsApi, awardsYear } from "@/mocks/awards";
+import { awardCategory, awardNominee, awardsApi, awardsYear } from "@/mocks/awards";
 import { mockIntersectionObserver } from "@/mocks/IntersectionObserver";
 import { server } from "@/mocks/server";
 import { logIn, render } from "@/tests/utils";
@@ -22,7 +22,7 @@ const currentPhase = async () =>
 
 describe("YearView", () => {
   it("shows where the year is and what to do next", async () => {
-    withYear({ awards: [{ title: "Best Picture", nominations: [] }] });
+    withYear({ awards: [awardCategory("Best Picture")] });
 
     render(YearView, { props });
 
@@ -33,10 +33,7 @@ describe("YearView", () => {
 
   it("renames a category in place and hands focus back to its row", async () => {
     withYear({
-      awards: [
-        { title: "Best Picture", nominations: [] },
-        { title: "Best Score", nominations: [] },
-      ],
+      awards: [awardCategory("Best Picture"), awardCategory("Best Score")],
     });
 
     const { user } = render(YearView, { props });
@@ -55,7 +52,7 @@ describe("YearView", () => {
   });
 
   it("puts the old name back when the server refuses a rename", async () => {
-    withYear({ awards: [{ title: "Best Picture", nominations: [] }] });
+    withYear({ awards: [awardCategory("Best Picture")] });
     server.use(
       http.put("/api/club/:slug/awards/:year/category/name", () =>
         HttpResponse.json({ error: "Nominations are already open" }, { status: 400 }),
@@ -83,7 +80,7 @@ describe("YearView", () => {
   });
 
   it("opens nominations and takes everyone to them", async () => {
-    withYear({ awards: [{ title: "Best Picture", nominations: [] }] });
+    withYear({ awards: [awardCategory("Best Picture")] });
 
     const { user, pinia } = render(YearView, { props });
     logIn(pinia);
@@ -100,7 +97,7 @@ describe("YearView", () => {
   });
 
   it("moves to the next phase before the server confirms the advance", async () => {
-    withYear({ awards: [{ title: "Best Picture", nominations: [] }] });
+    withYear({ awards: [awardCategory("Best Picture")] });
     server.use(
       http.put("/api/club/:slug/awards/:year/step", async () => {
         await new Promise(() => {
@@ -121,8 +118,12 @@ describe("YearView", () => {
     withYear({
       step: AwardsStep.Nominations,
       awards: [
-        { title: "Best Picture", nominations: [awardNominee(1, { nominatedBy: ["1", "2"] })] },
-        { title: "Best Score", nominations: [awardNominee(2, { nominatedBy: ["1", "3"] })] },
+        awardCategory("Best Picture", {
+          nominations: [awardNominee(1, { nominatedBy: ["1", "2"] })],
+        }),
+        awardCategory("Best Score", {
+          nominations: [awardNominee(2, { nominatedBy: ["1", "3"] })],
+        }),
       ],
     });
 
@@ -139,7 +140,7 @@ describe("YearView", () => {
   it("doesn't call the phase finished before it knows who the members are", async () => {
     withYear({
       step: AwardsStep.Nominations,
-      awards: [{ title: "Best Picture", nominations: [] }],
+      awards: [awardCategory("Best Picture")],
     });
     server.use(
       http.get("/api/club/:slug/members", async () => {
@@ -167,8 +168,12 @@ describe("YearView", () => {
     withYear({
       step: AwardsStep.Nominations,
       awards: [
-        { title: "Best Picture", nominations: [awardNominee(1, { nominatedBy: everyone })] },
-        { title: "Best Score", nominations: [awardNominee(2, { nominatedBy: everyone })] },
+        awardCategory("Best Picture", {
+          nominations: [awardNominee(1, { nominatedBy: everyone })],
+        }),
+        awardCategory("Best Score", {
+          nominations: [awardNominee(2, { nominatedBy: everyone })],
+        }),
       ],
     });
 
@@ -186,15 +191,14 @@ describe("YearView", () => {
     withYear({
       step: AwardsStep.Ratings,
       awards: [
-        {
-          title: "Best Picture",
+        awardCategory("Best Picture", {
           nominations: [
             awardNominee(1, { nominatedBy: ["1"], ranking: { "1": 1, "3": 2 } }),
             awardNominee(2, { nominatedBy: ["3"], ranking: { "1": 2 } }),
           ],
-        },
+        }),
         // A single nominee wins by default, so nobody has to rank it.
-        { title: "Best Score", nominations: [awardNominee(3, { nominatedBy: ["2"] })] },
+        awardCategory("Best Score", { nominations: [awardNominee(3, { nominatedBy: ["2"] })] }),
       ],
     });
 
@@ -207,7 +211,7 @@ describe("YearView", () => {
   it("stays put when the member backs out of the confirmation", async () => {
     withYear({
       step: AwardsStep.Nominations,
-      awards: [{ title: "Best Picture", nominations: [] }],
+      awards: [awardCategory("Best Picture")],
     });
 
     const { user } = render(YearView, { props });
@@ -225,10 +229,9 @@ describe("YearView", () => {
     withYear({
       step: AwardsStep.Ratings,
       awards: [
-        {
-          title: "Best Picture",
+        awardCategory("Best Picture", {
           nominations: [awardNominee(1, { nominatedBy: ["1"] }), awardNominee(2)],
-        },
+        }),
       ],
     });
 
@@ -245,7 +248,7 @@ describe("YearView", () => {
   it("goes back to categories from nominations", async () => {
     withYear({
       step: AwardsStep.Nominations,
-      awards: [{ title: "Best Picture", nominations: [] }],
+      awards: [awardCategory("Best Picture")],
     });
 
     const { user } = render(YearView, { props });
@@ -259,7 +262,7 @@ describe("YearView", () => {
   });
 
   it("warns that the ceremony is the one step that can't be undone", async () => {
-    withYear({ step: AwardsStep.Ratings, awards: [{ title: "Best Picture", nominations: [] }] });
+    withYear({ step: AwardsStep.Ratings, awards: [awardCategory("Best Picture")] });
 
     const { user } = render(YearView, { props });
 
@@ -272,10 +275,7 @@ describe("YearView", () => {
 
   it("removes an empty category straight away", async () => {
     withYear({
-      awards: [
-        { title: "Best Picture", nominations: [] },
-        { title: "Best Score", nominations: [] },
-      ],
+      awards: [awardCategory("Best Picture"), awardCategory("Best Score")],
     });
 
     const { user } = render(YearView, { props });
@@ -291,8 +291,8 @@ describe("YearView", () => {
   it("asks before removing a category members nominated in before the club stepped back", async () => {
     withYear({
       awards: [
-        { title: "Best Picture", nominations: [] },
-        { title: "Best Score", nominations: [awardNominee(1, { nominatedBy: ["2"] })] },
+        awardCategory("Best Picture"),
+        awardCategory("Best Score", { nominations: [awardNominee(1, { nominatedBy: ["2"] })] }),
       ],
     });
 
@@ -311,11 +311,10 @@ describe("YearView", () => {
   it("warns that removing a category voted in before the club stepped back loses the votes", async () => {
     withYear({
       awards: [
-        { title: "Best Picture", nominations: [] },
-        {
-          title: "Best Score",
+        awardCategory("Best Picture"),
+        awardCategory("Best Score", {
           nominations: [awardNominee(1, { nominatedBy: ["2"], ranking: { "2": 1 } })],
-        },
+        }),
       ],
     });
 

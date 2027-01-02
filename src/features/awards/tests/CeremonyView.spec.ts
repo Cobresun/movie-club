@@ -1,8 +1,8 @@
 import { screen, within } from "@testing-library/vue";
 
-import { AwardsStep, type ClubAwards } from "../../../../lib/types/awards";
+import { AwardNomineeType, AwardsStep, type ClubAwards } from "../../../../lib/types/awards";
 import YearView from "../views/YearView.vue";
-import { awardNominee, awardsApi, awardsYear } from "@/mocks/awards";
+import { awardCategory, awardNominee, awardsApi, awardsYear } from "@/mocks/awards";
 import { mockIntersectionObserver } from "@/mocks/IntersectionObserver";
 import { server } from "@/mocks/server";
 import { render } from "@/tests/utils";
@@ -14,15 +14,35 @@ function ceremony(awards: ClubAwards["awards"], step = AwardsStep.Presentation) 
   return render(YearView, { props: { clubSlug: "test-club", year: "2024" } });
 }
 
-const bestPicture = {
-  title: "Best Picture",
+const bestPicture = awardCategory("Best Picture", {
   nominations: [
     awardNominee(1, { nominatedBy: ["1"], ranking: { "1": 1, "2": 2 } }),
     awardNominee(2, { nominatedBy: ["2"], ranking: { "1": 2, "2": 1, gone: 1 } }),
     awardNominee(3, { nominatedBy: ["2"], ranking: { "1": 3, "2": 3, gone: 2 } }),
   ],
-};
-const bestScore = { title: "Best Score", nominations: [awardNominee(4, { nominatedBy: ["1"] })] };
+});
+const bestScore = awardCategory("Best Score", {
+  nominations: [awardNominee(4, { nominatedBy: ["1"] })],
+});
+const bestActor = awardCategory("Best Actor", {
+  nomineeType: AwardNomineeType.Actor,
+  nominations: [
+    awardNominee(101, {
+      title: "Brad Pitt",
+      subtitle: "Moneyball",
+      posterUrl: "",
+      nominatedBy: ["1"],
+      ranking: { "1": 1, "2": 1 },
+    }),
+    awardNominee(102, {
+      title: "Ethan Hawke",
+      subtitle: "Before Sunrise, Before Sunset",
+      posterUrl: "https://img.test/hawke.jpg",
+      nominatedBy: ["2"],
+      ranking: { "1": 2, "2": 2 },
+    }),
+  ],
+});
 const reveal = () => screen.findByRole("button", { name: "And the winner is…" });
 
 describe("ceremony", () => {
@@ -42,8 +62,23 @@ describe("ceremony", () => {
     expect(within(results).getByRole("listitem", { name: "Movie 1" })).toBeInTheDocument();
   });
 
+  it("shows names and movie subtitles for Actor nominees before and after reveal", async () => {
+    const { user } = ceremony([bestActor]);
+
+    const nominees = await screen.findByRole("list", { name: "Best Actor nominees" });
+    expect(within(nominees).getByRole("img", { name: "Brad Pitt" })).toBeInTheDocument();
+    expect(within(nominees).getByText("Brad Pitt")).toBeInTheDocument();
+    expect(within(nominees).getByText("Moneyball")).toBeInTheDocument();
+
+    await user.click(await reveal());
+
+    const results = screen.getByRole("list", { name: "Results" });
+    const winner = within(results).getByRole("listitem", { name: "Brad Pitt, winner" });
+    expect(winner).toHaveTextContent("Moneyball");
+  });
+
   it("goes through every category, then shows all the winners", async () => {
-    const { user } = ceremony([bestPicture, bestScore, { title: "Best Villain", nominations: [] }]);
+    const { user } = ceremony([bestPicture, bestScore, awardCategory("Best Villain")]);
 
     await user.click(await reveal());
     await user.click(await screen.findByRole("button", { name: /^Next: Best Score/ }));
@@ -58,7 +93,7 @@ describe("ceremony", () => {
   });
 
   it("can still finish when nobody was nominated for anything", async () => {
-    const { user } = ceremony([{ title: "Best Villain", nominations: [] }]);
+    const { user } = ceremony([awardCategory("Best Villain")]);
 
     await user.click(await screen.findByRole("button", { name: "Finish the ceremony" }));
 
@@ -97,16 +132,23 @@ describe("a finished year", () => {
     ).toBeInTheDocument();
   });
 
+  it("shows person winners with their movie subtitles on the winners wall", async () => {
+    ceremony([bestActor], AwardsStep.Completed);
+
+    const winners = await screen.findByRole("list", { name: "Winners" });
+    expect(within(winners).getByText("Brad Pitt")).toBeInTheDocument();
+    expect(within(winners).getByText("Moneyball")).toBeInTheDocument();
+  });
+
   it("shows everyone who shares a tied award", async () => {
     ceremony(
       [
-        {
-          title: "Best Picture",
+        awardCategory("Best Picture", {
           nominations: [
             awardNominee(1, { ranking: { "1": 1, "2": 2 } }),
             awardNominee(2, { ranking: { "1": 2, "2": 1 } }),
           ],
-        },
+        }),
       ],
       AwardsStep.Completed,
     );

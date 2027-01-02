@@ -2,7 +2,8 @@ import { z } from "zod";
 
 import { hasElements, isDefined } from "./checks/checks.js";
 import {
-  type AwardsData,
+  type AwardNomination,
+  AwardNomineeType,
   AwardsStep,
   type BaseAward,
   type BaseAwardNomination,
@@ -13,6 +14,36 @@ export const AWARD_TITLE_MAX_LENGTH = 60;
 export const AWARDS_YEAR_MIN = 1900;
 export const AWARDS_YEAR_MAX = 2100;
 
+export type NomineeRecord = BaseAwardNomination | AwardNomination;
+
+export const nomineeIdOf = (nomination: NomineeRecord): number => {
+  if ("nomineeId" in nomination) return nomination.nomineeId;
+  if ("personId" in nomination) return nomination.personId;
+  return nomination.movieId;
+};
+
+export const makeBaseNomination = (
+  nomineeType: AwardNomineeType,
+  nomineeId: number,
+): BaseAwardNomination =>
+  nomineeType === AwardNomineeType.Movie
+    ? { movieId: nomineeId, nominatedBy: [], ranking: {} }
+    : { personId: nomineeId, nominatedBy: [], ranking: {} };
+
+const NOMINEE_NOUNS: Record<AwardNomineeType, { singular: string; plural: string }> = {
+  [AwardNomineeType.Movie]: { singular: "movie", plural: "movies" },
+  [AwardNomineeType.Actor]: { singular: "actor", plural: "actors" },
+  [AwardNomineeType.Director]: { singular: "director", plural: "directors" },
+};
+
+/** Formats a person's year movie titles into a compact card subtitle. */
+export function formatMovieCredits(movieTitles: string[]): string | undefined {
+  const unique = [...new Set(movieTitles)];
+  if (!hasElements(unique)) return undefined;
+  if (unique.length <= 2) return unique.join(", ");
+  return `${unique.slice(0, 2).join(", ")} +${unique.length - 2} more`;
+}
+
 export const isSameCategoryTitle = (a: string, b: string) =>
   a.trim().toLocaleLowerCase() === b.trim().toLocaleLowerCase();
 
@@ -21,6 +52,18 @@ export const awardTitleSchema = z
   .trim()
   .min(1, "Give the category a name")
   .max(AWARD_TITLE_MAX_LENGTH, `Keep it under ${AWARD_TITLE_MAX_LENGTH} characters`);
+
+export const awardNomineeTypeSchema = z.enum(AwardNomineeType);
+
+export const awardCategoryInputSchema = z.union([
+  awardTitleSchema.transform((title) => ({ title, nomineeType: AwardNomineeType.Movie })),
+  z.object({
+    title: awardTitleSchema,
+    nomineeType: awardNomineeTypeSchema.default(AwardNomineeType.Movie),
+  }),
+]);
+
+export type AwardCategoryInput = z.output<typeof awardCategoryInputSchema>;
 
 export const awardsYearSchema = z
   .number()
@@ -31,29 +74,34 @@ export const awardsYearSchema = z
 export const createAwardsYearSchema = z.object({
   year: awardsYearSchema,
   categories: z
-    .array(awardTitleSchema)
+    .array(awardCategoryInputSchema)
     .refine(
-      (titles) =>
-        titles.every((title, i) => titles.findIndex((t) => isSameCategoryTitle(t, title)) === i),
+      (categories) =>
+        categories.every(
+          (category, i) =>
+            categories.findIndex((other) => isSameCategoryTitle(other.title, category.title)) === i,
+        ),
       "Category names must be unique",
     ),
 });
 
 /** A category with a single nominee has nothing to rank: it wins by default. */
-export const needsRanking = (award: BaseAward) => award.nominations.length > 1;
+export const needsRanking = (
+  award: Pick<BaseAward, "nominations"> | { nominations: NomineeRecord[] },
+) => award.nominations.length > 1;
 
-export const hasRankedAward = (award: BaseAward, voterId: string) =>
-  award.nominations.every((nomination) => nomination.ranking[voterId] !== undefined);
+export const hasRankedAward = (award: { nominations: NomineeRecord[] }, voterId: string) =>
+  award.nominations.every((nomination) => isDefined(nomination.ranking[voterId]));
 
-export const hasFinishedVoting = (awards: BaseAward[], voterId: string) =>
+export const hasFinishedVoting = (awards: { nominations: NomineeRecord[] }[], voterId: string) =>
   awards.filter(needsRanking).every((award) => hasRankedAward(award, voterId));
 
 /**
  * A member has finished nominating once they have a nominee in every category.
- * Backing a movie someone else already nominated counts, so a member is never
+ * Backing a nominee someone else already picked counts, so a member is never
  * stuck on a category they have no fresh pick for.
  */
-export const hasFinishedNominating = (awards: BaseAward[], userId: string) =>
+export const hasFinishedNominating = (awards: { nominations: NomineeRecord[] }[], userId: string) =>
   awards.every((award) =>
     award.nominations.some((nomination) => nomination.nominatedBy.includes(userId)),
   );
@@ -63,7 +111,10 @@ export const hasFinishedNominating = (awards: BaseAward[], userId: string) =>
  * nominations and voting ask something of every member; the other phases are
  * run by the club as a whole.
  */
-export function membersYetToFinish(data: AwardsData, memberIds: string[]): string[] {
+export function membersYetToFinish<T extends NomineeRecord>(
+  data: AwardsState<T>,
+  memberIds: string[],
+): string[] {
   switch (data.step) {
     case AwardsStep.Nominations:
       return memberIds.filter((id) => !hasFinishedNominating(data.awards, id));
@@ -84,7 +135,7 @@ export const PHASE_WORK: Partial<Record<AwardsStep, string>> = {
 };
 
 /** Whether anyone has saved a ballot that ranks this category. */
-export const hasBallots = (award: Pick<BaseAward, "nominations">) =>
+export const hasBallots = (award: { nominations: NomineeRecord[] }) =>
   award.nominations.some((n) => Object.keys(n.ranking).length > 0);
 
 /** The step `offset` places from `step`, or `undefined` past either end. */
@@ -100,7 +151,7 @@ export const canStepBack = (step: AwardsStep) =>
   step === AwardsStep.Nominations || step === AwardsStep.Ratings;
 
 /** The categories the ceremony has a winner to reveal for. */
-export const presentedAwards = <T extends Pick<BaseAward, "nominations">>(awards: T[]) =>
+export const presentedAwards = <T extends { nominations: NomineeRecord[] }>(awards: T[]) =>
   awards.filter((award) => hasElements(award.nominations));
 
 /**
@@ -110,8 +161,8 @@ export const presentedAwards = <T extends Pick<BaseAward, "nominations">>(awards
  * ceremony before every winner is out. Moving to the step it is already on is
  * fine: two members tapped the same button.
  */
-export function stepChangeError(
-  data: AwardsData,
+export function stepChangeError<T extends NomineeRecord>(
+  data: AwardsState<T>,
   target: AwardsStep,
   memberIds: string[],
 ): string | undefined {
@@ -140,11 +191,11 @@ export function stepChangeError(
 
 /**
  * A year as the changes below see it. Nominees carry whatever the caller keeps
- * on them: the stored document's bare ids, or the client's movie details.
+ * on them: the stored document's bare ids, or the client's hydrated details.
  */
-export interface AwardsState<T extends BaseAwardNomination = BaseAwardNomination> {
+export interface AwardsState<T extends NomineeRecord = BaseAwardNomination> {
   step: AwardsStep;
-  awards: { title: string; nominations: T[] }[];
+  awards: { title: string; nomineeType: AwardNomineeType; nominations: T[] }[];
   revealed: string[];
 }
 
@@ -155,22 +206,23 @@ export interface AwardsRejection {
 
 export const reject = (message: string): AwardsRejection => ({ rejected: message });
 
-type AwardsChange<T extends BaseAwardNomination> = AwardsState<T> | AwardsRejection;
+type AwardsChange<T extends NomineeRecord> = AwardsState<T> | AwardsRejection;
 
 const categoriesLocked = "Go back to the categories step to change them";
 
-export function addCategory<T extends BaseAwardNomination>(
+export function addCategory<T extends NomineeRecord>(
   data: AwardsState<T>,
   title: string,
+  nomineeType: AwardNomineeType = AwardNomineeType.Movie,
 ): AwardsChange<T> {
   if (data.step !== AwardsStep.CategorySelect) return reject(categoriesLocked);
   if (data.awards.some((award) => isSameCategoryTitle(award.title, title))) {
     return reject(`"${title}" is already a category`);
   }
-  return { ...data, awards: [...data.awards, { title, nominations: [] }] };
+  return { ...data, awards: [...data.awards, { title, nomineeType, nominations: [] }] };
 }
 
-export function reorderCategories<T extends BaseAwardNomination>(
+export function reorderCategories<T extends NomineeRecord>(
   data: AwardsState<T>,
   titles: string[],
 ): AwardsChange<T> {
@@ -184,10 +236,14 @@ export function reorderCategories<T extends BaseAwardNomination>(
   return { ...data, awards };
 }
 
-/** Renames a category in place, keeping its nominees and ballots. */
-export function renameCategory<T extends BaseAwardNomination>(
+/** Renames a category in place (and optionally updates its type while empty), keeping its nominees and ballots. */
+export function renameCategory<T extends NomineeRecord>(
   data: AwardsState<T>,
-  { awardTitle, title }: { awardTitle: string; title: string },
+  {
+    awardTitle,
+    title,
+    nomineeType,
+  }: { awardTitle: string; title: string; nomineeType?: AwardNomineeType },
 ): AwardsChange<T> {
   if (data.step !== AwardsStep.CategorySelect) return reject(categoriesLocked);
   const target = data.awards.find((award) => award.title === awardTitle);
@@ -195,13 +251,22 @@ export function renameCategory<T extends BaseAwardNomination>(
   if (data.awards.some((award) => award !== target && isSameCategoryTitle(award.title, title))) {
     return reject(`"${title}" is already a category`);
   }
+  if (
+    isDefined(nomineeType) &&
+    nomineeType !== target.nomineeType &&
+    hasElements(target.nominations)
+  ) {
+    return reject("You can't change the type once nominations exist");
+  }
   return {
     ...data,
-    awards: data.awards.map((award) => (award === target ? { ...award, title } : award)),
+    awards: data.awards.map((award) =>
+      award === target ? { ...award, title, nomineeType: nomineeType ?? award.nomineeType } : award,
+    ),
   };
 }
 
-export function removeCategory<T extends BaseAwardNomination>(
+export function removeCategory<T extends NomineeRecord>(
   data: AwardsState<T>,
   title: string,
 ): AwardsChange<T> {
@@ -210,15 +275,15 @@ export function removeCategory<T extends BaseAwardNomination>(
 }
 
 /** Applies `change` to one category's nominees. */
-function changeNominees<T extends BaseAwardNomination>(
+function changeNominees<T extends NomineeRecord>(
   data: AwardsState<T>,
   awardTitle: string,
-  change: (nominations: T[]) => T[] | AwardsRejection,
+  change: (nominations: T[], nomineeType: AwardNomineeType) => T[] | AwardsRejection,
 ): AwardsChange<T> {
   const target = data.awards.find((award) => award.title === awardTitle);
   if (!target) return reject(`"${awardTitle}" is not a category`);
 
-  const nominations = change(target.nominations);
+  const nominations = change(target.nominations, target.nomineeType);
   if ("rejected" in nominations) return nominations;
   return {
     ...data,
@@ -231,26 +296,28 @@ function changeNominees<T extends BaseAwardNomination>(
  * nominee every ballot for it is cleared and the category is voted on again.
  * There are ballots while nominating only if the club reopened nominations.
  */
-const clearBallots = <T extends BaseAwardNomination>(nominations: T[]): T[] =>
+const clearBallots = <T extends NomineeRecord>(nominations: T[]): T[] =>
   nominations.map((nomination) => ({ ...nomination, ranking: {} }));
 
 /** Backs `nominee` as `userId`, adding it to the slate if nobody has yet. */
-export function addNomination<T extends BaseAwardNomination>(
+export function addNomination<T extends NomineeRecord>(
   data: AwardsState<T>,
   { awardTitle, userId, nominee }: { awardTitle: string; userId: string; nominee: T },
 ): AwardsChange<T> {
   if (data.step !== AwardsStep.Nominations) return reject("Nominations are closed");
-  return changeNominees(data, awardTitle, (nominations) => {
+  return changeNominees(data, awardTitle, (nominations, nomineeType) => {
+    const noun = NOMINEE_NOUNS[nomineeType];
+    const id = nomineeIdOf(nominee);
     const mine = nominations.filter((n) => n.nominatedBy.includes(userId));
-    if (mine.some((n) => n.movieId === nominee.movieId)) {
-      return reject("You already nominated that movie");
+    if (mine.some((n) => nomineeIdOf(n) === id)) {
+      return reject(`You already nominated that ${noun.singular}`);
     }
     if (mine.length >= NOMINATIONS_PER_AWARD) {
-      return reject(`You can nominate up to ${NOMINATIONS_PER_AWARD} movies per category`);
+      return reject(`You can nominate up to ${NOMINATIONS_PER_AWARD} ${noun.plural} per category`);
     }
-    if (nominations.some((n) => n.movieId === nominee.movieId)) {
+    if (nominations.some((n) => nomineeIdOf(n) === id)) {
       return nominations.map((n) =>
-        n.movieId === nominee.movieId ? { ...n, nominatedBy: [...n.nominatedBy, userId] } : n,
+        nomineeIdOf(n) === id ? { ...n, nominatedBy: [...n.nominatedBy, userId] } : n,
       );
     }
     return clearBallots([...nominations, { ...nominee, nominatedBy: [userId] }]);
@@ -258,15 +325,15 @@ export function addNomination<T extends BaseAwardNomination>(
 }
 
 /** Withdraws `userId`'s nomination; the nominee stays while anyone else backs it. */
-export function removeNomination<T extends BaseAwardNomination>(
+export function removeNomination<T extends NomineeRecord>(
   data: AwardsState<T>,
-  { awardTitle, userId, movieId }: { awardTitle: string; userId: string; movieId: number },
+  { awardTitle, userId, nomineeId }: { awardTitle: string; userId: string; nomineeId: number },
 ): AwardsChange<T> {
   if (data.step !== AwardsStep.Nominations) return reject("Nominations are closed");
   return changeNominees(data, awardTitle, (nominations) => {
     const remaining = nominations
       .map((n) =>
-        n.movieId === movieId
+        nomineeIdOf(n) === nomineeId
           ? { ...n, nominatedBy: n.nominatedBy.filter((id) => id !== userId) }
           : n,
       )
@@ -275,24 +342,24 @@ export function removeNomination<T extends BaseAwardNomination>(
   });
 }
 
-/** Saves `userId`'s ballot for a category: every nominee's movie id, best first. */
-export function castBallot<T extends BaseAwardNomination>(
+/** Saves `userId`'s ballot for a category: every nominee's id, best first. */
+export function castBallot<T extends NomineeRecord>(
   data: AwardsState<T>,
-  { awardTitle, userId, movies }: { awardTitle: string; userId: string; movies: number[] },
+  { awardTitle, userId, nominees }: { awardTitle: string; userId: string; nominees: number[] },
 ): AwardsChange<T> {
   if (data.step !== AwardsStep.Ratings) return reject("Voting is closed");
   return changeNominees(data, awardTitle, (nominations) => {
     // A partial ballot would leave some nominees without this voter's rank.
     if (
-      new Set(movies).size !== movies.length ||
-      movies.length !== nominations.length ||
-      nominations.some((n) => !movies.includes(n.movieId))
+      new Set(nominees).size !== nominees.length ||
+      nominees.length !== nominations.length ||
+      nominations.some((n) => !nominees.includes(nomineeIdOf(n)))
     ) {
       return reject("Rank every nominee in the category exactly once");
     }
     return nominations.map((n) => ({
       ...n,
-      ranking: { ...n.ranking, [userId]: movies.indexOf(n.movieId) + 1 },
+      ranking: { ...n.ranking, [userId]: nominees.indexOf(nomineeIdOf(n)) + 1 },
     }));
   });
 }
@@ -301,7 +368,7 @@ export function castBallot<T extends BaseAwardNomination>(
  * Reveals a category's winner to the whole club. Revealing it again changes
  * nothing, so two members can tap at the same moment.
  */
-export function revealCategory<T extends BaseAwardNomination>(
+export function revealCategory<T extends NomineeRecord>(
   data: AwardsState<T>,
   title: string,
 ): AwardsChange<T> {
@@ -313,7 +380,7 @@ export function revealCategory<T extends BaseAwardNomination>(
   return { ...data, revealed: [...data.revealed, title] };
 }
 
-export interface ScoredNomination<T extends BaseAwardNomination> {
+export interface ScoredNomination<T extends NomineeRecord> {
   nomination: T;
   /** Sum of every voter's rank for this nominee; lower is better. */
   score: number;
@@ -328,7 +395,7 @@ export interface ScoredNomination<T extends BaseAwardNomination> {
  * A nominee a voter left unranked counts as their last place, so it cannot win
  * on an empty column. Ties share the win.
  */
-export function scoreAward<T extends BaseAwardNomination>(
+export function scoreAward<T extends NomineeRecord>(
   nominations: T[],
 ): { voters: string[]; results: ScoredNomination<T>[] } {
   const voters = [...new Set(nominations.flatMap((nomination) => Object.keys(nomination.ranking)))];

@@ -75,6 +75,7 @@
 <script setup lang="ts">
 import { computed, ref, useId } from "vue";
 
+import { type AwardCategoryInput } from "../../../../lib/awards";
 import { hasElements, hasValue } from "../../../../lib/checks/checks.js";
 import { STARTER_CATEGORIES } from "../constants";
 import SkeletonBlock from "@/common/components/SkeletonBlock.vue";
@@ -102,8 +103,8 @@ const yearText = computed({
 
 const latestYear = computed(() => (hasElements(existingYears) ? String(existingYears[0]) : ""));
 const { data: latestAwards } = useAwards(ref(clubSlug), latestYear);
-const previousCategories = computed(
-  () => latestAwards.value?.awards.map((award) => award.title) ?? [],
+const previousCategories = computed<AwardCategoryInput[]>(
+  () => latestAwards.value?.awards.map(({ title, nomineeType }) => ({ title, nomineeType })) ?? [],
 );
 
 const id = useId();
@@ -114,14 +115,14 @@ const startOptions = computed(() => [
   {
     value: "suggested" as const,
     label: "Suggested categories",
-    detail: STARTER_CATEGORIES.join(", "),
+    detail: STARTER_CATEGORIES.map((category) => category.title).join(", "),
   },
   ...(hasElements(previousCategories.value)
     ? [
         {
           value: "previous" as const,
           label: `The same categories as ${latestYear.value}`,
-          detail: previousCategories.value.join(", "),
+          detail: previousCategories.value.map((category) => category.title).join(", "),
         },
       ]
     : []),
@@ -130,7 +131,7 @@ const startOptions = computed(() => [
 
 const start = ref<Start>("suggested");
 
-const categoriesFor = (choice: Start): string[] => {
+const categoriesFor = (choice: Start): AwardCategoryInput[] => {
   switch (choice) {
     case "suggested":
       return [...STARTER_CATEGORIES];

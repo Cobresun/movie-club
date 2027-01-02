@@ -2,11 +2,16 @@ import { screen, within } from "@testing-library/vue";
 import { http, HttpResponse } from "msw";
 
 import { isDefined } from "../../../../lib/checks/checks.js";
-import { AwardsStep, type ClubAwards } from "../../../../lib/types/awards";
+import {
+  AwardNomineeType,
+  AwardsStep,
+  type AwardYearPeople,
+  type ClubAwards,
+} from "../../../../lib/types/awards";
 import { WorkType } from "../../../../lib/types/generated/db";
 import { type DetailedReviewListItem } from "../../../../lib/types/lists";
 import YearView from "../views/YearView.vue";
-import { awardNominee, awardsApi, awardsYear } from "@/mocks/awards";
+import { awardCategory, awardNominee, awardsApi, awardsYear } from "@/mocks/awards";
 import memberData from "@/mocks/data/member.json";
 import { mockIntersectionObserver } from "@/mocks/IntersectionObserver";
 import { server } from "@/mocks/server";
@@ -31,9 +36,10 @@ const review = (movieId: number, score?: number, year = 2024): DetailedReviewLis
 function nominating(
   awards: ClubAwards["awards"],
   reviews: DetailedReviewListItem[] = [review(1, 6), review(2, 9), review(3)],
+  people: AwardYearPeople = { actors: [], directors: [] },
 ) {
   server.use(
-    ...awardsApi([awardsYear(2024, { step: AwardsStep.Nominations, awards })]),
+    ...awardsApi([awardsYear(2024, { step: AwardsStep.Nominations, awards })], [], people),
     http.get("/api/club/:id/list/reviews", () =>
       HttpResponse.json<DetailedReviewListItem[]>(reviews),
     ),
@@ -49,7 +55,7 @@ const pick = (movieId: number, award = "Best Picture") =>
 describe("nominating", () => {
   it("offers the movies reviewed that year, the member's favorites first", async () => {
     nominating(
-      [{ title: "Best Picture", nominations: [] }],
+      [awardCategory("Best Picture")],
       [review(1, 6), review(2, 9), review(3), review(4, 10, 2023)],
     );
 
@@ -65,7 +71,7 @@ describe("nominating", () => {
 
   it("shows a movie reviewed twice in the year once, with its better score", async () => {
     nominating(
-      [{ title: "Best Picture", nominations: [] }],
+      [awardCategory("Best Picture")],
       [review(1, 6), { ...review(1, 9), id: "work-1-again" }],
     );
 
@@ -76,7 +82,7 @@ describe("nominating", () => {
   });
 
   it("nominates with a tap and takes it back with another", async () => {
-    const { user } = nominating([{ title: "Best Picture", nominations: [] }]);
+    const { user } = nominating([awardCategory("Best Picture")]);
 
     await user.click(await pick(1));
     expect(await pick(1)).toHaveAttribute("aria-pressed", "true");
@@ -88,7 +94,7 @@ describe("nominating", () => {
   });
 
   it("stops at two picks until one is taken back", async () => {
-    const { user } = nominating([{ title: "Best Picture", nominations: [] }]);
+    const { user } = nominating([awardCategory("Best Picture")]);
 
     await user.click(await pick(1));
     await user.click(await pick(2));
@@ -101,16 +107,22 @@ describe("nominating", () => {
   });
 
   it("does not give away what other members picked", async () => {
-    nominating([{ title: "Best Picture", nominations: [awardNominee(1, { nominatedBy: ["1"] })] }]);
+    nominating([
+      awardCategory("Best Picture", {
+        nominations: [awardNominee(1, { nominatedBy: ["1"] })],
+      }),
+    ]);
 
     expect(await pick(1)).toHaveAttribute("aria-pressed", "false");
   });
 
   it("opens on the first category left to do and moves on from there", async () => {
     const { user } = nominating([
-      { title: "Best Picture", nominations: [awardNominee(1, { nominatedBy: [me] })] },
-      { title: "Best Score", nominations: [] },
-      { title: "Best Villain", nominations: [] },
+      awardCategory("Best Picture", {
+        nominations: [awardNominee(1, { nominatedBy: [me] })],
+      }),
+      awardCategory("Best Score"),
+      awardCategory("Best Villain"),
     ]);
 
     expect(await screen.findByRole("heading", { level: 2, name: "Best Score" })).toBeVisible();
@@ -124,7 +136,7 @@ describe("nominating", () => {
   });
 
   it("takes a member who is done back up to what the club is waiting for", async () => {
-    const { user } = nominating([{ title: "Best Picture", nominations: [] }]);
+    const { user } = nominating([awardCategory("Best Picture")]);
 
     await user.click(await pick(1));
     await user.click(await screen.findByRole("button", { name: "Club progress" }));
@@ -136,7 +148,11 @@ describe("nominating", () => {
 
   it("lets a member take back a movie the club has since stopped reviewing", async () => {
     const { user } = nominating(
-      [{ title: "Best Picture", nominations: [awardNominee(7, { nominatedBy: [me] })] }],
+      [
+        awardCategory("Best Picture", {
+          nominations: [awardNominee(7, { nominatedBy: [me] })],
+        }),
+      ],
       [review(1)],
     );
 
@@ -150,8 +166,10 @@ describe("nominating", () => {
   it("offers a movie no longer reviewed only where the member picked it", async () => {
     const { user } = nominating(
       [
-        { title: "Best Picture", nominations: [awardNominee(7, { nominatedBy: [me] })] },
-        { title: "Best Score", nominations: [] },
+        awardCategory("Best Picture", {
+          nominations: [awardNominee(7, { nominatedBy: [me] })],
+        }),
+        awardCategory("Best Score"),
       ],
       [review(1)],
     );
@@ -167,7 +185,7 @@ describe("nominating", () => {
 
   it("filters a long year by title", async () => {
     const { user } = nominating(
-      [{ title: "Best Picture", nominations: [] }],
+      [awardCategory("Best Picture")],
       Array.from({ length: 13 }, (_, index) => review(index + 1)),
     );
 
@@ -183,10 +201,7 @@ describe("nominating", () => {
 
   it("starts the next category with every movie again", async () => {
     const { user } = nominating(
-      [
-        { title: "Best Picture", nominations: [] },
-        { title: "Best Score", nominations: [] },
-      ],
+      [awardCategory("Best Picture"), awardCategory("Best Score")],
       Array.from({ length: 13 }, (_, index) => review(index + 1)),
     );
 
@@ -199,12 +214,105 @@ describe("nominating", () => {
   });
 
   it("says so when the club reviewed nothing that year", async () => {
-    nominating([{ title: "Best Picture", nominations: [] }], []);
+    nominating([awardCategory("Best Picture")], []);
 
     expect(
       await screen.findByText(
         "The club didn't review any movies in 2024, so there's nothing to nominate.",
       ),
     ).toBeInTheDocument();
+  });
+
+  it("shows main cast by default for Actor categories, sorted by highest movie score, and searches all cast by name, character, or movie", async () => {
+    const people: AwardYearPeople = {
+      actors: [
+        {
+          personId: 101,
+          name: "Brad Pitt",
+          posterUrl: "https://img.test/pitt.jpg",
+          isMajor: true,
+          bestOrder: 0,
+          credits: [{ movieId: 1, movieTitle: "Movie 1", character: "Billy Beane" }],
+        },
+        {
+          personId: 102,
+          name: "Ethan Hawke",
+          posterUrl: "",
+          isMajor: true,
+          bestOrder: 0,
+          credits: [{ movieId: 2, movieTitle: "Movie 2", character: "Jesse" }],
+        },
+        {
+          personId: 103,
+          name: "Deep Supporting Actor",
+          posterUrl: "",
+          isMajor: false,
+          bestOrder: 14,
+          credits: [{ movieId: 1, movieTitle: "Movie 1", character: "Scout #3" }],
+        },
+      ],
+      directors: [],
+    };
+    const { user } = nominating(
+      [awardCategory("Best Actor", { nomineeType: AwardNomineeType.Actor })],
+      [review(1, 6), review(2, 9)],
+      people,
+    );
+
+    const list = await screen.findByRole("list", { name: "Actors from 2024 movies" });
+    expect(
+      within(list)
+        .getAllByRole("heading")
+        .map((heading) => heading.textContent?.trim()),
+    ).toStrictEqual(["Ethan Hawke", "Brad Pitt"]);
+    expect(screen.getByText(/Showing 2 main cast/)).toBeInTheDocument();
+
+    const search = screen.getByRole("textbox", { name: "Find an actor, character, or movie" });
+    await user.type(search, "Scout #3");
+
+    const deepButton = await screen.findByRole("button", {
+      name: "Nominate Deep Supporting Actor for Best Actor",
+    });
+    await user.click(deepButton);
+    expect(deepButton).toHaveAttribute("aria-pressed", "true");
+
+    // Clearing search still keeps a picked non-major actor visible so it can be taken back.
+    await user.clear(search);
+    expect(
+      screen.getByRole("button", { name: "Nominate Deep Supporting Actor for Best Actor" }),
+    ).toHaveAttribute("aria-pressed", "true");
+  });
+
+  it("offers directors from the year's movies with their movie titles", async () => {
+    const people: AwardYearPeople = {
+      actors: [],
+      directors: [
+        {
+          personId: 201,
+          name: "Richard Linklater",
+          posterUrl: "https://img.test/linklater.jpg",
+          isMajor: true,
+          credits: [
+            { movieId: 1, movieTitle: "Movie 1" },
+            { movieId: 2, movieTitle: "Movie 2" },
+          ],
+        },
+      ],
+    };
+    const { user } = nominating(
+      [awardCategory("Best Director", { nomineeType: AwardNomineeType.Director })],
+      [review(1, 6), review(2, 9)],
+      people,
+    );
+
+    const list = await screen.findByRole("list", { name: "Directors from 2024 movies" });
+    expect(within(list).getByText("Richard Linklater")).toBeInTheDocument();
+    expect(within(list).getByText("Movie 1, Movie 2")).toBeInTheDocument();
+
+    const pickDirector = screen.getByRole("button", {
+      name: "Nominate Richard Linklater for Best Director",
+    });
+    await user.click(pickDirector);
+    expect(pickDirector).toHaveAttribute("aria-pressed", "true");
   });
 });

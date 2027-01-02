@@ -3,7 +3,7 @@ import { http, HttpResponse } from "msw";
 import { useRoute, useRouter } from "vue-router";
 
 import AwardsView from "../views/AwardsView.vue";
-import { awardsApi, awardsYear } from "@/mocks/awards";
+import { awardCategory, awardsApi, awardsYear } from "@/mocks/awards";
 import { server } from "@/mocks/server";
 import { render } from "@/tests/utils";
 
@@ -151,10 +151,7 @@ describe("AwardsView", () => {
       ...awardsApi(
         [
           awardsYear(2024, {
-            awards: [
-              { title: "Best Picture", nominations: [] },
-              { title: "Funniest Movie", nominations: [] },
-            ],
+            awards: [awardCategory("Best Picture"), awardCategory("Funniest Movie")],
           }),
         ],
         [2024, 2025],

@@ -12,7 +12,7 @@
     <ol class="flex flex-col gap-2 text-left" aria-label="Results">
       <li
         v-for="(result, index) in scored.results"
-        :key="result.nomination.movieId"
+        :key="result.nomination.nomineeId"
         class="relative rounded-xl"
         :class="[
           result.winner
@@ -25,19 +25,18 @@
           '--from': result.place === 1 ? 0.7 : 0.92,
         }"
         @animationend.self="land(index)"
-        :aria-label="
-          result.winner ? `${result.nomination.movieTitle}, winner` : result.nomination.movieTitle
-        "
+        :aria-label="result.winner ? `${result.nomination.title}, winner` : result.nomination.title"
       >
         <ConfettiBurst v-if="celebrating && index === 0" />
         <div class="flex items-center gap-4">
           <span v-if="!result.winner" class="w-5 text-center font-bold text-gray-300">
             {{ result.place }}
           </span>
-          <img
-            :src="result.nomination.posterUrl"
-            alt=""
-            class="aspect-2/3 shrink-0 rounded-md object-cover"
+          <NomineeArt
+            :poster-url="result.nomination.posterUrl"
+            :title="result.nomination.title"
+            :compact="!result.winner"
+            class="shrink-0 rounded-md"
             :class="result.winner ? 'w-20 sm:w-28' : 'w-10'"
           />
           <div class="min-w-0 grow">
@@ -49,7 +48,10 @@
               {{ tied ? "Tied winner" : "Winner" }}
             </p>
             <p :class="result.winner ? 'text-xl font-bold sm:text-2xl' : 'font-semibold'">
-              {{ result.nomination.movieTitle }}
+              {{ result.nomination.title }}
+            </p>
+            <p v-if="hasValue(result.nomination.subtitle)" class="text-xs text-gray-400">
+              {{ result.nomination.subtitle }}
             </p>
             <p v-if="result.winner" class="text-sm text-gray-300">
               {{ support(result.nomination) }}
@@ -76,10 +78,11 @@
 import { computed, ref } from "vue";
 
 import { scoreAward } from "../../../../lib/awards";
-import { hasElements, isDefined } from "../../../../lib/checks/checks.js";
+import { hasElements, hasValue, isDefined } from "../../../../lib/checks/checks.js";
 import { type AwardNomination } from "../../../../lib/types/awards";
 import { type Member } from "../../../../lib/types/club";
 import { countdownMs } from "../constants";
+import NomineeArt from "./NomineeArt.vue";
 import ConfettiBurst from "@/common/components/ConfettiBurst.vue";
 
 const {
