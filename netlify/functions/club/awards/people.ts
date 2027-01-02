@@ -119,13 +119,14 @@ export async function getPersonNomineeCards(
   const directors = new Map<number, PersonNomineeRecord>();
   if (!hasElements(actorIds) && !hasElements(directorIds)) return { actors, directors };
 
-  const [reviewRows, actorRows, directorRows] = await Promise.all([
-    AwardsRepository.getYearReviewedMovies(clubId, year),
-    MovieDetailsRepository.getActorsByIds(actorIds.map(String)),
-    MovieDetailsRepository.getDirectorsByIds(directorIds.map(String)),
-  ]);
+  const movies = yearMovieMap(await AwardsRepository.getYearReviewedMovies(clubId, year));
+  const externalIds = [...movies.keys()];
+  if (!hasElements(externalIds)) return { actors, directors };
 
-  const movies = yearMovieMap(reviewRows);
+  const [actorRows, directorRows] = await Promise.all([
+    MovieDetailsRepository.getActorsForMovies(externalIds, actorIds.map(String)),
+    MovieDetailsRepository.getDirectorsForMovies(externalIds, directorIds.map(String)),
+  ]);
 
   for (const row of actorRows) {
     const personId = Number(row.actor_id);

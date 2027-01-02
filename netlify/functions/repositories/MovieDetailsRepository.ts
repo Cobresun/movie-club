@@ -301,11 +301,12 @@ class MovieDetailsRepository {
     );
   }
 
-  /** Cached cast rows matching any of the given TMDB actor ids. */
-  async getActorsByIds(actorIds: string[]): Promise<MovieCastRow[]> {
-    if (actorIds.length === 0) return [];
+  /** Cached cast rows for `actorIds` within the given `externalIds` (uses the `external_id` index). */
+  async getActorsForMovies(externalIds: string[], actorIds: string[]): Promise<MovieCastRow[]> {
+    if (externalIds.length === 0 || actorIds.length === 0) return [];
     return db
       .selectFrom("movie_actors")
+      .where("external_id", "in", externalIds)
       .where("actor_id", "in", actorIds)
       .select([
         "external_id",
@@ -320,11 +321,15 @@ class MovieDetailsRepository {
       .execute();
   }
 
-  /** Cached director rows matching any of the given TMDB director ids. */
-  async getDirectorsByIds(directorIds: string[]): Promise<MovieDirectorRow[]> {
-    if (directorIds.length === 0) return [];
+  /** Cached director rows for `directorIds` within the given `externalIds` (uses the `external_id` index). */
+  async getDirectorsForMovies(
+    externalIds: string[],
+    directorIds: string[],
+  ): Promise<MovieDirectorRow[]> {
+    if (externalIds.length === 0 || directorIds.length === 0) return [];
     const rows = await db
       .selectFrom("movie_directors")
+      .where("external_id", "in", externalIds)
       .where("director_id", "in", directorIds)
       .select(["external_id", "director_id", "director_name", "profile_path"])
       .execute();
