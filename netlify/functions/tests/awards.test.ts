@@ -504,7 +504,7 @@ describe("PUT /api/club/:clubSlug/awards/:year/category/name", () => {
       { [alice.userId]: 1 },
     ]);
     expect((await awardsOf(club)).body.awards).toStrictEqual([
-      { title: "Best Soundtrack", nominations: before },
+      { title: "Best Soundtrack", nomineeType: AwardNomineeType.Movie, nominations: before },
     ]);
   });
 
@@ -1171,16 +1171,27 @@ describe("PUT /api/club/:clubSlug/awards/:year/step", () => {
 });
 
 describe("actor and director awards", () => {
-  it("lists actors and directors from the year's reviewed movies", async () => {
+  it("lists actors and directors from the year's reviewed movies for club members", async () => {
     const alice = await signIn("alice");
-    const club = await createClub(alice);
+    const bob = await signIn("bob");
+    const club = await createClub(alice, { members: [alice] });
     await addReviewedWork(club, alice, {
       title: "Parasite",
       externalId: "496243",
       addedDate: new Date(Date.UTC(YEAR, 5, 15)),
     });
+    const opened = await api.post(`/api/club/${club.slug}/awards`, {
+      body: { year: YEAR, categories: ["Best Picture"] },
+      as: alice,
+    });
+    expect(opened.statusCode).toBe(200);
 
-    const res = await api.get<AwardYearPeople>(`/api/club/${club.slug}/awards/${YEAR}/people`);
+    const denied = await api.get(`/api/club/${club.slug}/awards/${YEAR}/people`, { as: bob });
+    expect(denied.statusCode).toBe(401);
+
+    const res = await api.get<AwardYearPeople>(`/api/club/${club.slug}/awards/${YEAR}/people`, {
+      as: alice,
+    });
 
     expect(res.statusCode).toBe(200);
     expect(res.body.actors.length).toBeGreaterThan(0);
@@ -1206,7 +1217,9 @@ describe("actor and director awards", () => {
     });
     expect(opened.statusCode).toBe(200);
 
-    const people = await api.get<AwardYearPeople>(`/api/club/${club.slug}/awards/${YEAR}/people`);
+    const people = await api.get<AwardYearPeople>(`/api/club/${club.slug}/awards/${YEAR}/people`, {
+      as: alice,
+    });
     const [firstActor] = people.body.actors;
     expect(firstActor).toBeDefined();
 

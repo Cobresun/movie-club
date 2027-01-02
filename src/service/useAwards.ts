@@ -85,15 +85,17 @@ export function useAwardYearPeople(
   year: MaybeRefOrGetter<string>,
   enabled: MaybeRefOrGetter<boolean> = true,
 ): UseQueryReturnType<AwardYearPeople, HttpError> {
+  const auth = useAuthStore();
+  const user = useUser();
   return useQuery({
     queryKey: computed(() => awardPeopleKey(toValue(clubSlug), toValue(year))),
     queryFn: async () =>
       (
-        await http.get<AwardYearPeople>(
+        await auth.request.get<AwardYearPeople>(
           `/api/club/${toValue(clubSlug)}/awards/${toValue(year)}/people`,
         )
       ).data,
-    enabled: computed(() => hasValue(toValue(year)) && toValue(enabled)),
+    enabled: computed(() => hasValue(toValue(year)) && isDefined(user.value) && toValue(enabled)),
   });
 }
 

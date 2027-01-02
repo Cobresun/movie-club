@@ -10,6 +10,7 @@ import { WorkType } from "../../../../lib/types/generated/db";
 import AwardsRepository from "../../repositories/AwardsRepository";
 import { getProvider } from "../../utils/providers";
 import { getTMDBPosterUrlBuilder } from "../../utils/tmdb";
+import { getPersonNomineeCards } from "./people";
 
 interface NomineeCard {
   title: string;
@@ -67,7 +68,7 @@ export async function describeNominees(
 
   const [works, people] = await Promise.all([
     AwardsRepository.getNomineeCards(clubId, movieIds.map(String)),
-    AwardsRepository.getPersonNomineeCards(clubId, year, { actorIds, directorIds }),
+    getPersonNomineeCards(clubId, year, { actorIds, directorIds }),
   ]);
 
   const movieTitles = new Map(works.map((work) => [Number(work.external_id), work.title]));

@@ -9,6 +9,7 @@ import { type ClubRequest } from "../../utils/validation";
 import categoryRouter from "./category";
 import nominationRouter from "./nomination";
 import { describeNominees } from "./nominees";
+import { getYearPeople } from "./people";
 import rankingRouter from "./ranking";
 import revealRouter from "./reveal";
 import stepHandler from "./step";
@@ -21,10 +22,15 @@ router.use("/:year<\\d+>/nomination", validYear, nominationRouter);
 router.use("/:year<\\d+>/ranking", validYear, rankingRouter);
 router.use("/:year<\\d+>/reveal", validYear, revealRouter);
 
-router.get("/:year<\\d+>/people", validYear, async ({ clubId, year }, res) => {
-  const people = await AwardsRepository.getYearPeople(clubId, year);
-  return res(ok<AwardYearPeople>(people));
-});
+router.get(
+  "/:year<\\d+>/people",
+  validYear,
+  secured<ClubAwardRequest>,
+  async ({ clubId, year }, res) => {
+    const people = await getYearPeople(clubId, year);
+    return res(ok<AwardYearPeople>(people));
+  },
+);
 
 router.get("/:year<\\d+>", validYear, async ({ clubId, year }, res) => {
   const awardsData = await AwardsRepository.getByYear(clubId, year);
