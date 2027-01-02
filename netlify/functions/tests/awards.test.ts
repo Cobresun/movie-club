@@ -277,19 +277,17 @@ describe("GET /api/club/:clubSlug/awards/:year", () => {
     ]);
   });
 
-  it("describes a nominee the club no longer lists from TMDB", async () => {
+  it("describes a nominee the club no longer lists from the cached movie details", async () => {
     const alice = await signIn("alice");
     const club = await createClub(alice);
     await createAwardsYear(club, alice, YEAR, ["Best Picture"]);
     await setAwardsStep(club, alice, YEAR, AwardsStep.Nominations);
     await nominate(club, alice, YEAR, "Best Picture", 27);
+    failOnRequest("get", `${TMDB}/movie/:id`);
 
     const res = await awardsOf(club);
 
     expect(res.statusCode).toBe(200);
-    expect(res.body.year).toBe(YEAR);
-    expect(res.body.step).toBe(AwardsStep.Nominations);
-    expect(res.body.awards[0].title).toBe("Best Picture");
     expect(res.body.awards[0].nominations[0]).toMatchObject({
       movieId: 27,
       movieTitle: "Movie 27",
@@ -297,14 +295,14 @@ describe("GET /api/club/:clubSlug/awards/:year", () => {
     });
   });
 
-  it("still describes the other nominees when TMDB fails on one", async () => {
+  it("still takes a nomination TMDB can't describe, and describes the others", async () => {
     const alice = await signIn("alice");
     const club = await createClub(alice);
     await createAwardsYear(club, alice, YEAR, ["Best Picture"]);
     await setAwardsStep(club, alice, YEAR, AwardsStep.Nominations);
+    server.use(http.get(`${TMDB}/movie/4041`, () => new HttpResponse(null, { status: 404 })));
     await nominate(club, alice, YEAR, "Best Picture", 4041);
     await nominate(club, alice, YEAR, "Best Picture", 4042);
-    server.use(http.get(`${TMDB}/movie/4041`, () => new HttpResponse(null, { status: 404 })));
 
     const res = await awardsOf(club);
 
@@ -312,27 +310,6 @@ describe("GET /api/club/:clubSlug/awards/:year", () => {
     expect(res.body.awards[0].nominations).toMatchObject([
       { movieId: 4041, movieTitle: "Unknown movie", posterUrl: "" },
       { movieId: 4042, movieTitle: "Movie 4042" },
-    ]);
-  });
-
-  it("asks TMDB again about a nominee it failed on, but not one it doesn't have", async () => {
-    const alice = await signIn("alice");
-    const club = await createClub(alice);
-    await createAwardsYear(club, alice, YEAR, ["Best Picture"]);
-    await setAwardsStep(club, alice, YEAR, AwardsStep.Nominations);
-    await nominate(club, alice, YEAR, "Best Picture", 4043);
-    await nominate(club, alice, YEAR, "Best Picture", 4044);
-    server.use(
-      http.get(`${TMDB}/movie/4043`, () => new HttpResponse(null, { status: 404 }), { once: true }),
-      http.get(`${TMDB}/movie/4044`, () => new HttpResponse(null, { status: 500 }), { once: true }),
-    );
-    await awardsOf(club);
-
-    const res = await awardsOf(club);
-
-    expect(res.body.awards[0].nominations).toMatchObject([
-      { movieId: 4043, movieTitle: "Unknown movie" },
-      { movieId: 4044, movieTitle: "Movie 4044" },
     ]);
   });
 

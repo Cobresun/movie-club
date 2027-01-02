@@ -1,38 +1,37 @@
 import { hasValue } from "../../../../lib/checks/checks.js";
 import { type Award, type BaseAward } from "../../../../lib/types/awards";
+import { WorkType } from "../../../../lib/types/generated/db";
 import AwardsRepository from "../../repositories/AwardsRepository";
-import { getTMDBMovieCard } from "../../utils/tmdb";
+import { getProvider } from "../../utils/providers";
+import { getTMDBPosterUrlBuilder } from "../../utils/tmdb";
 
 interface NomineeCard {
   title: string;
   posterUrl: string;
 }
 
-/** Movies looked up on TMDB at a time. */
-const CONCURRENCY = 10;
-
 /**
- * Cards for `movieIds` from TMDB, a few at a time. A movie TMDB fails to
- * return is logged and left out.
+ * Cards for the nominees the club no longer lists, from the cached movie
+ * details. Nominating a movie caches them, so this never reaches TMDB.
  */
-async function lookUpCards(movieIds: number[]): Promise<Map<number, NomineeCard>> {
+async function cachedCards(movieIds: number[]): Promise<Map<number, NomineeCard>> {
   const cards = new Map<number, NomineeCard>();
-  for (let i = 0; i < movieIds.length; i += CONCURRENCY) {
-    const batch = movieIds.slice(i, i + CONCURRENCY);
-    const results = await Promise.allSettled(batch.map((movieId) => getTMDBMovieCard(movieId)));
-    batch.forEach((movieId, index) => {
-      const result = results[index];
-      if (result.status === "fulfilled") cards.set(movieId, result.value);
-      else console.error(`Awards: no TMDB details for nominee ${movieId}`, result.reason);
+  const details = await getProvider(WorkType.MOVIE).getExternalDataSummary(movieIds.map(String));
+  const posterUrl = details.size > 0 ? await getTMDBPosterUrlBuilder() : undefined;
+  for (const [externalId, data] of details) {
+    if (data.kind !== "movie" || !hasValue(data.title)) continue;
+    cards.set(Number(externalId), {
+      title: data.title,
+      posterUrl: hasValue(data.poster_path) && posterUrl ? posterUrl(data.poster_path) : "",
     });
   }
   return cards;
 }
 
 /**
- * Adds each nominee's title and poster, from the club's own copy of the movie.
- * Only a nominee the club has since removed from every list is looked up on
- * TMDB, because open pages poll the year. One TMDB can't describe either
+ * Adds each nominee's title and poster, from the club's own copy of the movie,
+ * or the cached movie details once the club has removed it from every list.
+ * Open pages poll the year, so none of this asks TMDB. A nominee with neither
  * gets a card without a poster, so the rest of the year still loads.
  */
 export async function describeNominees(clubId: string, awards: BaseAward[]): Promise<Award[]> {
@@ -44,13 +43,13 @@ export async function describeNominees(clubId: string, awards: BaseAward[]): Pro
   for (const { external_id, title, image_url } of works) {
     if (hasValue(image_url)) clubCards.set(Number(external_id), { title, posterUrl: image_url });
   }
-  const tmdbCards = await lookUpCards(movieIds.filter((movieId) => !clubCards.has(movieId)));
+  const cached = await cachedCards(movieIds.filter((movieId) => !clubCards.has(movieId)));
 
   return awards.map((award) => ({
     ...award,
     nominations: award.nominations.map((nomination) => {
       const { movieId } = nomination;
-      const card = clubCards.get(movieId) ?? tmdbCards.get(movieId);
+      const card = clubCards.get(movieId) ?? cached.get(movieId);
       return {
         ...nomination,
         movieTitle: card?.title ?? titles.get(movieId) ?? "Unknown movie",

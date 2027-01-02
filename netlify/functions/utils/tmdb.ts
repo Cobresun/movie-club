@@ -1,4 +1,4 @@
-import axios, { type AxiosResponse, isAxiosError } from "axios";
+import axios, { type AxiosResponse } from "axios";
 
 import { hasValue } from "../../../lib/checks/checks.js";
 import { type ExternalWorkData, type WorkListItem } from "../../../lib/types/lists";
@@ -105,30 +105,6 @@ export async function getTMDBPosterUrlBuilder(
 ): Promise<(posterPath: string) => string> {
   const configuration = await getTMDBConfig();
   return (posterPath) => `${configuration.data.images.secure_base_url}${size}${posterPath}`;
-}
-
-// A movie's title and poster don't change while a container is warm, so each is
-// asked for once: open awards pages poll, and a poll must not reach TMDB. That
-// includes one TMDB doesn't have (404); any other failure may pass, so it is
-// asked for again.
-const movieCards = new Map<number, Promise<{ title: string; posterUrl: string }>>();
-
-const isNotFound = (error: unknown) => isAxiosError(error) && error.response?.status === 404;
-
-export function getTMDBMovieCard(movieId: number) {
-  const cached = movieCards.get(movieId);
-  if (cached) return cached;
-  const card = Promise.all([getTMDBPosterUrlBuilder(), getTMDBMovieData(movieId)])
-    .then(([posterUrl, { data }]) => ({
-      title: data.title,
-      posterUrl: posterUrl(data.poster_path),
-    }))
-    .catch((error) => {
-      if (!isNotFound(error)) movieCards.delete(movieId);
-      throw error;
-    });
-  movieCards.set(movieId, card);
-  return card;
 }
 
 export async function getDetailedWorks<T extends WorkListItem>(

@@ -10,8 +10,7 @@
 import { HttpResponse, http } from "msw";
 
 import { WorkType } from "../../../../lib/types/generated/db";
-import { type TMDBMovieData } from "../../../../lib/types/movie";
-import { TMDB_IMAGE_BASE_URL, tmdbMovie } from "../../tests/fixtures/external";
+import { tmdbMovie } from "../../tests/fixtures/external";
 import { server } from "../../tests/mocks/server";
 
 const MOVIE_URL = "https://api.themoviedb.org/3/movie/:movieId";
@@ -21,15 +20,6 @@ const MOVIE_URL = "https://api.themoviedb.org/3/movie/:movieId";
 async function importTmdb() {
   const mod = await import("../tmdb");
   return mod;
-}
-
-/** Serve `/movie/:id` with the default fixture, altered by `overrides`. */
-function respondWithMovie(overrides: Partial<TMDBMovieData>) {
-  server.use(
-    http.get(MOVIE_URL, ({ params }) =>
-      HttpResponse.json(tmdbMovie(Number(params.movieId), overrides)),
-    ),
-  );
 }
 
 function movieWork(externalId?: string) {
@@ -80,38 +70,6 @@ describe("getTMDBMovieData", () => {
     server.use(http.get(MOVIE_URL, () => HttpResponse.error()));
 
     await expect(getTMDBMovieData(27205)).rejects.toThrow("Network error");
-  });
-});
-
-// ---------------------------------------------------------------------------
-// getTMDBMovieCard
-// ---------------------------------------------------------------------------
-
-describe("getTMDBMovieCard", () => {
-  it("gives the movie's title and poster", async () => {
-    const { getTMDBMovieCard } = await importTmdb();
-    respondWithMovie({ poster_path: "/poster.jpg" });
-
-    await expect(getTMDBMovieCard(27205)).resolves.toStrictEqual({
-      title: "Movie 27205",
-      posterUrl: `${TMDB_IMAGE_BASE_URL}w154/poster.jpg`,
-    });
-  });
-
-  it("asks TMDB about a movie once", async () => {
-    const { getTMDBMovieCard } = await importTmdb();
-    const first = await getTMDBMovieCard(27205);
-    server.use(http.get(MOVIE_URL, () => HttpResponse.error()));
-
-    await expect(getTMDBMovieCard(27205)).resolves.toStrictEqual(first);
-  });
-
-  it("asks again after a failure", async () => {
-    const { getTMDBMovieCard } = await importTmdb();
-    server.use(http.get(MOVIE_URL, () => HttpResponse.error(), { once: true }));
-
-    await expect(getTMDBMovieCard(27205)).rejects.toThrow("Network error");
-    await expect(getTMDBMovieCard(27205)).resolves.toMatchObject({ title: "Movie 27205" });
   });
 });
 
