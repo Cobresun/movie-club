@@ -4,6 +4,7 @@ import {
   addCategory,
   awardTitleSchema,
   removeCategory,
+  renameCategory,
   reorderCategories,
 } from "../../../../lib/awards";
 import { hasValue } from "../../../../lib/checks/checks.js";
@@ -42,6 +43,23 @@ router.put("/", secured<ClubAwardRequest>, async ({ event, clubId, year }, res) 
 
   const rejection = await AwardsRepository.updateByYear(clubId, year, (data) =>
     reorderCategories(data, body.categories),
+  );
+  if (rejection) return res(badRequest(rejection.rejected));
+
+  return res(ok());
+});
+
+const renameCategorySchema = z.object({
+  awardTitle: z.string(),
+  title: awardTitleSchema,
+});
+
+router.put("/name", secured<ClubAwardRequest>, async ({ event, clubId, year }, res) => {
+  const body = parseBody(event, renameCategorySchema, res);
+  if (isRouterResponse(body)) return body;
+
+  const rejection = await AwardsRepository.updateByYear(clubId, year, (data) =>
+    renameCategory(data, body),
   );
   if (rejection) return res(badRequest(rejection.rejected));
 

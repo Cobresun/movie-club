@@ -13,14 +13,14 @@
         v-model="categories"
         component="DraggableTransitionGroup"
         :component-data="{
-          props: { tag: 'ul', name: sorting ? 'sorting' : 'row' },
+          props: { tag: 'ul', name: instant ? 'instant' : 'row' },
           attrs: { 'aria-label': 'Categories', class: 'relative' },
         }"
         handle=".drag-handle"
         :animation="200"
         :force-fallback="true"
         :fallback-on-body="true"
-        @start="sorting = true"
+        @start="instant = true"
       >
         <li
           v-for="(element, index) in categories"
@@ -32,36 +32,56 @@
             name="drag"
             aria-hidden="true"
           />
-          <span class="min-w-0 grow font-semibold wrap-break-word">{{ element.title }}</span>
-          <div class="flex shrink-0 items-center">
-            <!-- Dragging needs a pointer, so these stand in for it: hidden until
-                 a keyboard reaches them, always there for a screen reader. -->
-            <v-btn
-              v-if="index > 0"
-              variant="icon"
-              class="sr-only focus-visible:not-sr-only"
-              :aria-label="`Move ${element.title} up`"
-              @click="move(index, index - 1)"
-            >
-              <mdicon name="chevron-up" />
-            </v-btn>
-            <v-btn
-              v-if="index < categories.length - 1"
-              variant="icon"
-              class="sr-only focus-visible:not-sr-only"
-              :aria-label="`Move ${element.title} down`"
-              @click="move(index, index + 1)"
-            >
-              <mdicon name="chevron-down" />
-            </v-btn>
-            <v-btn
-              variant="icon"
-              :aria-label="`Remove ${element.title}`"
-              @click="removeCategory(element)"
-            >
-              <mdicon name="delete-outline" />
-            </v-btn>
-          </div>
+          <CategoryNameForm
+            v-if="renaming === element.title"
+            :title="element.title"
+            :error="renameError"
+            @save="saveRename(element, $event)"
+            @cancel="closeRename(element.title)"
+          />
+          <template v-else>
+            <span class="min-w-0 grow font-semibold wrap-break-word">{{ element.title }}</span>
+            <div class="flex shrink-0 items-center">
+              <!-- Dragging needs a pointer, so these stand in for it: hidden until
+                   a keyboard reaches them, always there for a screen reader. -->
+              <v-btn
+                v-if="index > 0"
+                variant="icon"
+                class="sr-only focus-visible:not-sr-only"
+                :aria-label="`Move ${element.title} up`"
+                @click="move(index, index - 1)"
+              >
+                <mdicon name="chevron-up" />
+              </v-btn>
+              <v-btn
+                v-if="index < categories.length - 1"
+                variant="icon"
+                class="sr-only focus-visible:not-sr-only"
+                :aria-label="`Move ${element.title} down`"
+                @click="move(index, index + 1)"
+              >
+                <mdicon name="chevron-down" />
+              </v-btn>
+              <v-btn
+                :ref="
+                  (button: Element | ComponentPublicInstance | null) =>
+                    restoreFocus(element.title, button)
+                "
+                variant="icon"
+                :aria-label="`Rename ${element.title}`"
+                @click="startRename(element)"
+              >
+                <mdicon name="pencil-outline" />
+              </v-btn>
+              <v-btn
+                variant="icon"
+                :aria-label="`Remove ${element.title}`"
+                @click="removeCategory(element)"
+              >
+                <mdicon name="delete-outline" />
+              </v-btn>
+            </div>
+          </template>
         </li>
       </VueDraggableNext>
 
@@ -108,7 +128,7 @@
   </div>
 </template>
 <script setup lang="ts">
-import { computed, ref } from "vue";
+import { type ComponentPublicInstance, computed, nextTick, ref } from "vue";
 import { VueDraggableNext } from "vue-draggable-next";
 
 import {
@@ -119,9 +139,15 @@ import {
 } from "../../../../lib/awards";
 import { hasElements, isDefined } from "../../../../lib/checks/checks.js";
 import { Award, ClubAwards } from "../../../../lib/types/awards";
+import CategoryNameForm from "../components/CategoryNameForm.vue";
 import { SUGGESTED_CATEGORIES } from "../constants";
 import DeleteConfirmationModal from "@/common/components/DeleteConfirmationModal.vue";
-import { useAddCategory, useDeleteCategory, useReorderCategories } from "@/service/useAwards";
+import {
+  useAddCategory,
+  useDeleteCategory,
+  useRenameCategory,
+  useReorderCategories,
+} from "@/service/useAwards";
 
 const { clubAward, clubSlug, year } = defineProps<{
   clubAward: ClubAwards;
@@ -131,6 +157,7 @@ const { clubAward, clubSlug, year } = defineProps<{
 
 const { mutate: reorderCategories } = useReorderCategories(clubSlug, year);
 const { mutate: addCategoryMutation } = useAddCategory(clubSlug, year);
+const { mutate: renameCategory } = useRenameCategory(clubSlug, year);
 const { mutate: deleteCategory } = useDeleteCategory(clubSlug, year);
 
 const categories = computed({
@@ -139,11 +166,12 @@ const categories = computed({
 });
 
 // SortableJS animates a drag itself, and has put the row in place by the time
-// the list re-renders. Animating that render too would replay the move.
-const sorting = ref(false);
+// the list re-renders. Animating that render too would replay the move. A
+// renamed row is a new one to Vue, and should change in place, not pop in.
+const instant = ref(false);
 
 const move = (from: number, to: number) => {
-  sorting.value = false;
+  instant.value = false;
   const reordered = [...categories.value];
   const [moved] = reordered.splice(from, 1);
   reordered.splice(to, 0, moved);
@@ -155,7 +183,7 @@ const move = (from: number, to: number) => {
 // other members' picks and votes away.
 const removing = ref<Award>();
 const removeCategory = (award: Award) => {
-  sorting.value = false;
+  instant.value = false;
   if (hasElements(award.nominations)) {
     removing.value = award;
   } else {
@@ -172,8 +200,51 @@ const confirmRemove = () => {
   removing.value = undefined;
 };
 
-const isTaken = (title: string) =>
-  clubAward.awards.some((award) => isSameCategoryTitle(award.title, title));
+const isTaken = (title: string, except?: Award) =>
+  clubAward.awards.some(
+    (award) => award.title !== except?.title && isSameCategoryTitle(award.title, title),
+  );
+
+/** Why a category can't be called `title`, or `undefined` when it can. */
+const titleError = (title: string, except?: Award) => {
+  const parsed = awardTitleSchema.safeParse(title);
+  if (!parsed.success) return parsed.error.issues[0]?.message;
+  return isTaken(parsed.data, except) ? `"${parsed.data}" is already a category` : undefined;
+};
+
+const renaming = ref<string>();
+const renameError = ref<string>();
+const startRename = (award: Award) => {
+  renaming.value = award.title;
+  renameError.value = undefined;
+};
+
+// The form takes focus with it when it closes, so the row's rename button gets
+// it back once it has rendered, which after a save is under the new name.
+let focusNext: string | undefined;
+const restoreFocus = (title: string, button: Element | ComponentPublicInstance | null) => {
+  if (title !== focusNext || !isDefined(button) || !("$el" in button)) return;
+  focusNext = undefined;
+  const element: unknown = button.$el;
+  // Vue hands over the button before its row is in the page.
+  void nextTick().then(() => {
+    if (element instanceof HTMLElement) element.focus();
+  });
+};
+const closeRename = (title: string) => {
+  focusNext = title;
+  renaming.value = undefined;
+};
+const saveRename = (award: Award, draft: string) => {
+  renameError.value = titleError(draft, award);
+  if (isDefined(renameError.value)) return;
+  const title = draft.trim();
+  if (title !== award.title) {
+    instant.value = true;
+    renameCategory({ awardTitle: award.title, title });
+  }
+  closeRename(title);
+};
 
 const suggestions = computed(() => SUGGESTED_CATEGORIES.filter((title) => !isTaken(title)));
 
@@ -181,18 +252,10 @@ const newCategory = ref("");
 const error = ref<string>();
 
 const addCategory = (title: string) => {
-  const parsed = awardTitleSchema.safeParse(title);
-  if (!parsed.success) {
-    error.value = parsed.error.issues[0]?.message;
-    return false;
-  }
-  if (isTaken(parsed.data)) {
-    error.value = `"${parsed.data}" is already a category`;
-    return false;
-  }
-  error.value = undefined;
-  sorting.value = false;
-  addCategoryMutation(parsed.data);
+  error.value = titleError(title);
+  if (isDefined(error.value)) return false;
+  instant.value = false;
+  addCategoryMutation(title.trim());
   return true;
 };
 
@@ -220,6 +283,10 @@ const submitNewCategory = () => {
 .row-leave-to {
   opacity: 0;
   transform: scale(0.9);
+}
+
+.instant-leave-active {
+  display: none;
 }
 
 .row-move {

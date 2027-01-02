@@ -184,6 +184,23 @@ export function reorderCategories<T extends BaseAwardNomination>(
   return { ...data, awards };
 }
 
+/** Renames a category in place, keeping its nominees and ballots. */
+export function renameCategory<T extends BaseAwardNomination>(
+  data: AwardsState<T>,
+  { awardTitle, title }: { awardTitle: string; title: string },
+): AwardsChange<T> {
+  if (data.step !== AwardsStep.CategorySelect) return reject(categoriesLocked);
+  const target = data.awards.find((award) => award.title === awardTitle);
+  if (!target) return reject(`"${awardTitle}" is not a category`);
+  if (data.awards.some((award) => award !== target && isSameCategoryTitle(award.title, title))) {
+    return reject(`"${title}" is already a category`);
+  }
+  return {
+    ...data,
+    awards: data.awards.map((award) => (award === target ? { ...award, title } : award)),
+  };
+}
+
 export function removeCategory<T extends BaseAwardNomination>(
   data: AwardsState<T>,
   title: string,

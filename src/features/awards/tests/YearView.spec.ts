@@ -31,6 +31,46 @@ describe("YearView", () => {
     expect(await screen.findByRole("button", { name: /Open nominations/ })).toBeEnabled();
   });
 
+  it("renames a category in place and hands focus back to its row", async () => {
+    withYear({
+      awards: [
+        { title: "Best Picture", nominations: [] },
+        { title: "Best Score", nominations: [] },
+      ],
+    });
+
+    const { user } = render(YearView, { props });
+
+    await user.click(await screen.findByRole("button", { name: "Rename Best Picture" }));
+    await user.keyboard(" of the Year{Enter}");
+
+    expect(
+      await screen.findByRole("button", { name: "Rename Best Picture of the Year" }),
+    ).toHaveFocus();
+    const [first, second] = within(screen.getByRole("list", { name: "Categories" })).getAllByRole(
+      "listitem",
+    );
+    expect(first).toHaveTextContent("Best Picture of the Year");
+    expect(second).toHaveTextContent("Best Score");
+  });
+
+  it("puts the old name back when the server refuses a rename", async () => {
+    withYear({ awards: [{ title: "Best Picture", nominations: [] }] });
+    server.use(
+      http.put("/api/club/:slug/awards/:year/category/name", () =>
+        HttpResponse.json({ error: "Nominations are already open" }, { status: 400 }),
+      ),
+    );
+
+    const { user } = render(YearView, { props });
+
+    await user.click(await screen.findByRole("button", { name: "Rename Best Picture" }));
+    await user.keyboard(" of the Year{Enter}");
+
+    expect(await screen.findAllByText("Nominations are already open")).not.toHaveLength(0);
+    expect(screen.getByRole("button", { name: "Rename Best Picture" })).toBeInTheDocument();
+  });
+
   it("will not open nominations until there is a category", async () => {
     withYear({ awards: [] });
 

@@ -472,6 +472,89 @@ describe("PUT /api/club/:clubSlug/awards/:year/category", () => {
   });
 });
 
+describe("PUT /api/club/:clubSlug/awards/:year/category/name", () => {
+  const rename = (club: SeededClub, as: TestSession, body: unknown) =>
+    api.put(`/api/club/${club.slug}/awards/${YEAR}/category/name`, { body, as });
+
+  it("renames the category in place, trimming the new name", async () => {
+    const alice = await signIn("alice");
+    const club = await createClub(alice);
+    await createAwardsYear(club, alice, YEAR, ["A", "Best Film (Animated)", "C"]);
+
+    const res = await rename(club, alice, {
+      awardTitle: "Best Film (Animated)",
+      title: "  Best Animation ",
+    });
+
+    expect(res.statusCode).toBe(200);
+    expect(await categoryTitles(club)).toStrictEqual(["A", "Best Animation", "C"]);
+  });
+
+  it("can change only the case of the name", async () => {
+    const alice = await signIn("alice");
+    const club = await createClub(alice);
+    await createAwardsYear(club, alice, YEAR, ["best score"]);
+
+    const res = await rename(club, alice, { awardTitle: "best score", title: "Best Score" });
+
+    expect(res.statusCode).toBe(200);
+    expect(await categoryTitles(club)).toStrictEqual(["Best Score"]);
+  });
+
+  it("keeps the nominations and ballots the category already has", async () => {
+    const alice = await signIn("alice");
+    const club = await createClub(alice);
+    await createAwardsYear(club, alice, YEAR, ["Best Score"]);
+    await setAwardsStep(club, alice, YEAR, AwardsStep.Nominations);
+    await nominate(club, alice, YEAR, "Best Score", 27);
+    await nominate(club, alice, YEAR, "Best Score", 28);
+    await setAwardsStep(club, alice, YEAR, AwardsStep.Ratings);
+    await rankAward(club, alice, YEAR, "Best Score", [28, 27]);
+    await setAwardsStep(club, alice, YEAR, AwardsStep.Nominations);
+    await setAwardsStep(club, alice, YEAR, AwardsStep.CategorySelect);
+    const before = (await awardsOf(club)).body.awards[0].nominations;
+
+    const res = await rename(club, alice, { awardTitle: "Best Score", title: "Best Soundtrack" });
+
+    expect(res.statusCode).toBe(200);
+    expect(before.map((nomination) => nomination.ranking)).toStrictEqual([
+      { [alice.userId]: 2 },
+      { [alice.userId]: 1 },
+    ]);
+    expect((await awardsOf(club)).body.awards).toStrictEqual([
+      { title: "Best Soundtrack", nominations: before },
+    ]);
+  });
+
+  it.each([
+    ["no body", undefined],
+    ["a blank name", { awardTitle: "A", title: "  " }],
+    ["another category's name", { awardTitle: "A", title: "b" }],
+    ["a category that does not exist", { awardTitle: "Nonexistent", title: "C" }],
+  ])("returns 400 with %s", async (_label, body) => {
+    const alice = await signIn("alice");
+    const club = await createClub(alice);
+    await createAwardsYear(club, alice, YEAR, ["A", "B"]);
+
+    const res = await rename(club, alice, body);
+
+    expect(res.statusCode).toBe(400);
+    expect(await categoryTitles(club)).toStrictEqual(["A", "B"]);
+  });
+
+  it("returns 400 once nominations are open", async () => {
+    const alice = await signIn("alice");
+    const club = await createClub(alice);
+    await createAwardsYear(club, alice, YEAR, ["A"]);
+    await setAwardsStep(club, alice, YEAR, AwardsStep.Nominations);
+
+    const res = await rename(club, alice, { awardTitle: "A", title: "B" });
+
+    expect(res.statusCode).toBe(400);
+    expect(await categoryTitles(club)).toStrictEqual(["A"]);
+  });
+});
+
 describe("DELETE /api/club/:clubSlug/awards/:year/category", () => {
   it.each(["Drop", "Best Villain", "Best Film (Animated)", "Sci-Fi/Fantasy", "100% Fun"])(
     "removes just the category titled %s",

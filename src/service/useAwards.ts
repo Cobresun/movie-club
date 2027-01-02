@@ -16,6 +16,7 @@ import {
   castBallot,
   removeCategory,
   removeNomination,
+  renameCategory,
   reorderCategories,
   revealCategory,
 } from "../../lib/awards";
@@ -244,6 +245,15 @@ export const useReorderCategories = (
   useYearMutation<string[]>(clubSlug, year, {
     request: (api, url, categories) => api.put(`${url}/category`, { categories }),
     change: reorderCategories,
+  });
+
+export const useRenameCategory = (
+  clubSlug: MaybeRefOrGetter<string>,
+  year: MaybeRefOrGetter<string>,
+) =>
+  useYearMutation<{ awardTitle: string; title: string }>(clubSlug, year, {
+    request: (api, url, input) => api.put(`${url}/category/name`, input),
+    change: renameCategory,
   });
 
 export const useDeleteCategory = (

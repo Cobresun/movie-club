@@ -9,6 +9,7 @@ import {
   castBallot,
   removeCategory,
   removeNomination,
+  renameCategory,
   reorderCategories,
   revealCategory,
 } from "../../lib/awards";
@@ -25,6 +26,11 @@ const stepPayloadSchema = z.object({
 });
 
 const titlePayloadSchema = z.object({
+  title: z.string(),
+});
+
+const renamePayloadSchema = z.object({
+  awardTitle: z.string(),
   title: z.string(),
 });
 
@@ -128,6 +134,10 @@ export const awardsApi = (initial: ClubAwards[] = [], reviewedYears: number[] = 
     http.put(`${base}/:year/category`, async ({ request, params }) => {
       const { categories } = categoriesPayloadSchema.parse(await request.json());
       return update(params, (entry) => reorderCategories(entry, categories));
+    }),
+    http.put(`${base}/:year/category/name`, async ({ request, params }) => {
+      const rename = renamePayloadSchema.parse(await request.json());
+      return update(params, (entry) => renameCategory(entry, rename));
     }),
     http.delete(`${base}/:year/category`, ({ request, params }) =>
       update(params, (entry) => removeCategory(entry, awardTitleOf(request))),
