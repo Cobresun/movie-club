@@ -7,7 +7,7 @@
 import { type ClubInviteDetails, type ClubPreview, type Member } from "../../../lib/types/club";
 import { handler as clubHandler } from "../club/index";
 import { handler as memberHandler } from "../member";
-import { signIn } from "./helpers/auth";
+import { signIn, type TestSession } from "./helpers/auth";
 import {
   createClub,
   createInvite,
@@ -20,7 +20,8 @@ import { requester } from "./helpers/http";
 const api = requester(clubHandler);
 const memberApi = requester(memberHandler);
 
-const membersOf = (slug: string) => api.get<Member[]>(`/api/club/${slug}/members`);
+const membersOf = (slug: string, as?: TestSession) =>
+  api.get<Member[]>(`/api/club/${slug}/members`, { as });
 
 describe("GET /api/club/:clubSlug/members", () => {
   it("returns every member with their profile and role", async () => {
@@ -29,7 +30,7 @@ describe("GET /api/club/:clubSlug/members", () => {
     const club = await createClub(alice, { members: [alice, bob] });
     await uploadAvatar(alice);
 
-    const res = await membersOf(club.slug);
+    const res = await membersOf(club.slug, bob);
 
     expect(res.statusCode).toBe(200);
     expect(res.body).toHaveLength(2);
@@ -46,6 +47,28 @@ describe("GET /api/club/:clubSlug/members", () => {
       name: "Bob",
       role: "member",
     });
+  });
+
+  it("leaves emails out for a visitor without a session", async () => {
+    const alice = await signIn("alice");
+    const club = await createClub(alice, { members: [alice] });
+
+    const res = await membersOf(club.slug);
+
+    expect(res.statusCode).toBe(200);
+    expect(res.body).toStrictEqual([{ id: alice.userId, name: "Alice", role: "admin" }]);
+  });
+
+  it("leaves emails out for a signed-in user outside the club", async () => {
+    const alice = await signIn("alice");
+    const bob = await signIn("bob");
+    const club = await createClub(alice, { members: [alice] });
+    await createClub(bob, { members: [bob] });
+
+    const res = await membersOf(club.slug, bob);
+
+    expect(res.statusCode).toBe(200);
+    expect(res.body).toStrictEqual([{ id: alice.userId, name: "Alice", role: "admin" }]);
   });
 
   it("returns an empty list for a club with no members", async () => {

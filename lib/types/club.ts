@@ -9,7 +9,9 @@ export interface User {
   image?: string;
 }
 
-export interface Member extends User {
+export interface Member extends Omit<User, "email"> {
+  /** Present only when the caller is a member of the same club. */
+  email?: string;
   role?: string;
 }
 
