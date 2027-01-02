@@ -10,20 +10,26 @@ import {
   type SectionRoute,
 } from "../clubSections";
 
-const LAST_CLUB_SLUG_KEY = "lastClubSlug";
 const LAST_CLUB_SECTION_KEY = "lastClubSection";
 
-export function getLastClubSlug(): string | null {
-  const slug = localStorage.getItem(LAST_CLUB_SLUG_KEY);
+// Stored per member: accounts sharing a browser can also share a club, so a
+// membership check alone would open one member's last club for another.
+const lastClubSlugKey = (userId: string) => `lastClubSlug:${userId}`;
+
+export function getLastClubSlug(userId: string | undefined): string | null {
+  if (!isDefined(userId)) return null;
+  const slug = localStorage.getItem(lastClubSlugKey(userId));
   return hasValue(slug) ? slug : null;
 }
 
-export function setLastClubSlug(slug: string): void {
-  localStorage.setItem(LAST_CLUB_SLUG_KEY, slug);
+export function setLastClubSlug(userId: string | undefined, slug: string): void {
+  if (!isDefined(userId)) return;
+  localStorage.setItem(lastClubSlugKey(userId), slug);
 }
 
-export function clearLastClubSlug(): void {
-  localStorage.removeItem(LAST_CLUB_SLUG_KEY);
+export function clearLastClubSlug(userId: string | undefined): void {
+  if (!isDefined(userId)) return;
+  localStorage.removeItem(lastClubSlugKey(userId));
 }
 
 // Sections are stored per club — switching clubs should land you on the section
@@ -73,9 +79,12 @@ export function rememberClubSection(route: SectionRoute & { params: RouteParamsG
   }
 }
 
-export function resolveDefaultClubSlug(clubs: readonly ClubPreview[] | undefined): string | null {
+export function resolveDefaultClubSlug(
+  userId: string | undefined,
+  clubs: readonly ClubPreview[] | undefined,
+): string | null {
   if (!hasElements(clubs)) return null;
 
-  const lastSlug = getLastClubSlug();
+  const lastSlug = getLastClubSlug(userId);
   return hasValue(lastSlug) && clubs.some((c) => c.slug === lastSlug) ? lastSlug : clubs[0].slug;
 }

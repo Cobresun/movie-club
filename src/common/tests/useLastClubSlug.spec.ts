@@ -25,20 +25,30 @@ beforeEach(() => {
 
 describe("last club slug", () => {
   it("prefers the last visited club when the member is still in it", () => {
-    setLastClubSlug("second");
+    setLastClubSlug("ada", "second");
 
-    expect(resolveDefaultClubSlug([club("first"), club("second")])).toBe("second");
+    expect(resolveDefaultClubSlug("ada", [club("first"), club("second")])).toBe("second");
   });
 
   it("falls back to the first club when the last one is gone", () => {
-    setLastClubSlug("left-this-one");
+    setLastClubSlug("ada", "left-this-one");
 
-    expect(resolveDefaultClubSlug([club("first")])).toBe("first");
-    expect(getLastClubSlug()).toBe("left-this-one");
+    expect(resolveDefaultClubSlug("ada", [club("first")])).toBe("first");
+    expect(getLastClubSlug("ada")).toBe("left-this-one");
+  });
+
+  it("keeps each member's last club apart when they share a browser and a club", () => {
+    const clubs = [club("first"), club("second"), club("shared")];
+    setLastClubSlug("ada", "second");
+    setLastClubSlug("grace", "shared");
+
+    expect(resolveDefaultClubSlug("ada", clubs)).toBe("second");
+    expect(resolveDefaultClubSlug("grace", clubs)).toBe("shared");
+    expect(resolveDefaultClubSlug("new-here", clubs)).toBe("first");
   });
 
   it("has no default when the member has no clubs", () => {
-    expect(resolveDefaultClubSlug([])).toBeNull();
+    expect(resolveDefaultClubSlug("ada", [])).toBeNull();
   });
 });
 

@@ -281,7 +281,7 @@ export const useAuthStore = defineStore("auth", () => {
         return;
       }
 
-      const slug = resolveDefaultClubSlug(userClubs.value);
+      const slug = resolveDefaultClubSlug(user.value?.id, userClubs.value);
       await router.push(
         isDefined(slug) ? { name: "ClubHome", params: { clubSlug: slug } } : { name: "NewClub" },
       );
