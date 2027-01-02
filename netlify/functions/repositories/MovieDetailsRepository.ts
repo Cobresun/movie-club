@@ -24,6 +24,7 @@ export interface MovieSummaryRow {
   popularity: string | null;
   poster_path: string | null;
   status: string | null;
+  title: string | null;
   collection: TMDBMovieCollection | undefined;
   genres: string[] | null;
   production_companies: string[] | null;
@@ -210,6 +211,7 @@ function summaryQuery(externalIds: string[]) {
       "movie_details.popularity",
       "movie_details.poster_path",
       "movie_details.status",
+      "movie_details.title",
       "movie_details.collection_id",
       "movie_details.collection_name",
       "genres_agg.genres",

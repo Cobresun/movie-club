@@ -6,16 +6,15 @@ import {
   AwardNomineeType,
   type BaseAward,
 } from "../../../../lib/types/awards";
+import { WorkType } from "../../../../lib/types/generated/db";
 import AwardsRepository from "../../repositories/AwardsRepository";
-import { getTMDBMovieCard, getTMDBPersonCard } from "../../utils/tmdb";
+import { getProvider } from "../../utils/providers";
+import { getTMDBPosterUrlBuilder } from "../../utils/tmdb";
 
 interface NomineeCard {
   title: string;
   posterUrl: string;
 }
-
-/** Records looked up on TMDB at a time. */
-const CONCURRENCY = 10;
 
 const UNKNOWN_TITLE: Record<AwardNomineeType, string> = {
   [AwardNomineeType.Movie]: "Unknown movie",
@@ -24,22 +23,18 @@ const UNKNOWN_TITLE: Record<AwardNomineeType, string> = {
 };
 
 /**
- * Cards for `ids` from TMDB, a few at a time. A record TMDB fails to
- * return is logged and left out.
+ * Cards for the movie nominees the club no longer lists, from the cached movie
+ * details. Nominating a movie caches them, so this never reaches TMDB.
  */
-async function lookUpCards(
-  ids: number[],
-  fetchCard: (id: number) => Promise<NomineeCard>,
-  label: string,
-): Promise<Map<number, NomineeCard>> {
+async function cachedMovieCards(movieIds: number[]): Promise<Map<number, NomineeCard>> {
   const cards = new Map<number, NomineeCard>();
-  for (let i = 0; i < ids.length; i += CONCURRENCY) {
-    const batch = ids.slice(i, i + CONCURRENCY);
-    const results = await Promise.allSettled(batch.map((id) => fetchCard(id)));
-    batch.forEach((id, index) => {
-      const result = results[index];
-      if (result.status === "fulfilled") cards.set(id, result.value);
-      else console.error(`Awards: no TMDB details for ${label} nominee ${id}`, result.reason);
+  const details = await getProvider(WorkType.MOVIE).getExternalDataSummary(movieIds.map(String));
+  const posterUrl = details.size > 0 ? await getTMDBPosterUrlBuilder() : undefined;
+  for (const [externalId, data] of details) {
+    if (data.kind !== "movie" || !hasValue(data.title)) continue;
+    cards.set(Number(externalId), {
+      title: data.title,
+      posterUrl: hasValue(data.poster_path) && posterUrl ? posterUrl(data.poster_path) : "",
     });
   }
   return cards;
@@ -47,10 +42,10 @@ async function lookUpCards(
 
 /**
  * Adds each nominee's title, subtitle (for people, their year's movies), and
- * poster/portrait from the club's own cached data. Only a nominee no longer
- * cached in the database is looked up on TMDB, because open pages poll the
- * year. One TMDB can't describe either gets a card without an image, so the
- * rest of the year still loads.
+ * poster/portrait from the club's own rows or cached metadata tables
+ * (`movie_details`, `movie_actors`, `movie_directors`). Open pages poll the
+ * year, so none of this asks TMDB. A nominee with no cached record gets a card
+ * without an image, so the rest of the year still loads.
  */
 export async function describeNominees(
   clubId: string,
@@ -82,25 +77,14 @@ export async function describeNominees(
       clubMovieCards.set(Number(external_id), { title, posterUrl: image_url });
   }
 
-  const missingMovieIds = movieIds.filter((id) => !clubMovieCards.has(id));
-  const missingPersonIds = [
-    ...new Set([
-      ...actorIds.filter((id) => !people.actors.has(id)),
-      ...directorIds.filter((id) => !people.directors.has(id)),
-    ]),
-  ];
-
-  const [tmdbMovieCards, tmdbPersonCards] = await Promise.all([
-    lookUpCards(missingMovieIds, getTMDBMovieCard, "movie"),
-    lookUpCards(missingPersonIds, getTMDBPersonCard, "person"),
-  ]);
+  const cachedMovies = await cachedMovieCards(movieIds.filter((id) => !clubMovieCards.has(id)));
 
   return awards.map((award) => ({
     ...award,
     nominations: award.nominations.map((nomination): AwardNomination => {
       const nomineeId = nomineeIdOf(nomination);
       if (award.nomineeType === AwardNomineeType.Movie) {
-        const card = clubMovieCards.get(nomineeId) ?? tmdbMovieCards.get(nomineeId);
+        const card = clubMovieCards.get(nomineeId) ?? cachedMovies.get(nomineeId);
         return {
           nomineeId,
           nominatedBy: nomination.nominatedBy,
@@ -114,15 +98,14 @@ export async function describeNominees(
         award.nomineeType === AwardNomineeType.Actor
           ? people.actors.get(nomineeId)
           : people.directors.get(nomineeId);
-      const fallback = tmdbPersonCards.get(nomineeId);
       const subtitle = cached ? formatMovieCredits(cached.movieTitles) : undefined;
       return {
         nomineeId,
         nominatedBy: nomination.nominatedBy,
         ranking: nomination.ranking,
-        title: cached?.name ?? fallback?.title ?? UNKNOWN_TITLE[award.nomineeType],
+        title: cached?.name ?? UNKNOWN_TITLE[award.nomineeType],
         ...(hasValue(subtitle) ? { subtitle } : {}),
-        posterUrl: cached?.posterUrl ?? fallback?.posterUrl ?? "",
+        posterUrl: cached?.posterUrl ?? "",
       };
     }),
   }));

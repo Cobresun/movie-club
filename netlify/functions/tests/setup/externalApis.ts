@@ -102,11 +102,6 @@ export const server = setupServer(
     HttpResponse.json(tmdbMovie(Number(params.movieId))),
   ),
 
-  http.get(`${TMDB}/person/:personId`, ({ params }) => {
-    const id = Number(params.personId);
-    return HttpResponse.json({ id, name: `Person ${id}`, profile_path: `/person-${id}.jpg` });
-  }),
-
   // TMDB 404s a season the show does not have, rather than listing it empty.
   http.get(`${TMDB}/tv/:showId/season/:seasonNumber`, ({ params }) => {
     const seasonNumber = Number(params.seasonNumber);
