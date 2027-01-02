@@ -132,8 +132,8 @@ export function useLeaveClub(clubSlug: MaybeRefOrGetter<string>) {
         current?.filter((club) => club.slug !== slug),
       );
       // Clear lastClubSlug so the Clubs guard doesn't redirect back to the left club
-      if (getLastClubSlug() === slug) {
-        clearLastClubSlug();
+      if (getLastClubSlug(auth.user?.id) === slug) {
+        clearLastClubSlug(auth.user?.id);
       }
       // Revalidate only once the Clubs guard has read the list above: started
       // first, the refetch is what that guard would sit waiting for.

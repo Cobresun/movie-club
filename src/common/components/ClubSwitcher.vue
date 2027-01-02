@@ -219,7 +219,7 @@ const targetSection = (club: ClubPreview) => {
 // history entry — cancelling the navigation we just started (mobile club
 // switch would silently do nothing). See useBackButtonClose for details.
 const selectClub = (club: ClubPreview) => {
-  setLastClubSlug(club.slug);
+  setLastClubSlug(authStore.user?.id, club.slug);
   router
     .push({ name: targetSection(club), params: { clubSlug: club.slug } })
     .then(() => {
@@ -239,7 +239,7 @@ const createNewClub = () => {
 
 onMounted(() => {
   if (hasValue(currentSlug.value)) {
-    setLastClubSlug(currentSlug.value);
+    setLastClubSlug(authStore.user?.id, currentSlug.value);
   }
 });
 </script>

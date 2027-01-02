@@ -187,7 +187,7 @@ const submit = async () => {
         personal: true,
       });
       const { slug } = response.data;
-      setLastClubSlug(slug);
+      setLastClubSlug(authStore.user?.id, slug);
       router.push({ name: "Reviews", params: { clubSlug: slug } }).catch(console.error);
     } catch (error) {
       console.error("Failed to create diary:", error);
@@ -206,7 +206,7 @@ const submit = async () => {
         personal: false,
       });
       const { slug } = response.data;
-      setLastClubSlug(slug);
+      setLastClubSlug(authStore.user?.id, slug);
       router.push({ name: "ClubInvite", params: { clubSlug: slug } }).catch(console.error);
     } catch (error) {
       console.error("Failed to create club:", error);

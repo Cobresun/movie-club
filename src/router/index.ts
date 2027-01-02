@@ -209,7 +209,7 @@ const routes: RouteRecordRaw[] = [
         return { name: "NewClub", replace: true };
       }
 
-      const slug = resolveDefaultClubSlug(clubs);
+      const slug = resolveDefaultClubSlug(auth.user?.id, clubs);
       if (!isDefined(slug)) {
         return { name: "NewClub", replace: true };
       }

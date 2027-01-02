@@ -68,7 +68,7 @@ const handleJoinClub = () => {
 // button doesn't bounce the user through the redirect again.
 watchEffect(() => {
   if (isInClub.value === true && hasValue(clubSlug.value)) {
-    setLastClubSlug(clubSlug.value);
+    setLastClubSlug(authStore.user?.id, clubSlug.value);
     router
       .replace({
         name: "ClubHome",
