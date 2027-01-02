@@ -26,11 +26,22 @@
         <ul :aria-label="`${award.title} nominees`" class="flex flex-wrap justify-center gap-3">
           <li
             v-for="(nomination, index) in award.nominations"
-            :key="nomination.movieId"
+            :key="nomination.nomineeId"
             class="animate-pop-in w-24 sm:w-36"
             :style="{ '--i': index }"
           >
-            <PosterImage :image-url="nomination.posterUrl" :alt="nomination.movieTitle" />
+            <NomineeArt
+              :poster-url="nomination.posterUrl"
+              :title="nomination.title"
+              :alt="nomination.title"
+              class="w-full rounded-lg"
+            />
+            <template v-if="award.nomineeType !== AwardNomineeType.Movie">
+              <p class="mt-1.5 text-sm font-semibold">{{ nomination.title }}</p>
+              <p v-if="hasValue(nomination.subtitle)" class="line-clamp-2 text-xs text-gray-400">
+                {{ nomination.subtitle }}
+              </p>
+            </template>
           </li>
         </ul>
         <!-- Floats like the category bar, so a long slate doesn't hide it. It comes
@@ -63,12 +74,12 @@
 import { computed, ref, watch } from "vue";
 
 import { presentedAwards } from "../../../../lib/awards";
-import { hasElements } from "../../../../lib/checks/checks.js";
-import { AwardsStep, ClubAwards } from "../../../../lib/types/awards";
+import { hasElements, hasValue } from "../../../../lib/checks/checks.js";
+import { AwardNomineeType, AwardsStep, ClubAwards } from "../../../../lib/types/awards";
 import AwardResults from "../components/AwardResults.vue";
 import CategoryPager from "../components/CategoryPager.vue";
+import NomineeArt from "../components/NomineeArt.vue";
 import { countdownMs } from "../constants";
-import PosterImage from "@/common/components/PosterImage.vue";
 import { useRevealCategory, useUpdateStep } from "@/service/useAwards";
 import { useMembers } from "@/service/useClub";
 

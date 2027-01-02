@@ -1,5 +1,5 @@
 import { type AwardsRejection } from "../../../lib/awards";
-import { hasElements } from "../../../lib/checks/checks.js";
+import { hasElements, hasValue } from "../../../lib/checks/checks.js";
 import { type AwardsData, awardsDataSchema } from "../../../lib/types/awards";
 import { WorkListSystemType, WorkType } from "../../../lib/types/generated/db";
 import { db } from "../utils/database";
@@ -41,6 +41,33 @@ class AwardsRepository {
 
     const reviewed = new Set(reviews.map((row) => new Date(row.time_added).getUTCFullYear()));
     return [...reviewed].filter((year) => !taken.includes(year)).sort((a, b) => b - a);
+  }
+
+  /** Movies on the club's reviews list added in `year` (UTC), in review order. */
+  async getYearReviewedMovies(
+    clubId: string,
+    year: number,
+  ): Promise<{ external_id: string; title: string }[]> {
+    const start = new Date(Date.UTC(year, 0, 1));
+    const end = new Date(Date.UTC(year + 1, 0, 1));
+
+    const rows = await db
+      .selectFrom("work_list")
+      .innerJoin("work_list_item", "work_list_item.list_id", "work_list.id")
+      .innerJoin("work", "work.id", "work_list_item.work_id")
+      .select(["work.external_id", "work.title"])
+      .where("work_list.club_id", "=", clubId)
+      .where("work_list.system_type", "=", WorkListSystemType.REVIEWS)
+      .where("work.type", "=", WorkType.MOVIE)
+      .where("work.external_id", "is not", null)
+      .where("work_list_item.time_added", ">=", start)
+      .where("work_list_item.time_added", "<", end)
+      .orderBy("work_list_item.time_added", "asc")
+      .execute();
+
+    return rows.flatMap((row) =>
+      hasValue(row.external_id) ? [{ external_id: row.external_id, title: row.title }] : [],
+    );
   }
 
   /** Title and poster of the club's own copy of each movie among `externalIds`. */

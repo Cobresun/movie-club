@@ -1,7 +1,13 @@
 import { z } from "zod";
 
-import { addNomination, removeNomination } from "../../../../lib/awards";
+import {
+  addNomination,
+  makeBaseNomination,
+  reject,
+  removeNomination,
+} from "../../../../lib/awards";
 import { hasValue } from "../../../../lib/checks/checks.js";
+import { AwardNomineeType } from "../../../../lib/types/awards";
 import { WorkType } from "../../../../lib/types/generated/db";
 import AwardsRepository from "../../repositories/AwardsRepository";
 import { parseBody } from "../../utils/parseBody";
@@ -16,48 +22,54 @@ const router = new Router<ClubAwardRequest>("/api/club/:clubSlug/awards/:year<\\
 
 const addNominationSchema = z.object({
   awardTitle: z.string(),
-  movieId: z.number(),
+  nomineeId: z.number(),
 });
 
 router.post("/", secured<ClubAwardRequest>, async ({ event, clubId, year, userId }, res) => {
   const body = parseBody(event, addNominationSchema, res);
   if (isRouterResponse(body)) return body;
 
-  const { awardTitle, movieId } = body;
+  const { awardTitle, nomineeId } = body;
 
-  const rejection = await AwardsRepository.updateByYear(clubId, year, (data) =>
-    addNomination(data, {
+  let nomineeType: AwardNomineeType | undefined;
+  const rejection = await AwardsRepository.updateByYear(clubId, year, (data) => {
+    const category = data.awards.find((award) => award.title === awardTitle);
+    if (!category) return reject(`"${awardTitle}" is not a category`);
+    nomineeType = category.nomineeType;
+    return addNomination(data, {
       awardTitle,
       userId,
-      nominee: { movieId, nominatedBy: [], ranking: {} },
-    }),
-  );
+      nominee: makeBaseNomination(category.nomineeType, nomineeId),
+    });
+  });
   if (rejection) return res(badRequest(rejection.rejected));
 
-  // The year describes a nominee from the cache once the club has removed the
-  // movie. Caching is best-effort, as when a movie is added to a list.
-  try {
-    await getProvider(WorkType.MOVIE).fetchAndCacheDetails(String(movieId));
-  } catch (error) {
-    console.error(`Failed to cache movie details for nominee ${movieId}: ${String(error)}`);
+  // The year describes a movie nominee from the cache once the club has removed
+  // the movie. Caching is best-effort, as when a movie is added to a list.
+  if (nomineeType === AwardNomineeType.Movie) {
+    try {
+      await getProvider(WorkType.MOVIE).fetchAndCacheDetails(String(nomineeId));
+    } catch (error) {
+      console.error(`Failed to cache movie details for nominee ${nomineeId}: ${String(error)}`);
+    }
   }
 
   return res(ok());
 });
 
 router.delete(
-  "/:movieId",
+  "/:nomineeId",
   secured<ClubAwardRequest>,
   async ({ event, params, clubId, year, userId }, res) => {
     const awardTitle = event.queryStringParameters?.awardTitle;
-    const movieIdParam = requireParam(params, "movieId", res);
-    if (isRouterResponse(movieIdParam)) return movieIdParam;
-    const movieId = Number.parseInt(movieIdParam, 10);
+    const nomineeIdParam = requireParam(params, "nomineeId", res);
+    if (isRouterResponse(nomineeIdParam)) return nomineeIdParam;
+    const nomineeId = Number.parseInt(nomineeIdParam, 10);
 
     if (!hasValue(awardTitle)) return res(badRequest("Missing award title in query parameters"));
 
     const rejection = await AwardsRepository.updateByYear(clubId, year, (data) =>
-      removeNomination(data, { awardTitle, userId, movieId }),
+      removeNomination(data, { awardTitle, userId, nomineeId }),
     );
     if (rejection) return res(badRequest(rejection.rejected));
 

@@ -2,12 +2,14 @@ import { z } from "zod";
 
 import {
   addCategory,
+  awardNomineeTypeSchema,
   awardTitleSchema,
   removeCategory,
   renameCategory,
   reorderCategories,
 } from "../../../../lib/awards";
 import { hasValue } from "../../../../lib/checks/checks.js";
+import { AwardNomineeType } from "../../../../lib/types/awards";
 import AwardsRepository from "../../repositories/AwardsRepository";
 import { parseBody } from "../../utils/parseBody";
 import { badRequest, ok } from "../../utils/responses";
@@ -19,6 +21,7 @@ const router = new Router<ClubAwardRequest>("/api/club/:clubSlug/awards/:year<\\
 
 const addCategorySchema = z.object({
   title: awardTitleSchema,
+  nomineeType: awardNomineeTypeSchema.default(AwardNomineeType.Movie),
 });
 
 router.post("/", secured<ClubAwardRequest>, async ({ event, clubId, year }, res) => {
@@ -26,7 +29,7 @@ router.post("/", secured<ClubAwardRequest>, async ({ event, clubId, year }, res)
   if (isRouterResponse(body)) return body;
 
   const rejection = await AwardsRepository.updateByYear(clubId, year, (data) =>
-    addCategory(data, body.title),
+    addCategory(data, body.title, body.nomineeType),
   );
   if (rejection) return res(badRequest(rejection.rejected));
 
@@ -52,6 +55,7 @@ router.put("/", secured<ClubAwardRequest>, async ({ event, clubId, year }, res) 
 const renameCategorySchema = z.object({
   awardTitle: z.string(),
   title: awardTitleSchema,
+  nomineeType: awardNomineeTypeSchema.optional(),
 });
 
 router.put("/name", secured<ClubAwardRequest>, async ({ event, clubId, year }, res) => {

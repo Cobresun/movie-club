@@ -12,20 +12,21 @@
     >
       <li
         v-for="(nomination, index) in award.nominations"
-        :key="nomination.movieId"
+        :key="nomination.nomineeId"
         class="animate-pop-in"
         :style="{ '--i': index }"
       >
         <PosterPick
-          :title="nomination.movieTitle"
+          :title="nomination.title"
+          :subtitle="nomination.subtitle"
           :poster-url="nomination.posterUrl"
-          :picked="order.includes(nomination.movieId)"
+          :picked="order.includes(nomination.nomineeId)"
           :label="
-            order.includes(nomination.movieId)
-              ? `${nomination.movieTitle}, ranked #${rankOf(nomination.movieId)}`
-              : `Rank ${nomination.movieTitle} #${order.length + 1}`
+            order.includes(nomination.nomineeId)
+              ? `${nomination.title}, ranked #${rankOf(nomination.nomineeId)}`
+              : `Rank ${nomination.title} #${order.length + 1}`
           "
-          @pick="pick(nomination.movieId)"
+          @pick="pick(nomination.nomineeId)"
         >
           <span
             v-if="hasElements(nominators(nomination))"
@@ -43,7 +44,7 @@
               />
             </span>
           </span>
-          <template #badge>{{ rankOf(nomination.movieId) }}</template>
+          <template #badge>{{ rankOf(nomination.nomineeId) }}</template>
         </PosterPick>
       </li>
     </ul>
@@ -57,6 +58,7 @@ import { hasRankedAward } from "../../../../lib/awards";
 import { hasElements, isDefined } from "../../../../lib/checks/checks.js";
 import { type Award, type AwardNomination } from "../../../../lib/types/awards";
 import { type Member } from "../../../../lib/types/club";
+import { NOMINEE_TYPE_DISPLAY } from "../constants";
 import PosterPick from "./PosterPick.vue";
 
 /** One category's ballot: tap the nominees best first, and the last tap saves it. */
@@ -66,7 +68,7 @@ const { award, members, voterId } = defineProps<{
   voterId: string;
 }>();
 
-const emit = defineEmits<{ (e: "vote", movies: number[]): void }>();
+const emit = defineEmits<{ (e: "vote", nominees: number[]): void }>();
 
 const hasVoted = computed(() => hasRankedAward(award, voterId));
 
@@ -74,35 +76,36 @@ const saved = computed(() =>
   hasVoted.value
     ? [...award.nominations]
         .sort((a, b) => a.ranking[voterId] - b.ranking[voterId])
-        .map((nomination) => nomination.movieId)
+        .map((nomination) => nomination.nomineeId)
     : [],
 );
 
 // Ranks tapped so far, until they cover the slate and become the saved ballot.
 const draft = ref<number[]>();
 const order = computed(() => draft.value ?? saved.value);
-const rankOf = (movieId: number) => order.value.indexOf(movieId) + 1;
+const rankOf = (nomineeId: number) => order.value.indexOf(nomineeId) + 1;
 
 const status = computed(() => {
+  const display = NOMINEE_TYPE_DISPLAY[award.nomineeType];
   if (!isDefined(draft.value) && hasVoted.value)
-    return "Ballot saved. Tap a movie to re-rank from there.";
+    return `Ballot saved. Tap ${display.indefinite} to re-rank from there.`;
   if (hasVoted.value)
     return `Pick your #${order.value.length + 1}. Your saved ballot counts until you finish.`;
   return hasElements(order.value)
     ? `Now your #${order.value.length + 1}`
-    : "Tap the movies in order, starting with your favorite";
+    : `Tap the ${display.plural} in order, starting with your favorite`;
 });
 
-const pick = (movieId: number) => {
-  const slate = award.nominations.map((nomination) => nomination.movieId);
-  const rank = order.value.indexOf(movieId);
+const pick = (nomineeId: number) => {
+  const slate = award.nominations.map((nomination) => nomination.nomineeId);
+  const rank = order.value.indexOf(nomineeId);
   if (rank !== -1) {
     // The last place fills itself in, so reopening it means reopening the two.
     draft.value = order.value.slice(0, Math.min(rank, slate.length - 2));
     return;
   }
 
-  const ranked = [...order.value, movieId];
+  const ranked = [...order.value, nomineeId];
   const left = slate.filter((id) => !ranked.includes(id));
   if (left.length > 1) {
     draft.value = ranked;

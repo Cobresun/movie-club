@@ -24,22 +24,22 @@ const MEMBERS = ["Maya", "Jordan", "Sam", "Priya"].map((name) => ({ id: name, na
 
 const NOMINATIONS = [
   {
-    movieId: 1,
-    movieTitle: "Past Lives",
+    nomineeId: 1,
+    title: "Past Lives",
     posterUrl: pastLivesSvg,
     nominatedBy: ["Maya"],
     ranking: { Maya: 1, Jordan: 1, Sam: 2, Priya: 1 },
   },
   {
-    movieId: 2,
-    movieTitle: "Perfect Days",
+    nomineeId: 2,
+    title: "Perfect Days",
     posterUrl: perfectDaysSvg,
     nominatedBy: ["Sam"],
     ranking: { Maya: 2, Jordan: 3, Sam: 1, Priya: 2 },
   },
   {
-    movieId: 3,
-    movieTitle: "The Holdovers",
+    nomineeId: 3,
+    title: "The Holdovers",
     posterUrl: holdoversSvg,
     nominatedBy: ["Jordan", "Priya"],
     ranking: { Maya: 3, Jordan: 2, Sam: 3, Priya: 3 },

@@ -1,6 +1,7 @@
 <template>
   <PosterButton
     :title="title"
+    :subtitle="subtitle"
     :poster-url="posterUrl"
     :highlighted="picked"
     :aria-pressed="picked"
@@ -31,8 +32,9 @@ import { ref } from "vue";
 import PosterButton from "./PosterButton.vue";
 import { hapticTick } from "@/common/haptics";
 
-const { disabled = false } = defineProps<{
+const { disabled = false, subtitle = undefined } = defineProps<{
   title: string;
+  subtitle?: string;
   posterUrl: string;
   label: string;
   picked: boolean;

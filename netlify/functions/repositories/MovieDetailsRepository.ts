@@ -41,8 +41,18 @@ export interface MovieDetailRow extends MovieSummaryRow {
 
 export interface MovieCastRow {
   external_id: string;
+  actor_id: string;
   actor_name: string;
   character_name: string | null;
+  cast_order: string;
+  popularity: string | null;
+  profile_path: string | null;
+}
+
+export interface MovieDirectorRow {
+  external_id: string;
+  director_id: string;
+  director_name: string;
   profile_path: string | null;
 }
 
@@ -263,10 +273,69 @@ class MovieDetailsRepository {
     return db
       .selectFrom("movie_actors")
       .where("external_id", "in", externalIds)
-      .select(["external_id", "actor_name", "character_name", "profile_path"])
+      .select([
+        "external_id",
+        "actor_id",
+        "actor_name",
+        "character_name",
+        "cast_order",
+        "popularity",
+        "profile_path",
+      ])
       .orderBy("external_id")
       .orderBy("cast_order")
       .execute();
+  }
+
+  /** Every cached director with a TMDB person id for the given movies. */
+  async getDirectors(externalIds: string[]): Promise<MovieDirectorRow[]> {
+    if (externalIds.length === 0) return [];
+    const rows = await db
+      .selectFrom("movie_directors")
+      .where("external_id", "in", externalIds)
+      .where("director_id", "is not", null)
+      .select(["external_id", "director_id", "director_name", "profile_path"])
+      .execute();
+    return rows.flatMap((row) =>
+      hasValue(row.director_id) ? [{ ...row, director_id: row.director_id }] : [],
+    );
+  }
+
+  /** Cached cast rows for `actorIds` within the given `externalIds` (uses the `external_id` index). */
+  async getActorsForMovies(externalIds: string[], actorIds: string[]): Promise<MovieCastRow[]> {
+    if (externalIds.length === 0 || actorIds.length === 0) return [];
+    return db
+      .selectFrom("movie_actors")
+      .where("external_id", "in", externalIds)
+      .where("actor_id", "in", actorIds)
+      .select([
+        "external_id",
+        "actor_id",
+        "actor_name",
+        "character_name",
+        "cast_order",
+        "popularity",
+        "profile_path",
+      ])
+      .orderBy("cast_order")
+      .execute();
+  }
+
+  /** Cached director rows for `directorIds` within the given `externalIds` (uses the `external_id` index). */
+  async getDirectorsForMovies(
+    externalIds: string[],
+    directorIds: string[],
+  ): Promise<MovieDirectorRow[]> {
+    if (externalIds.length === 0 || directorIds.length === 0) return [];
+    const rows = await db
+      .selectFrom("movie_directors")
+      .where("external_id", "in", externalIds)
+      .where("director_id", "in", directorIds)
+      .select(["external_id", "director_id", "director_name", "profile_path"])
+      .execute();
+    return rows.flatMap((row) =>
+      hasValue(row.director_id) ? [{ ...row, director_id: row.director_id }] : [],
+    );
   }
 
   /** Each movie's cast names in billing order. */

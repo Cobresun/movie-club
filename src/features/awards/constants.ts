@@ -1,20 +1,73 @@
 import { type Component, defineAsyncComponent } from "vue";
 
-import { NOMINATIONS_PER_AWARD } from "../../../lib/awards";
-import { AwardsStep } from "../../../lib/types/awards";
+import { type AwardCategoryInput, NOMINATIONS_PER_AWARD } from "../../../lib/awards";
+import { AwardNomineeType, AwardsStep } from "../../../lib/types/awards";
 
-export const SUGGESTED_CATEGORIES = [
-  "Best Picture",
-  "Worst Picture",
-  "Funniest Movie",
-  "Best Score",
-  "Best Performance",
-  "Best Villain",
-  "Scariest Movie",
-  "Biggest Surprise",
-  "Most Rewatchable",
-  "Best Cinematography",
-] as const;
+export interface NomineeTypeDisplay {
+  label: string;
+  singular: string;
+  indefinite: string;
+  plural: string;
+  searchLabel: string;
+  listLabel: (year: string) => string;
+  emptySearch: string;
+  emptyYear: (year: string) => string;
+}
+
+export const NOMINEE_TYPE_OPTIONS: readonly AwardNomineeType[] = [
+  AwardNomineeType.Movie,
+  AwardNomineeType.Actor,
+  AwardNomineeType.Director,
+];
+
+export const NOMINEE_TYPE_DISPLAY: Record<AwardNomineeType, NomineeTypeDisplay> = {
+  [AwardNomineeType.Movie]: {
+    label: "Movie",
+    singular: "movie",
+    indefinite: "a movie",
+    plural: "movies",
+    searchLabel: "Find a movie",
+    listLabel: (year) => `Movies reviewed in ${year}`,
+    emptySearch: "No movie matches that.",
+    emptyYear: (year) =>
+      `The club didn't review any movies in ${year}, so there's nothing to nominate.`,
+  },
+  [AwardNomineeType.Actor]: {
+    label: "Actor",
+    singular: "actor",
+    indefinite: "an actor",
+    plural: "actors",
+    searchLabel: "Find an actor, character, or movie",
+    listLabel: (year) => `Actors from ${year} movies`,
+    emptySearch: "No actor matches that.",
+    emptyYear: (year) => `No cast details are available for the club's ${year} movies yet.`,
+  },
+  [AwardNomineeType.Director]: {
+    label: "Director",
+    singular: "director",
+    indefinite: "a director",
+    plural: "directors",
+    searchLabel: "Find a director or movie",
+    listLabel: (year) => `Directors from ${year} movies`,
+    emptySearch: "No director matches that.",
+    emptyYear: (year) => `No director details are available for the club's ${year} movies yet.`,
+  },
+};
+
+export const SUGGESTED_CATEGORIES: readonly AwardCategoryInput[] = [
+  { title: "Best Picture", nomineeType: AwardNomineeType.Movie },
+  { title: "Worst Picture", nomineeType: AwardNomineeType.Movie },
+  { title: "Funniest Movie", nomineeType: AwardNomineeType.Movie },
+  { title: "Best Score", nomineeType: AwardNomineeType.Movie },
+  { title: "Best Performance", nomineeType: AwardNomineeType.Movie },
+  { title: "Best Villain", nomineeType: AwardNomineeType.Movie },
+  { title: "Best Actor", nomineeType: AwardNomineeType.Actor },
+  { title: "Best Director", nomineeType: AwardNomineeType.Director },
+  { title: "Scariest Movie", nomineeType: AwardNomineeType.Movie },
+  { title: "Biggest Surprise", nomineeType: AwardNomineeType.Movie },
+  { title: "Most Rewatchable", nomineeType: AwardNomineeType.Movie },
+  { title: "Best Cinematography", nomineeType: AwardNomineeType.Movie },
+];
 
 /** What a new year starts with when the club takes the suggestions. */
 export const STARTER_CATEGORIES = SUGGESTED_CATEGORIES.slice(0, 6);
@@ -55,14 +108,14 @@ export const AWARDS_PHASES: Record<AwardsStep, AwardsPhase> = {
   [AwardsStep.CategorySelect]: {
     label: "Categories",
     ...lazyView(() => import("./views/CategoriesView.vue")),
-    summary: "Choose the awards you're handing out, like Best Picture or Funniest Movie.",
+    summary: "Choose the awards you're handing out, like Best Picture or Best Director.",
     ready: "Happy with the list? You can still come back and change it later.",
     next: { step: AwardsStep.Nominations, label: "Open nominations" },
   },
   [AwardsStep.Nominations]: {
     label: "Nominations",
     ...lazyView(() => import("./views/NominationsView.vue")),
-    summary: `Pick up to ${NOMINATIONS_PER_AWARD} of the year's movies in each category. Picks stay private until voting.`,
+    summary: `Pick up to ${NOMINATIONS_PER_AWARD} nominees from the year's movies in each category. Picks stay private until voting.`,
     ready: "Everyone's picks are in. Get the club together to talk them over and vote.",
     next: {
       step: AwardsStep.Ratings,

@@ -2,9 +2,9 @@ import { screen } from "@testing-library/vue";
 import { http, HttpResponse } from "msw";
 
 import { hasElements } from "../../../../lib/checks/checks.js";
-import { AwardsStep, type ClubAwards } from "../../../../lib/types/awards";
+import { AwardNomineeType, AwardsStep, type ClubAwards } from "../../../../lib/types/awards";
 import YearView from "../views/YearView.vue";
-import { awardNominee, awardsApi, awardsYear } from "@/mocks/awards";
+import { awardCategory, awardNominee, awardsApi, awardsYear } from "@/mocks/awards";
 import memberData from "@/mocks/data/member.json";
 import { mockIntersectionObserver } from "@/mocks/IntersectionObserver";
 import { server } from "@/mocks/server";
@@ -22,8 +22,8 @@ function voting(awards: ClubAwards["awards"]) {
 }
 
 const slate = (...rankings: number[]) =>
-  [1, 2, 3].map((movieId, index) =>
-    awardNominee(movieId, {
+  [1, 2, 3].map((nomineeId, index) =>
+    awardNominee(nomineeId, {
       nominatedBy: ["1"],
       ranking: hasElements(rankings) ? { [me]: rankings[index] } : {},
     }),
@@ -33,7 +33,7 @@ const button = (name: string) => screen.findByRole("button", { name });
 
 describe("voting", () => {
   it("ranks the nominees in the order they are tapped, filling in the last", async () => {
-    const { user } = voting([{ title: "Best Picture", nominations: slate() }]);
+    const { user } = voting([awardCategory("Best Picture", { nominations: slate() })]);
 
     await user.click(await button("Rank Movie 3 #1"));
     expect(await button("Movie 3, ranked #1")).toHaveAttribute("aria-pressed", "true");
@@ -47,8 +47,41 @@ describe("voting", () => {
     expect(screen.getByText("You're all done!")).toBeInTheDocument();
   });
 
+  it("uses actor wording and shows movie subtitles on Actor ballots", async () => {
+    const { user } = voting([
+      awardCategory("Best Actor", {
+        nomineeType: AwardNomineeType.Actor,
+        nominations: [
+          awardNominee(101, {
+            title: "Brad Pitt",
+            subtitle: "Moneyball",
+            posterUrl: "",
+            nominatedBy: ["1"],
+          }),
+          awardNominee(102, {
+            title: "Ethan Hawke",
+            subtitle: "Before Sunrise, Before Sunset",
+            posterUrl: "",
+            nominatedBy: ["2"],
+          }),
+        ],
+      }),
+    ]);
+
+    expect(
+      await screen.findByText("Tap the actors in order, starting with your favorite"),
+    ).toBeInTheDocument();
+    expect(screen.getByText("Moneyball")).toBeInTheDocument();
+    expect(screen.getByText("Before Sunrise, Before Sunset")).toBeInTheDocument();
+
+    await user.click(await button("Rank Brad Pitt #1"));
+    expect(
+      await screen.findByText("Ballot saved. Tap an actor to re-rank from there."),
+    ).toBeInTheDocument();
+  });
+
   it("re-ranks from the movie tapped, keeping the ones above it", async () => {
-    const { user } = voting([{ title: "Best Picture", nominations: slate(1, 2, 3) }]);
+    const { user } = voting([awardCategory("Best Picture", { nominations: slate(1, 2, 3) })]);
 
     await user.click(await button("Movie 2, ranked #2"));
     expect(
@@ -62,7 +95,7 @@ describe("voting", () => {
   });
 
   it("starts the ballot over", async () => {
-    const { user } = voting([{ title: "Best Picture", nominations: slate(1, 2, 3) }]);
+    const { user } = voting([awardCategory("Best Picture", { nominations: slate(1, 2, 3) })]);
 
     await user.click(await button("Start over"));
 
@@ -71,7 +104,7 @@ describe("voting", () => {
   });
 
   it("puts the ballot back when it could not be saved", async () => {
-    const { user } = voting([{ title: "Best Picture", nominations: slate() }]);
+    const { user } = voting([awardCategory("Best Picture", { nominations: slate() })]);
     server.use(
       http.post("/api/club/:id/awards/:year/ranking", () =>
         HttpResponse.json({ error: "Voting is closed" }, { status: 400 }),
@@ -88,8 +121,8 @@ describe("voting", () => {
 
   it("leaves a category with a lone nominee off the ballot", async () => {
     voting([
-      { title: "Best Picture", nominations: slate() },
-      { title: "Best Score", nominations: [awardNominee(9, { nominatedBy: ["1"] })] },
+      awardCategory("Best Picture", { nominations: slate() }),
+      awardCategory("Best Score", { nominations: [awardNominee(9, { nominatedBy: ["1"] })] }),
     ]);
 
     expect(
@@ -99,7 +132,9 @@ describe("voting", () => {
   });
 
   it("says when there is nothing to vote on", async () => {
-    voting([{ title: "Best Score", nominations: [awardNominee(9, { nominatedBy: ["1"] })] }]);
+    voting([
+      awardCategory("Best Score", { nominations: [awardNominee(9, { nominatedBy: ["1"] })] }),
+    ]);
 
     expect(await screen.findByText(/there's nothing to vote on/)).toBeInTheDocument();
   });
@@ -109,7 +144,7 @@ describe("voting", () => {
       ...awardsApi([
         awardsYear(2024, {
           step: AwardsStep.Ratings,
-          awards: [{ title: "Best Picture", nominations: slate() }],
+          awards: [awardCategory("Best Picture", { nominations: slate() })],
         }),
       ]),
     );

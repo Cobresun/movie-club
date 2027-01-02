@@ -1,5 +1,5 @@
 import { createAwardsYearSchema } from "../../../../lib/awards";
-import { AwardsStep, type ClubAwards } from "../../../../lib/types/awards";
+import { AwardsStep, type AwardYearPeople, type ClubAwards } from "../../../../lib/types/awards";
 import AwardsRepository from "../../repositories/AwardsRepository";
 import { parseBody } from "../../utils/parseBody";
 import { badRequest, notFound, ok } from "../../utils/responses";
@@ -9,6 +9,7 @@ import { type ClubRequest } from "../../utils/validation";
 import categoryRouter from "./category";
 import nominationRouter from "./nomination";
 import { describeNominees } from "./nominees";
+import { getYearPeople } from "./people";
 import rankingRouter from "./ranking";
 import revealRouter from "./reveal";
 import stepHandler from "./step";
@@ -21,6 +22,16 @@ router.use("/:year<\\d+>/nomination", validYear, nominationRouter);
 router.use("/:year<\\d+>/ranking", validYear, rankingRouter);
 router.use("/:year<\\d+>/reveal", validYear, revealRouter);
 
+router.get(
+  "/:year<\\d+>/people",
+  validYear,
+  secured<ClubAwardRequest>,
+  async ({ clubId, year }, res) => {
+    const people = await getYearPeople(clubId, year);
+    return res(ok<AwardYearPeople>(people));
+  },
+);
+
 router.get("/:year<\\d+>", validYear, async ({ clubId, year }, res) => {
   const awardsData = await AwardsRepository.getByYear(clubId, year);
   if (!awardsData) {
@@ -30,7 +41,7 @@ router.get("/:year<\\d+>", validYear, async ({ clubId, year }, res) => {
   const retObj: ClubAwards = {
     ...awardsData,
     year,
-    awards: await describeNominees(clubId, awardsData.awards),
+    awards: await describeNominees(clubId, year, awardsData.awards),
   };
   return res(ok<ClubAwards>(retObj));
 });
@@ -61,7 +72,7 @@ router.post("/", secured<ClubRequest>, async ({ event, clubId }, res) => {
 
   const created = await AwardsRepository.create(clubId, year, {
     step: AwardsStep.CategorySelect,
-    awards: categories.map((title) => ({ title, nominations: [] })),
+    awards: categories.map(({ title, nomineeType }) => ({ title, nomineeType, nominations: [] })),
     revealed: [],
   });
   if (!created) return res(badRequest(`This club already has ${year} awards`));
